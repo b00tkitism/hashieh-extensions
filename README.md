@@ -21,7 +21,24 @@ For local development, set `AFFINE_PLUGIN_OUTPUT` to an **isolated** directory m
 
 Internals plugins declare `engines.affine` and register schemas and services in synchronous `configure`. Use `editor.registerSchema` for schemas that also need to work in AFFiNE ZIP transfers. The compiler rewrites shared imports to the host table. `npm run upgrade -- /path/to/affine` checks the compiler's table against the built fork, regenerates `packages/internals/generated/modules.d.ts`, and typechecks internals entries against actual upstream declarations. This extra upgrade check requires a typechecked fork; normal builds run independently.
 
-Optional `node.ts` exports functions for `ctx.node.call`. Add `import type {} from "@affine-ext/api/node"` to type the utility process globals. Use `ctx.node.emit` and `globalThis.onPluginEvent` to send events to the utility process, `globalThis.emitPluginEvent` and `ctx.node.onEvent` for replies. Each plugin shares one utility process across windows. Use `globalThis.pluginClientId()` during a request to partition state and `globalThis.onPluginDisconnect` for cleanup. The CLI writes `dist/node.d.ts` and `dist/rpc.d.ts`. Use `PluginContext<typeof import('./node')>` in the renderer. The block index uses native SQLite or a wa-sqlite worker.
+### Which capabilities do I need?
+
+| What the plugin does | Manifest `capabilities` |
+|---|---|
+| Read local block snapshots, inspect selections or present commands | None |
+| Edit a note or `doc.ext(blockId)` inside `doc.transact` | `workspace.write` |
+| Read or write device preferences through `storage.device`, read workspace values or fetch a stored blob | `storage` |
+| Write a synced workspace value or store a blob | `storage` and `workspace.write` |
+| Call `ctx.net.fetch` | `net` |
+| Run a desktop utility process | `node` and a `node` entry in the manifest |
+
+Capabilities guard calls through the SDK. Only install trusted plugins: renderer code runs in the app, and a utility process has the current OS user's privileges. For untrusted HTML, `ctx.ui.createSandbox()` supplies an isolated frame and a message port. Dispose it when the panel closes.
+
+### Optional desktop code
+
+The five bundled plugins run entirely in the renderer. Block index 2 uses local snapshots and needs no database, worker or utility process.
+
+For desktop-only functionality, export functions from `node.ts` and call them with `ctx.node.call`. Check `ctx.node` before offering the action on other platforms. Add `import type {} from "@affine-ext/api/node"` to type the utility process globals. Use `ctx.node.emit` and `globalThis.onPluginEvent` to send events to the utility process, `globalThis.emitPluginEvent` and `ctx.node.onEvent` for replies. Each plugin shares one utility process across windows. Use `globalThis.pluginClientId()` during a request to partition state and `globalThis.onPluginDisconnect` for cleanup. The CLI writes `dist/node.d.ts` and `dist/rpc.d.ts`. Use `PluginContext<typeof import('./node')>` in the renderer.
 
 ### A contextual command in API 1.2
 
