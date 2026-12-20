@@ -126,7 +126,7 @@ Editor actions come from the manifest and disappear when their plugin is disable
 | Plugin | Available operations |
 |---|---|
 | `ir.abnoos.block-index` | On-demand lookups, tag counts, backlinks and change subscriptions. Requires host API 1.2. |
-| `ir.abnoos.workbench` | **Edit block properties** accepts JSON including nested objects on any block. **Inspect block properties and backlinks** shows incoming references, lets you edit or delete properties, and copies a block reference. **Browse block tags** groups inline tags and can pin a topic to **Dashboard**. Requires Block index 2. |
+| `ir.abnoos.workbench` | **Edit block properties** accepts JSON including nested objects on any block. **Inspect block properties and backlinks** shows incoming references, lets you edit or delete properties, and copies a block reference. **Browse block tags** groups inline tags and can pin a topic to **Dashboard**. Requires Block index 2.1 or later in the 2.x series. |
 | `ir.abnoos.annotations` | Open a PDF, tap **Highlight**, drag a rectangle and enter a note. Tap the rectangle to edit, delete or copy its reference. |
 | `ir.abnoos.linked` | **Tag block** appends an inline `#tag`. **Transclude a block** shows a live text view of the source subtree. **Insert dynamic block or annotation reference** accepts the copied `((block))` or `((block#anchor))` label. **Embed tagged blocks** follows one tag. Requires the index and annotations. |
 | `ir.abnoos.flashcards` | **Turn block into flashcard** uses a text block as the answer. **Review due cards** schedules the next review using FSRS and your Again, Hard, Good or Easy grade. **Manage flashcards** edits questions, resets schedules or removes cards while retaining the source. |
@@ -139,8 +139,12 @@ Start tags at a word boundary after whitespace or at the beginning of a line. Le
 
 ### Block index 2
 
-Declare `"ir.abnoos.block-index": "^2"` as a dependency. Its exports are `get(blockId, docId?)`, `blocks(docId)`, `search(text, excludeId?)`, `tags()`, `tagged(tag, limit?, offset?)`, `backlinks(blockId, limit?, offset?)` and `onDidChange(callback)`. The default page size is 50. Pass a known document ID for a direct lookup. Text search uses the current and recent notes plus AFFiNE's local search. New references and synced copies carry a source document hint.
+Declare `"ir.abnoos.block-index": "^2.1.0"` as a dependency. Its exports are `get(blockId, docId?)`, `blocks(docId)`, `search(text, excludeId?)`, `tags()`, `tagged(tag, limit?, offset?)`, `backlinks(blockId, limit?, offset?, docId?)` and `onDidChange(callback)`. The default page size is 50. Pass a known document ID for a direct lookup. Text search uses the current and recent notes plus AFFiNE's local search. Pasting an AFFiNE block URL selects the note specified in the URL within the current workspace.
+
+Use `backlinks(blockId, 50, 0, docId)` to inspect a particular note. This checks the destination of inline links, PDF citations and synced copies before pagination. Plain tokens without a destination count only when a single locally indexed note owns the block. Omitting `docId` preserves the index-wide lookup.
 
 Activation reads no documents. The first workspace-wide tag or backlink request, or resolving a reference with no known source, scans local snapshots four at a time. Only IDs, tag membership and references are retained until the workspace closes. The first scan can take time on a large workspace. Results reflect locally available notes, and edits invalidate the affected IDs. No worker or native database is required by these plugins.
+
+`ctx.docs.readBlocks(ws, docId, ids, { textRuns: true })` requests detached rich text, including native mentions, without loading closed notes. Pass `undefined` for `ids` to read the entire note. Older 1.2 hosts omit `block.textRuns`; the graph and backlink inspector fall back to `DocHandle.textRuns` on those hosts, which can load notes into memory.
 
 Version 2 removes the SQL interface. Update Linked blocks and Block tools together with the index. Old embedded queries keep their readable fallback and never execute; old dashboard pins are left untouched in separate device storage. Install only trusted renderers and native code.

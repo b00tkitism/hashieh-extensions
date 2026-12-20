@@ -88,10 +88,16 @@ export type NewBlock = { text?: string } & (
     }
   | { flavour: "affine:code"; props?: { language?: string } }
 );
+export interface TextRun {
+  insert: Json;
+  attributes?: Record<string, Json>;
+}
 export interface Block {
   id: string;
   flavour: string;
   text: string;
+  /** Present on rich snapshots when the host supports the textRuns option. */
+  textRuns?: TextRun[];
   children: string[];
   props: Record<string, Json>;
 }
@@ -118,9 +124,7 @@ export interface DocHandle {
   block(id: string): Block | undefined;
   transact(fn: () => void): void;
   setText(block: string, text: string): void;
-  textRuns(
-    block: string,
-  ): { insert: Json; attributes?: Record<string, Json> }[];
+  textRuns(block: string): TextRun[];
   replaceText(block: string, start: number, length: number, text: string): void;
   formatText(
     block: string,
@@ -221,8 +225,13 @@ export interface PluginContext<
     list(ws: Workspace): string[];
     /** Detached, local snapshots without opening a closed document. Missing or
      * incomplete local data returns undefined. Empty Change lists invalidate
-     * all snapshots for that document. */
-    readBlocks(ws: Workspace, id: string, ids?: string[]): Promise<Block[] | undefined>;
+     * all snapshots for that document. Older hosts ignore textRuns. */
+    readBlocks(
+      ws: Workspace,
+      id: string,
+      ids?: string[],
+      options?: { textRuns?: boolean },
+    ): Promise<Block[] | undefined>;
     get(ws: Workspace, id: string): Promise<DocHandle>;
     onDidChange(ws: Workspace, fn: (event: Change) => void): Disposable;
   };

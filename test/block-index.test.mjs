@@ -93,7 +93,7 @@ function fixture() {
   };
 }
 test("no startup scan or worker; current-note suggestions and known references use direct reads", async () => {
-  const { index, reads } = fixture();
+  const { index, reads, ctx } = fixture();
   assert.equal(index.query, undefined);
   assert.deepEqual(reads, []);
   assert.equal((await index.search(""))[0].id, "one");
@@ -104,8 +104,48 @@ test("no startup scan or worker; current-note suggestions and known references u
   ]);
   assert.equal((await index.search("((two))"))[0].id, "two");
   assert.equal((await index.search("native"))[0].id, "four");
+  ctx.workspaces.current.activeDocId = "other";
   assert.equal((await index.search("Native", "four")).length, 0);
 });
+
+test("pasted workspace links resolve only in the specified note, regardless of cached IDs", async () => {
+  const { docs, index, reads } = fixture();
+  docs.get("other").push(block("one", "Other answer"));
+  const link = "/workspace/w/other?mode=page&blockIds=one";
+  await index.get("one", "active");
+  reads.length = 0;
+  assert.equal((await index.search(link))[0]?.doc, "other");
+  assert.deepEqual(reads, [["other", ["one"]]]);
+  const full = "https://notes.example/workspace/%77/%6Fther?blockIds=one";
+  assert.equal((await index.search(full, "one"))[0]?.text, "Other answer");
+  assert.equal(
+    (await index.search(full.replace("=one", "=%6Fne%2Ctwo")))[0]?.doc,
+    "other",
+  );
+  assert.deepEqual(
+    await index.search(full.replace("=one", "=one.invalid")),
+    [],
+  );
+  assert.deepEqual(
+    await index.search("https://elsewhere.test/doc?blockIds=one"),
+    [],
+  );
+  assert.deepEqual(
+    await index.search("/workspace/w/active?blockIds=one", "one"),
+    [],
+  );
+  assert.deepEqual(
+    await index.search("/workspace/elsewhere/other?blockIds=one"),
+    [],
+  );
+  assert.deepEqual(await index.search("/workspace/w/removed?blockIds=one"), []);
+  assert.deepEqual(await index.search("/workspace/w/%ZZ?blockIds=one"), []);
+  assert.equal((await index.search("answer", "one"))[0]?.doc, "other");
+  docs.get("other").pop();
+  assert.deepEqual(await index.search(link), []);
+  assert.equal((await index.search("((one))"))[0]?.doc, "active");
+});
+
 test("one shared scan, exact tags, annotation and native backlinks, pagination and incremental invalidation", async () => {
   const { index, reads, docs, edit } = fixture();
   const [tags, again] = await Promise.all([index.tags(), index.tags()]);
@@ -143,6 +183,122 @@ test("one shared scan, exact tags, annotation and native backlinks, pagination a
   assert.deepEqual(await index.tagged("new"), []);
   assert.deepEqual(await index.backlinks("one"), []);
 });
+test("backlinks filter embedded, native and marked targets before pagination", async () => {
+  const { ctx, docs, edit, index } = fixture();
+  const token = "((one#page))";
+  const inline = (id, text = token) => block(id, text, { text });
+  docs.set("other", [
+    block("one", "Duplicate target"),
+    block(
+      "copy",
+      "((one))",
+      { expression: "one", sourceDoc: "other" },
+      "ir.abnoos.linked:transclusion",
+    ),
+    block("native", "Native", { blockId: "one", pageId: "other" }),
+    inline("gone"),
+    inline("pdf"),
+    inline("mixed", `${token} ${token}`),
+    inline("legacy", "((one))"),
+    block(
+      "right",
+      "",
+      { expression: "one", sourceDoc: "active" },
+      "ir.abnoos.linked:transclusion",
+    ),
+  ]);
+  const run = (linkedDoc) => ({
+    insert: token,
+    attributes: { linkedDoc, linkedReference: "one#page" },
+  });
+  const runs = new Map([
+    ["gone", [run("missing")]],
+    ["pdf", [run("active")]],
+    ["mixed", [run("other"), { insert: " " }, run("active")]],
+    ["legacy", [{ insert: "((one))" }]],
+  ]);
+  const opened = [];
+  ctx.docs.get = async (_, id) => {
+    opened.push(id);
+    return { textRuns: (key) => runs.get(key) };
+  };
+  const links = async (target, limit = 50, offset = 0) =>
+    (await index.backlinks("one", limit, offset, target)).map((row) => row.id);
+  assert.deepEqual(await links(), [
+    "copy",
+    "native",
+    "gone",
+    "pdf",
+    "mixed",
+    "legacy",
+    "right",
+  ]);
+  assert.deepEqual(opened, []);
+  assert.deepEqual(await links("active"), ["pdf", "mixed", "right"]);
+  assert.deepEqual(opened, ["other"]);
+  assert.deepEqual(await links("other"), ["copy", "native", "mixed"]);
+  assert.deepEqual(await links("active", 1, 1), ["mixed"]);
+  assert.deepEqual(await links("active", 2, 2), ["right"]);
+  runs.set("pdf", [run("other")]);
+  edit("other", ["pdf"]);
+  assert.deepEqual(await links("active"), ["mixed", "right"]);
+  docs.get("other").shift();
+  edit("other", [], ["one"]);
+  assert.deepEqual(await links("active"), ["mixed", "legacy", "right"]);
+  assert.deepEqual(await links("other"), []);
+});
+
+test("scoped snapshots avoid opening candidate notes and page across batches", async () => {
+  const { ctx, docs, index, reads } = fixture();
+  const text = "((one))";
+  docs.set(
+    "other",
+    Array.from({ length: 70 }, (_, i) => block(String(i), text, { text })),
+  );
+  const read = ctx.docs.readBlocks;
+  ctx.docs.readBlocks = async (ws, doc, ids, options) => {
+    const blocks = await read(ws, doc, ids);
+    if (!options?.textRuns) {
+      return blocks;
+    }
+    return blocks.map((b) => ({
+      ...b,
+      textRuns: [
+        {
+          insert: text,
+          attributes: {
+            linkedReference: "one",
+            linkedDoc: Number(b.id) >= 63 ? "active" : "missing",
+          },
+        },
+      ],
+    }));
+  };
+  ctx.docs.get = assert.fail;
+  const rows = await index.backlinks("one", 2, 1, "active");
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    ["64", "65"],
+  );
+  assert.deepEqual(
+    reads.map(([, ids]) => ids?.length),
+    [undefined, undefined, 64, 6],
+  );
+});
+
+test("closing the workspace during a rich backlink read discards the result", async () => {
+  const { ctx, docs, index, close } = fixture();
+  docs.get("other")[0].props.text = "((one))";
+  ctx.docs.get = async () => {
+    close();
+    return { textRuns: () => [] };
+  };
+  await assert.rejects(
+    index.backlinks("one", 1, 0, "active"),
+    /Workspace changed/,
+  );
+});
+
 test("a workspace switch during a snapshot discards old results; disposal revokes reads", async () => {
   const { index, ctx, close, open, dispose } = fixture();
   let finish;

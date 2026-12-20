@@ -238,7 +238,7 @@ export function activate(ctx: PluginContext) {
             details.append(
               button("Add property", () => edit(doc, id), "inspect", "hsh-nav"),
             );
-          const rows = await index.backlinks(id, limit + 1);
+          const rows = await index.backlinks(id, limit + 1, 0, doc.id);
           if (ticket !== revision) return;
           out.replaceChildren();
           if (!rows.length) out.textContent = "No links to this block yet.";

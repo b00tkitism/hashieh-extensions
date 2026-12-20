@@ -2,13 +2,60 @@ import type {
   Block,
   Change,
   Disposable,
+  DocHandle,
   PluginContext,
   Workspace,
 } from "@affine-ext/api";
+import { inlineReferences, textRuns } from "../../shared/references";
 import { tagMatches } from "./tags";
 
 type Row = Block & { doc: string };
 type Summary = { ids: string[]; matches: Map<string, string[]> };
+const transclusion = "ir.abnoos.linked:transclusion";
+const backlinkBatch = 64;
+
+function isBacklink(
+  block: Block,
+  id: string,
+  pointsHere: (doc: unknown) => boolean,
+  handle?: DocHandle,
+) {
+  const { props, flavour, text } = block;
+  if (flavour === transclusion) {
+    return props.expression === id && pointsHere(props.sourceDoc);
+  }
+  if (props.blockId === id && pointsHere(props.pageId ?? props.docId)) {
+    return true;
+  }
+  const runs =
+    block.textRuns ??
+    (handle && "text" in props ? textRuns(handle, block.id) : []);
+  for (const ref of inlineReferences(text, runs)) {
+    if (ref.id === id && pointsHere(ref.doc)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// A copied URL names a specific workspace and note. A cache hit for
+// the same block ID in a duplicate note is not a substitute.
+function pastedLink(term: string, workspace: string) {
+  try {
+    const url = new URL(term, "https://local.invalid");
+    const id = url.searchParams.get("blockIds")?.split(",")[0];
+    if (!id || !/^[\w-]+$/.test(id)) {
+      return;
+    }
+    const path = url.pathname.match(/\/workspace\/([^/]+)\/([^/]+)\/?$/);
+    if (!path || decodeURIComponent(path[1]) !== workspace) {
+      return;
+    }
+    return { id, doc: decodeURIComponent(path[2]) };
+  } catch {
+    return;
+  }
+}
 
 // Keep identifiers, never the workspace's text, block trees or properties.
 function update(summary: Summary, blocks: Block[], dirty?: Set<string>) {
@@ -29,14 +76,15 @@ function update(summary: Summary, blocks: Block[], dirty?: Set<string>) {
       else if (ids.at(-1) !== id) ids.push(id);
     };
     if (text.includes("#")) for (const m of tagMatches(text)) add("#" + m[1]);
-    if (text.includes("(("))
-      for (const m of text.matchAll(/\(\(([\w-]+)(?:#[\w-]+)?\)\)/g))
-        add("@" + m[1]);
-    if (
-      flavour === "ir.abnoos.linked:transclusion" &&
-      typeof props.expression === "string"
-    )
+    if (flavour === transclusion && typeof props.expression === "string") {
       add("@" + props.expression);
+      continue; // Its fallback text belongs to the source.
+    }
+    if (text.includes("((")) {
+      for (const ref of inlineReferences(text)) {
+        add("@" + ref.id);
+      }
+    }
     if (typeof props.blockId === "string") add("@" + props.blockId);
   }
 }
@@ -78,9 +126,14 @@ function workspaceIndex(
     for (const id of added) remember(id, docId);
     notify(docId);
   });
-  async function read(doc: string, ids?: string[]) {
+  async function read(doc: string, ids?: string[], rich = false) {
     check();
-    const blocks = await ctx.docs.readBlocks(ws, doc, ids);
+    const blocks = await ctx.docs.readBlocks(
+      ws,
+      doc,
+      ids,
+      rich ? { textRuns: true } : undefined,
+    );
     check();
     return blocks;
   }
@@ -157,9 +210,15 @@ function workspaceIndex(
   }
   async function search(term: string, exclude?: string) {
     const active = ctx.workspaces.current?.activeDocId;
-    const ref =
-      term.match(/^\(\(([\w-]+)(?:#[\w-]+)?\)\)$/)?.[1] ??
-      term.match(/[?&]blockIds=([\w-]+)/)?.[1];
+    if (/[?&]blockIds=/.test(term)) {
+      const link = pastedLink(term, ws.id);
+      if (!link || (link.id === exclude && link.doc === active)) {
+        return [];
+      }
+      const row = await get(link.id, link.doc);
+      return row ? [row] : [];
+    }
+    const ref = term.match(/^\(\(([\w-]+)(?:#[\w-]+)?\)\)$/)?.[1];
     if (ref) {
       const row = ref !== exclude && (await get(ref));
       return row ? [row] : [];
@@ -171,7 +230,9 @@ function workspaceIndex(
       if (seen.has(doc)) return;
       seen.add(doc);
       for (const b of (await read(doc)) ?? []) {
-        if (b.id === exclude) continue;
+        if (b.id === exclude && doc === active) {
+          continue;
+        }
         if (
           b.id !== term &&
           (!b.text || !b.text.toLocaleLowerCase().includes(lower))
@@ -215,6 +276,85 @@ function workspaceIndex(
     for (const row of results.slice(0, 7)) remember(row.id, row.doc);
     return results.slice(0, 7);
   }
+  async function backlinks(
+    id: string,
+    limit: number,
+    offset: number,
+    target: string,
+  ) {
+    await ready();
+    if (limit <= 0 || !summaries.get(target)?.ids.includes(id)) {
+      return [];
+    }
+    const result: Row[] = [];
+    let unique: boolean | undefined;
+    const pointsHere = (doc: unknown) => {
+      if (doc) {
+        return doc === target;
+      }
+      // An old plain reference has no document hint. Don't attribute it
+      // to multiple notes when the target has been duplicated.
+      if (unique === undefined) {
+        unique = true;
+        for (const [other, summary] of summaries) {
+          if (other !== target && summary.ids.includes(id)) {
+            unique = false;
+            break;
+          }
+        }
+      }
+      return unique;
+    };
+    for (const [doc, summary] of summaries) {
+      const ids = summary.matches.get("@" + id);
+      if (!ids) {
+        continue;
+      }
+      let handle: DocHandle | undefined;
+      for (let start = 0; start < ids.length; start += backlinkBatch) {
+        const batch = ids.slice(start, start + backlinkBatch);
+        const blocks = await read(doc, batch, true);
+        if (!blocks) {
+          break;
+        }
+        // Earlier 1.2 hosts flatten Y.Text marks. Only request a handle
+        // for candidate notes that actually need them.
+        if (
+          !handle &&
+          blocks.some(
+            (b) =>
+              !b.textRuns &&
+              b.flavour !== transclusion &&
+              "text" in b.props &&
+              b.text.includes("(("),
+          )
+        ) {
+          try {
+            handle = await ctx.docs.get(ws, doc);
+          } catch (error) {
+            check();
+            ctx.log.warn("Could not read backlink marks", doc, error);
+            break;
+          }
+          check();
+        }
+        for (const block of blocks) {
+          if (!isBacklink(block, id, pointsHere, handle)) {
+            continue;
+          }
+          if (offset > 0) {
+            offset--;
+            continue;
+          }
+          result.push({ ...block, doc });
+          if (result.length >= limit) {
+            return result;
+          }
+        }
+      }
+    }
+    return result;
+  }
   async function matches(key: string, limit: number, offset = 0) {
     await ready();
     const result: Row[] = [];
@@ -255,6 +395,7 @@ function workspaceIndex(
     search,
     tags,
     matches,
+    backlinks,
     close() {
       closed = true;
       change.dispose();
@@ -303,8 +444,10 @@ export function activate(ctx: PluginContext) {
     tags: () => index().tags(),
     tagged: (tag: string, limit = 50, offset = 0) =>
       index().matches("#" + tag, limit, offset),
-    backlinks: (id: string, limit = 50, offset = 0) =>
-      index().matches("@" + id, limit, offset),
+    backlinks: (id: string, limit = 50, offset = 0, doc?: string) =>
+      doc
+        ? index().backlinks(id, limit, offset, doc)
+        : index().matches("@" + id, limit, offset),
     onDidChange(fn: (doc: string) => void): Disposable {
       listeners.add(fn);
       return ctx.onDispose(() => listeners.delete(fn));

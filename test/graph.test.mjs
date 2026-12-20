@@ -89,6 +89,104 @@ test("native marks, embeds, internal URLs, wiki links, block and PDF references"
   assert.equal(filter(graph, "", "local", "b").edges.length, 2);
 });
 
+test("a missing linked note cannot redirect a PDF or block edge to a reused ID", () => {
+  const other = note("other", "Other", [block("shared")]);
+  const inspect = (insert, linkedReference) => {
+    const source = summarize("ws", "from", "From", [block("body", insert)], {
+      textRuns: () => [
+        { insert, attributes: { linkedReference, linkedDoc: "deleted" } },
+      ],
+    });
+    return connect([source, other]).edges;
+  };
+  assert.deepEqual(inspect("((shared)) ((shared)) after", "shared"), []);
+  assert.deepEqual(inspect("((shared#note))", "shared#note"), []);
+  assert.deepEqual(inspect("((shared#note)) ((shared))", "shared#note"), [
+    { from: "from", to: "other" },
+  ]);
+  const attributes = { linkedDoc: "deleted", linkedReference: "shared" };
+  const split = summarize("ws", "from", "From", [block("body", "((shared))")], {
+    textRuns: () => [
+      { insert: "((sh", attributes },
+      { insert: "ared))", attributes: { ...attributes, bold: true } },
+    ],
+  });
+  assert.deepEqual(connect([split, other]).edges, []);
+});
+
+test("leftover formatting outside a reference does not create graph edges", () => {
+  const summarizeRun = (insert) =>
+    summarize("ws", "from", "From", [block("body", insert)], {
+      textRuns: () => [
+        {
+          insert,
+          attributes: { linkedDoc: "other", linkedReference: "shared" },
+        },
+      ],
+    });
+  const other = note("other", "Other", [block("shared")]);
+  assert.deepEqual(connect([summarizeRun("edited"), other]).edges, []);
+  assert.deepEqual(connect([summarizeRun("((shared)) after"), other]).edges, [
+    { from: "from", to: "other" },
+  ]);
+});
+
+test("a rich snapshot supplies both native and linked marks without opening notes", async () => {
+  const opened = [];
+  const snapshots = [];
+  const cache = watchGraph(
+    {
+      signal: new AbortController().signal,
+      log: console,
+      docs: {
+        list: () => ["from", "to", "native"],
+        title: (_, id) => id,
+        onDidChange: () => ({ dispose() {} }),
+        async readBlocks(_, id, ids, options) {
+          snapshots.push([id, ids, options]);
+          if (id !== "from") {
+            return [{ ...block("shared", "Other"), textRuns: [] }];
+          }
+          return [
+            {
+              ...block("body", " ((shared))"),
+              textRuns: [
+                {
+                  insert: " ",
+                  attributes: { reference: { pageId: "native" } },
+                },
+                {
+                  insert: "((shared))",
+                  attributes: { linkedDoc: "to", linkedReference: "shared" },
+                },
+              ],
+            },
+          ];
+        },
+        async get(_, id) {
+          opened.push(id);
+          throw Error("Unexpected document load");
+        },
+      },
+    },
+    { id: "ws" },
+  );
+  const result = await new Promise((resolve) => {
+    cache.show((graph, pending) => {
+      if (!pending) {
+        resolve(graph);
+      }
+    });
+  });
+  cache.dispose();
+  assert.deepEqual(opened, []);
+  assert.deepEqual(
+    snapshots,
+    ["from", "to", "native"].map((id) => [id, undefined, { textRuns: true }]),
+  );
+  assert.deepEqual([...result.neighbors.get("from")].sort(), ["native", "to"]);
+});
+
 test("lazy scan, bounded concurrency, rename, delete, storage update, close and disposal", async () => {
   const docs = new Map(
     Array.from({ length: 15 }, (_, i) => [String(i), `Doc ${i}`]),

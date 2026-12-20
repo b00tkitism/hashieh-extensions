@@ -405,14 +405,30 @@ export function activate(ctx: InternalsContext) {
   highlights = highlightTags(ctx);
   for (const editor of editors) highlights?.attach(editor);
   index = ctx.plugins.exports<BlockIndex>("ir.abnoos.block-index");
+  let navigation = 0;
+  const cancelNavigation = () => {
+    navigation++;
+  };
+  ctx.workspaces.onDidClose(cancelNavigation);
+  ctx.docs.onDidChangeActive(cancelNavigation);
   jump = async (ref, doc) => {
     const workspace = ctx.workspaces.current;
     if (!workspace || !index) {
       return;
     }
     const id = ref.split("#")[0];
-    const stale = () =>
-      ctx.signal.aborted || ctx.workspaces.current?.id !== workspace.id;
+    // A cold read may finish after a later click or a workspace reopen.
+    const ticket = ++navigation;
+    const stale = () => {
+      if (ctx.signal.aborted || navigation !== ticket) {
+        return true;
+      }
+      const current = ctx.workspaces.current;
+      return (
+        current?.id !== workspace.id ||
+        current.activeDocId !== workspace.activeDocId
+      );
+    };
     try {
       const row = await index.get(id, doc);
       if (stale()) {

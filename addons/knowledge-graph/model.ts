@@ -5,6 +5,7 @@ import type {
   Workspace,
 } from "@affine-ext/api";
 import { tagMatches } from "../../plugins/block-index/tags";
+import { inlineReferences, textRuns } from "../../shared/references";
 
 export type Note = {
   id: string;
@@ -51,7 +52,8 @@ export function summarize(
       /* malformed pasted URL */
     }
   };
-  for (const { id: key, text, props, flavour } of blocks ?? []) {
+  for (const { id: key, text, props, flavour, textRuns: snapshot } of blocks ??
+    []) {
     if (flavour === "affine:code") continue;
     if (flavour === "affine:page" && !title?.trim()) title = text;
     if (flavour === "ir.abnoos.linked:transclusion") {
@@ -66,22 +68,27 @@ export function summarize(
     for (const m of tagMatches(text)) tags.add(fold(m[1]));
     for (const m of text.matchAll(/\[\[([^\]\n|#]+)(?:[#|][^\]\n]*)?\]\]/gu))
       wiki.add(fold(m[1]));
-    for (const m of text.matchAll(/\(\(([\w-]+)(?:#[\w-]+)?\)\)/g))
-      refs.add(m[1]);
     for (const m of text.matchAll(/\/workspace\/[^/\s]+\/[\w%-]+/g)) link(m[0]);
-    if (!text || !handle || !("text" in props)) continue;
-    // Snapshots flatten Y.Text marks, including AFFiNE's single-space mentions.
-    // Read the marks using the public handle, never the DOM or the store.
-    try {
-      for (const { attributes: a } of handle.textRuns(key)) {
-        const ref = a?.reference;
-        if (ref && typeof ref === "object" && !Array.isArray(ref))
-          add(ref.pageId);
-        if (a?.linkedReference) add(a.linkedDoc);
-        if (typeof a?.link === "string") link(a.link);
+    if (!text) {
+      continue;
+    }
+    const runs =
+      snapshot ?? (handle && "text" in props ? textRuns(handle, key) : []);
+    for (const { attributes } of runs) {
+      const ref = attributes?.reference;
+      if (ref && typeof ref === "object" && !Array.isArray(ref)) {
+        add(ref.pageId);
       }
-    } catch {
-      /* A custom block can store plain JSON in prop:text. */
+      if (typeof attributes?.link === "string") {
+        link(attributes.link);
+      }
+    }
+    for (const { id, doc } of inlineReferences(text, runs)) {
+      if (doc) {
+        add(doc);
+      } else {
+        refs.add(id);
+      }
     }
   }
   return {
@@ -203,16 +210,21 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
           batch.map(async (id) => {
             const title = ctx.docs.title(ws, id);
             try {
-              const blocks = await ctx.docs.readBlocks(ws, id);
+              const blocks = await ctx.docs.readBlocks(ws, id, undefined, {
+                textRuns: true,
+              });
               if (!active()) {
                 dirty.add(id);
                 return;
               }
-              const rich = blocks?.some(
+              const needsHandle = blocks?.some(
                 (b) =>
-                  b.text && "text" in b.props && b.flavour !== "affine:code",
+                  !b.textRuns &&
+                  b.text &&
+                  "text" in b.props &&
+                  b.flavour !== "affine:code",
               );
-              const doc = rich ? await ctx.docs.get(ws, id) : undefined;
+              const doc = needsHandle ? await ctx.docs.get(ws, id) : undefined;
               if (!disposed)
                 notes.set(id, summarize(ws.id, id, title, blocks, doc));
             } catch {

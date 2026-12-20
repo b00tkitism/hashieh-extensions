@@ -54,6 +54,8 @@ async function fixture(t) {
   const opened = [];
   const notices = [];
   const current = { id: "workspace", activeDocId: "doc" };
+  const workspaceClosers = new Set();
+  let activeChanged;
   const store = {
     id: "doc",
     readonly: false,
@@ -117,9 +119,20 @@ async function fixture(t) {
   plugin.activate({
     signal: new AbortController().signal,
     log: console,
-    workspaces: { current, onDidClose: () => ({ dispose() {} }) },
+    workspaces: {
+      get current() {
+        return { ...current };
+      },
+      onDidClose(callback) {
+        workspaceClosers.add(callback);
+        return { dispose: () => workspaceClosers.delete(callback) };
+      },
+    },
     selection: { get: () => undefined },
     docs: {
+      onDidChangeActive(callback) {
+        activeChanged = callback;
+      },
       get: async () => handle,
       list: () => ["doc", "sourceDoc", "other"],
       title: (_, id) => id,
@@ -146,6 +159,15 @@ async function fixture(t) {
     execute: (name, arg) => commands.get(`linked.${name}`)(arg),
     store,
     current,
+    changeActive(doc) {
+      current.activeDocId = doc;
+      activeChanged({ ...current });
+    },
+    closeWorkspace() {
+      for (const close of workspaceClosers) {
+        close(current);
+      }
+    },
     ui,
     handle,
     transactions,
@@ -215,11 +237,15 @@ test("inline, PDF, synced and tag links navigate to the displayed note even when
   reference.connectedCallback();
   const click = () => reference.onclick({ stopPropagation() {} });
   click();
+  await new Promise(setImmediate);
   reference.dataset.ref = "shared#annotation";
   click();
+  await new Promise(setImmediate);
   const [pointer, keyboard] = synced.renderBlock().values;
   pointer();
+  await new Promise(setImmediate);
   keyboard({ key: "Enter", preventDefault() {} });
+  await new Promise(setImmediate);
   const [tagged] = query.renderBlock().values[1];
   tagged.values[0]();
   await new Promise(setImmediate);
@@ -263,6 +289,59 @@ test("nested copies distinguish equal IDs in separate notes and stop on a real c
     doc,
   });
   assert.equal(await synced.compute(), "");
+});
+
+test("pending link lookups cannot override a later click, document switch or reopened workspace", async (t) => {
+  const {
+    views,
+    index,
+    current,
+    opened,
+    notices,
+    closeWorkspace,
+    changeActive,
+  } = await fixture(t);
+  const Synced = views.get("linked-transclusion");
+  const copy = new Synced();
+  copy.model = {
+    props: { expression: "shared", sourceDoc: "sourceDoc", text: "fallback" },
+  };
+  let resolve;
+  index.get = () =>
+    new Promise((done) => {
+      resolve = done;
+    });
+  const [click] = copy.renderBlock().values;
+  click();
+  current.id = "different workspace";
+  resolve({ doc: "sourceDoc", id: "shared" });
+  await new Promise(setImmediate);
+  assert.deepEqual(opened, []);
+  click();
+  closeWorkspace();
+  resolve({ doc: "sourceDoc", id: "shared" });
+  await new Promise(setImmediate);
+  assert.deepEqual(opened, []);
+  click();
+  current.activeDocId = "other";
+  resolve({ doc: "sourceDoc", id: "shared" });
+  await new Promise(setImmediate);
+  assert.deepEqual(opened, []);
+  click();
+  changeActive("doc");
+  changeActive("other");
+  resolve(undefined);
+  await new Promise(setImmediate);
+  assert.deepEqual(notices, []);
+  click();
+  const first = resolve;
+  copy.model.props.expression = "new";
+  click();
+  resolve({ doc: "sourceDoc", id: "new" });
+  first({ doc: "sourceDoc", id: "shared" });
+  await new Promise(setImmediate);
+  assert.deepEqual(opened, [["sourceDoc", "new"]]);
+  assert.deepEqual(notices, []);
 });
 
 test("choosing one of two equal block IDs preserves the note through insertion", async (t) => {
