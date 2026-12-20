@@ -3,6 +3,14 @@
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "paths": {
+      "@blocksuite/affine/*": [
+        "./packages/internals/generated/upstream/blocksuite/affine/all/*"
+      ],
+      "@toeverything/infra": [
+        "./packages/internals/generated/upstream/packages/common/infra/index.d.ts"
+      ]
+    },
     "strict": true,
     "skipLibCheck": false,
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
