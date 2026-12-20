@@ -1,0 +1,36 @@
+# AFFiNE extension SDK
+
+Requires Node 22.24 or newer. Start with `npm ci`, `npm run typecheck`, `npm test` and `npm run build`. The catalog contains the plugin folders, individual ZIPs and an `index.json` with SHA-256 values for each ZIP, renderer and packaged file. Install dependencies before dependent plugins on desktop.
+
+## Create a command
+
+```sh
+node packages/cli/create.mjs org.example.hello ./hello
+node packages/cli/build.mjs pack ./hello
+```
+
+Install `catalog/org.example.hello.zip` in Plugins settings on desktop. Run **Hello from org.example.hello** from the command palette. Before the packages are published use the local CLI paths above; the scaffold's npm scripts expect `create-affine-plugin` and `@affine-ext/api` in the configured registry. Use `renderer.ts` or `renderer.tsx` for UI code, `worker.ts` for an optional module worker and `node.ts` for desktop RPC. The scaffold includes `npm run typecheck`, `npm run build`, `npm run dev` and `npm run pack`.
+
+For local development, set `AFFINE_PLUGIN_OUTPUT` to an **isolated** directory mapped to `/plugins/` on a localhost web build. Run `node packages/cli/build.mjs dev ./hello` and open the app with `?plugins=dev`. Each successful build refreshes the single-entry catalog and writes `revision.json`; the host reloads when that file changes. Keep this directory separate from the team catalog.
+
+## Contracts
+
+`packages/api/index.d.ts` is the stable contract. Version 1 introduces the API. Additive changes are minor; deprecate for at least one minor before removing in a major. Keep a compatibility adapter for the preceding released major. The SDK provides React and Lit slot mounts. Declare every command, slot, platform, dependency and requested capability. Return a disposable from every mount. Use `DocHandle.transact` for writes. Store private data under `doc.ext(blockId)` or the plugin's workspace or device storage. Only the device cache is removed on uninstall.
+
+Internals plugins declare `engines.affine` and register schemas and services in synchronous `configure`. Use `editor.registerSchema` for schemas that also need to work in AFFiNE ZIP transfers. The compiler rewrites shared imports to the host table. `npm run upgrade -- /path/to/affine` checks the compiler's table against the built fork, regenerates `packages/internals/generated/modules.d.ts`, and typechecks internals entries against actual upstream declarations. This extra upgrade check requires a typechecked fork; normal builds run independently.
+
+Optional `node.ts` exports functions for `ctx.node.call`. Add `import type {} from "@affine-ext/api/node"` to type the utility process globals. Use `ctx.node.emit` and `globalThis.onPluginEvent` to send events to the utility process, `globalThis.emitPluginEvent` and `ctx.node.onEvent` for replies. Each plugin shares one utility process across windows. Use `globalThis.pluginClientId()` during a request to partition state and `globalThis.onPluginDisconnect` for cleanup. The CLI writes `dist/node.d.ts` and `dist/rpc.d.ts`. Use `PluginContext<typeof import('./node')>` in the renderer. The block index uses native SQLite or a wa-sqlite worker. OCR uses the system `tesseract` executable on desktop and falls back to bundled Tesseract.js, WebAssembly and English data.
+
+## Examples
+
+| Plugin | Available operations |
+|---|---|
+| `ir.abnoos.block-index` | Live, in-memory SQLite projection of the current workspace, backlinks, change subscriptions. `blocks(doc,id,flavour,text,props,children)`; JSON fields are encoded as strings. Each query returns up to 500 rows. |
+| `ir.abnoos.workbench` | Sidebar dashboard, workspace SQL panel, arbitrary JSON properties and backlinks. Requires the index. |
+| `ir.abnoos.annotations` | Drag a highlight on a PDF page, edit its note or copy its reference. |
+| `ir.abnoos.linked` | Tag, reference, transclude and insert live SQL query blocks. Requires the index and annotations. |
+| `ir.abnoos.flashcards` | Convert a text block to a card and grade a review with FSRS. |
+| `ir.abnoos.ocr` | Extract searchable text from image blocks in the active document. |
+| `ir.abnoos.customize` | Apply CSS settings and explicitly run a snippet in a script-only iframe. |
+
+Install only trusted renderers and native code. Treat SQL and snippets as user-authored code: long computations can exhaust worker resources. Scripts inside the example iframe cannot read the host DOM.

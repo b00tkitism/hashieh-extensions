@@ -1,0 +1,7 @@
+import type { TableSchemaBuilder } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/schema";
+export interface Key {
+    toString(): string;
+}
+export interface TableOptions {
+    schema: TableSchemaBuilder;
+}

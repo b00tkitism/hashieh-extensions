@@ -1,0 +1,11 @@
+export { Entity } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/entity";
+export { Scope } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/scope";
+export { Service } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/service";
+export { Store } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/store";
+export * from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/error";
+export { createEvent, type FrameworkEvent, OnEvent } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/event";
+export { Framework } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/framework";
+export { createIdentifier } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/identifier";
+export type { ResolveOptions } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/provider";
+export { FrameworkProvider, FrameworkStackProvider } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/provider";
+export type { GeneralIdentifier, Identifier } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/types";

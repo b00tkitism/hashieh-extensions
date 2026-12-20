@@ -1,0 +1,14 @@
+{
+  "id": "ir.abnoos.customize",
+  "name": "Custom styles and scripts",
+  "version": "1.0.0",
+  "main": "dist/renderer.js",
+  "apiVersion": "^1",
+  "tier": "stable",
+  "platforms": ["desktop", "web", "mobile"],
+  "activation": ["onStartup"],
+  "contributes": {
+    "settings": { "$ref": "./settings.json" },
+    "commands": [{ "id": "customize.run", "title": "Run custom script in sandbox" }]
+  }
+}

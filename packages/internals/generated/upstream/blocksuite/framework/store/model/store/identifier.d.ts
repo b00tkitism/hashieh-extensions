@@ -1,0 +1,2 @@
+import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/store/store";
+export declare const StoreIdentifier: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<Store> & (<U extends Store = Store>(variant: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);

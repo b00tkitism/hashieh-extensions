@@ -1,0 +1,24 @@
+{
+  "name": "@affine-ext/internals",
+  "version": "0.27.5",
+  "type": "module",
+  "types": "index.d.ts",
+  "dependencies": {
+    "@affine-ext/api": "^1",
+    "@atlaskit/pragmatic-drag-and-drop": "1.4.0",
+    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.0.0",
+    "@atlaskit/pragmatic-drag-and-drop-hitbox": "2.0.0",
+    "@preact/signals-core": "1.8.0",
+    "@types/react-dom": "^19",
+    "fractional-indexing": "3.2.0",
+    "idb": "8.0.3",
+    "idb-keyval": "6.2.2",
+    "jotai": "2.12.4",
+    "lit": "3.3.0",
+    "lit-html": "3.3.0",
+    "rxjs": "7.8.2",
+    "y-protocols": "1.0.6",
+    "yjs": "13.6.21",
+    "zod": "3.25.76"
+  }
+}

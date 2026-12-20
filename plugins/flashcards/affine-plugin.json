@@ -1,0 +1,18 @@
+{
+  "id": "ir.abnoos.flashcards",
+  "name": "Flashcards",
+  "version": "1.0.0",
+  "tier": "stable",
+  "apiVersion": "^1",
+  "main": "dist/renderer.js",
+  "platforms": ["web", "desktop", "mobile"],
+  "activation": ["onDoc"],
+  "capabilities": ["workspace.write", "storage"],
+  "contributes": {
+    "commands": [
+      { "id": "flashcards.add", "title": "Turn block into flashcard" },
+      { "id": "flashcards.review", "title": "Review due cards", "keybinding": "$mod+Shift+R" }
+    ],
+    "slots": [{ "id": "flashcards.due", "slot": "app.sidebar", "title": "Flashcards" }]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "ir.abnoos.block-index",
+  "name": "Block index",
+  "version": "1.0.0",
+  "tier": "stable",
+  "apiVersion": "^1.0.0",
+  "platforms": ["desktop", "web", "mobile"],
+  "main": "dist/renderer.js",
+  "node": "dist/node.js",
+  "activation": ["onWorkspace"],
+  "capabilities": ["node", "storage"]
+}

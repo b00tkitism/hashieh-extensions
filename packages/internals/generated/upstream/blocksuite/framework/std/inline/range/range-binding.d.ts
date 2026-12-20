@@ -1,0 +1,21 @@
+import { EditorHost } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
+import type { RangeManager } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/range/range-manager";
+/**
+ * Two-way binding between native range and text selection
+ */
+export declare class RangeBinding {
+    manager: RangeManager;
+    private _compositionStartCallback;
+    private readonly _computePath;
+    private readonly _onBeforeInput;
+    private readonly _onCompositionEnd;
+    private readonly _onCompositionStart;
+    private readonly _onNativeSelectionChanged;
+    private readonly _onStdSelectionChanged;
+    private _prevTextSelection;
+    isComposing: boolean;
+    get host(): EditorHost;
+    get rangeManager(): RangeManager;
+    get selectionManager(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").StoreSelectionExtension;
+    constructor(manager: RangeManager);
+}

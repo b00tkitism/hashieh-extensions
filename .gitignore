@@ -1,0 +1,6 @@
+node_modules/
+plugins/*/dist/
+plugins/*/assets/ocr/
+plugins/*/assets/*.wasm
+catalog/
+*.tsbuildinfo

@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "css": { "type": "string", "title": "Custom CSS", "default": "" },
+    "javascript": {
+      "type": "string",
+      "title": "Custom JavaScript",
+      "description": "Runs only when you invoke the sandbox command. Use document.body for output.",
+      "default": ""
+    }
+  }
+}
