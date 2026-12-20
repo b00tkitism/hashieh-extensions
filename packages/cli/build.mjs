@@ -6,16 +6,28 @@ import {
   readFile,
   writeFile,
   mkdir,
+  mkdtemp,
+  lstat,
   readdir,
+  opendir,
+  rename,
   cp,
   rm,
   access,
   realpath,
 } from "node:fs/promises";
 import { watch } from "node:fs";
-import { resolve, join, relative } from "node:path";
+import { dirname, resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import ts from "typescript";
+import {
+  encodeCatalog,
+  limits,
+  readBounded,
+  readPackage,
+  validId,
+} from "./catalog.mjs";
 
 export const shared = new Set([
   "react",
@@ -88,14 +100,17 @@ async function nodeTypes(file, dir) {
 }
 export async function compile(dir) {
   dir = resolve(dir);
-  const m = JSON.parse(await readFile(join(dir, "affine-plugin.json"), "utf8"));
+  const m = JSON.parse(
+    readBounded(join(dir, "affine-plugin.json"), limits.manifest),
+  );
   if (
-    !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(m.id) ||
+    !validId(m.id) ||
     m.main !== "dist/renderer.js" ||
     !["stable", "internals"].includes(m.tier) ||
     (m.node && m.node !== "dist/node.js")
-  )
+  ) {
     throw Error("Invalid manifest");
+  }
   const checkIcon = (value) => {
     if (
       value !== undefined &&
@@ -180,54 +195,84 @@ export async function compile(dir) {
     await cp(join(dir, "style.css"), join(dir, "dist/style.css"));
   return m;
 }
-export async function packagePlugin(dir, out) {
-  const m = await compile(dir),
-    target = join(out, m.id);
-  await rm(target, { recursive: true, force: true });
-  await mkdir(target, { recursive: true });
-  const files = Object.create(null);
-  for (const root of [
-    "affine-plugin.json",
-    "dist",
-    "assets",
-    "THIRD-PARTY.txt",
-    m.contributes?.settings?.$ref,
-  ].filter(Boolean)) {
-    if (!/^(?:\.\/)?(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/.test(root))
-      throw Error("Invalid package path");
-    if (!(await exists(join(dir, root)))) {
-      if (root === "assets" || root === "THIRD-PARTY.txt") continue;
-      throw Error("Missing package file: " + root);
+async function packageNames(dir, manifest) {
+  const names = new Set(["affine-plugin.json"]);
+  const settings = manifest.contributes?.settings?.$ref;
+  if (settings !== undefined) {
+    if (typeof settings !== "string") {
+      throw Error("Invalid settings path");
     }
-    await cp(join(dir, root), join(target, root), { recursive: true });
+    names.add(settings.replace(/^\.\//, ""));
   }
-  for (const f of await readdir(target, {
-    recursive: true,
-    withFileTypes: true,
-  })) {
-    if (f.isSymbolicLink()) throw Error("Unsupported asset link");
-    if (!f.isFile()) continue;
-    const file = join(f.parentPath, f.name);
-    files[relative(target, file).replaceAll("\\", "/")] = await readFile(file);
+  if (await exists(join(dir, "THIRD-PARTY.txt"))) {
+    names.add("THIRD-PARTY.txt");
+  }
+  let directories = 0;
+  async function collect(folder) {
+    if (++directories > limits.files) {
+      throw Error("Too many plugin directories");
+    }
+    for await (const entry of await opendir(join(dir, folder))) {
+      const name = `${folder}/${entry.name}`;
+      if (entry.isDirectory()) {
+        await collect(name);
+      } else if (entry.isFile()) {
+        names.add(name);
+        if (names.size > limits.files) {
+          throw Error("Too many files in plugin");
+        }
+      } else {
+        throw Error(`Unsupported package file: ${name}`);
+      }
+    }
+  }
+  await collect("dist");
+  if (await exists(join(dir, "assets"))) {
+    if (!(await lstat(join(dir, "assets"))).isDirectory()) {
+      throw Error("Expected an assets directory");
+    }
+    await collect("assets");
+  }
+  return [...names].sort();
+}
+
+export async function packagePlugin(dir, out) {
+  const m = await compile(dir);
+  const names = await packageNames(dir, m);
+  const files = readPackage(dir, names);
+  if (!isDeepStrictEqual(JSON.parse(files.get("affine-plugin.json")), m)) {
+    throw Error("Manifest changed during compilation");
   }
   // DOS timestamps in ZIPs use local time. Use the same calendar date in
   // every timezone and a fixed entry order so identical builds hash equally.
-  const names = Object.keys(files).sort();
-  const bytes = zipSync(
-    Object.fromEntries(names.map((name) => [name, files[name]])),
-    {
-      mtime: new Date(2000, 0, 1),
-    },
-  );
-  await writeFile(join(out, m.id + ".zip"), bytes);
+  const bytes = zipSync(Object.fromEntries(files), {
+    mtime: new Date(2000, 0, 1),
+  });
+  if (bytes.length > limits.package) {
+    throw Error("Plugin ZIP too large");
+  }
   const sha = (b) => createHash("sha256").update(b).digest("hex");
-  return {
+  const entry = {
     id: m.id,
     version: m.version,
-    sha256: sha(files[m.main]),
+    sha256: sha(files.get(m.main)),
     zipSha256: sha(bytes),
-    files: Object.fromEntries(names.map((name) => [name, sha(files[name])])),
+    files: Object.fromEntries(
+      names.map((name) => [name, sha(files.get(name))]),
+    ),
   };
+  // Validate before replacing the previous build. Publish the exact bytes
+  // used for the archive and its hashes, even if a source changes meanwhile.
+  encodeCatalog([entry]);
+  const target = join(out, m.id);
+  await rm(target, { recursive: true, force: true });
+  for (const [name, body] of files) {
+    const file = join(target, name);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, body, { flag: "wx" });
+  }
+  await writeFile(join(out, m.id + ".zip"), bytes);
+  return entry;
 }
 async function notices(dir, libraries) {
   const sections = [];
@@ -239,53 +284,102 @@ async function notices(dir, libraries) {
   }
   await writeFile(join(dir, "THIRD-PARTY.txt"), sections.join("\n\n") + "\n");
 }
-async function all() {
-  const root = resolve("plugins"),
-    out = resolve("catalog");
+// Build every package before touching the published files. Only move names
+// owned by the previous or new index; other files in the output stay put.
+export async function buildCatalog(out, populate) {
+  await mkdir(out, { recursive: true });
+  const temp = await mkdtemp(join(out, ".build-"));
+  const stage = join(temp, "next");
+  const backup = join(temp, "previous");
+  const index = join(out, "index.json");
+  const moves = [];
+  let cleanup = true;
+  async function move(from, to) {
+    await rename(from, to);
+    moves.push({ from, to });
+  }
+  try {
+    await mkdir(stage);
+    await mkdir(backup);
+    const entries = await populate(stage);
+    const next = new Set();
+    for (const { id } of entries) {
+      if (!validId(id) || next.has(id) || next.has(id + ".zip")) {
+        throw Error(`Invalid or duplicate plugin: ${id}`);
+      }
+      next.add(id);
+      next.add(id + ".zip");
+    }
+    await writeFile(join(stage, "index.json"), encodeCatalog(entries, true));
+    const previous = (await exists(index))
+      ? JSON.parse(readBounded(index, limits.index))
+      : [];
+    const owned = new Set(next);
+    for (const { id } of previous) {
+      if (validId(id)) {
+        owned.add(id);
+        owned.add(id + ".zip");
+      }
+    }
+    for (const name of owned) {
+      if (await exists(join(out, name))) {
+        await move(join(out, name), join(backup, name));
+      }
+    }
+    for (const name of next) {
+      await move(join(stage, name), join(out, name));
+    }
+    await rename(join(stage, "index.json"), index);
+  } catch (error) {
+    // Keep recovery files if the filesystem also prevents rollback.
+    cleanup = false;
+    for (const { from, to } of moves.reverse()) {
+      await rename(to, from);
+    }
+    cleanup = true;
+    throw error;
+  } finally {
+    if (cleanup) {
+      await rm(temp, { recursive: true, force: true });
+    }
+  }
+}
+
+async function buildPlugins(out) {
+  const root = resolve("plugins");
   const plugins = [];
   const entries = await readdir(root, { withFileTypes: true });
   for (const f of entries.sort((a, b) =>
     a.name < b.name ? -1 : a.name === b.name ? 0 : 1,
   )) {
-    if (!f.isDirectory()) continue;
+    if (!f.isDirectory()) {
+      continue;
+    }
     const dir = join(root, f.name);
-    if (f.name === "flashcards") await notices(dir, [["ts-fsrs", "LICENSE"]]);
+    if (f.name === "flashcards") {
+      await notices(dir, [["ts-fsrs", "LICENSE"]]);
+    }
     const result = await packagePlugin(dir, out);
-    if (plugins.some((p) => p.id === result.id))
-      throw Error(`Duplicate plugin ${result.id}`);
     plugins.push(result);
     console.log(result.id);
   }
-  const index = join(out, "index.json");
-  // Only prune artifacts previously owned by this generated catalog.
-  const previous = (await exists(index))
-    ? JSON.parse(await readFile(index, "utf8"))
-    : [];
-  for (const { id } of previous) {
-    if (
-      !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(id) ||
-      plugins.some((p) => p.id === id)
-    )
-      continue;
-    await rm(join(out, id), { recursive: true, force: true });
-    await rm(join(out, id + ".zip"), { force: true });
-  }
-  await writeFile(index, JSON.stringify(plugins, null, 2) + "\n");
+  return plugins;
 }
 if (
   process.argv[1] &&
   pathToFileURL(await realpath(process.argv[1])).href === import.meta.url
 ) {
   const [mode = "build", folder = "."] = process.argv.slice(2);
-  if (mode === "all") await all();
-  else if (mode === "pack")
+  if (mode === "all") {
+    await buildCatalog(resolve("catalog"), buildPlugins);
+  } else if (mode === "pack") {
     console.log(await packagePlugin(resolve(folder), resolve("catalog")));
-  else {
+  } else {
     if (mode === "dev") {
       const out = resolve(process.env.AFFINE_PLUGIN_OUTPUT ?? "catalog");
       const rebuild = async () => {
         const entry = await packagePlugin(resolve(folder), out);
-        await writeFile(join(out, "index.json"), JSON.stringify([entry]));
+        await writeFile(join(out, "index.json"), encodeCatalog([entry]));
         await writeFile(
           join(out, "revision.json"),
           JSON.stringify({ time: Date.now() }),

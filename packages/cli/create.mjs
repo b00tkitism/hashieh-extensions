@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
+import { validId } from "./catalog.mjs";
 const [id, folder = id] = process.argv.slice(2);
-if (!id || !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(id))
+if (!validId(id)) {
   throw Error("Usage: create-affine-plugin org.example.name [folder]");
+}
 const dir = resolve(folder);
 await mkdir(dir);
 const write = (file, value) =>

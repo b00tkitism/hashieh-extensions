@@ -1,14 +1,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { symlink } from "node:fs/promises";
-import { compile, packagePlugin } from "../packages/cli/build.mjs";
+import {
+  buildCatalog,
+  compile,
+  packagePlugin,
+} from "../packages/cli/build.mjs";
+import {
+  encodeCatalog,
+  limits,
+  readPackage,
+} from "../packages/cli/catalog.mjs";
 import { unzipSync } from "fflate";
-import { build } from "esbuild";
 
 async function create(t) {
   const tmp = await mkdtemp(join(tmpdir(), "affine-plugin-"));
@@ -52,6 +67,127 @@ test("create, build and package a command-only plugin without AFFiNE sources", a
   });
   handler();
   assert.equal(notice, "Hello from org.example.template");
+});
+test("rejects oversized manifests before replacing a working package", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  const file = join(dir, "affine-plugin.json");
+  const original = await readFile(file);
+  const { id } = await packagePlugin(dir, out);
+  const zip = await readFile(join(out, id + ".zip"));
+  const padded = Buffer.alloc(256 * 1024 + 1, " ");
+  original.copy(padded);
+  await writeFile(file, padded);
+  await assert.rejects(packagePlugin(dir, out), /too large/);
+  assert.deepEqual(
+    await readFile(join(out, id, "affine-plugin.json")),
+    original,
+  );
+  assert.deepEqual(await readFile(join(out, id + ".zip")), zip);
+  await writeFile(file, padded.subarray(0, -1));
+  assert.equal((await packagePlugin(dir, out)).id, id);
+});
+test("asset paths must be portable and settings inside assets are packaged once", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  const file = join(dir, "affine-plugin.json");
+  const manifest = JSON.parse(await readFile(file));
+  manifest.contributes.settings = { $ref: "./assets/settings.json" };
+  await writeFile(file, JSON.stringify(manifest));
+  await mkdir(join(dir, "assets"));
+  await writeFile(join(dir, "assets/settings.json"), '{"type":"object"}');
+  const { files, id } = await packagePlugin(dir, out);
+  assert.equal(Object.keys(files).length, 3);
+  assert.ok(files["assets/settings.json"]);
+  await writeFile(join(dir, "assets/not portable.txt"), "test");
+  await assert.rejects(packagePlugin(dir, out), /Invalid package path/);
+  assert.equal(
+    await readFile(join(out, id, "assets/settings.json"), "utf8"),
+    '{"type":"object"}',
+  );
+});
+test("a later build failure leaves the published catalog usable", async (t) => {
+  const dir = await create(t);
+  const cwd = resolve(dir, "..");
+  const plugins = join(cwd, "plugins");
+  const out = join(cwd, "catalog");
+  const first = join(plugins, "first");
+  const last = join(plugins, "last");
+  const id = "org.example.template";
+  await mkdir(plugins);
+  await rename(dir, first);
+  const buildAll = () =>
+    execFileSync(process.execPath, [resolve("packages/cli/build.mjs"), "all"], {
+      cwd,
+      stdio: "pipe",
+    });
+  buildAll();
+  const previous = await Promise.all(
+    ["index.json", id + ".zip", id + "/dist/renderer.js"].map(async (name) => [
+      name,
+      await readFile(join(out, name)),
+    ]),
+  );
+  await writeFile(join(out, "keep.txt"), "unrelated");
+  await writeFile(join(first, "renderer.ts"), "export const version = 2;");
+  await mkdir(last);
+  await writeFile(join(last, "affine-plugin.json"), "{}");
+  assert.throws(buildAll, /Invalid manifest/);
+  for (const [name, content] of previous) {
+    assert.deepEqual(await readFile(join(out, name)), content);
+  }
+  await rm(last, { recursive: true });
+  buildAll();
+  assert.notDeepEqual(await readFile(join(out, id + ".zip")), previous[1][1]);
+  await rm(first, { recursive: true });
+  buildAll();
+  assert.deepEqual(JSON.parse(await readFile(join(out, "index.json"))), []);
+  await assert.rejects(readFile(join(out, id + ".zip")), { code: "ENOENT" });
+  assert.equal(await readFile(join(out, "keep.txt"), "utf8"), "unrelated");
+});
+test("publishing rolls back files already moved if a staged ZIP is missing", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  const publish = (populate) => buildCatalog(out, populate);
+  await publish(async (stage) => [await packagePlugin(dir, stage)]);
+  const id = "org.example.template";
+  const original = await readFile(join(out, id + ".zip"));
+  const index = await readFile(join(out, "index.json"));
+  await writeFile(join(dir, "renderer.ts"), "export const version = 3;");
+  await assert.rejects(
+    publish(async (stage) => {
+      const entry = await packagePlugin(dir, stage);
+      await rm(join(stage, id + ".zip"));
+      return [entry];
+    }),
+    { code: "ENOENT" },
+  );
+  assert.deepEqual(await readFile(join(out, "index.json")), index);
+  assert.deepEqual(await readFile(join(out, id + ".zip")), original);
+  assert.deepEqual(
+    await readFile(join(out, id, "dist/renderer.js")),
+    Buffer.from(unzipSync(original)["dist/renderer.js"]),
+  );
+});
+test("catalog limits use UTF-8 bytes and the complete package budget", async (t) => {
+  assert.throws(
+    () => encodeCatalog(["ژ".repeat(limits.index / 2)]),
+    /too large/,
+  );
+  assert.throws(() => encodeCatalog(Array(257).fill({})), /Too many plugins/);
+  const dir = await create(t);
+  const files = ["a.txt", "b.txt"];
+  for (const file of files) {
+    await writeFile(join(dir, file), "1234");
+  }
+  t.mock.property(limits, "asset", 4);
+  t.mock.property(limits, "package", 8);
+  assert.equal(readPackage(dir, files).size, 2);
+  limits.package = 7;
+  assert.throws(() => readPackage(dir, files), /too large/);
+  limits.package = 8;
+  limits.asset = 3;
+  assert.throws(() => readPackage(dir, files), /too large/);
 });
 test("validates contextual actions before bundling", async (t) => {
   const dir = await create(t);

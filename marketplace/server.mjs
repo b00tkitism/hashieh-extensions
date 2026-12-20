@@ -9,6 +9,14 @@ import {
 } from "node:fs";
 import { join, resolve, extname } from "node:path";
 import { pathToFileURL } from "node:url";
+import {
+  encodeCatalog,
+  limits,
+  readBounded,
+  readPackage,
+  validId,
+} from "create-affine-plugin/catalog.mjs";
+import { unzipSync } from "fflate";
 import semver from "semver";
 
 const here = import.meta.dirname;
@@ -34,29 +42,68 @@ const supported = (m, target) =>
   m.platforms.includes(target) ||
   (target === "android" && m.platforms.includes("mobile"));
 
+// Desktop receives the ZIP, while web and Android load individual files.
+// Check each entry's size against the verified package before decompression.
+function verifyArchive(id, zip, files) {
+  const seen = new Set();
+  const mismatch = `ZIP contents disagree with catalog: ${id}`;
+  const archive = unzipSync(zip, {
+    filter({ name, originalSize }) {
+      if (seen.has(name) || seen.size >= limits.files) {
+        throw Error(mismatch);
+      }
+      seen.add(name);
+      if (name.endsWith("/")) {
+        return false;
+      }
+      if (files.get(name)?.length !== originalSize) {
+        throw Error(`${mismatch}/${name}`);
+      }
+      return true;
+    },
+  });
+  for (const [name, bytes] of files) {
+    if (!Object.hasOwn(archive, name) || !bytes.equals(archive[name])) {
+      throw Error(`${mismatch}/${name}`);
+    }
+  }
+}
+
 // Read trusted, operator-supplied catalogs once. Requests access only verified
 // bytes held in the map. No HTTP endpoint can upload, replace or evaluate code.
 export function loadCatalog(roots) {
   const packages = new Map();
-  for (const root of roots) {
-    const entries = JSON.parse(readFileSync(join(root, "index.json")));
+  const catalogs = roots.map((root) => {
+    const entries = JSON.parse(
+      readBounded(join(root, "index.json"), limits.index),
+    );
+    if (!Array.isArray(entries)) {
+      throw Error("Expected a plugin catalog array");
+    }
+    return { root, entries };
+  });
+  // An extra catalog can make the combined feed too large for clients.
+  encodeCatalog(catalogs.flatMap(({ entries }) => entries));
+  for (const { root, entries } of catalogs) {
     for (const entry of entries) {
       const { id, files, version, zipSha256 } = entry;
-      if (
-        !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(id) ||
-        packages.has(id)
-      )
+      if (!validId(id) || packages.has(id)) {
         throw Error(`Invalid or duplicate plugin: ${id}`);
-      const bytes = new Map();
-      for (const [file, digest] of Object.entries(files)) {
-        if (!/^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/.test(file))
-          throw Error("Invalid file path");
-        const body = readFileSync(join(root, id, file));
-        if (sha(body) !== digest)
+      }
+      if (!files || typeof files !== "object" || Array.isArray(files)) {
+        throw Error(`Missing file digests: ${id}`);
+      }
+      const bytes = readPackage(join(root, id), Object.keys(files));
+      for (const [file, body] of bytes) {
+        if (sha(body) !== files[file]) {
           throw Error(`Integrity mismatch: ${id}/${file}`);
-        bytes.set(file, body);
+        }
+      }
+      if (!bytes.has("affine-plugin.json")) {
+        throw Error(`Missing manifest: ${id}`);
       }
       const manifest = JSON.parse(bytes.get("affine-plugin.json"));
+      const settings = manifest.contributes?.settings?.$ref;
       if (
         manifest.id !== id ||
         manifest.version !== version ||
@@ -64,16 +111,25 @@ export function loadCatalog(roots) {
         manifest.main !== "dist/renderer.js" ||
         !bytes.has(manifest.main) ||
         entry.sha256 !== files[manifest.main] ||
+        (manifest.node !== undefined &&
+          (manifest.node !== "dist/node.js" || !bytes.has(manifest.node))) ||
+        (manifest.contributes?.settings !== undefined &&
+          (typeof settings !== "string" ||
+            !bytes.has(settings.replace(/^\.\//, "")))) ||
         !Array.isArray(manifest.platforms) ||
         !["1.2.0", "1.1.0", "1.0.0"].some((v) =>
           semver.satisfies(v, manifest.apiVersion),
         ) ||
         (manifest.engines?.affine &&
           !semver.satisfies("0.27.5", manifest.engines.affine))
-      )
+      ) {
         throw Error(`Manifest incompatible with this release: ${id}`);
-      const zip = readFileSync(join(root, id + ".zip"));
-      if (sha(zip) !== zipSha256) throw Error(`ZIP integrity mismatch: ${id}`);
+      }
+      const zip = readBounded(join(root, id + ".zip"), limits.package);
+      if (sha(zip) !== zipSha256) {
+        throw Error(`ZIP integrity mismatch: ${id}`);
+      }
+      verifyArchive(id, zip, bytes);
       packages.set(id, { entry, manifest, bytes, zip });
     }
   }

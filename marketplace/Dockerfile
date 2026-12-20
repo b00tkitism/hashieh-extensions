@@ -14,6 +14,8 @@ FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f
 WORKDIR /app
 ENV HOST=0.0.0.0 PORT=8789 MARKET_DATA=/data
 COPY --from=build /src/node_modules/semver/ node_modules/semver/
+COPY --from=build /src/node_modules/fflate/ node_modules/fflate/
+COPY --from=build /src/packages/cli/catalog.mjs node_modules/create-affine-plugin/catalog.mjs
 COPY --from=build /src/marketplace/catalog/ catalog/
 COPY marketplace/server.mjs ./
 COPY marketplace/public/ public/

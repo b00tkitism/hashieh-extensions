@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
-import { mkdtemp, cp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, cp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { unzipSync, zipSync } from "fflate";
 import { loadCatalog, marketplace } from "../server.mjs";
 
 const roots = [resolve(import.meta.dirname, "../catalog")];
@@ -124,4 +125,54 @@ test("refuses modified assets, invalid credentials and duplicate catalogs", asyn
   await cp(roots[0], copy, { recursive: true });
   await writeFile(join(copy, graph, "dist/worker.js"), "invalid");
   assert.throws(() => loadCatalog([copy]), /Integrity mismatch/);
+});
+test("a ZIP with a valid digest must deliver the same files as the feed", async (t) => {
+  const { data } = await setup(t);
+  const copy = join(data, "copy");
+  await cp(roots[0], copy, { recursive: true });
+  const index = join(copy, "index.json");
+  const entries = JSON.parse(await readFile(index));
+  const entry = entries.find((item) => item.id === graph);
+  const path = join(copy, graph + ".zip");
+  const files = unzipSync(await readFile(path));
+  const renderer = "dist/renderer.js";
+  const changed = files[renderer].slice();
+  changed[0] ^= 1;
+  const missing = { ...files };
+  delete missing["dist/worker.js"];
+  for (const contents of [
+    { ...files, [renderer]: changed },
+    { ...files, "assets/extra.txt": new Uint8Array(0) },
+    missing,
+  ]) {
+    const zip = zipSync(contents);
+    entry.zipSha256 = createHash("sha256").update(zip).digest("hex");
+    await writeFile(path, zip);
+    await writeFile(index, JSON.stringify(entries));
+    assert.throws(() => loadCatalog([copy]), /ZIP contents/);
+  }
+});
+test("catalog and file counts are checked before loading packages", async (t) => {
+  const { data } = await setup(t);
+  const path = join(data, "index.json");
+  await writeFile(path, "[]".padEnd(2 * 1024 * 1024 + 1));
+  assert.throws(() => loadCatalog([data]), /too large/);
+  await writeFile(path, JSON.stringify(Array(257).fill({})));
+  assert.throws(() => loadCatalog([data]), /Too many plugins/);
+  const files = Object.fromEntries(
+    Array.from({ length: 4097 }, (_, i) => [`assets/${i}`, "0".repeat(64)]),
+  );
+  await writeFile(path, JSON.stringify([{ id: graph, files }]));
+  assert.throws(() => loadCatalog([data]), /Too many files/);
+});
+test("the base and extra catalogs must fit together in a client feed", async (t) => {
+  const { data } = await setup(t);
+  const path = join(data, "index.json");
+  await writeFile(path, JSON.stringify(Array(251).fill({})));
+  assert.throws(() => loadCatalog([...roots, data]), /Too many plugins/);
+  await writeFile(
+    path,
+    JSON.stringify([{ value: "x".repeat(2 * 1024 * 1024 - 100) }]),
+  );
+  assert.throws(() => loadCatalog([...roots, data]), /catalog too large/);
 });

@@ -4,6 +4,8 @@ Requires Node 22.24 or newer. Start with `npm ci`, `npm run typecheck`, `npm tes
 
 Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Include any bundled dependencies' notices in `THIRD-PARTY.txt` at the plugin root. The catalog build generates the FSRS notice from the installed package. Use a dedicated output folder: rebuilding the full catalog removes obsolete entries listed in its previous index. When upgrading an existing checkout, remove the generated `plugins/block-index/assets/wa-sqlite.wasm` and `plugins/block-index/THIRD-PARTY.txt` before building.
 
+The CLI stages a full catalog before replacing published packages. A failed compilation or validation leaves the previous catalog intact. Run one build at a time per output directory. Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can contain up to 4,096 files, with a 256 KiB manifest, 32 MiB per other file and 128 MiB each for the expanded package and ZIP. Use letters, digits, underscores, hyphens and non-leading dots in file names. `index.json` and `revision.json` are reserved catalog names.
+
 ## Knowledge graph and marketplace
 
 Run `npm run market:build` to also build **Knowledge graph** and the [self-hosted marketplace](marketplace/README.md). The optional plugin lives in `addons/knowledge-graph/`. Its standalone desktop package is `marketplace/catalog/ir.abnoos.graph.zip`. The default `catalog/` remains the five packages shipped with the apps.
@@ -23,7 +25,9 @@ node packages/cli/build.mjs pack ./hello
 
 Install `catalog/org.example.hello.zip` in Plugins settings on desktop. Run **Hello from org.example.hello** from the command palette. Before the packages are published use the local CLI paths above; the scaffold's npm scripts expect `create-affine-plugin` and `@affine-ext/api` in the configured registry. Use `renderer.ts` or `renderer.tsx` for UI code, `worker.ts` for an optional module worker and `node.ts` for desktop RPC. The scaffold includes `npm run typecheck`, `npm run build`, `npm run dev` and `npm run pack`.
 
-For local development, set `AFFINE_PLUGIN_OUTPUT` to an **isolated** directory mapped to `/plugins/` on a localhost web build. Run `node packages/cli/build.mjs dev ./hello` and open the app with `?plugins=dev`. Each successful build refreshes the single-entry catalog and writes `revision.json`; the host reloads when that file changes. Keep this directory separate from the team catalog.
+For local development, set `AFFINE_PLUGIN_OUTPUT` to an **isolated** directory mapped to `/plugins/` on a debug web build served from `localhost` or `127.0.0.1`. Run `node packages/cli/build.mjs dev ./hello` and open the app with `?plugins=dev`. Each successful build refreshes the single-entry catalog and writes `revision.json`; the host reloads when that file changes. Keep this directory separate from the team catalog.
+
+In production, enable a network plugin in **Settings → Plugins** after reviewing its origin, ID, permissions and fingerprint. Enable its dependencies first. The web host checks `/api/auth/session` before applying account preferences. Changing the origin or any listed file requires fresh approval, including updates that keep the same version.
 
 ## Contracts
 
@@ -46,7 +50,7 @@ Capabilities guard calls through the SDK. Only install trusted plugins: renderer
 
 ### Optional desktop code
 
-The five bundled plugins run entirely in the renderer. Block index 2 uses local snapshots and needs no database, worker or utility process.
+The five bundled plugins and Knowledge graph work without Node. Block index 2 uses local snapshots and needs no database, worker or utility process. Desktop utility processes require a host built with `AFFINE_ENABLE_PLUGIN_NODE=true`. Check `ctx.node` even on desktop.
 
 For desktop-only functionality, export functions from `node.ts` and call them with `ctx.node.call`. Check `ctx.node` before offering the action on other platforms. Add `import type {} from "@affine-ext/api/node"` to type the utility process globals. Use `ctx.node.emit` and `globalThis.onPluginEvent` to send events to the utility process, `globalThis.emitPluginEvent` and `ctx.node.onEvent` for replies. Each plugin shares one utility process across windows. Use `globalThis.pluginClientId()` during a request to partition state and `globalThis.onPluginDisconnect` for cleanup. The CLI writes `dist/node.d.ts` and `dist/rpc.d.ts`. Use `PluginContext<typeof import('./node')>` in the renderer.
 
