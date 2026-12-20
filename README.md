@@ -16,6 +16,8 @@ Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can co
 
 Run `npm run market:build` to also build **Knowledge graph** and the [self-hosted marketplace](marketplace/README.md). The optional plugin lives in `addons/knowledge-graph/`. Its standalone desktop package is `marketplace/catalog/ir.abnoos.graph.zip`. The default `catalog/` remains the five packages shipped with the apps.
 
+On BetterAFFiNE V6 or later, open **Settings → Plugins → Add plugin** on desktop, web, mobile web or Android. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then review and enable Knowledge graph. The shared catalog can include the five built-in packages. A bundled, locally installed or deployment-provided plugin takes precedence over a catalog entry with the same ID.
+
 Open **Graph** from the sidebar or the mobile Plugins sheet, type `/graph` in a note, or press `Alt+Shift+G`. Click a node to open its document. Drag the background to pan, drag a node to move it, and pinch or scroll to zoom. Hover a node to see its immediate connections. With the canvas focused, use arrow keys and Enter to navigate, `+` and `−` to zoom, and `0` to fit.
 
 Search by title or `#tag` and combine words. **Current + neighbors** includes incoming and outgoing links. **Linked only** and **Unlinked only** use connections in the full workspace. Arrows show link direction. Repeated links between the same two documents count once per direction.
@@ -33,7 +35,7 @@ Install `catalog/org.example.hello.zip` in Plugins settings on desktop. Run **He
 
 For local development, set `AFFINE_PLUGIN_OUTPUT` to an **isolated** directory mapped to `/plugins/` on a debug web build served from `localhost` or `127.0.0.1`. Run `node packages/cli/build.mjs dev ./hello` and open the app with `?plugins=dev`. Each successful build refreshes the single-entry catalog and writes `revision.json`; the host reloads when that file changes. Keep this directory separate from the team catalog.
 
-In production, enable a network plugin in **Settings → Plugins** after reviewing its origin, ID, permissions and fingerprint. Enable its dependencies first. The web host checks `/api/auth/session` before applying account preferences. Changing the origin or any listed file requires fresh approval, including updates that keep the same version.
+In production, enable a network plugin in **Settings → Plugins** after reviewing its source URL, ID, permissions and fingerprint. Enable its dependencies first. Web and mobile web check `/api/auth/session` before applying account preferences. Changing the source URL or any listed file requires fresh approval, including updates that keep the same version. Network plugins run as trusted renderer code on all clients. Desktop Node access requires a separate local installation and an explicitly enabled build.
 
 ## Contracts
 

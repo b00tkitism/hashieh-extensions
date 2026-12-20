@@ -31,7 +31,7 @@
     <main>
       <form id="login">
         <h1>Extension marketplace</h1>
-        <p>Manage the plugins available to your web and Android clients.</p>
+        <p>Manage plugins for desktop, web, mobile web and Android.</p>
         <label
           >Admin token
           <input
@@ -46,11 +46,14 @@
       </form>
       <section id="store" hidden>
         <h1>Extensions</h1>
-        <nav aria-label="Client">
-          <button data-target="web" aria-pressed="true">Web</button>
-          <button data-target="android" aria-pressed="false">Android</button>
+        <nav aria-label="Catalog">
+          <button data-target="web" aria-pressed="true">Shared catalog</button>
+          <button data-target="android" aria-pressed="false">
+            Android add-ons
+          </button>
         </nav>
         <p id="description"></p>
+        <code id="catalog-url"></code>
         <div class="tools">
           <input
             id="search"
@@ -74,9 +77,9 @@
         </div>
         <div id="items"></div>
         <p class="footnote">
-          Clients refresh this list on their next online reload. On hardened
-          clients, users approve new and changed packages in Settings → Plugins.
-          Synced notes stay in AFFiNE.
+          Clients refresh on their next online reload. Users approve new and
+          changed packages in Settings → Plugins. Changes here leave synced
+          notes and local installations intact.
         </p>
       </section>
       <div role="status" id="message"></div>

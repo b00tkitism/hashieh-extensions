@@ -1,6 +1,6 @@
 # BetterAFFiNE marketplace
 
-The marketplace runs next to your existing deployment. It serves reviewed packages to BetterAFFiNE clients and stores the enabled and installed selections for each platform. It never needs a database connection, an AFFiNE account or a copy of your notes.
+The marketplace runs next to your existing deployment. It serves reviewed packages to BetterAFFiNE clients and stores selections per catalog. It never needs a database connection, an AFFiNE account or a copy of your notes.
 
 ## Run it
 
@@ -14,9 +14,20 @@ docker compose up -d --build
 
 With the prebuilt `BetterAFFiNE-marketplace-linux-x64.tar.gz`, use `docker image load -i BetterAFFiNE-marketplace-linux-x64.tar.gz` and `docker compose up -d --no-build` instead. The service listens at `127.0.0.1:8789` and stores `selection.json` in the Compose `selections` volume. Use one instance per volume. To run directly from the SDK root with Node 22.24+, export `MARKET_ADMIN_TOKEN` or set `MARKET_ADMIN_TOKEN_FILE` to a protected file, then run `npm ci`, `npm run market:build`, `npm run market:start`.
 
-## Route two feeds
+## Connect every client to one catalog
 
-Use your own TLS certificates and proxy. For Nginx on the same host, place this location **inside the existing AFFiNE HTTPS server**, ahead of any static asset rules. Replace an existing `/plugins/` location if present.
+On BetterAFFiNE V6 or later, use the same steps on desktop, web, mobile web and Android:
+
+1. Open **Settings → Plugins → Add plugin**. Enter the full HTTPS URL from **Shared catalog**, for example `https://extensions.example.org/web/plugins/`. A directory or its `index.json` URL works. An address with no path selects the separate `/plugins/` feed.
+2. Verify the address before choosing **Save and reload**. This setting is separate from the workspace sync server. Web and mobile web save it for the current account and require a working `/api/auth/session` endpoint. Desktop and Android save the server on the device.
+3. Review the source URL, ID, permissions and fingerprint. Only enable code you trust with your documents. Enable dependencies first. Changing the source URL or any listed file requires approval again, even at the same version. A network plugin gets no desktop Node access.
+4. **Disable** keeps the plugin listed. **Remove** hides a network plugin until you choose **Add plugin → Reinstall** and approve it again. To disconnect the entire catalog, use **Disconnect and reload**. Desktop users can also install a local folder or ZIP; compare the ZIP SHA-256 with a trusted copy.
+
+The shared catalog initially contains all six plugins. A bundled, local or deployment-provided copy takes precedence even when disabled. A client with the five bundled plugins therefore adds only Knowledge graph. The host checks platform support before running a plugin.
+
+## Route the public catalogs
+
+Use your own TLS certificates and proxy. To provide a default catalog for browsers, optionally place this Nginx location **inside the existing AFFiNE HTTPS server**, ahead of any static asset rules. Replace an existing `/plugins/` location if present.
 
 ```nginx
 location ^~ /plugins/ {
@@ -37,15 +48,15 @@ location / {
 }
 ```
 
-Keep `/api/selection` and the admin UI private to administrators where possible. Allow anonymous, direct GETs to `/plugins/` on the extension hostname. Do not insert login redirects, rewrite paths, change asset bytes or cache the index. The current Android app always requests `/plugins/index.json` at the trusted origin. The web app always requests `/plugins/index.json` at its own origin. Sending the web feed directly to Android would duplicate the five bundled plugins.
+Keep `/api/selection` and the admin UI private to administrators where possible. Allow anonymous, direct GETs to `/web/plugins/` and `/plugins/` on the extension hostname. Preserve the CORS headers. Avoid login redirects, modifying asset bytes and caching the index. Check `/health` and each public `index.json` URL.
 
-1. Sign in at the extension hostname with the token. Use **Web** for all browsers and **Android** for the native app. The initial web feed includes all six plugins; the Android feed includes only Knowledge graph. Check `/health` and the two public index URLs.
-2. Reload the web app. On Android open **Settings → Plugins → Server**, enter `https://extensions.example.org`, then **Save and reload**. Confirm only a server you control: executable extensions have access to your documents. This setting is separate from the workspace sync server.
-3. Use **Install**, the enabled switch or **Uninstall** to change the selected feed. Clients see the change at their next online reload. Disabling keeps an item installed; uninstalling returns it to Available. The loader omits both until enabled. The marketplace blocks changes that break enabled dependencies; disable dependents first.
-4. On hardened clients, each user opens **Settings → Plugins** and enables trusted network packages, dependencies first. Check the origin, ID, version, capabilities and fingerprint. Changing the origin or any listed file requires approval again, even at the same version. A local disable survives a server reinstall. Web clients need a working `/api/auth/session` endpoint to select account preferences.
-5. On desktop, open **Details**, download the ZIP, and use **Settings → Plugins → Add plugin**. Compare its SHA-256 with a trusted copy. Desktop installations are managed locally. Android's five included plugins can be disabled on the device; their APK files cannot be removed or replaced remotely.
+## Manage availability
 
-Offline Android clients can continue using the last verified code until an online refresh. Removing a package from a feed preserves local preferences and synced data. This is not a remote wipe. To disconnect Android, clear the trusted server and save. For web recovery, use `?plugins=off` or restore the original `/plugins/` routing.
+Sign in at the extension hostname with the admin token. Choose **Shared catalog** (`/web/plugins/`, stored as `web` in `selection.json`) for current clients. **Android add-ons** (`/plugins/`, stored as `android`) preserves the independent selection for older Android clients using **Settings → Plugins → Server**. That feed initially includes only Knowledge graph. Its five bundled entries are managed on the device.
+
+Use **Install**, the enabled switch or **Uninstall** to change the selected catalog. Disabling keeps an item installed; uninstalling returns it to Available. Clients see the change on their next online reload. The marketplace checks for missing dependencies, cycles, incompatible versions and dependency trees with no common platform. Disable dependents first. Check **Details → Platforms** before rollout: a package may support only some clients.
+
+Removing a package from a catalog preserves local preferences and synced data. Clients can keep using verified cached files while a selected catalog is unreachable. Web clients still need a working session endpoint. A local disable survives a server reinstall. For web recovery, use `?plugins=off` or restore the original `/plugins/` routing.
 
 ## Publish updates
 

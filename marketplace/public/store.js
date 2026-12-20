@@ -21,34 +21,42 @@ const icons = {
 
 function render() {
   const android = target === "android";
+  const feed = android ? "Android add-ons" : "the shared catalog";
+  const path = android ? "/plugins/" : "/web/plugins/";
+  const secure = location.protocol === "https:";
   $("#description").textContent = android
-    ? `Set the trusted plugin server to ${location.origin} in Android Settings → Plugins → Server. Bundled plugins are managed on the device.`
-    : "Manage the catalog served to all browsers, including mobile web. Reload the app after a change.";
-  for (const tab of document.querySelectorAll("nav button"))
+    ? "This separate feed supports older Android clients. Manage bundled plugins on the device."
+    : "On desktop, web, mobile web and Android, open Settings → Plugins → Add plugin. Enter the HTTPS catalog URL and choose Save and reload.";
+  $("#catalog-url").textContent = secure
+    ? location.origin + path
+    : `Use your public HTTPS hostname with the path ${path}`;
+  for (const tab of document.querySelectorAll("nav button")) {
     tab.setAttribute("aria-pressed", String(tab.dataset.target === target));
+  }
   list.replaceChildren();
   for (const item of [...model.items].sort(
     (a, b) =>
       Number(b.id === "ir.abnoos.graph") - Number(a.id === "ir.abnoos.graph") ||
       a.name.localeCompare(b.name),
   )) {
-    if (
-      !item.platforms.includes(target) &&
-      !(android && item.platforms.includes("mobile"))
-    )
+    if (!item.feeds.includes(target)) {
       continue;
+    }
     const status =
       android && item.bundled
         ? "bundled"
         : (model.state[target][item.id] ?? "removed");
-    if (scope.value !== "all" && status !== scope.value) continue;
+    if (scope.value !== "all" && status !== scope.value) {
+      continue;
+    }
     if (
       ![item.name, item.description, item.id]
         .join(" ")
         .toLowerCase()
         .includes(search.value.trim().toLowerCase())
-    )
+    ) {
       continue;
+    }
     const card = $("template").content.firstElementChild.cloneNode(true);
     card.querySelector("h2").textContent = item.name;
     card.querySelector("p").textContent = item.description ?? "";
@@ -58,33 +66,39 @@ function render() {
     const change = (name, next, primary = false) => {
       const button = document.createElement("button");
       button.textContent = name;
-      if (primary) button.className = "primary";
+      if (primary) {
+        button.className = "primary";
+      }
       button.onclick = () => {
         if (
           next === "removed" &&
           !confirm(
-            `Uninstall ${item.name} for all ${target} clients? Settings and synced notes will be preserved.`,
+            `Uninstall ${item.name} from ${feed}? Settings and synced notes will be preserved.`,
           )
-        )
+        ) {
           return;
+        }
         if (
           status === "removed" &&
           !confirm(
-            `Install ${item.name} ${item.version} for ${target}? This code can read documents. Only install reviewed extensions.`,
+            `Install ${item.name} ${item.version} in ${feed}? This code can read documents. Only install reviewed extensions.`,
           )
-        )
+        ) {
           return;
+        }
         request(
           { target, id: item.id, status: next, revision: model.revision },
-          `${item.name}: ${next}. Reload ${target} clients online.`,
+          `${item.name}: ${next}. Reload clients using ${feed} online.`,
         );
       };
       actions.append(button);
       return button;
     };
-    if (status === "bundled") actions.textContent = "Included in APK";
-    else if (status === "removed") change("Install", "enabled", true);
-    else {
+    if (status === "bundled") {
+      actions.textContent = "Included in APK";
+    } else if (status === "removed") {
+      change("Install", "enabled", true);
+    } else {
       const toggle = change(
         status === "enabled" ? "Enabled" : "Disabled",
         status === "enabled" ? "disabled" : "enabled",
@@ -98,6 +112,7 @@ function render() {
     const details = card.querySelector("dl");
     for (const [label, text] of [
       ["Package", `${item.id} · ${item.version} · ${item.tier}`],
+      ["Platforms", item.platforms.join(", ")],
       ["Permissions", ["Document read", ...item.capabilities].join(", ")],
       [
         "Requires",
@@ -113,10 +128,17 @@ function render() {
       value.textContent = text;
       details.append(key, value);
     }
-    card.querySelector("a").href = `/download/${item.id}.zip`;
+    const download = card.querySelector("a");
+    if (item.platforms.includes("desktop")) {
+      download.href = `/download/${item.id}.zip`;
+    } else {
+      download.remove();
+    }
     list.append(card);
   }
-  if (!list.children.length) list.textContent = "No matching extensions.";
+  if (!list.children.length) {
+    list.textContent = "No matching extensions.";
+  }
 }
 
 function lock() {
@@ -129,12 +151,15 @@ function lock() {
   token.value = "";
 }
 async function request(change, success = "") {
-  if (busy) return;
+  if (busy) {
+    return;
+  }
   busy = true;
   store.inert = login.inert = $("#lock").disabled = true;
   message.textContent = "";
   try {
     const response = await fetch("/api/selection", {
+      signal: AbortSignal.timeout(15000),
       method: change ? "PUT" : "GET",
       credentials: "omit",
       redirect: "error",
@@ -147,7 +172,9 @@ async function request(change, success = "") {
     });
     const result = await response.json();
     if (!response.ok) {
-      if (response.status === 401) lock();
+      if (response.status === 401) {
+        lock();
+      }
       throw Error(result.error);
     }
     model = result;
@@ -156,7 +183,13 @@ async function request(change, success = "") {
     render();
     message.textContent = success;
   } catch (error) {
-    message.textContent = error.message;
+    if (!model) {
+      secret = "";
+    }
+    message.textContent =
+      error.name === "TimeoutError"
+        ? "The marketplace did not respond. Refresh before retrying a change."
+        : error.message;
   } finally {
     store.inert = login.inert = $("#lock").disabled = busy = false;
   }
@@ -173,11 +206,12 @@ login.onsubmit = (e) => {
 };
 $("#lock").onclick = lock;
 $("#refresh").onclick = () => request();
-for (const tab of document.querySelectorAll("nav button"))
+for (const tab of document.querySelectorAll("nav button")) {
   tab.onclick = () => {
     target = tab.dataset.target;
     scope.value = "all";
     message.textContent = "";
     render();
   };
+}
 scope.onchange = search.oninput = render;

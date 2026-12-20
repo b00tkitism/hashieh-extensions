@@ -34,11 +34,21 @@ const mime = {
   ".zip": "application/zip",
   ".wasm": "application/wasm",
 };
-const targets = ["web", "android"];
+// Preserve existing URLs and selection.json keys. "web" is the shared
+// catalog; "android" is the original add-on feed for bundled clients.
+const clients = {
+  web: ["web", "desktop", "mobile", "android"],
+  android: ["android"],
+};
+const targets = Object.keys(clients);
 const builtIn = (id, target) => target === "android" && bundled.has(id);
-const supported = (m, target) =>
-  m.platforms.includes(target) ||
-  (target === "android" && m.platforms.includes("mobile"));
+function platforms(manifest, target) {
+  return clients[target].filter(
+    (platform) =>
+      manifest.platforms.includes(platform) ||
+      (platform === "android" && manifest.platforms.includes("mobile")),
+  );
+}
 
 // Read trusted, operator-supplied catalogs once. Requests access only verified
 // bytes held in the map. No HTTP endpoint can upload, replace or evaluate code.
@@ -80,47 +90,77 @@ export function loadCatalog(roots) {
 
 function validate(packages, state) {
   for (const target of targets) {
-    const visited = new Set(),
+    const selection = state?.[target];
+    if (
+      !selection ||
+      typeof selection !== "object" ||
+      Array.isArray(selection)
+    ) {
+      throw Error(
+        `Invalid ${target} selection: expected a table of plugin IDs.`,
+      );
+    }
+    // A package and its entire dependency tree must work on the same client.
+    const compatible = new Map(),
       visiting = new Set();
     function check(id) {
-      if (visited.has(id)) return;
-      if (visiting.has(id)) throw Error("Dependency cycle: " + id);
+      if (compatible.has(id)) {
+        return compatible.get(id);
+      }
+      if (visiting.has(id)) {
+        throw Error("Dependency cycle: " + id);
+      }
       visiting.add(id);
       const { manifest: m } = packages.get(id);
+      let available = platforms(m, target);
       for (const [dep, range] of Object.entries(m.dependencies ?? {})) {
         const p = packages.get(dep);
         if (
           !p ||
-          (!builtIn(dep, target) && state[target][dep] !== "enabled") ||
+          (!builtIn(dep, target) && selection[dep] !== "enabled") ||
           !semver.satisfies(p.entry.version, range)
-        )
-          throw Error(`${m.name} requires ${dep} ${range} on ${target}.`);
-        check(dep);
+        ) {
+          throw Error(`${m.name} requires ${dep} ${range} in this catalog.`);
+        }
+        const supported = check(dep);
+        available = available.filter((platform) =>
+          supported.includes(platform),
+        );
+        if (!available.length) {
+          throw Error(
+            `${m.name} and its dependencies have no common platform.`,
+          );
+        }
       }
       visiting.delete(id);
-      visited.add(id);
+      compatible.set(id, available);
+      return available;
     }
-    for (const [id, status] of Object.entries(state[target])) {
+    for (const [id, status] of Object.entries(selection)) {
       const p = packages.get(id);
       if (
         !p ||
         !["enabled", "disabled"].includes(status) ||
         builtIn(id, target) ||
-        !supported(p.manifest, target)
-      )
+        !platforms(p.manifest, target).length
+      ) {
         throw Error(
           `Invalid ${target} selection: ${id}. Uninstall before deleting a package.`,
         );
-      if (status === "enabled") check(id);
+      }
+      if (status === "enabled") {
+        check(id);
+      }
     }
   }
 }
 
 export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
-  if (typeof token !== "string" || token.length < 32 || /\s/.test(token))
+  if (typeof token !== "string" || token.length < 32 || /\s/.test(token)) {
     throw Error(
       "Set MARKET_ADMIN_TOKEN to a random secret of at least 32 characters.",
     );
+  }
   const packages = loadCatalog(roots);
   const site = new Map(
     ["index.html", "store.css", "store.js"].map((file) => [
@@ -136,28 +176,34 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
     manifest,
   } of packages.values()) {
     if (bundled.has(id) || id === "ir.abnoos.graph") {
-      for (const target of targets)
-        if (!builtIn(id, target) && supported(manifest, target))
+      for (const target of targets) {
+        if (!builtIn(id, target) && platforms(manifest, target).length) {
           initial[target][id] = "enabled";
+        }
+      }
     }
   }
-  const read = () => JSON.parse(readFileSync(file, "utf8"));
   function save(next) {
-    validate(packages, next);
     writeFileSync(file + ".tmp", JSON.stringify(next, null, 2) + "\n", {
       mode: 0o600,
     });
     renameSync(file + ".tmp", file);
     return next;
   }
-  let state = existsSync(file) ? read() : save(initial);
+  let state = existsSync(file)
+    ? JSON.parse(readFileSync(file, "utf8"))
+    : initial;
   validate(packages, state);
+  if (state === initial) {
+    save(state);
+  }
   const listing = [...packages.values()].map(({ manifest: m, entry }) => ({
     id: m.id,
     name: m.name,
     version: m.version,
     description: m.description,
     platforms: m.platforms,
+    feeds: targets.filter((target) => platforms(m, target).length),
     capabilities: m.capabilities ?? [],
     dependencies: m.dependencies ?? {},
     tier: m.tier,
@@ -189,39 +235,53 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
             expected,
             Buffer.from(sha(req.headers.authorization ?? "")),
           )
-        )
+        ) {
           return fail(401, "Invalid admin token.");
-        if (req.method === "GET") return snapshot();
-        if (req.method !== "PUT") return fail(405, "Method not allowed");
-        if (req.headers["content-type"] !== "application/json")
+        }
+        if (req.method === "GET") {
+          return snapshot();
+        }
+        if (req.method !== "PUT") {
+          return fail(405, "Method not allowed");
+        }
+        if (req.headers["content-type"] !== "application/json") {
           return fail(415, "Expected JSON");
-        let body = "";
-        req.setEncoding("utf8");
+        }
+        const chunks = [];
+        let size = 0;
         for await (const chunk of req) {
-          body += chunk;
-          if (body.length > 2048) return fail(413, "Request too large");
+          size += chunk.length;
+          if (size > 2048) {
+            return fail(413, "Request too large");
+          }
+          chunks.push(chunk);
         }
         let change;
         try {
-          change = JSON.parse(body);
+          change = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         } catch {
           return fail(400, "Invalid JSON");
         }
         const { id, target, status, revision: previous } = change ?? {};
-        if (previous !== revision())
+        if (previous !== revision()) {
           return fail(409, "The catalog changed. Refresh and retry.");
+        }
         const item = packages.get(id);
         if (
           !item ||
           !targets.includes(target) ||
-          !supported(item.manifest, target) ||
+          !platforms(item.manifest, target).length ||
           builtIn(id, target) ||
           !["enabled", "disabled", "removed"].includes(status)
-        )
+        ) {
           return fail(400, "Unsupported selection.");
+        }
         const next = structuredClone(state);
-        if (status === "removed") delete next[target][id];
-        else next[target][id] = status;
+        if (status === "removed") {
+          delete next[target][id];
+        } else {
+          next[target][id] = status;
+        }
         try {
           validate(packages, next);
         } catch (e) {
@@ -230,11 +290,16 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
         state = save(next);
         return snapshot();
       }
-      if (req.method !== "GET" && req.method !== "HEAD")
+      if (req.method !== "GET" && req.method !== "HEAD") {
         return fail(405, "Method not allowed");
+      }
       const page = path === "/" ? "/index.html" : path;
-      if (site.has(page)) return send(200, site.get(page), mime[extname(page)]);
-      if (path === "/health") return send(200, { ok: true });
+      if (site.has(page)) {
+        return send(200, site.get(page), mime[extname(page)]);
+      }
+      if (path === "/health") {
+        return send(200, { ok: true });
+      }
       const download = /^\/download\/([\w.-]+)\.zip$/.exec(path);
       if (download && packages.has(download[1])) {
         res.setHeader(
@@ -245,32 +310,35 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
       }
       const route = /^\/(web\/)?plugins\/(.+)$/.exec(path);
       if (route) {
-        // Android's WebView requests the root feed without cookies. A web
-        // reverse proxy maps the app's /plugins/ to our /web/plugins/ feed.
+        // All clients can request either public catalog without credentials.
         const enabled = state[route[1] ? "web" : "android"];
         res.setHeader("Access-Control-Allow-Origin", "*");
-        if (route[2] === "index.json")
+        if (route[2] === "index.json") {
           return send(
             200,
             [...packages.values()]
               .filter((p) => enabled[p.entry.id] === "enabled")
               .map((p) => p.entry),
           );
+        }
         const [id, ...parts] = route[2].split("/");
         const name = parts.join("/");
         const bytes =
           enabled[id] === "enabled" && packages.get(id)?.bytes.get(name);
-        if (bytes)
+        if (bytes) {
           return send(
             200,
             bytes,
             mime[extname(name)] ?? "application/octet-stream",
           );
+        }
       }
       return fail(404, "Not found");
     } catch (e) {
       console.error("Marketplace request failed:", e.message);
-      if (!res.headersSent) fail(500, "Could not complete the request.");
+      if (!res.headersSent) {
+        fail(500, "Could not complete the request.");
+      }
     }
   });
 }
@@ -283,8 +351,9 @@ if (
     ? readFileSync(process.env.MARKET_ADMIN_TOKEN_FILE, "utf8").trim()
     : process.env.MARKET_ADMIN_TOKEN;
   const roots = [join(here, "catalog")];
-  if (process.env.MARKET_EXTRA_CATALOG)
+  if (process.env.MARKET_EXTRA_CATALOG) {
     roots.push(resolve(process.env.MARKET_EXTRA_CATALOG));
+  }
   const server = marketplace({
     token,
     roots,

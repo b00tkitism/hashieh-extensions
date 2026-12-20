@@ -5,6 +5,7 @@ import { mkdtemp, cp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { unzipSync, zipSync } from "fflate";
+import { packagePlugin } from "../../packages/cli/build.mjs";
 import { loadCatalog, marketplace } from "../server.mjs";
 
 const roots = [resolve(import.meta.dirname, "../catalog")];
@@ -14,11 +15,11 @@ const headers = {
   Authorization: "Bearer " + token,
   "Content-Type": "application/json",
 };
-async function setup(t) {
+async function setup(t, catalogs = roots) {
   const data = await mkdtemp(join(tmpdir(), "market-"));
   t.after(() => rm(data, { recursive: true, force: true }));
   async function start() {
-    const app = marketplace({ token, data, roots });
+    const app = marketplace({ token, data, roots: catalogs });
     await new Promise((resolve) => app.listen(0, "127.0.0.1", resolve));
     t.after(() => app.close());
     const get = (path, options) =>
@@ -45,6 +46,137 @@ async function setup(t) {
   }
   return { start, data, ...(await start()) };
 }
+
+async function extraCatalog(t, manifests) {
+  const dir = await mkdtemp(join(tmpdir(), "extra-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const catalog = join(dir, "catalog");
+  await writeFile(join(dir, "renderer.ts"), "export function activate() {}");
+  const entries = [];
+  for (const manifest of manifests) {
+    await writeFile(
+      join(dir, "affine-plugin.json"),
+      JSON.stringify({
+        name: manifest.id,
+        version: "1.0.0",
+        apiVersion: "^1.2.0",
+        tier: "stable",
+        main: "dist/renderer.js",
+        ...manifest,
+      }),
+    );
+    entries.push(await packagePlugin(dir, catalog));
+  }
+  await writeFile(join(catalog, "index.json"), JSON.stringify(entries));
+  return [...roots, catalog];
+}
+
+test("one catalog publishes desktop, mobile, Android and web renderers without changing the add-on feed", async (t) => {
+  const plugins = ["desktop", "mobile", "android", "web"].map((platform) => ({
+    id: `org.example.${platform}`,
+    platforms: [platform],
+  }));
+  const { get, selection, change, close, start } = await setup(
+    t,
+    await extraCatalog(t, plugins),
+  );
+  const { items } = await selection();
+  for (const { id, platforms } of plugins) {
+    const result = await change(id, "enabled");
+    assert.equal(result.status, 200, id);
+    const item = items.find((item) => item.id === id);
+    const mobile = ["android", "mobile"].includes(platforms[0]);
+    assert.deepEqual(item.feeds, mobile ? ["web", "android"] : ["web"]);
+    assert.deepEqual(item.platforms, platforms);
+    if (!mobile) {
+      assert.equal((await change(id, "enabled", "android")).status, 400);
+    }
+    const asset = await get(`/web/plugins/${id}/dist/renderer.js`);
+    assert.equal(asset.status, 200);
+    assert.equal(asset.headers.get("access-control-allow-origin"), "*");
+  }
+  await close();
+  const next = await start();
+  const shared = await (await next.get("/web/plugins/index.json")).json();
+  assert.deepEqual(
+    shared.slice(6).map((p) => p.id),
+    plugins.map((p) => p.id),
+  );
+  assert.deepEqual(
+    (await (await next.get("/plugins/index.json")).json()).map((p) => p.id),
+    [graph],
+  );
+  const { id } = plugins[0];
+  assert.equal((await next.change(id, "removed")).status, 200);
+  assert.equal(
+    (await next.get(`/web/plugins/${id}/dist/renderer.js`)).status,
+    404,
+  );
+});
+
+test("all dependencies of a shared plugin must run together on at least one client", async (t) => {
+  const desktop = "org.example.desktop";
+  const browser = "org.example.browser";
+  const common = "org.example.common";
+  const mixed = "org.example.mixed";
+  const { change, selection } = await setup(
+    t,
+    await extraCatalog(t, [
+      { id: desktop, platforms: ["desktop"] },
+      { id: browser, platforms: ["web"] },
+      {
+        id: common,
+        platforms: ["web", "desktop"],
+        dependencies: { [browser]: "^1" },
+      },
+      {
+        id: mixed,
+        platforms: ["web", "desktop"],
+        dependencies: { [desktop]: "^1", [common]: "^1" },
+      },
+    ]),
+  );
+  for (const id of [desktop, browser, common]) {
+    assert.equal((await change(id, "enabled")).status, 200);
+  }
+  const before = await selection();
+  const result = await change(mixed, "enabled");
+  assert.equal(result.status, 409);
+  assert.match((await result.json()).error, /no common platform/i);
+  assert.deepEqual(await selection(), before);
+});
+
+test("invalid saved selections cannot silently discard subsequent changes", async (t) => {
+  const { data, close, start } = await setup(t);
+  await close();
+  const file = join(data, "selection.json");
+  for (const invalid of [[], null, "", false, 0]) {
+    const contents = JSON.stringify({ web: invalid, android: {} });
+    await writeFile(file, contents);
+    await assert.rejects(start(), /Invalid web selection/);
+    assert.equal(await readFile(file, "utf8"), contents);
+  }
+});
+
+test("selection requests enforce the 2 KiB limit in bytes before saving", async (t) => {
+  const { get, selection } = await setup(t);
+  const initial = await selection();
+  const body = JSON.stringify({
+    revision: initial.revision,
+    id: graph,
+    target: "web",
+    status: "disabled",
+    note: "界".repeat(600),
+  });
+  const submit = (body) =>
+    get("/api/selection", { headers, method: "PUT", body });
+  const allowed = body + " ".repeat(2048 - Buffer.byteLength(body));
+  assert.equal((await submit(allowed + " ")).status, 413);
+  assert.deepEqual(await selection(), initial);
+  assert.equal((await submit(allowed)).status, 200);
+  assert.equal((await selection()).state.web[graph], "disabled");
+});
+
 test("public feeds contain verified files, unique IDs and a separate Android add-on", async (t) => {
   const { get } = await setup(t);
   const response = await get("/plugins/index.json");
