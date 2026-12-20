@@ -17,8 +17,11 @@ async function fixture(t) {
   });
   const identity = (value) => value;
   const specs = new Map();
+  const views = new Map();
   globalThis.HTMLElement = class {};
-  globalThis.customElements = { define() {} };
+  globalThis.customElements = {
+    define: (name, view) => views.set(name, view),
+  };
   globalThis.__AFFINE_EXT__ = {
     modules: {
       "@blocksuite/affine/std": {
@@ -48,6 +51,8 @@ async function fixture(t) {
   const commands = new Map();
   const updates = [];
   const transactions = [];
+  const opened = [];
+  const notices = [];
   const current = { id: "workspace", activeDocId: "doc" };
   const store = {
     id: "doc",
@@ -67,7 +72,13 @@ async function fixture(t) {
       const id = String(blocks.size);
       // BlockSuite starts its own nested transaction with a client origin.
       y.transact(
-        () => blocks.set(id, { flavour, parent, expression: props.expression }),
+        () =>
+          blocks.set(id, {
+            flavour,
+            parent,
+            expression: props.expression,
+            sourceDoc: props.sourceDoc,
+          }),
         y.clientID,
       );
       return id;
@@ -76,6 +87,11 @@ async function fixture(t) {
   const handle = {
     id: store.id,
     blocks: () => [{ id: "source", text: text.toString() }],
+    block: () => ({
+      id: "source",
+      text: text.toString(),
+      flavour: "affine:paragraph",
+    }),
     transact(fn) {
       transactions.push(current.activeDocId);
       return y.transact(fn, "ir.abnoos.linked");
@@ -85,6 +101,7 @@ async function fixture(t) {
     quickPick: async ([first]) => first,
     input: async () => "target",
     injectStyle() {},
+    notify: (message) => notices.push(message),
   };
   const index = {
     onDidChange: () => ({ dispose() {} }),
@@ -98,9 +115,16 @@ async function fixture(t) {
     },
   });
   plugin.activate({
-    workspaces: { current },
+    signal: new AbortController().signal,
+    log: console,
+    workspaces: { current, onDidClose: () => ({ dispose() {} }) },
     selection: { get: () => undefined },
-    docs: { get: async () => handle },
+    docs: {
+      get: async () => handle,
+      list: () => ["doc", "sourceDoc", "other"],
+      title: (_, id) => id,
+      open: (_, doc, id) => opened.push([doc, id]),
+    },
     plugins: { exports: () => index },
     commands: { present() {}, register: (id, fn) => commands.set(id, fn) },
     ui,
@@ -115,7 +139,11 @@ async function fixture(t) {
   });
   return {
     specs,
-    execute: (name) => commands.get(`linked.${name}`)(),
+    views,
+    index,
+    opened,
+    notices,
+    execute: (name, arg) => commands.get(`linked.${name}`)(arg),
     store,
     current,
     ui,
@@ -160,6 +188,154 @@ test("inline references preserve model offsets and adjacent text when Yjs merges
       insert.split(token).length - 1,
     );
   }
+});
+
+test("inline, PDF, synced and tag links navigate to the displayed note even when IDs coincide", async (t) => {
+  const { views, index, opened, notices } = await fixture(t);
+  const Reference = views.get("linked-inline-reference");
+  const Synced = views.get("linked-transclusion");
+  const Query = views.get("linked-live-query");
+  const reference = new Reference();
+  reference.dataset = { ref: "shared", doc: "sourceDoc" };
+  reference.getAttribute = () => reference.dataset.ref;
+  reference.setAttribute = () => {};
+  const synced = new Synced();
+  synced.model = {
+    props: { expression: "shared", sourceDoc: "sourceDoc", text: "fallback" },
+  };
+  const query = new Query();
+  query.model = {
+    flavour: "ir.abnoos.linked:query",
+    props: { expression: "#topic" },
+  };
+  const row = { id: "shared", doc: "sourceDoc", text: "original" };
+  index.get = async (_, doc = "other") => ({ ...row, doc });
+  index.tagged = async () => [row];
+  query.output = await query.compute();
+  reference.connectedCallback();
+  const click = () => reference.onclick({ stopPropagation() {} });
+  click();
+  reference.dataset.ref = "shared#annotation";
+  click();
+  const [pointer, keyboard] = synced.renderBlock().values;
+  pointer();
+  keyboard({ key: "Enter", preventDefault() {} });
+  const [tagged] = query.renderBlock().values[1];
+  tagged.values[0]();
+  await new Promise(setImmediate);
+  assert.deepEqual(opened, Array(5).fill(["sourceDoc", "shared"]));
+  opened.length = 0;
+  index.get = async (_, doc) => (doc ? undefined : { ...row, doc: "other" });
+  click();
+  await new Promise(setImmediate);
+  assert.deepEqual(opened, []);
+  assert.deepEqual(notices, ["Source no longer available"]);
+  delete reference.dataset.doc;
+  click();
+  await new Promise(setImmediate);
+  assert.deepEqual(opened, [["other", "shared"]]);
+  reference.disconnectedCallback();
+});
+
+test("nested copies distinguish equal IDs in separate notes and stop on a real cycle", async (t) => {
+  const { views, index } = await fixture(t);
+  const Synced = views.get("linked-transclusion");
+  const synced = new Synced();
+  const embed = (sourceDoc) => ({
+    flavour: "ir.abnoos.linked:transclusion",
+    props: { expression: "shared", sourceDoc },
+  });
+  synced.model = embed("sourceDoc");
+  const calls = [];
+  index.get = async (id, doc) => {
+    calls.push([id, doc]);
+    return doc === "sourceDoc"
+      ? { ...embed("other"), doc }
+      : { doc, text: "Nested", children: [], props: {} };
+  };
+  assert.equal((await synced.compute()).trim(), "Nested");
+  assert.deepEqual(calls, [
+    ["shared", "sourceDoc"],
+    ["shared", "other"],
+  ]);
+  index.get = async (_, doc) => ({
+    ...embed(doc === "other" ? "sourceDoc" : "other"),
+    doc,
+  });
+  assert.equal(await synced.compute(), "");
+});
+
+test("choosing one of two equal block IDs preserves the note through insertion", async (t) => {
+  const { ui, index, execute, text, blocks } = await fixture(t);
+  class Element {
+    children = [];
+    value = "";
+    style = {};
+    append(...items) {
+      this.children.push(...items);
+    }
+    replaceChildren() {
+      this.children.length = 0;
+    }
+    setAttribute() {}
+    removeAttribute() {}
+    prepend() {}
+  }
+  globalThis.document = {
+    createElement: () => new Element(),
+    createElementNS: () => new Element(),
+  };
+  t.after(() => {
+    delete globalThis.document;
+  });
+  let list;
+  ui.openPanel = (_, mount) => {
+    const root = new Element();
+    const panel = mount(root);
+    list = root.children[1];
+    return panel;
+  };
+  const rows = ["doc", "other"].map((doc) => ({
+    doc,
+    id: "shared",
+    text: `Answer from ${doc}`,
+  }));
+  index.search = async () => rows;
+  index.get = async (id, doc = "other") =>
+    rows.find((row) => row.id === id && row.doc === doc);
+  for (const command of ["ref", "embed"]) {
+    const pending = execute(command);
+    await new Promise(setImmediate);
+    assert.equal(list.children.length, 2);
+    await list.children[0].onclick();
+    await pending;
+  }
+  assert.equal(text.toDelta().at(-1).attributes.linkedDoc, "doc");
+  assert.equal(blocks.get("2").sourceDoc, "doc");
+});
+
+test("a missing target or a changed insertion point leaves the document intact", async (t) => {
+  const { index, execute, text, transactions } = await fixture(t);
+  index.get = async () => undefined;
+  for (const command of ["ref", "embed"]) {
+    await assert.rejects(execute(command), /Source no longer available/);
+  }
+  index.get = async () => {
+    text.insert(0, "New ");
+    return { doc: "other", text: "target text" };
+  };
+  await assert.rejects(
+    execute("ref", {
+      workspace: "workspace",
+      doc: "doc",
+      id: "source",
+      selected: "",
+      offset: 2,
+    }),
+    /changed/,
+  );
+  assert.equal(text.toString(), "New original");
+  assert.deepEqual(transactions, []);
 });
 
 test("linked commands batch the fallback and child, tag and reference under the document origin", async (t) => {

@@ -2,15 +2,39 @@ import type { PluginContext } from "@affine-ext/api";
 import type { BlockIndex } from "../block-index/renderer";
 import { action } from "../../shared/actions";
 
-export function findBlock(
+type PickedBlock = { ref: string; doc?: string };
+
+export async function findBlock(
+  ctx: PluginContext,
+  index: BlockIndex,
+  embed: boolean,
+  exclude?: string,
+) {
+  const picked = await pickBlock(ctx, index, embed, exclude);
+  if (!picked) {
+    return;
+  }
+  // The result may have disappeared while the picker was open. Recheck
+  // that exact note, even if another result has the same block ID.
+  const row = await index.get(picked.ref.split("#")[0], picked.doc);
+  if (!row) {
+    throw Error("Source no longer available");
+  }
+  return { ref: picked.ref, row };
+}
+
+async function pickBlock(
   ctx: PluginContext,
   index: BlockIndex,
   embed: boolean,
   exclude?: string,
 ) {
   const prompt = embed ? "Embed synced block" : "Insert reference";
-  if (typeof document === "undefined") return ctx.ui.input(prompt);
-  return new Promise<string | undefined>((resolve) => {
+  if (typeof document === "undefined") {
+    const ref = await ctx.ui.input(prompt);
+    return ref ? { ref } : undefined;
+  }
+  return new Promise<PickedBlock | undefined>((resolve) => {
     const panel = ctx.ui.openPanel(
       prompt,
       (el) => {
@@ -26,8 +50,8 @@ export function findBlock(
         list.className = "ext-options";
         el.append(field, list);
         let revision = 0;
-        const finish = (id: string) => {
-          resolve(id);
+        const finish = (ref: string, doc: string) => {
+          resolve({ ref, doc });
           panel.dispose();
         };
         let pending: Promise<void> | undefined;
@@ -49,7 +73,7 @@ export function findBlock(
             const label = String(row.text || row.props.name || "Block");
             const item = action(
               label.slice(0, 130),
-              () => finish(target),
+              () => finish(target, row.doc),
               embed ? "embed" : "link",
               "hsh-nav",
             );

@@ -29,7 +29,7 @@ import { highlightTags } from "./highlights";
 const query = "ir.abnoos.linked:query",
   embed = "ir.abnoos.linked:transclusion";
 let index: BlockIndex | undefined;
-let jump: ((ref: string) => Promise<void>) | undefined;
+let jump: ((ref: string, doc?: string) => Promise<void>) | undefined;
 const views = new Set<() => void>();
 interface Editor extends HTMLElement {
   store: {
@@ -98,7 +98,7 @@ class Reference extends HTMLElement {
     this.setAttribute("role", "link");
     this.onclick = (e) => {
       e.stopPropagation();
-      void jump?.(this.dataset.ref ?? "");
+      void jump?.(this.dataset.ref ?? "", this.dataset.doc);
     };
     this.onkeydown = (e) => {
       if (e.key === "Enter") {
@@ -181,7 +181,7 @@ class LiveBlock extends BlockComponent<
                 html`<button
                   type="button"
                   class="hsh-action hsh-nav"
-                  @click=${() => jump?.(row.id)}
+                  @click=${() => jump?.(row.id, row.doc)}
                 >
                   ${row.text}
                 </button>`,
@@ -195,17 +195,21 @@ ${this.output || this.model.props.text.toString()}</pre
   }
 }
 class Transclusion extends LiveBlock {
+  private readonly openSource = () => {
+    const { expression, sourceDoc } = this.model.props;
+    void jump?.(expression, sourceDoc);
+  };
   override renderBlock() {
     return html`<div
       class="hsh-synced"
       role="link"
       tabindex="0"
       title="Go to source"
-      @click=${() => jump?.(this.model.props.expression)}
+      @click=${this.openSource}
       @keydown=${(e: KeyboardEvent) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          void jump?.(this.model.props.expression);
+          this.openSource();
         }
       }}
     >
@@ -214,17 +218,25 @@ class Transclusion extends LiveBlock {
   }
   override async compute() {
     const visited = new Set<string>();
+    let remaining = 500;
     async function render(
       id: string,
       depth: number,
       doc?: string,
       local?: Map<string, Block>,
     ): Promise<string> {
-      if (!index || visited.has(id) || depth > 32 || visited.size >= 500)
+      if (!index || depth > 32 || remaining <= 0) {
         return "";
-      visited.add(id);
-      const row = local ? local.get(id) : await index.get(id, doc);
-      if (!row) return "";
+      }
+      remaining--;
+      const source = local ? undefined : await index.get(id, doc);
+      const row = local ? local.get(id) : source;
+      doc = source?.doc ?? doc;
+      const key = JSON.stringify([doc, id]);
+      if (!row || visited.has(key)) {
+        return "";
+      }
+      visited.add(key);
       const { children, props } = row;
       if (row.flavour === embed && typeof props.expression === "string")
         return render(
@@ -233,21 +245,15 @@ class Transclusion extends LiveBlock {
           typeof props.sourceDoc === "string" ? props.sourceDoc : undefined,
         );
       // Share a single snapshot across a closed note's descendants.
-      if (
-        children.length &&
-        !local &&
-        "doc" in row &&
-        typeof row.doc === "string"
-      ) {
-        doc = row.doc;
-        const blocks = await index.blocks(doc);
+      if (children.length && source) {
+        const blocks = await index.blocks(source.doc);
         local = new Map(blocks?.map((block) => [block.id, block]));
       }
       return [
         "  ".repeat(depth) + (row.text || props.name || `[${row.flavour}]`),
         ...(await Promise.all(
           children
-            .slice(0, 500 - visited.size)
+            .slice(0, remaining)
             .map((k) => render(k, depth + 1, doc, local)),
         )),
       ].join("\n");
@@ -399,11 +405,30 @@ export function activate(ctx: InternalsContext) {
   highlights = highlightTags(ctx);
   for (const editor of editors) highlights?.attach(editor);
   index = ctx.plugins.exports<BlockIndex>("ir.abnoos.block-index");
-  jump = async (ref) => {
+  jump = async (ref, doc) => {
+    const workspace = ctx.workspaces.current;
+    if (!workspace || !index) {
+      return;
+    }
     const id = ref.split("#")[0];
-    const row = await index!.get(id);
-    if (row) locate(ctx, String(row.doc), id);
-    else ctx.ui.notify("Source no longer available");
+    const stale = () =>
+      ctx.signal.aborted || ctx.workspaces.current?.id !== workspace.id;
+    try {
+      const row = await index.get(id, doc);
+      if (stale()) {
+        return;
+      }
+      if (row) {
+        locate(ctx, row.doc, id);
+      } else {
+        ctx.ui.notify("Source no longer available");
+      }
+    } catch (error) {
+      if (!stale()) {
+        ctx.log.warn("Could not open linked block", error);
+        ctx.ui.notify("Could not open the source block");
+      }
+    }
   };
   const refresh = () => views.forEach((fn) => fn());
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -501,10 +526,10 @@ export function activate(ctx: InternalsContext) {
   ctx.commands.register("linked.embed", async (arg) => {
     const at = target(ctx, arg);
     const doc = await active(ctx);
-    const id = await findBlock(ctx, index!, true, at?.id);
-    if (id) {
-      const row = await index!.get(id);
-      insert(doc, embed, id, row?.text || `((${id}))`, at?.id, row?.doc);
+    const picked = await findBlock(ctx, index!, true, at?.id);
+    if (picked) {
+      const { ref, row } = picked;
+      insert(doc, embed, ref, row.text || `((${ref}))`, at?.id, row.doc);
     }
   });
   for (const tag of [true, false])
@@ -520,26 +545,32 @@ export function activate(ctx: InternalsContext) {
           : undefined,
       );
       if (!block) return;
+      const link = tag
+        ? undefined
+        : await findBlock(ctx, index!, false, block.id);
       const value = tag
         ? (await ctx.ui.input("Tag"))?.trim().replace(/^#/, "")
-        : await findBlock(ctx, index!, false, block.id);
+        : link?.ref;
       if (!value) return;
       if (tag && !/^[\p{L}\p{M}\p{N}_/-]+$/u.test(value))
         throw Error(
           "Use letters, numbers, underscores, slashes or hyphens in tags",
         );
-      const docId = !tag && (await index!.get(value.split("#")[0]))?.doc;
+      const atCaret = !tag && at && at.id === block.id && at.offset >= 0;
+      if (atCaret && doc.block(block.id)?.text !== block.text) {
+        throw Error("The paragraph changed. Choose the insertion point again.");
+      }
       edit(doc, (store) => {
         const text = store.getBlock(block.id)?.model.text;
         if (!text) throw Error("Choose a text block");
         text.insert(
           tag ? `${text.length ? " " : ""}#${value}` : `((${value}))`,
-          !tag && at && at.id === block.id && at.offset >= 0
+          atCaret
             ? Math.min(at.offset + at.selected.length, text.length)
             : text.length,
           tag
             ? { linkedTag: value }
-            : { linkedReference: value, linkedDoc: docId || "" },
+            : { linkedReference: value, linkedDoc: link!.row.doc },
         );
       });
     });
