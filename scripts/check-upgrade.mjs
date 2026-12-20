@@ -133,12 +133,16 @@ console.log(
 );
 if (process.argv.includes("--bump")) {
   for (const [file, m] of manifests) {
+    // The catalog hashes the original file bytes, including whitespace.
+    if (m.engines.affine === `~${pkg.version}`) continue;
     m.engines.affine = `~${pkg.version}`;
     await writeFile(file, JSON.stringify(m, null, 2) + "\n");
   }
   const manifest = "packages/internals/package.json";
   const m = JSON.parse(await readFile(manifest));
-  await writeFile(manifest, JSON.stringify({ ...m, version: pkg.version }, null, 2) + "\n");
+  if (m.version !== pkg.version) {
+    await writeFile(manifest, JSON.stringify({ ...m, version: pkg.version }, null, 2) + "\n");
+  }
 }
 console.log(
   `AFFiNE ${pkg.version}: checked ${listed.size} shared entry points and ${manifests.length} internals plugins`,
