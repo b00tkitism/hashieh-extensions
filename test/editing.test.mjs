@@ -10,6 +10,8 @@ class Element {
   }
   children = [];
   style = {};
+  dataset = {};
+  value = "";
   classList = { add() {} };
   append(...items) {
     this.children.push(...items);
@@ -92,6 +94,18 @@ async function fixture(t, plugin) {
     },
   };
   const current = { id: "w", activeDocId: doc.id };
+  const visible = new Set([doc.id]);
+  const listeners = new Set();
+  const docs = {
+    get: async () => doc,
+    list: () => [...visible],
+    onDidChangeActive() {},
+    onDidChange(ws, fn) {
+      assert.equal(ws.id, current.id);
+      listeners.add(fn);
+      return { dispose: () => listeners.delete(fn) };
+    },
+  };
   let panel;
   const ui = {
     slots: { register: (id, mount) => slots.set(id, mount) },
@@ -114,12 +128,12 @@ async function fixture(t, plugin) {
     plugins: {
       exports: () => ({ backlinks: async () => [], onDidChange() {} }),
     },
-    docs: {
-      get: async () => doc,
-      list: () => [doc.id],
-      onDidChangeActive() {},
+    docs,
+    workspaces: {
+      current,
+      onDidOpen() {},
+      onDidClose: () => ({ dispose() {} }),
     },
-    workspaces: { current, onDidOpen() {}, onDidClose() {} },
     storage: { workspace: storage(workspace) },
     log: console,
     ui,
@@ -129,6 +143,17 @@ async function fixture(t, plugin) {
     block,
     current,
     doc,
+    docs,
+    setVisible(id, show) {
+      if (show) {
+        visible.add(id);
+      } else {
+        visible.delete(id);
+      }
+      for (const fn of [...listeners]) {
+        fn({ docId: id, added: [], changed: [], removed: [] });
+      }
+    },
     metadata,
     notices,
     slots,
@@ -174,6 +199,89 @@ test("stale property changes preserve nested values, deletions and the draft", a
   await click("Save property");
   assert.equal(metadata.get("Orbit"), false);
   assert.match(find((el) => el.role === "alert").textContent, /unavailable/);
+});
+
+test("Trash updates the badge, queue and Manage without changing the saved deck", async (t) => {
+  const { command, click, find, slots, metadata, workspace, setVisible } =
+    await fixture(t, "flashcards");
+  const card = { doc: "d", block: "b", state: { due: "2020-01-01" } };
+  const deck = {
+    "d:b": card,
+    "gone:b": { ...card, doc: "gone" },
+    "d:later": { ...card, block: "later", state: { due: "2100-01-01" } },
+  };
+  workspace.set("deck", structuredClone(deck));
+  metadata.set("question", "Current question");
+  const nav = new Element("div");
+  slots.get("flashcards.due")(nav);
+  const badge = () => nav.find((el) => el.className === "hsh-due").textContent;
+  const text = (value) => find((el) => el.textContent === value);
+  assert.equal(badge(), "1");
+  await command("flashcards.review");
+  await new Promise(setImmediate);
+  assert.ok(text("1 of 1"));
+  assert.ok(text("Current question"));
+  setVisible("d", false);
+  await new Promise(setImmediate);
+  assert.equal(badge(), "");
+  assert.equal(text("Current question"), undefined);
+  assert.equal(text("Show answer"), undefined);
+  await click("Manage");
+  assert.ok(text("No matching cards"));
+  assert.equal(text("Missing source"), undefined);
+  const search = () => find((el) => el.type === "search");
+  search().value = "current";
+  search().oninput();
+  setVisible("d", true);
+  await new Promise(setImmediate);
+  assert.equal(search().value, "current");
+  assert.ok(text("Current question"));
+  assert.equal(badge(), "1");
+  await click("Review");
+  await new Promise(setImmediate);
+  assert.ok(text("1 of 1"));
+  assert.deepEqual(workspace.get("deck"), deck);
+});
+
+test("a delayed review read cannot replace the restored card", async (t) => {
+  const { command, find, slots, metadata, docs, workspace, setVisible } =
+    await fixture(t, "flashcards");
+  const card = { doc: "d", block: "b", state: { due: "2020-01-01" } };
+  workspace.set("deck", { "d:b": card });
+  metadata.set("question", "Current");
+  slots.get("flashcards.due")(new Element("div"));
+  const stale = Promise.withResolvers();
+  const get = docs.get;
+  docs.get = () => stale.promise;
+  await command("flashcards.review");
+  setVisible("d", false);
+  docs.get = get;
+  setVisible("d", true);
+  await new Promise(setImmediate);
+  assert.ok(find((el) => el.textContent === "Current"));
+  stale.resolve({ block: () => undefined });
+  await new Promise(setImmediate);
+  assert.ok(find((el) => el.textContent === "Current"));
+  assert.deepEqual(workspace.get("deck"), { "d:b": card });
+});
+
+test("trashing a note during confirmation cannot remove its schedule on restore", async (t) => {
+  const { command, click, metadata, workspace, setVisible, ui } = await fixture(
+    t,
+    "flashcards",
+  );
+  const card = { doc: "d", block: "b", state: { due: "2020-01-01" } };
+  workspace.set("deck", { "d:b": card });
+  metadata.set("question", "Original");
+  await command("flashcards.edit");
+  ui.confirm = async () => {
+    setVisible("d", false);
+    setVisible("d", true);
+    return true;
+  };
+  await click("Remove card");
+  assert.deepEqual(workspace.get("deck"), { "d:b": card });
+  assert.equal(metadata.get("question"), "Original");
 });
 
 test("card changes are detected even when the displayed cloze stays the same", async (t) => {
