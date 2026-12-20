@@ -7,7 +7,7 @@ import {
   type BaseTextAttributes,
 } from "@blocksuite/affine/store";
 import type { ConfigureHost, InternalsContext } from "@affine-ext/internals";
-import type { Disposable } from "@affine-ext/api";
+import type { Disposable, DocHandle } from "@affine-ext/api";
 import { literal } from "lit/static-html.js";
 import { html } from "lit";
 import { z } from "zod";
@@ -23,16 +23,19 @@ interface Editor extends HTMLElement {
   store: {
     id: string;
     readonly: boolean;
+    schema: { validate(flavour: string, parent: string, children: string[]): void };
     getModelsByFlavour(f: string): { id: string }[];
     addBlock(f: string, props: Record<string, unknown>, parent: string): string;
-    getBlock(id: string): {
-      model: {
-        text?: {
-          length: number;
-          insert(s: string, at: number, attrs: Record<string, string>): void;
-        };
-      };
-    };
+    getBlock(id: string):
+      | {
+          model: {
+            text?: {
+              length: number;
+              insert(s: string, at: number, attrs: Record<string, string>): void;
+            };
+          };
+        }
+      | undefined;
   };
 }
 const editors = new Set<Editor>();
@@ -201,38 +204,44 @@ export function activate(ctx: InternalsContext) {
     editors.clear();
   });
   refresh();
-  function store() {
-    const editor = [...editors].find(
-      (e) => e.isConnected && e.store.id === ctx.workspaces.current?.activeDocId,
-    );
+  function edit(doc: DocHandle, write: (store: Editor["store"]) => void) {
+    // A prompt or index lookup can outlive the document that opened it.
+    if (ctx.workspaces.current?.activeDocId !== doc.id) throw Error("Document changed");
+    const editor = [...editors].find((e) => e.isConnected && e.store.id === doc.id);
     if (!editor || editor.store.readonly) throw Error("Open an editable document");
-    return editor.store;
+    // The host checks the original workspace and current write permission.
+    // Nested BlockSuite transactions inherit this outer transaction's origin.
+    doc.transact(() => write(editor.store));
   }
-  function insert(flavour: string, expression: string, text: string) {
-    const s = store(),
-      note = s.getModelsByFlavour("affine:note")[0];
-    if (!note) throw Error("No note in this document");
-    // Stock AFFiNE skips unknown views. Keep a native readable parent.
-    const parent = s.addBlock(
-      "affine:paragraph",
-      { text: new Text(text || `((${expression}))`) },
-      note.id,
-    );
-    s.addBlock(flavour, { expression, text: new Text(text) }, parent);
+  function insert(doc: DocHandle, flavour: string, expression: string, text: string) {
+    edit(doc, (store) => {
+      const note = store.getModelsByFlavour("affine:note")[0];
+      if (!note) throw Error("No note in this document");
+      // Yjs batches changes but does not roll back a thrown exception. Check
+      // both relationships before creating the readable stock fallback.
+      store.schema.validate("affine:paragraph", "affine:note", [flavour]);
+      const fallback = new Text(text || `((${expression}))`);
+      const child = { expression, text: new Text(text) };
+      const parent = store.addBlock("affine:paragraph", { text: fallback }, note.id);
+      store.addBlock(flavour, child, parent);
+    });
   }
   ctx.commands.register("linked.query", async () => {
+    const doc = await active(ctx);
     const sql = await ctx.ui.input("SQL query", "SELECT text FROM blocks LIMIT 10");
     if (!sql) return;
     await index?.query(sql);
-    insert(query, sql, "Query: " + sql);
+    insert(doc, query, sql, "Query: " + sql);
   });
   ctx.commands.register("linked.embed", async () => {
+    const doc = await active(ctx);
     const id = (await ctx.ui.input("Block ID"))?.trim().replace(/^\(\(|\)\)$/g, "");
-    if (id) insert(embed, id, await lookup(id));
+    if (id) insert(doc, embed, id, await lookup(id));
   });
   for (const tag of [true, false])
     ctx.commands.register(tag ? "linked.tag" : "linked.ref", async () => {
-      const block = await choose(ctx, await active(ctx));
+      const doc = await active(ctx);
+      const block = await choose(ctx, doc);
       if (!block) return;
       const target = (await ctx.ui.input(tag ? "Tag" : "Target block ID or annotation reference"))
         ?.trim()
@@ -240,12 +249,14 @@ export function activate(ctx: InternalsContext) {
       if (!target) return;
       if (tag && !/^[\p{L}\p{M}\p{N}_/-]+$/u.test(target))
         throw Error("Use letters, numbers, underscores, slashes or hyphens in tags");
-      const text = store().getBlock(block.id).model.text;
-      if (!text) throw Error("Choose a text block");
-      text.insert(
-        tag ? ` #${target}` : `((${target}))`,
-        text.length,
-        tag ? { linkedTag: target } : { linkedReference: target },
-      );
+      edit(doc, (store) => {
+        const text = store.getBlock(block.id)?.model.text;
+        if (!text) throw Error("Choose a text block");
+        text.insert(
+          tag ? ` #${target}` : `((${target}))`,
+          text.length,
+          tag ? { linkedTag: target } : { linkedReference: target },
+        );
+      });
     });
 }
