@@ -1,0 +1,126 @@
+.ba-board-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.ba-board-link:hover,
+.ba-drawing button:hover {
+  background: var(--affine-hover-color, #8882);
+}
+.ba-board-actions,
+.ba-board-row,
+.ba-drawing header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ba-board-actions {
+  flex-wrap: wrap;
+}
+.ba-boards p {
+  color: var(--ext-muted);
+}
+.ba-board-row {
+  border-top: 1px solid var(--ext-line);
+  padding: 6px 0;
+}
+.ba-board-row button:first-child {
+  flex: 1;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+dialog.ba-drawing {
+  position: fixed;
+  inset: 0;
+  width: min(96vw, 1800px);
+  height: 94dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  margin: auto;
+  background: var(--affine-v2-dialog-background-primary, Canvas);
+  color: var(--affine-v2-text-primary, CanvasText);
+  font: 14px/1.5 var(--affine-font-family, system-ui);
+  border: 0;
+  border-radius: 12px;
+  padding: 0;
+  overflow: hidden;
+}
+.ba-drawing[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ba-drawing::backdrop {
+  background: #10152866;
+}
+.ba-drawing header {
+  padding: 10px 14px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #8884;
+}
+.ba-drawing input,
+.ba-drawing button {
+  background: none;
+  font: inherit;
+  color: inherit;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 10px;
+}
+.ba-drawing input {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  background: #8881;
+}
+.ba-drawing button {
+  cursor: pointer;
+}
+.ba-drawing button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.ba-drawing button.ba-primary,
+.ba-boards button.ba-primary {
+  background: #5753c7;
+  color: white;
+}
+.ba-drawing button.ba-primary:hover,
+.ba-boards button.ba-primary:hover {
+  background: #4843ad;
+}
+.ba-drawing [role="status"]:not(:empty) {
+  padding: 8px 16px;
+  background: #f5ac1e24;
+}
+.ba-drawing iframe {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  border: 0;
+}
+@media (max-width: 640px) {
+  dialog.ba-drawing {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .ba-drawing header {
+    gap: 4px;
+    padding: max(8px, env(safe-area-inset-top)) 8px 8px;
+  }
+  .ba-drawing input {
+    flex-basis: 100%;
+  }
+  .ba-drawing button {
+    font-size: 13px;
+    padding: 8px 6px;
+  }
+}

@@ -10,12 +10,20 @@
     "market:build": "npm run build && node marketplace/build.mjs",
     "market:start": "node marketplace/server.mjs",
     "test": "node --test test/*.test.mjs",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p addons/excalidraw",
     "upgrade": "node scripts/check-upgrade.mjs"
   },
+  "overrides": {
+    "@excalidraw/excalidraw": {
+      "@radix-ui/react-tabs": "1.1.3"
+    }
+  },
   "dependencies": {
-    "d3-force": "^3.0.0",
+    "@excalidraw/excalidraw": "0.18.1",
+    "d3-force": "3.0.0",
     "fflate": "^0.8.4",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
     "semver": "^7.8.6",
     "ts-fsrs": "^5.2.0"
   },

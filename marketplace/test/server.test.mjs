@@ -1,15 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
+import { inflateSync } from "node:zlib";
 import { mkdtemp, cp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { unzipSync, zipSync } from "fflate";
 import { packagePlugin } from "../../packages/cli/build.mjs";
 import { loadCatalog, marketplace } from "../server.mjs";
+import { editorAssets } from "../../addons/excalidraw/assets.ts";
 
 const roots = [resolve(import.meta.dirname, "../catalog")];
 const graph = "ir.abnoos.graph";
+const boards = "ir.abnoos.excalidraw";
 const token = randomBytes(32).toString("hex");
 const headers = {
   Authorization: "Bearer " + token,
@@ -99,7 +102,7 @@ test("one catalog publishes desktop, mobile, Android and web renderers without c
   const next = await start();
   const shared = await (await next.get("/web/plugins/index.json")).json();
   assert.deepEqual(
-    shared.slice(6).map((p) => p.id),
+    shared.filter((p) => p.id.startsWith("org.example.")).map((p) => p.id),
     plugins.map((p) => p.id),
   );
   assert.deepEqual(
@@ -186,7 +189,8 @@ test("public feeds contain verified files, unique IDs and a separate Android add
     [graph],
   );
   const web = await (await get("/web/plugins/index.json")).json();
-  assert.equal(new Set(web.map((p) => p.id)).size, 6);
+  assert.equal(web.length, 7);
+  assert.equal(new Set(web.map((p) => p.id)).size, web.length);
   for (const entry of web) {
     for (const [path, digest] of Object.entries(entry.files)) {
       const file = await get(`/web/plugins/${entry.id}/${path}`);
@@ -206,6 +210,35 @@ test("public feeds contain verified files, unique IDs and a separate Android add
       entry.zipSha256,
     );
   }
+});
+test("Excalidraw ships offline in the shared catalog and respects existing selections", async (t) => {
+  const { get, close, data, start, selection } = await setup(t);
+  const { state } = await selection();
+  assert.equal(state.web[boards], "enabled");
+  assert(!Object.hasOwn(state.android, boards));
+  const zip = await get(`/download/${boards}.zip`);
+  const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+  const parts = editorAssets.map((name) => files[name]);
+  assert(parts.every((part) => part.length > 0 && part.length <= 256 * 1024));
+  const js = inflateSync(Buffer.concat(parts)).toString();
+  assert.match(js, /data:font\/woff2;base64,/);
+  assert.doesNotMatch(js, /\.\/fonts\/[^"]+\.woff2/);
+  assert.match(
+    Buffer.from(files["THIRD-PARTY.txt"]).toString(),
+    /2020 Excalidraw/,
+  );
+  const css = await get(`/web/plugins/${boards}/assets/editor.css`);
+  assert.match(css.headers.get("content-type"), /^text\/css/);
+  const path = `/plugins/${boards}/${editorAssets[0]}`;
+  assert.equal((await get(path)).status, 404);
+  await close();
+  delete state.web[boards];
+  await writeFile(join(data, "selection.json"), JSON.stringify(state));
+  const next = await start();
+  assert.deepEqual((await next.selection()).state, state);
+  assert.equal((await next.get(`/web${path}`)).status, 404);
+  assert.equal((await next.change(boards, "enabled")).status, 200);
+  assert.equal((await next.get(`/web${path}`)).status, 200);
 });
 test("admin authorization, protected dependencies and Android duplicates", async (t) => {
   const { get, change, selection } = await setup(t);

@@ -12,11 +12,25 @@ Each plugin source and each output directory allow one build at a time. If a bui
 
 Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can contain up to 4,096 files, with a 256 KiB manifest, 32 MiB per other file and 128 MiB each for the expanded package and ZIP. Use letters, digits, underscores, hyphens and non-leading dots in file names. `index.json` and `revision.json` are reserved catalog names.
 
-## Knowledge graph and marketplace
+## Optional plugins and marketplace
 
-Run `npm run market:build` to also build **Knowledge graph** and the [self-hosted marketplace](marketplace/README.md). The optional plugin lives in `addons/knowledge-graph/`. Its standalone desktop package is `marketplace/catalog/ir.abnoos.graph.zip`. The default `catalog/` remains the five packages shipped with the apps.
+Run `npm run market:build` to build the five app packages plus **Excalidraw whiteboards** and **Knowledge graph** for the [self-hosted marketplace](marketplace/README.md). These two independent plugins live in `addons/`. Their desktop ZIPs are `marketplace/catalog/ir.abnoos.excalidraw.zip` and `marketplace/catalog/ir.abnoos.graph.zip`. The default `catalog/` still contains only the five app packages.
 
-On BetterAFFiNE V6 or later, open **Settings → Plugins → Add plugin** on desktop, web, mobile web or Android. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then review and enable Knowledge graph. The shared catalog can include the five built-in packages. A bundled, locally installed or deployment-provided plugin takes precedence over a catalog entry with the same ID.
+On BetterAFFiNE V6 or later, open **Settings → Plugins → Add plugin** on desktop, web, mobile web or Android. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then review and enable the desired plugin. On desktop you can also choose a local ZIP and verify its SHA-256. A bundled, locally installed or deployment-provided plugin takes precedence over a catalog entry with the same ID.
+
+### Excalidraw whiteboards
+
+1. Switch a document to **Edgeless**. On mobile, turn on **Settings → Experimental features → Enable Edgeless Editing** and leave read-only mode.
+2. Choose **Whiteboards** in the sidebar or the mobile **Plugins** sheet, or press `Alt+Shift+E`. Each document has its own list. Use **New whiteboard** or **Import drawing**, give the board a name, draw in Excalidraw and choose **Save board**.
+3. Click or tap a preview with the selection tool to edit that board. Drag to move it. Shift-click to select it and drag a corner to resize it. **Locate** centers the canvas on a board. **Save a copy** creates another independent board. Use the normal Edgeless delete action to remove a board.
+
+Each board is a native image on the document's surface. Its PNG contains the editable Excalidraw scene, including embedded images. Disabling or uninstalling the plugin leaves the previews in place. Reinstalling restores editing. Avoid replacing a board with a flattened screenshot or an optimized PNG that strips metadata.
+
+**Export** downloads an `.excalidraw` file in browsers that support downloads. Import accepts Excalidraw JSON or a PNG with an embedded scene. The file and the expanded scene must each fit in 12 MiB, with up to 10,000 elements. External embeds are unsupported. Saving requires a nonempty drawing and write access. A board changed elsewhere while open must be reopened or saved as a copy. Edits are saved as whole drawings; simultaneous offline changes to the same board do not merge shape by shape.
+
+The plugin uses the official `@excalidraw/excalidraw` editor, packaged fonts and local workspace blobs. There is no remote editor service. The editor runs in a same-origin document so its styles, keyboard handlers and React portals stay together. It has the same trust requirements as other renderer plugins. The plugin uses the 0.27.5 editor internals and requires `storage` and `workspace.write`. Its staged marketplace build compresses the editor into individually verified assets for mobile downloads. Use `npm run market:build` to include those assets.
+
+### Knowledge graph
 
 Open **Graph** from the sidebar or the mobile Plugins sheet, type `/graph` in a note, or press `Alt+Shift+G`. Click a node to open its document. Drag the background to pan, drag a node to move it, and pinch or scroll to zoom. Hover a node to see its immediate connections. With the canvas focused, use arrow keys and Enter to navigate, `+` and `−` to zoom, and `0` to fit.
 
@@ -60,7 +74,7 @@ Capabilities guard calls through the SDK. Only install trusted plugins: renderer
 
 ### Optional desktop code
 
-The five bundled plugins and Knowledge graph work without Node. Block index 2 uses local snapshots and needs no database, worker or utility process. Desktop utility processes require a host built with `AFFINE_ENABLE_PLUGIN_NODE=true`. Check `ctx.node` even on desktop.
+The five bundled plugins, Knowledge graph and Excalidraw work without Node. Block index 2 uses local snapshots and needs no database, worker or utility process. Desktop utility processes require a host built with `AFFINE_ENABLE_PLUGIN_NODE=true`. Check `ctx.node` even on desktop.
 
 For desktop-only functionality, export functions from `node.ts` and call them with `ctx.node.call`. Check `ctx.node` before offering the action on other platforms. Add `import type {} from "@affine-ext/api/node"` to type the utility process globals. Use `ctx.node.emit` and `globalThis.onPluginEvent` to send events to the utility process, `globalThis.emitPluginEvent` and `ctx.node.onEvent` for replies. Each plugin shares one utility process across windows. Use `globalThis.pluginClientId()` during a request to partition state and `globalThis.onPluginDisconnect` for cleanup. The CLI writes `dist/node.d.ts` and `dist/rpc.d.ts`. Use `PluginContext<typeof import('./node')>` in the renderer.
 

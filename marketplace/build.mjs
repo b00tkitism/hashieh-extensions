@@ -1,5 +1,6 @@
 import { cp, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { packageBoards } from "../addons/excalidraw/build.mjs";
 import { buildCatalog, packagePlugin } from "../packages/cli/build.mjs";
 import { limits, readBounded, validId } from "../packages/cli/catalog.mjs";
 
@@ -33,7 +34,10 @@ await buildCatalog(resolve("marketplace/catalog"), async (out) => {
       }
       await writeFile(join(dir, "THIRD-PARTY.txt"), notices.join("\n"));
     }
-    const plugin = await packagePlugin(dir, out);
+    const plugin =
+      name === "excalidraw"
+        ? await packageBoards(out)
+        : await packagePlugin(dir, out);
     entries.push(plugin);
     console.log(plugin.id, plugin.version, plugin.zipSha256);
   }

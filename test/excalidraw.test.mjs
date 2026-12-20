@@ -1,0 +1,289 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { deflateSync } from "node:zlib";
+import { build } from "esbuild";
+
+async function load(file) {
+  const { outputFiles } = await build({
+    entryPoints: [`addons/excalidraw/${file}.ts`],
+    format: "esm",
+    bundle: true,
+    write: false,
+  });
+  return import(
+    "data:text/javascript;base64," +
+      Buffer.from(outputFiles[0].contents).toString("base64")
+  );
+}
+const { readScene } = await load("scene");
+const { boardAt, listBoards, saveBoard, place } = await load("canvas");
+const rectangle = {
+  id: "shape",
+  type: "rectangle",
+  x: 1,
+  y: 1,
+  width: 8,
+  height: 6,
+};
+const scene = { type: "excalidraw", elements: [rectangle], files: {} };
+const json = (object) => new Blob([JSON.stringify(object)]);
+
+function packed(text, compressed = true) {
+  const bytes = compressed ? deflateSync(text) : Buffer.from(text);
+  const meta = {
+    encoding: "bstring",
+    compressed,
+    encoded: bytes.toString("latin1"),
+  };
+  const data = Buffer.from(
+    "application/vnd.excalidraw+json\0" + JSON.stringify(meta),
+    "latin1",
+  );
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(data.length);
+  // Only metadata is read; no image decoder or canvas allocation is required.
+  return new Blob([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    size,
+    "tEXt",
+    data,
+    Buffer.alloc(4),
+  ]);
+}
+
+test("Excalidraw imports JSON and compressed and uncompressed PNG scenes losslessly", async () => {
+  const drawing = { ...scene, name: "نقشه 🗺️" };
+  const text = JSON.stringify(drawing);
+  for (const file of [json(drawing), packed(text), packed(text, false)]) {
+    assert.equal(await readScene(file), text);
+  }
+});
+
+test("rejects empty, flattened, truncated, oversized and over-expanded drawings", async () => {
+  const size = 12 * 1024 * 1024;
+  await assert.rejects(readScene(new Blob([])), /12 MiB/);
+  await assert.rejects(
+    readScene(new Blob([new Uint8Array(size + 1)])),
+    /12 MiB/,
+  );
+  await assert.rejects(readScene(packed(" ".repeat(size + 1))), /uncompressed/);
+  await assert.rejects(readScene(packed("{}").slice(0, -1)), /no embedded/);
+  await assert.rejects(readScene(packed("{}").slice(0, 8)), /no embedded/);
+  await assert.rejects(
+    readScene(json({ ...scene, elements: Array(10001).fill(rectangle) })),
+    /10,000/,
+  );
+});
+
+test("rejects malformed or unavailable content before opening the editor", async () => {
+  const image = { ...rectangle, type: "image", fileId: "a" };
+  for (const data of [
+    { type: "other", elements: [] },
+    { ...scene, elements: [null] },
+    { ...scene, elements: [{ ...rectangle, x: "12" }] },
+    { ...scene, elements: [{ ...rectangle, type: "unknown" }] },
+    { ...scene, elements: [{ ...rectangle, type: "iframe" }] },
+    { ...scene, elements: [image] },
+    {
+      ...scene,
+      elements: [image],
+      files: { a: { dataURL: "https://example.test/a.png" } },
+    },
+    { ...scene, files: "file" },
+  ]) {
+    await assert.rejects(
+      readScene(json(data)),
+      undefined,
+      JSON.stringify(data),
+    );
+  }
+});
+
+function fixture(id = "doc") {
+  const blocks = new Map();
+  const metadata = new Map();
+  const surface = { id: "surface", children: [] };
+  const workspace = { id: "ws" };
+  const ctx = {
+    signal: new AbortController().signal,
+    workspaces: { current: { id: workspace.id, activeDocId: id } },
+    storage: { blobs: { put: async (blob) => blob.text() } },
+  };
+  let writing = false;
+  const doc = {
+    id,
+    canWrite: true,
+    block: (key) => blocks.get(key),
+    ext: (key) => metadata.get(key),
+    transact(fn) {
+      writing = true;
+      try {
+        fn();
+      } finally {
+        writing = false;
+      }
+    },
+  };
+  const store = {
+    workspace,
+    id,
+    readonly: false,
+    getParent: () => surface,
+    addBlock(flavour, props, parent) {
+      assert(writing);
+      assert.equal(parent, surface.id);
+      const key = `block-${blocks.size}`;
+      const block = { flavour, props, id: key };
+      surface.children.push(block);
+      blocks.set(key, block);
+      metadata.set(key, new Map());
+      return key;
+    },
+    updateBlock(key, props) {
+      assert(writing);
+      Object.assign(blocks.get(key).props, props);
+    },
+  };
+  const gfx = {
+    surface,
+    doc: store,
+    viewport: { center: { x: 200, y: 200 } },
+    layer: { generateIndex: () => `z${blocks.size}` },
+    get gfxElements() {
+      return surface.children.map(({ props }) => {
+        const [x, y, w, h] = JSON.parse(props.xywh);
+        return { elementBound: { x, y, w, h } };
+      });
+    },
+    getElementById: () => ({ isLocked: () => false }),
+  };
+  const canvas = {
+    gfx,
+    store,
+    host: { store, isConnected: true },
+    root: { isConnected: true },
+  };
+  const save = (source, original, alive = () => true) =>
+    saveBoard(
+      ctx,
+      doc,
+      canvas,
+      { png: new Blob([source]), width: 300, height: 150 },
+      "Map",
+      alive,
+      original,
+    );
+  const list = () => listBoards(doc, canvas);
+  return { ctx, store, canvas, doc, list, save, blocks, surface };
+}
+test("same names and block IDs on different documents are independent; saves preserve native geometry", async () => {
+  const a = fixture("a");
+  const b = fixture("b");
+  await a.save("first");
+  await a.save("second");
+  await b.save("third");
+  const [first, second] = a.list();
+  const [third] = b.list();
+  assert.equal(first.id, third.id);
+  assert.equal(first.caption, third.caption);
+  assert(first.bounds[0] + first.bounds[2] < second.bounds[0]);
+  const native = a.doc.block(first.id).props;
+  Object.assign(native, { xywh: "[7,8,90,45]", rotate: 20 });
+  await a.save("edited", first);
+  assert.deepEqual(a.list(), [
+    { ...first, bounds: [7, 8, 90, 45], sourceId: "edited" },
+    second,
+  ]);
+  assert.equal(native.rotate, 20);
+  assert.equal(native.index, "z0");
+  assert.deepEqual(b.list(), [third]);
+  native.caption = "Renamed in AFFiNE";
+  assert.equal(boardAt(a.doc, first.id).caption, native.caption);
+  native.sourceId = "ordinary-photo";
+  assert.deepEqual(a.list(), [second]);
+  native.caption = first.caption;
+  native.xywh = "broken";
+  assert.deepEqual(a.list(), [second]);
+});
+
+test("placement avoids overlapping native bounds even when out of order", () => {
+  const [x] = place([0, 0], 2, [
+    { x: 400, y: 0, w: 50, h: 100 },
+    { x: -150, y: -50, w: 400, h: 100 },
+  ]);
+  assert(x >= 450);
+  assert.throws(() => place([0, 0], Infinity, []), /area/);
+});
+
+test("read-only and locked boards reject writes before storing a blob", async () => {
+  const f = fixture();
+  await f.save("first");
+  let puts = 0;
+  f.ctx.storage.blobs.put = async () => {
+    puts++;
+    return "next";
+  };
+  f.doc.canWrite = false;
+  await assert.rejects(f.save("next"), /editable/);
+  f.doc.canWrite = true;
+  f.canvas.gfx.getElementById = () => ({ isLocked: () => true });
+  await assert.rejects(f.save("next", f.list()[0]), /locked/);
+  assert.equal(puts, 0);
+});
+
+test("a stale save cannot overwrite a peer, a closed canvas or another document", async () => {
+  for (const change of [
+    (f) => {
+      f.doc.canWrite = false;
+    },
+    (f) => {
+      f.store.readonly = true;
+    },
+    (f) => {
+      f.canvas.root.isConnected = false;
+    },
+    (f) => {
+      f.canvas.gfx.surface = { ...f.surface };
+    },
+    (f) => {
+      f.canvas.host.store = { ...f.store };
+    },
+    (f) => {
+      f.ctx.workspaces.current.id = "elsewhere";
+    },
+    (f) => {
+      f.ctx.workspaces.current.activeDocId = "elsewhere";
+    },
+    (f) => {
+      f.store.getParent = () => undefined;
+    },
+    (f) => {
+      f.doc.block("block-0").props.sourceId = "peer";
+    },
+    (f) => {
+      f.doc.block("block-0").props.caption = "peer";
+    },
+    (f) => {
+      f.blocks.clear();
+    },
+    (f) => {
+      f.ctx.signal = AbortSignal.abort();
+    },
+    (f) => {
+      f.closed = true;
+    },
+  ]) {
+    const f = fixture();
+    await f.save("first");
+    const [original] = f.list();
+    f.ctx.storage.blobs.put = async () => {
+      change(f);
+      return "next";
+    };
+    await assert.rejects(
+      f.save("next", original, () => !f.closed),
+      /editable|changed/,
+    );
+    assert.notEqual(f.doc.block(original.id)?.props.sourceId, "next");
+  }
+});

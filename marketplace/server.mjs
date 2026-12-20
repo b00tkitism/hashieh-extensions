@@ -175,11 +175,17 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
     entry: { id },
     manifest,
   } of packages.values()) {
-    if (bundled.has(id) || id === "ir.abnoos.graph") {
-      for (const target of targets) {
-        if (!builtIn(id, target) && platforms(manifest, target).length) {
-          initial[target][id] = "enabled";
-        }
+    for (const target of targets) {
+      const publish =
+        bundled.has(id) ||
+        id === "ir.abnoos.graph" ||
+        (target === "web" && id === "ir.abnoos.excalidraw");
+      if (
+        publish &&
+        !builtIn(id, target) &&
+        platforms(manifest, target).length
+      ) {
+        initial[target][id] = "enabled";
       }
     }
   }

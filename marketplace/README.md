@@ -23,7 +23,9 @@ On BetterAFFiNE V6 or later, use the same steps on desktop, web, mobile web and 
 3. Review the source URL, ID, permissions and fingerprint. Only enable code you trust with your documents. Enable dependencies first. Changing the source URL or any listed file requires approval again, even at the same version. A network plugin gets no desktop Node access.
 4. **Disable** keeps the plugin listed. **Remove** hides a network plugin until you choose **Add plugin → Reinstall** and approve it again. To disconnect the entire catalog, use **Disconnect and reload**. Desktop users can also install a local folder or ZIP; compare the ZIP SHA-256 with a trusted copy.
 
-The shared catalog initially contains all six plugins. A bundled, local or deployment-provided copy takes precedence even when disabled. A client with the five bundled plugins therefore adds only Knowledge graph. The host checks platform support before running a plugin.
+The shared catalog initially contains seven plugins. A bundled, local or deployment-provided copy takes precedence even when disabled. Clients with the five bundled plugins can add **Knowledge graph** and **[Excalidraw whiteboards](../README.md#excalidraw-whiteboards)** independently. The host checks platform support before running a plugin.
+
+Upgrading preserves `selection.json`. To offer whiteboards on an existing service, publish the updated catalog and choose **Shared catalog → Excalidraw whiteboards → Install** in the admin UI. Clients can then review and enable the plugin without rebuilding BetterAFFiNE. The legacy Android selection is separate.
 
 ## Route the public catalogs
 
@@ -60,7 +62,7 @@ Removing a package from a catalog preserves local preferences and synced data. C
 
 ## Publish updates
 
-The SDK GitHub Actions workflow produces `plugin-catalog` for the five app packages and `marketplace-catalog` for all six. To publish a reviewed revision without rebuilding a client:
+The SDK GitHub Actions workflow produces `plugin-catalog` for the five app packages and `marketplace-catalog` for all seven. To publish a reviewed revision without rebuilding a client:
 
 - Rebuild only the marketplace container from the updated SDK checkout, keeping its volume. Alternatively, extract the reviewed `marketplace-catalog` artifact and mount its directory read-only at `/app/catalog` in the container. Recreate the service to pick up the mount.
 - To add other trusted plugins, mount a separate generated catalog at `/extra:ro` and set `MARKET_EXTRA_CATALOG=/extra`. It must have an `index.json` in the same format as the SDK catalog, ZIPs, expanded folders and distinct IDs. Restart the service, then select **Install**. Uninstall from both feeds before removing packages from disk.
