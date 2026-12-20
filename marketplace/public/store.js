@@ -26,7 +26,7 @@ function render() {
   const secure = location.protocol === "https:";
   $("#description").textContent = android
     ? "This separate feed supports older Android clients. Manage bundled plugins on the device."
-    : "On desktop, web, mobile web and Android, open Settings → Plugins → Add plugin. Enter the HTTPS catalog URL and choose Save and reload.";
+    : "Publishing makes a plugin available. In Settings → Plugins → Add plugin, enter the HTTPS catalog URL and choose Save and reload. Return to Plugins and choose Install for each plugin you want.";
   $("#catalog-url").textContent = secure
     ? location.origin + path
     : `Use your public HTTPS hostname with the path ${path}`;

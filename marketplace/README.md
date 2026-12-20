@@ -20,10 +20,10 @@ On BetterAFFiNE V6 or later, use the same steps on desktop, web, mobile web and 
 
 1. Open **Settings → Plugins → Add plugin**. Enter the full HTTPS URL from **Shared catalog**, for example `https://extensions.example.org/web/plugins/`. A directory or its `index.json` URL works. An address with no path selects the separate `/plugins/` feed.
 2. Verify the address before choosing **Save and reload**. This setting is separate from the workspace sync server. Web and mobile web save it for the current account and require a working `/api/auth/session` endpoint. Desktop and Android save the server on the device.
-3. Review the source URL, ID, permissions and fingerprint. Only enable code you trust with your documents. Enable dependencies first. Changing the source URL or any listed file requires approval again, even at the same version. A network plugin gets no desktop Node access.
-4. **Disable** keeps the plugin listed. **Remove** hides a network plugin until you choose **Add plugin → Reinstall** and approve it again. To disconnect the entire catalog, use **Disconnect and reload**. Desktop users can also install a local folder or ZIP; compare the ZIP SHA-256 with a trusted copy.
+3. On V9, choose **Install** under **Available from server**. Earlier versions use **Enable**. Review the source URL, ID, permissions and fingerprint. Only approve code you trust with your documents. Install dependencies first. Changing the source URL or any listed file requires approval again, even at the same version.
+4. **Disable** keeps the plugin installed. **Remove** hides it until you choose **Add plugin → Reinstall** and approve it again. To disconnect the entire catalog, use **Disconnect and reload**.
 
-The shared catalog initially contains seven plugins. A bundled, local or deployment-provided copy takes precedence even when disabled. Clients with the five bundled plugins can add **Knowledge graph** and **[Excalidraw whiteboards](../README.md#excalidraw-whiteboards)** independently. The host checks platform support before running a plugin.
+The shared catalog initially offers seven plugins. V9 starts with zero installed and accepts installations only from a selected HTTPS catalog. Publishing an entry makes it available for users to review. Each user chooses which plugins to install, including **Knowledge graph** and **[Excalidraw whiteboards](../README.md#excalidraw-whiteboards)**. The host checks platform support before running a plugin.
 
 Upgrading preserves `selection.json`. To offer whiteboards on an existing service, publish the updated catalog and choose **Shared catalog → Excalidraw whiteboards → Install** in the admin UI. Clients can then review and enable the plugin without rebuilding BetterAFFiNE. The legacy Android selection is separate.
 
@@ -62,7 +62,7 @@ Removing a package from a catalog preserves local preferences and synced data. C
 
 ## Publish updates
 
-The SDK GitHub Actions workflow produces `plugin-catalog` for the five app packages and `marketplace-catalog` for all seven. To publish a reviewed revision without rebuilding a client:
+The SDK GitHub Actions workflow produces `plugin-catalog` for the five packages in `plugins/` and `marketplace-catalog` for all seven. To publish a reviewed revision without rebuilding a client:
 
 - Rebuild only the marketplace container from the updated SDK checkout, keeping its volume. Alternatively, extract the reviewed `marketplace-catalog` artifact and mount its directory read-only at `/app/catalog` in the container. Recreate the service to pick up the mount.
 - To add other trusted plugins, mount a separate generated catalog at `/extra:ro` and set `MARKET_EXTRA_CATALOG=/extra`. It must have an `index.json` in the same format as the SDK catalog, ZIPs, expanded folders and distinct IDs. Restart the service, then select **Install**. Uninstall from both feeds before removing packages from disk.

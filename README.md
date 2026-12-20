@@ -14,9 +14,9 @@ Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can co
 
 ## Optional plugins and marketplace
 
-Run `npm run market:build` to build the five app packages plus **Excalidraw whiteboards** and **Knowledge graph** for the [self-hosted marketplace](marketplace/README.md). These two independent plugins live in `addons/`. Their desktop ZIPs are `marketplace/catalog/ir.abnoos.excalidraw.zip` and `marketplace/catalog/ir.abnoos.graph.zip`. The default `catalog/` still contains only the five app packages.
+Run `npm run market:build` to build all seven plugins for the [self-hosted marketplace](marketplace/README.md). `catalog/` contains the five plugins from `plugins/`. `marketplace/catalog/` also includes **Excalidraw whiteboards** and **Knowledge graph** from `addons/`. The ZIPs are publication artifacts.
 
-On BetterAFFiNE V6 or later, open **Settings → Plugins → Add plugin** on desktop, web, mobile web or Android. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then review and enable the desired plugin. On desktop you can also choose a local ZIP and verify its SHA-256. A bundled, locally installed or deployment-provided plugin takes precedence over a catalog entry with the same ID.
+BetterAFFiNE V9 ships with no plugins. On desktop, web, mobile web or Android, open **Settings → Plugins → Add plugin**. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then return to Plugins. Under **Available from server**, choose **Install** and review the permission prompt for each plugin. Install dependencies first. Earlier desktop folders and bundled plugins are ignored. Document data survives the upgrade.
 
 ### Excalidraw whiteboards
 
@@ -47,11 +47,11 @@ node packages/cli/create.mjs org.example.hello ./hello
 node packages/cli/build.mjs pack ./hello
 ```
 
-Install `catalog/org.example.hello.zip` in Plugins settings on desktop. Run **Hello from org.example.hello** from the command palette. Before the packages are published use the local CLI paths above; the scaffold's npm scripts expect `create-affine-plugin` and `@affine-ext/api` in the configured registry. Use `renderer.ts` or `renderer.tsx` for UI code, `worker.ts` for an optional module worker and `node.ts` for desktop RPC. The scaffold includes `npm run typecheck`, `npm run build`, `npm run dev` and `npm run pack`.
+Serve the generated catalog over HTTPS and install `org.example.hello` from Plugins settings. Run **Hello from org.example.hello** from the command palette. Before the packages are published use the local CLI paths above; the scaffold's npm scripts expect `create-affine-plugin` and `@affine-ext/api` in the configured registry. Use `renderer.ts` or `renderer.tsx` for UI code and `worker.ts` for an optional module worker. The scaffold includes `npm run typecheck`, `npm run build`, `npm run dev` and `npm run pack`.
 
-For local development, set `AFFINE_PLUGIN_OUTPUT` to an **isolated** directory mapped to `/plugins/` on a debug web build served from `localhost` or `127.0.0.1`. Run `node packages/cli/build.mjs dev ./hello` and open the app with `?plugins=dev`. Each successful build refreshes the single-entry catalog and writes `revision.json`; the host reloads when that file changes. Keep this directory separate from the team catalog.
+For development, set `AFFINE_PLUGIN_OUTPUT` to a separate directory served over HTTPS. Run `node packages/cli/build.mjs dev ./hello`. Each successful build refreshes the single-entry catalog and writes `revision.json`. Connect that catalog in Settings, then reload and approve changes. V9 uses the same approval flow in debug builds.
 
-In production, enable a network plugin in **Settings → Plugins** after reviewing its source URL, ID, permissions and fingerprint. Enable its dependencies first. Web and mobile web check `/api/auth/session` before applying account preferences. Changing the source URL or any listed file requires fresh approval, including updates that keep the same version. Network plugins run as trusted renderer code on all clients. Desktop Node access requires a separate local installation and an explicitly enabled build.
+Review the source URL, ID, permissions and fingerprint. Web and mobile web check `/api/auth/session` before applying account preferences. Changing the source URL or any listed file requires fresh approval, including updates that keep the same version. Network plugins run as trusted renderer code on all clients.
 
 ## Contracts
 
@@ -68,15 +68,12 @@ Internals plugins declare `engines.affine` and register schemas and services in 
 | Read or write device preferences through `storage.device`, read workspace values or fetch a stored blob | `storage` |
 | Write a synced workspace value or store a blob | `storage` and `workspace.write` |
 | Call `ctx.net.fetch` | `net` |
-| Run a desktop utility process | `node` and a `node` entry in the manifest |
 
 Capabilities guard calls through the SDK. Only install trusted plugins: renderer code runs in the app, and a utility process has the current OS user's privileges. For untrusted HTML, `ctx.ui.createSandbox()` supplies an isolated frame and a message port. Dispose it when the panel closes.
 
-### Optional desktop code
+### Legacy desktop compatibility
 
-The five bundled plugins, Knowledge graph and Excalidraw work without Node. Block index 2 uses local snapshots and needs no database, worker or utility process. Desktop utility processes require a host built with `AFFINE_ENABLE_PLUGIN_NODE=true`. Check `ctx.node` even on desktop.
-
-For desktop-only functionality, export functions from `node.ts` and call them with `ctx.node.call`. Check `ctx.node` before offering the action on other platforms. Add `import type {} from "@affine-ext/api/node"` to type the utility process globals. Use `ctx.node.emit` and `globalThis.onPluginEvent` to send events to the utility process, `globalThis.emitPluginEvent` and `ctx.node.onEvent` for replies. Each plugin shares one utility process across windows. Use `globalThis.pluginClientId()` during a request to partition state and `globalThis.onPluginDisconnect` for cleanup. The CLI writes `dist/node.d.ts` and `dist/rpc.d.ts`. Use `PluginContext<typeof import('./node')>` in the renderer.
+All seven plugins work without Node. V9 runs renderer plugins and browser workers only. `ctx.node` is always undefined. The SDK retains the optional API and build support for older hosts.
 
 ### A contextual command in API 1.2
 
@@ -128,7 +125,7 @@ For read-only work across notes, use `await ctx.docs.readBlocks(ws, docId, ids?)
 
 ## Plugins
 
-The five independent ZIPs in `catalog/` are included when the application is built with `AFFINE_PLUGIN_CATALOG`. Open **Settings → Plugins** to search by command, filter by status or expand a plugin for permissions and dependencies. For a desktop build without a catalog, install **Block index** and **PDF annotations** first. **Linked blocks** registers editor schemas and requires a reload when enabled. Included plugins update with the app. User-installed plugins can be removed from their details.
+Open **Settings → Plugins** to search by command, filter by status or expand a plugin for permissions and dependencies. To use the full set, install **Block index** and **PDF annotations** first. **Linked blocks** registers editor schemas and requires a reload when enabled. You can remove a plugin from its details. **Excalidraw whiteboards** and **Knowledge graph** each work independently.
 
 ### Start in a note
 
