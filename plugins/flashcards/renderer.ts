@@ -1,5 +1,5 @@
 import { fsrs, createEmptyCard, Rating, type CardInput } from "ts-fsrs";
-import type { Json, PluginContext } from "@affine-ext/api";
+import type { DocHandle, Json, PluginContext } from "@affine-ext/api";
 import { active } from "../../shared/ui";
 import { action, actionsCSS } from "../../shared/actions";
 import { locate, source, target } from "../../shared/blocks";
@@ -85,6 +85,10 @@ export function activate(ctx: PluginContext) {
       JSON.parse(JSON.stringify(cards)) as Json,
     );
   }
+  // A cloze or outline can render the same prompt after its stored fallback
+  // changes. Keep both the source metadata and the displayed text for comparison.
+  const metadata = (doc: DocHandle, id: string) =>
+    JSON.stringify(doc.ext(id).entries());
   async function compose(arg?: Json, edit = false) {
     const at = target(ctx, arg);
     const doc = await active(ctx);
@@ -94,6 +98,7 @@ export function activate(ctx: PluginContext) {
     if (deck()[key]) return editCard(key);
     if (edit) return ctx.ui.notify("This block has no flashcard");
     const ext = doc.ext(block.id);
+    const original = metadata(doc, block.id);
     const selected =
       at?.selected?.trim() === block.text.trim() ? "" : at?.selected?.trim();
     const gap =
@@ -109,11 +114,15 @@ export function activate(ctx: PluginContext) {
       throw Error("Selection changed. Select the answer again.");
     const store = (question: string, answer?: string) => {
       if (
+        ctx.signal.aborted ||
         ctx.workspaces.current?.activeDocId !== doc.id ||
+        !doc.canWrite ||
         doc.block(block.id)?.text !== block.text ||
+        metadata(doc, block.id) !== original ||
         deck()[key]
-      )
+      ) {
         throw Error("Source changed. Reopen this block to make the card.");
+      }
       doc.transact(() => {
         if (answer) doc.setText(block.id, answer);
         ext.set("question", question);
@@ -185,13 +194,38 @@ export function activate(ctx: PluginContext) {
       { blockId: block.id, width: 390 },
     );
   }
+  function sourceCard(doc: DocHandle, id: string) {
+    const block = doc.block(id);
+    if (!block || !doc.ext(id).get("question")) {
+      return;
+    }
+    return { doc, block, metadata: metadata(doc, id), ...content(doc, block) };
+  }
   async function read(entry: Card) {
     const ws = ctx.workspaces.current;
     if (!ws || !ctx.docs.list(ws).includes(entry.doc)) return;
-    const doc = await ctx.docs.get(ws, entry.doc);
-    const block = doc.block(entry.block);
-    if (!block || !doc.ext(block.id).get("question")) return;
-    return { doc, block, ...content(doc, block) };
+    return sourceCard(await ctx.docs.get(ws, entry.doc), entry.block);
+  }
+  // Both the FSRS schedule and the live answer can change while a dialog
+  // is open. Only compare this card, so unrelated reviews can still merge.
+  function unchanged(
+    entry: Card,
+    current: Card | undefined,
+    card: ReturnType<typeof sourceCard>,
+  ) {
+    if (JSON.stringify(current) !== JSON.stringify(entry)) {
+      return false;
+    }
+    if (!card) {
+      return true;
+    }
+    const latest = sourceCard(card.doc, entry.block);
+    return (
+      latest?.metadata === card.metadata &&
+      latest.question === card.question &&
+      latest.answer === card.answer &&
+      latest.invalid === card.invalid
+    );
   }
   async function editCard(key: string) {
     const uid = ctx.workspaces.current?.id;
@@ -203,9 +237,20 @@ export function activate(ctx: PluginContext) {
       el.className += " hsh-study";
       const close = () => el.closest("dialog")?.close();
       const controls = element("div", "", "hsh-controls");
-      const guard = () => {
-        if (uid !== ctx.workspaces.current?.id || !deck()[key])
-          throw Error("Card no longer available");
+      const guard = (restored = false) => {
+        if (ctx.signal.aborted) {
+          return;
+        }
+        const cards = deck();
+        if (
+          !restored &&
+          uid === ctx.workspaces.current?.id &&
+          unchanged(entry, cards[key], card)
+        ) {
+          return cards;
+        }
+        close();
+        ctx.ui.notify("Card changed. Reopen it to see the latest version.");
       };
       if (card) {
         const { doc, block, question, answer } = card;
@@ -226,8 +271,9 @@ export function activate(ctx: PluginContext) {
         controls.append(
           action("Edit question", async () => {
             const value = (await ctx.ui.input("Question", question))?.trim();
-            if (!value) return;
-            guard();
+            if (!value || !guard()) {
+              return;
+            }
             doc.transact(() => {
               ext.set("question", value);
               ext.delete("cloze");
@@ -239,7 +285,9 @@ export function activate(ctx: PluginContext) {
           action(
             "Go to block",
             () => {
-              guard();
+              if (!guard()) {
+                return;
+              }
               close();
               locate(ctx, entry.doc, entry.block);
             },
@@ -247,8 +295,11 @@ export function activate(ctx: PluginContext) {
           ),
           action("Reset schedule", async () => {
             if (!(await ctx.ui.confirm("Make this card due now?"))) return;
-            guard();
-            save({ ...deck(), [key]: { ...entry, state: createEmptyCard() } });
+            const cards = guard();
+            if (!cards) {
+              return;
+            }
+            save({ ...cards, [key]: { ...entry, state: createEmptyCard() } });
             close();
             ctx.ui.notify("Card due now");
           }),
@@ -264,8 +315,11 @@ export function activate(ctx: PluginContext) {
               ))
             )
               return;
-            guard();
-            const cards = deck();
+            // A missing source may have arrived through sync since Manage opened.
+            const cards = guard(!card && !!(await read(entry)));
+            if (!cards) {
+              return;
+            }
             if (card)
               card.doc.transact(() => {
                 const ext = card.doc.ext(entry.block);
@@ -430,15 +484,10 @@ export function activate(ctx: PluginContext) {
                     Rating[grade],
                     () => {
                       const cards = deck();
-                      const block = card.doc.block(entry.block);
-                      const latest = block && content(card.doc, block);
                       if (
                         ticket !== revision ||
                         ctx.workspaces.current?.id !== ws!.id ||
-                        latest?.question !== card.question ||
-                        latest.answer !== card.answer ||
-                        JSON.stringify(cards[key]?.state) !==
-                          JSON.stringify(entry.state)
+                        !unchanged(entry, cards[key], card)
                       )
                         return ctx.ui.notify(
                           "Card changed. Reopen review to see the latest version.",

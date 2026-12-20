@@ -70,6 +70,11 @@ export function activate(ctx: PluginContext) {
     );
     refresh();
   }
+  const writable = (doc: DocHandle, id: string) =>
+    !ctx.signal.aborted &&
+    ctx.workspaces.current?.activeDocId === doc.id &&
+    doc.canWrite &&
+    !!doc.block(id);
   const edit = (doc: DocHandle, id: string, property?: string) => {
     ctx.ui.openPanel(property ? "Edit property" : "Add property", (el) => {
       const form = document.createElement("form");
@@ -90,7 +95,8 @@ export function activate(ctx: PluginContext) {
       key.autofocus = !property;
       const value = field("Value", "Text, a number, true, false or JSON");
       value.autofocus = !!property;
-      if (property) value.value = JSON.stringify(ext.get(property));
+      const original = property ? JSON.stringify(ext.get(property)) : undefined;
+      value.value = original ?? "";
       const error = document.createElement("span");
       error.setAttribute("role", "alert");
       const save = button(
@@ -108,14 +114,28 @@ export function activate(ctx: PluginContext) {
       };
       form.onsubmit = (e) => {
         e.preventDefault();
-        const name = key.value.trim();
+        const name = property ?? key.value.trim();
         if (!name) return key.focus();
-        if (!property && ext.get(name) !== undefined) {
-          error.textContent =
-            "This property already exists. Edit it from the block instead.";
-          return;
-        }
         try {
+          if (!writable(doc, id)) {
+            error.textContent =
+              "This block is unavailable for editing. Copy your draft before closing.";
+            return;
+          }
+          const current = ext.get(name);
+          if (!property && current !== undefined) {
+            error.textContent =
+              "This property already exists. Edit it from the block instead.";
+            return;
+          }
+          if (
+            property &&
+            (current === undefined || JSON.stringify(current) !== original)
+          ) {
+            error.textContent =
+              "This property changed. Copy your draft and reopen the property.";
+            return;
+          }
           let data: Json = value.value;
           try {
             data = JSON.parse(value.value);
@@ -197,8 +217,19 @@ export function activate(ctx: PluginContext) {
               row.append(
                 button("Edit", () => edit(doc, id, name)),
                 button("Delete", async () => {
-                  if (await ctx.ui.confirm(`Delete property "${name}"?`))
-                    doc.transact(() => ext.delete(name));
+                  if (!(await ctx.ui.confirm(`Delete property "${name}"?`))) {
+                    return;
+                  }
+                  if (
+                    !writable(doc, id) ||
+                    JSON.stringify(ext.get(name)) !== JSON.stringify(value)
+                  ) {
+                    ctx.ui.notify(
+                      "This property changed. Check its current value before deleting.",
+                    );
+                    return;
+                  }
+                  doc.transact(() => ext.delete(name));
                 }),
               );
             details.append(row);
