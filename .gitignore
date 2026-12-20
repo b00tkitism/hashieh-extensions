@@ -2,5 +2,6 @@ node_modules/
 plugins/*/dist/
 plugins/*/assets/ocr/
 plugins/*/assets/*.wasm
+plugins/*/THIRD-PARTY.txt
 catalog/
 *.tsbuildinfo

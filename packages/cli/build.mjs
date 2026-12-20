@@ -116,14 +116,18 @@ export async function packagePlugin(dir, out) {
     target = join(out, m.id);
   await rm(target, { recursive: true, force: true });
   await mkdir(target, { recursive: true });
-  const files = {};
-  for (const root of ["affine-plugin.json", "dist", "assets", m.contributes?.settings?.$ref].filter(
-    Boolean,
-  )) {
+  const files = Object.create(null);
+  for (const root of [
+    "affine-plugin.json",
+    "dist",
+    "assets",
+    "THIRD-PARTY.txt",
+    m.contributes?.settings?.$ref,
+  ].filter(Boolean)) {
     if (!/^(?:\.\/)?(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/.test(root))
       throw Error("Invalid package path");
     if (!(await exists(join(dir, root)))) {
-      if (root === "assets") continue;
+      if (root === "assets" || root === "THIRD-PARTY.txt") continue;
       throw Error("Missing package file: " + root);
     }
     await cp(join(dir, root), join(target, root), { recursive: true });
@@ -134,7 +138,12 @@ export async function packagePlugin(dir, out) {
     const file = join(f.parentPath, f.name);
     files[relative(target, file).replaceAll("\\", "/")] = await readFile(file);
   }
-  const bytes = zipSync(files);
+  // DOS timestamps in ZIPs use local time. Use the same calendar date in
+  // every timezone and a fixed entry order so identical builds hash equally.
+  const names = Object.keys(files).sort();
+  const bytes = zipSync(Object.fromEntries(names.map((name) => [name, files[name]])), {
+    mtime: new Date(2000, 0, 1),
+  });
   await writeFile(join(out, m.id + ".zip"), bytes);
   const sha = (b) => createHash("sha256").update(b).digest("hex");
   return {
@@ -142,17 +151,30 @@ export async function packagePlugin(dir, out) {
     version: m.version,
     sha256: sha(files[m.main]),
     zipSha256: sha(bytes),
-    files: Object.fromEntries(Object.entries(files).map(([name, data]) => [name, sha(data)])),
+    files: Object.fromEntries(names.map((name) => [name, sha(files[name])])),
   };
+}
+async function notices(dir, libraries) {
+  const sections = [];
+  for (const [name, license] of libraries) {
+    const root = join("node_modules", name);
+    const metadata = JSON.parse(await readFile(join(root, "package.json")));
+    sections.push(`${name} ${metadata.version} (${metadata.license ?? "MIT"})`);
+    if (license) sections.push(await readFile(join(root, license), "utf8"));
+  }
+  await writeFile(join(dir, "THIRD-PARTY.txt"), sections.join("\n\n") + "\n");
 }
 async function all() {
   const root = resolve("plugins"),
     out = resolve("catalog");
   const plugins = [];
-  for (const f of await readdir(root, { withFileTypes: true })) {
+  const entries = await readdir(root, { withFileTypes: true });
+  for (const f of entries.sort((a, b) => (a.name < b.name ? -1 : a.name === b.name ? 0 : 1))) {
     if (!f.isDirectory()) continue;
     const dir = join(root, f.name);
+    if (f.name === "flashcards") await notices(dir, [["ts-fsrs", "LICENSE"]]);
     if (f.name === "block-index") {
+      await notices(dir, [["@journeyapps/wa-sqlite", "LICENSE"]]);
       await mkdir(join(dir, "assets"), { recursive: true });
       await cp(
         "node_modules/@journeyapps/wa-sqlite/dist/wa-sqlite.wasm",
@@ -160,6 +182,17 @@ async function all() {
       );
     }
     if (f.name === "ocr") {
+      await notices(dir, [
+        ["tesseract.js", "LICENSE.md"],
+        ["tesseract.js-core", "LICENSE"],
+        ["@tesseract.js-data/eng"],
+        ["bmp-js", "LICENSE"],
+        ["idb-keyval"],
+        ["is-url", "LICENSE-MIT"],
+        ["regenerator-runtime", "LICENSE"],
+        ["wasm-feature-detect", "LICENSE"],
+        ["zlibjs", "LICENSE"],
+      ]);
       await mkdir(join(dir, "assets/ocr"), { recursive: true });
       for (const file of [
         "tesseract.js/dist/worker.min.js",

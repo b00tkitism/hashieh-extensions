@@ -23,6 +23,13 @@ test("create, build and package a command-only plugin without AFFiNE sources", a
   const result = await packagePlugin(dir, out);
   const zip = unzipSync(await readFile(join(out, result.id + ".zip")));
   assert.deepEqual(Object.keys(zip).sort(), ["affine-plugin.json", "dist/renderer.js"]);
+  assert.equal((await packagePlugin(dir, out)).zipSha256, result.zipSha256);
+  await writeFile(join(dir, "THIRD-PARTY.txt"), "plugin notices");
+  const withNotices = await packagePlugin(dir, out);
+  assert.notEqual(withNotices.zipSha256, result.zipSha256);
+  assert.match(withNotices.files["THIRD-PARTY.txt"], /^[a-f0-9]{64}$/);
+  const packaged = unzipSync(await readFile(join(out, result.id + ".zip")));
+  assert.equal(new TextDecoder().decode(packaged["THIRD-PARTY.txt"]), "plugin notices");
   const plugin = await import(join(dir, "dist/renderer.js"));
   let handler, notice;
   plugin.activate({

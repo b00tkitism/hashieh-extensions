@@ -2,6 +2,8 @@
 
 Requires Node 22.24 or newer. Start with `npm ci`, `npm run typecheck`, `npm test` and `npm run build`. The catalog contains the plugin folders, individual ZIPs and an `index.json` with SHA-256 values for each ZIP, renderer and packaged file. Install dependencies before dependent plugins on desktop.
 
+Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Include any bundled dependencies' notices in `THIRD-PARTY.txt` at the plugin root. The catalog build generates these files for the SQLite, OCR and FSRS examples from the installed packages. Review licensing and attribution, including bundled model data and native libraries, before publishing.
+
 ## Create a command
 
 ```sh
