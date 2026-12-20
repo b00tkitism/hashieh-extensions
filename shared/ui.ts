@@ -22,7 +22,8 @@ export function table(el: HTMLElement, rows: Record<string, unknown>[]) {
     return;
   }
   const t = document.createElement("table");
-  t.style.cssText = "width:100%;border-collapse:collapse;font-size:13px;text-align:left";
+  t.style.cssText =
+    "width:100%;border-collapse:collapse;font-size:13px;text-align:left";
   const header = t.insertRow();
   const keys = Object.keys(rows[0]);
   for (const key of keys) {
@@ -47,15 +48,24 @@ export async function active(ctx: PluginContext): Promise<DocHandle> {
   if (!ws?.activeDocId) throw Error("Open a document first");
   return ctx.docs.get(ws, ws.activeDocId);
 }
-export async function choose(ctx: PluginContext, doc: DocHandle, includeEmpty = false) {
+export async function choose(
+  ctx: PluginContext,
+  doc: DocHandle,
+  includeEmpty = false,
+) {
   const blocks = doc.blocks().filter((b) => includeEmpty || b.text);
   if (!blocks.length) {
     ctx.ui.notify("No matching blocks in this document");
     return;
   }
-  const options = blocks.map(
-    (b) => `${(b.text || String(b.props.name || b.flavour)).slice(0, 70)} · ${b.id}`,
-  );
+  const options = blocks.map((b, i) => {
+    const name =
+      b.text ||
+      String(
+        b.props?.name || b.props?.caption || b.flavour.replace(/^affine:/, ""),
+      );
+    return `${name.slice(0, 78)} · Block ${i + 1}`;
+  });
   const value = await ctx.ui.quickPick(options);
   return value ? blocks[options.indexOf(value)] : undefined;
 }

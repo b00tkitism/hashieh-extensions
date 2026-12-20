@@ -1,7 +1,12 @@
 {
   "type": "object",
   "properties": {
-    "css": { "type": "string", "title": "Custom CSS", "default": "" },
+    "css": {
+      "type": "string",
+      "title": "Custom CSS",
+      "description": "Applies to this app when you save. Clear the field and save to remove it.",
+      "default": ""
+    },
     "javascript": {
       "type": "string",
       "title": "Custom JavaScript",

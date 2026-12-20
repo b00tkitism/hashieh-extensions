@@ -1,155 +1,542 @@
 import { fsrs, createEmptyCard, Rating, type CardInput } from "ts-fsrs";
 import type { Json, PluginContext } from "@affine-ext/api";
-import { active, choose, title } from "../../shared/ui";
+import { active } from "../../shared/ui";
 import { action, actionsCSS } from "../../shared/actions";
-type Deck = Record<string, { doc: string; block: string; state: CardInput }>;
+import {
+  changed,
+  contribute,
+  locate,
+  source,
+  target,
+  tools,
+} from "../../shared/blocks";
+import { content, mask } from "./content";
+
+type Card = { doc: string; block: string; state: CardInput };
+type Deck = Record<string, Card>;
+const due = (card: Card) => +new Date(card.state.due);
+function interval(ms: number) {
+  const minutes = Math.max(1, Math.round(ms / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)} hr`;
+  const days = Math.round(minutes / 1440);
+  return `${days} day${days === 1 ? "" : "s"}`;
+}
+const element = (tag: string, value: string, style = "") => {
+  const el = document.createElement(tag);
+  el.className = style;
+  el.textContent = value;
+  return el;
+};
 export function activate(ctx: PluginContext) {
   ctx.ui.injectStyle(
     actionsCSS +
       `
-    .hsh-review { text-align:center }
-    .hsh-review h4 { font-size:19px; line-height:1.4; font-weight:550; margin:12px 0 22px }
-    .hsh-review p { padding:18px 0; margin:0 0 16px; border-top:1px solid var(--ext-line); white-space:pre-wrap }
-    .hsh-review .hsh-controls button { flex:1; padding-inline:5px }
+    .hsh-study { display:grid; gap:16px }
+    .hsh-study h4 { font-size:19px; line-height:1.45; font-weight:550; margin:4px 0; white-space:pre-wrap }
+    .hsh-study p { white-space:pre-wrap; font-size:15px; line-height:1.6; margin:0 }
+    .hsh-study .hsh-answer { padding:14px 0 0; border-top:1px solid var(--ext-line) }
+    .hsh-study .hsh-controls { gap:6px; justify-content:space-between }
+    .hsh-study .hsh-grades button.hsh-action { flex:1; padding:7px 4px; display:grid; gap:0; border:1px solid var(--ext-line); text-align:center }
+    .hsh-study .hsh-grades small { opacity:.8; font-size:12px }
+    .hsh-study .hsh-progress { height:3px; border-radius:3px; background:var(--ext-hover); overflow:hidden }
+    .hsh-progress div { background:var(--ext-accent); height:100% }
+    .hsh-study .hsh-tab { border:none; font-size:13px; color:var(--ext-muted); padding-inline:7px }
+    .hsh-study .hsh-tab[aria-pressed=true] { color:inherit; background:var(--ext-hover) }
+    .hsh-study .hsh-count { margin-inline-end:auto }
+    .hsh-study .hsh-source { border-inline-start:2px solid var(--ext-line); padding-inline-start:12px; max-height:24vh; overflow:auto }
+    button.hsh-action.hsh-danger { color:var(--affine-v2-input-border-error,#c64a4a) }
+    .hsh-due { margin-inline-start:auto; font-size:12px; color:var(--affine-v2-text-secondary,#777) }
   `,
   );
   const scheduler = fsrs();
-  const deck = () => (ctx.storage.workspace.get("deck") ?? {}) as unknown as Deck;
-  const save = (cards: Deck) =>
-    ctx.storage.workspace.set("deck", JSON.parse(JSON.stringify(cards)) as Json);
-  const add = async () => {
-    const doc = await active(ctx),
-      block = await choose(ctx, doc);
-    if (!block) return;
-    const question = (
-      await ctx.ui.input(
-        "Question (the selected block is the answer)",
-        String(doc.ext(block.id).get("question") ?? ""),
-      )
-    )?.trim();
-    if (!question) return;
-    doc.transact(() => doc.ext(block.id).set("question", question));
-    const cards = deck();
-    cards[`${doc.id}:${block.id}`] ??= { doc: doc.id, block: block.id, state: createEmptyCard() };
-    save(cards);
-    ctx.ui.notify("Card saved");
+  const deck = () =>
+    (ctx.workspaces.current
+      ? (ctx.storage.workspace.get("deck") ?? {})
+      : {}) as unknown as Deck;
+  const badges = new Set<HTMLElement>();
+  const update = () => {
+    const n = Object.values(deck()).filter((c) => due(c) <= Date.now()).length;
+    for (const badge of badges) badge.textContent = n ? String(n) : "";
+    document.dispatchEvent(new Event(changed));
   };
-  const manage = async () => {
-    const ws = ctx.workspaces.current;
-    if (!ws) throw Error("Open a workspace first");
-    const docs = new Set(ctx.docs.list(ws));
-    const cards = Object.entries(deck()).sort(
-      ([, a], [, b]) => +new Date(a.state.due) - +new Date(b.state.due),
+  const timer = setInterval(update, 60000);
+  ctx.onDispose(() => clearInterval(timer));
+  ctx.workspaces.onDidOpen(update);
+  ctx.workspaces.onDidClose(update);
+  contribute(ctx, (t) => {
+    const id = ctx.workspaces.current?.activeDocId;
+    t.cards = Object.values(deck())
+      .filter((c) => c.doc === id)
+      .map((c) => c.block);
+  });
+  function save(cards: Deck) {
+    ctx.storage.workspace.set(
+      "deck",
+      JSON.parse(JSON.stringify(cards)) as Json,
     );
-    const choices = new Map<string, string>();
-    for (const [key, { doc, block, state }] of cards) {
-      const handle = docs.has(doc) ? await ctx.docs.get(ws, doc) : undefined;
-      const question = handle?.block(block) && handle.ext(block).get("question");
-      const due = new Date(state.due);
-      choices.set(
-        `${due.getTime() <= Date.now() ? "Due" : due.toLocaleString()} · ${question || "Missing source"} · ${key}`,
-        key,
+    update();
+  }
+  async function compose(arg?: Json, edit = false) {
+    const at = target(ctx, arg);
+    const doc = await active(ctx);
+    const block = await source(ctx, doc, at);
+    if (!block) return;
+    const key = `${doc.id}:${block.id}`;
+    if (deck()[key]) return editCard(key);
+    if (edit) return ctx.ui.notify("This block has no flashcard");
+    const ext = doc.ext(block.id);
+    const selected = at?.selected?.trim();
+    const gap =
+      selected && at
+        ? { text: selected, offset: at.offset + at.selected.indexOf(selected) }
+        : undefined;
+    const front = gap && mask(block.text, gap);
+    const children =
+      !gap &&
+      !!block.text.trim() &&
+      block.children.some((id) => doc.block(id)?.text.trim());
+    if (gap && !front)
+      throw Error("Selection changed. Select the answer again.");
+    const store = (question: string, answer?: string) => {
+      if (
+        ctx.workspaces.current?.activeDocId !== doc.id ||
+        doc.block(block.id)?.text !== block.text ||
+        deck()[key]
+      )
+        throw Error("Source changed. Reopen this block to make the card.");
+      doc.transact(() => {
+        if (answer) doc.setText(block.id, answer);
+        ext.set("question", question);
+        if (gap) ext.set("cloze", gap);
+        if (children) ext.set("children", true);
+      });
+      save({
+        ...deck(),
+        [key]: { doc: doc.id, block: block.id, state: createEmptyCard() },
+      });
+      if (gap && at) tools().collapse?.(at);
+      ctx.ui.notify("Card saved");
+    };
+    if (front) return store(front);
+    if (children && block.text.trim()) return store(block.text);
+    ctx.ui.openPanel("Make flashcard", (el) => {
+      el.className += " hsh-study";
+      const question = document.createElement("input");
+      question.className = "ext-field";
+      question.placeholder = "What do you want to remember?";
+      question.autofocus = true;
+      question.setAttribute("aria-label", "Question");
+      const answer = document.createElement("textarea");
+      answer.className = "ext-field";
+      answer.rows = 3;
+      answer.setAttribute("aria-label", "Answer");
+      answer.placeholder = "Write the answer here to add it to this block";
+      const submit = action(
+        "Save card",
+        () => {
+          if (!question.value.trim()) return question.focus();
+          if (!block.text.trim() && !answer.value.trim()) return answer.focus();
+          store(question.value.trim(), answer.value.trim() || undefined);
+          el.closest("dialog")?.close();
+        },
+        "newCard",
+        "hsh-primary",
       );
-    }
-    if (!choices.size) return ctx.ui.notify("No flashcards yet");
-    const key = choices.get((await ctx.ui.quickPick([...choices.keys()])) ?? "");
-    if (!key || ws.id !== ctx.workspaces.current?.id) return;
-    const action = await ctx.ui.quickPick(["Edit question", "Reset schedule", "Remove card"]);
-    if (!action || ws.id !== ctx.workspaces.current?.id) return;
+      question.onkeydown = (e) => {
+        if (e.key === "Enter" && !e.isComposing) {
+          e.preventDefault();
+          submit.click();
+        }
+      };
+      el.append(
+        question,
+        element("span", "Answer · linked to this block", "hsh-muted"),
+        block.text.trim() ? element("p", block.text, "hsh-source") : answer,
+        submit,
+      );
+      return { dispose: () => el.replaceChildren() };
+    });
+  }
+  async function read(entry: Card) {
+    const ws = ctx.workspaces.current;
+    if (!ws || !ctx.docs.list(ws).includes(entry.doc)) return;
+    const doc = await ctx.docs.get(ws, entry.doc);
+    const block = doc.block(entry.block);
+    if (!block || !doc.ext(block.id).get("question")) return;
+    return { doc, block, ...content(doc, block) };
+  }
+  async function editCard(key: string) {
+    const uid = ctx.workspaces.current?.id;
     const entry = deck()[key];
     if (!entry) return;
-    const doc = ctx.docs.list(ws).includes(entry.doc)
-      ? await ctx.docs.get(ws, entry.doc)
-      : undefined;
-    const ext = doc?.block(entry.block) ? doc.ext(entry.block) : undefined;
-    if (action === "Edit question") {
-      if (!ext) throw Error("Source block no longer exists");
-      const value = (await ctx.ui.input("Question", String(ext.get("question") ?? "")))?.trim();
-      if (value) doc?.transact(() => ext.set("question", value));
-      return;
-    }
-    if (!(await ctx.ui.confirm(`${action}? The source block is kept.`))) return;
-    if (ws.id !== ctx.workspaces.current?.id) return;
-    const current = deck();
-    if (!current[key]) return;
-    if (action === "Reset schedule") current[key].state = createEmptyCard();
-    else {
-      if (ext) doc?.transact(() => ext.delete("question"));
-      delete current[key];
-    }
-    save(current);
-    ctx.ui.notify(action === "Reset schedule" ? "Card due now" : "Card removed");
-  };
-  const review = async () => {
-    const ws = ctx.workspaces.current;
-    if (!ws) return;
-    const documents = new Set(ctx.docs.list(ws));
-    const due = Object.entries(deck()).sort(
-      ([, a], [, b]) => +new Date(a.state.due) - +new Date(b.state.due),
-    );
-    for (const [key, entry] of due) {
-      if (new Date(entry.state.due).getTime() > Date.now()) continue;
-      if (!documents.has(entry.doc)) continue;
-      const doc = await ctx.docs.get(ws, entry.doc);
-      const block = doc.block(entry.block),
-        question = doc.ext(entry.block).get("question");
-      if (!block || !question) continue;
-      return ctx.ui.openPanel("Review", (el) => {
-        el.classList.add("hsh-review");
-        title(el, String(question));
-        const reveal = action(
-          "Show answer",
-          () => {
-            reveal.remove();
-            const answer = document.createElement("p");
-            answer.textContent = doc.block(entry.block)?.text ?? "Source block removed";
-            const grades = document.createElement("div");
-            grades.className = "hsh-controls";
-            el.append(answer, grades);
-            for (const grade of [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const) {
-              grades.append(
-                action(
-                  Rating[grade],
-                  () => {
-                    if (ctx.workspaces.current?.id !== ws.id) throw Error("Workspace changed");
-                    const cards = deck();
-                    if (
-                      !doc.block(entry.block) ||
-                      JSON.stringify(cards[key]?.state) !== JSON.stringify(entry.state)
-                    )
-                      throw Error("Card changed. Reopen review to see the latest version.");
-                    const next = scheduler.repeat(entry.state, new Date())[grade].card;
-                    save({ ...cards, [key]: { ...entry, state: next } });
-                    el.closest("dialog")?.close();
-                    ctx.ui.notify(`Next review: ${next.due.toLocaleString()}`);
-                  },
-                  undefined,
-                  grade === Rating.Good ? "hsh-primary" : "",
-                ),
-              );
-            }
+    const card = await read(entry);
+    if (uid !== ctx.workspaces.current?.id) return;
+    ctx.ui.openPanel("Flashcard", (el) => {
+      el.className += " hsh-study";
+      const close = () => el.closest("dialog")?.close();
+      const controls = element("div", "", "hsh-controls");
+      const guard = () => {
+        if (uid !== ctx.workspaces.current?.id || !deck()[key])
+          throw Error("Card no longer available");
+      };
+      if (card) {
+        const { doc, block, question, answer } = card;
+        const ext = doc.ext(block.id);
+        el.append(
+          element("h4", question),
+          element("p", answer, "hsh-source"),
+          element(
+            "span",
+            card.invalid
+              ? "Source changed. Edit the question to use the current block as the answer."
+              : due(entry) <= Date.now()
+                ? "Due now"
+                : `Next review: ${new Date(entry.state.due).toLocaleString()}`,
+            "hsh-muted",
+          ),
+        );
+        controls.append(
+          action("Edit question", async () => {
+            const value = (await ctx.ui.input("Question", question))?.trim();
+            if (!value) return;
+            guard();
+            doc.transact(() => {
+              ext.set("question", value);
+              ext.delete("cloze");
+              if (card.invalid) ext.delete("children");
+              if (ext.get("children")) ext.set("prompt", value);
+            });
+            close();
+          }),
+          action(
+            "Go to block",
+            () => {
+              guard();
+              close();
+              locate(ctx, entry.doc, entry.block);
+            },
+            "link",
+          ),
+          action("Reset schedule", async () => {
+            if (!(await ctx.ui.confirm("Make this card due now?"))) return;
+            guard();
+            save({ ...deck(), [key]: { ...entry, state: createEmptyCard() } });
+            close();
+            ctx.ui.notify("Card due now");
+          }),
+        );
+      } else el.append(element("p", "Source block removed"));
+      controls.append(
+        action(
+          "Remove card",
+          async () => {
+            if (
+              !(await ctx.ui.confirm(
+                "Remove this card? The source block is kept.",
+              ))
+            )
+              return;
+            guard();
+            const cards = deck();
+            if (card)
+              card.doc.transact(() => {
+                const ext = card.doc.ext(entry.block);
+                for (const field of ["question", "cloze", "children", "prompt"])
+                  ext.delete(field);
+              });
+            delete cards[key];
+            save(cards);
+            close();
+            ctx.ui.notify("Card removed");
           },
           undefined,
-          "hsh-primary",
-        );
-        el.append(reveal);
-        return { dispose: () => el.replaceChildren() };
-      });
-    }
-    ctx.ui.notify("No cards due");
-  };
-  ctx.commands.register("flashcards.add", add);
-  ctx.commands.register("flashcards.review", review);
-  ctx.commands.register("flashcards.manage", manage);
+          "hsh-danger",
+        ),
+      );
+      el.append(controls);
+      return { dispose: () => el.replaceChildren() };
+    });
+  }
+  function study(documentOnly = false, manage = false) {
+    const ws = ctx.workspaces.current;
+    if (!ws) return;
+    ctx.ui.openPanel("Flashcards", (el) => {
+      el.className += " hsh-study";
+      const controls = element("div", "", "hsh-controls");
+      const body = element("div", "", "hsh-study");
+      const workspace = action(
+        "Workspace",
+        () => scope(false),
+        undefined,
+        "hsh-tab",
+      );
+      const here = action(
+        "This document",
+        () => scope(true),
+        undefined,
+        "hsh-tab",
+      );
+      here.disabled = !ws.activeDocId;
+      const mode = action(
+        "",
+        () => {
+          manage = !manage;
+          scope(documentOnly);
+        },
+        undefined,
+        "hsh-tab",
+      );
+      mode.style.marginInlineStart = "auto";
+      controls.append(workspace, here, mode);
+      el.append(controls, body);
+      let revision = 0;
+      const dialog = el.closest("dialog")!;
+      function scope(local: boolean) {
+        documentOnly = local;
+        workspace.setAttribute("aria-pressed", String(!local));
+        here.setAttribute("aria-pressed", String(local));
+        mode.textContent = manage ? "Review" : "Manage";
+        const items = Object.entries(deck())
+          .filter(([, c]) => !local || c.doc === ws!.activeDocId)
+          .sort(([, a], [, b]) => due(a) - due(b));
+        body.replaceChildren();
+        const ticket = ++revision;
+        if (manage) {
+          const search = document.createElement("input");
+          search.className = "ext-field";
+          search.type = "search";
+          search.placeholder = "Find a card…";
+          search.setAttribute("aria-label", "Find a card");
+          const list = element("div", "", "ext-options");
+          body.append(search, list);
+          let seq = 0;
+          const draw = async () => {
+            const current = ++seq;
+            const term = search.value.toLowerCase().trim();
+            list.replaceChildren();
+            let count = 0;
+            for (const [key, entry] of items) {
+              const info = await read(entry);
+              if (ticket !== revision || current !== seq) return;
+              const question = info?.question ?? "Missing source";
+              if (!question.toLowerCase().includes(term)) continue;
+              const row = action(question, () => {
+                dialog.close();
+                return editCard(key);
+              });
+              row.append(
+                element(
+                  "small",
+                  due(entry) <= Date.now()
+                    ? "Due"
+                    : new Date(entry.state.due).toLocaleDateString(),
+                ),
+              );
+              list.append(row);
+              if (++count === 20) {
+                if (items.length > count)
+                  list.append(
+                    element(
+                      "div",
+                      "Search to narrow down more cards.",
+                      "hsh-muted",
+                    ),
+                  );
+                break;
+              }
+            }
+            if (!count)
+              list.append(element("div", "No matching cards", "ext-empty"));
+          };
+          search.oninput = () => void draw().catch(ctx.log.error);
+          void draw().catch(ctx.log.error);
+          return;
+        }
+        const queue = items.filter(([, c]) => due(c) <= Date.now());
+        let skipped = 0;
+        const next = async (position: number) => {
+          for (let i = position; i < queue.length; i++) {
+            if (ticket !== revision) return;
+            const [key, entry] = queue[i];
+            const card = await read(entry);
+            if (ticket !== revision) return;
+            if (!card || card.invalid) {
+              skipped++;
+              continue;
+            }
+            const row = element("div", "", "hsh-controls");
+            const progress = element("div", "", "hsh-progress");
+            const bar = element("div", "");
+            bar.style.width = `${(100 * i) / queue.length}%`;
+            progress.append(bar);
+            row.append(
+              element(
+                "span",
+                `${i + 1} of ${queue.length}`,
+                "hsh-muted hsh-count",
+              ),
+              action(
+                "Go to block",
+                () => {
+                  dialog.close();
+                  locate(ctx, entry.doc, entry.block);
+                },
+                "link",
+                "hsh-tab",
+              ),
+            );
+            const reveal = action(
+              "Show answer",
+              () => {
+                const answer = element("p", card.answer, "hsh-answer");
+                const grades = element("div", "", "hsh-controls hsh-grades");
+                const now = new Date();
+                const options = scheduler.repeat(entry.state, now);
+                for (const grade of [
+                  Rating.Again,
+                  Rating.Hard,
+                  Rating.Good,
+                  Rating.Easy,
+                ] as const) {
+                  const button = action(
+                    Rating[grade],
+                    () => {
+                      const cards = deck();
+                      const block = card.doc.block(entry.block);
+                      const latest = block && content(card.doc, block);
+                      if (
+                        ticket !== revision ||
+                        ctx.workspaces.current?.id !== ws!.id ||
+                        latest?.question !== card.question ||
+                        latest.answer !== card.answer ||
+                        JSON.stringify(cards[key]?.state) !==
+                          JSON.stringify(entry.state)
+                      )
+                        return ctx.ui.notify(
+                          "Card changed. Reopen review to see the latest version.",
+                        );
+                      const state = scheduler.repeat(entry.state, new Date())[
+                        grade
+                      ].card;
+                      save({ ...cards, [key]: { ...entry, state } });
+                      body.replaceChildren();
+                      return next(i + 1);
+                    },
+                    undefined,
+                    grade === Rating.Good ? "hsh-primary" : "",
+                  );
+                  button.title = `${grade} · ${options[grade].card.due.toLocaleString()}`;
+                  button.setAttribute("aria-label", Rating[grade]);
+                  button.append(
+                    element("small", interval(+options[grade].card.due - +now)),
+                  );
+                  grades.append(button);
+                }
+                reveal.replaceWith(answer, grades);
+              },
+              undefined,
+              "hsh-primary",
+            );
+            reveal.dataset.reveal = "";
+            body.replaceChildren(
+              ...(queue.length > 1 ? [progress] : []),
+              row,
+              element("h4", card.question),
+              reveal,
+            );
+            return;
+          }
+          body.replaceChildren(
+            element(
+              "h4",
+              position
+                ? "Review complete"
+                : items.length
+                  ? "No cards due"
+                  : "Make a card while writing",
+            ),
+            element(
+              "span",
+              skipped
+                ? `Skipped ${skipped}. Check missing or changed sources in Manage.`
+                : items.length
+                  ? `Next review: ${new Date(
+                      Math.min(
+                        ...Object.values(deck())
+                          .filter((c) => !local || c.doc === ws!.activeDocId)
+                          .map(due),
+                      ),
+                    ).toLocaleString()}`
+                  : tools().linked
+                    ? "Select an answer and tap the card icon, or type /flashcard in a paragraph."
+                    : "Use Turn block into flashcard from the command palette.",
+              "hsh-muted",
+            ),
+            action("Done", () => dialog.close(), undefined, "hsh-primary"),
+          );
+        };
+        void next(0).catch(ctx.log.error);
+      }
+      dialog.onkeydown = (e) => {
+        if (
+          manage ||
+          e.isComposing ||
+          e.repeat ||
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey
+        )
+          return;
+        const key = Number(e.key);
+        const btn =
+          e.code === "Space"
+            ? body.querySelector<HTMLButtonElement>("[data-reveal]")
+            : body.querySelectorAll<HTMLButtonElement>(".hsh-grades button")[
+                key - 1
+              ];
+        if (btn) {
+          e.preventDefault();
+          e.stopPropagation();
+          btn.click();
+        }
+      };
+      scope(documentOnly);
+      const stop = ctx.workspaces.onDidClose(() => dialog.close());
+      return {
+        dispose() {
+          revision++;
+          stop.dispose();
+          el.replaceChildren();
+        },
+      };
+    });
+  }
+  ctx.commands.register("flashcards.add", (arg) => compose(arg));
+  ctx.commands.register("flashcards.edit", (arg) => compose(arg, true));
+  ctx.commands.register("flashcards.review", () => study());
+  ctx.commands.register("flashcards.document", () => study(true));
+  ctx.commands.register("flashcards.manage", () => study(false, true));
   ctx.ui.slots.register("flashcards.due", (el) => {
-    const tools = document.createElement("div");
-    tools.className = "hsh-tools";
-    tools.append(
-      action("New flashcard", add, "newCard", "hsh-nav"),
-      action("Review cards", review, "review", "hsh-nav"),
-      action("Manage cards", manage, "cards", "hsh-nav"),
+    const open = action(
+      "Flashcards",
+      () => {
+        el.closest("dialog")?.close();
+        study();
+      },
+      "cards",
+      "hsh-nav",
     );
-    el.append(tools);
-    return { dispose: () => tools.remove() };
+    const badge = element("span", "", "hsh-due");
+    open.append(badge);
+    badges.add(badge);
+    el.append(open);
+    update();
+    return {
+      dispose() {
+        badges.delete(badge);
+        open.remove();
+      },
+    };
   });
 }

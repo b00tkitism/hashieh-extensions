@@ -1,7 +1,7 @@
 {
   "id": "ir.abnoos.workbench",
   "name": "Block tools",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "tier": "stable",
   "apiVersion": "^1",
   "main": "dist/renderer.js",
@@ -14,11 +14,18 @@
       { "id": "blocks.sql", "title": "Query blocks with SQL" },
       { "id": "blocks.dashboard", "title": "Open live dashboard" },
       { "id": "blocks.tags", "title": "Browse block tags" },
-      { "id": "blocks.inspect", "title": "Inspect block properties and backlinks" },
+      {
+        "id": "blocks.inspect",
+        "title": "Inspect block properties and backlinks"
+      },
       { "id": "blocks.properties", "title": "Edit block properties" }
     ],
     "slots": [
-      { "id": "blocks.panel", "slot": "doc.sidebar", "title": "Properties and backlinks" },
+      {
+        "id": "blocks.panel",
+        "slot": "doc.sidebar",
+        "title": "Properties and backlinks"
+      },
       { "id": "blocks.dashboard", "slot": "app.sidebar", "title": "Dashboard" }
     ]
   }

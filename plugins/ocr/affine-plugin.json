@@ -1,7 +1,7 @@
 {
   "id": "ir.abnoos.ocr",
   "name": "Offline image OCR",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "main": "dist/renderer.js",
   "node": "dist/node.js",
   "apiVersion": "^1",
@@ -11,7 +11,11 @@
   "capabilities": ["node", "workspace.write", "storage"],
   "contributes": {
     "commands": [
-      { "id": "ocr.extract", "title": "Recognize text in this document’s images" },
+      { "id": "ocr.image", "title": "Read image text" },
+      {
+        "id": "ocr.extract",
+        "title": "Recognize text in this document’s images"
+      },
       { "id": "ocr.results", "title": "View recognized image text" }
     ]
   }

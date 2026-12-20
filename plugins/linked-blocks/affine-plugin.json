@@ -1,21 +1,31 @@
 {
   "id": "ir.abnoos.linked",
   "name": "Linked blocks",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "tier": "internals",
   "engines": { "affine": "~0.27.5" },
   "apiVersion": "^1",
   "main": "dist/renderer.js",
   "platforms": ["web", "desktop", "mobile"],
-  "dependencies": { "ir.abnoos.block-index": "^1", "ir.abnoos.annotations": "^1" },
+  "dependencies": {
+    "ir.abnoos.block-index": "^1",
+    "ir.abnoos.annotations": "^1"
+  },
   "activation": ["onWorkspace"],
   "capabilities": ["workspace.write"],
   "contributes": {
-    "blockFlavours": ["ir.abnoos.linked:query", "ir.abnoos.linked:transclusion"],
+    "blockFlavours": [
+      "ir.abnoos.linked:query",
+      "ir.abnoos.linked:transclusion"
+    ],
     "commands": [
+      { "id": "linked.copy", "title": "Copy block reference" },
       { "id": "linked.query", "title": "Insert live SQL query" },
       { "id": "linked.embed", "title": "Transclude a block" },
-      { "id": "linked.ref", "title": "Insert dynamic block or annotation reference" },
+      {
+        "id": "linked.ref",
+        "title": "Insert dynamic block or annotation reference"
+      },
       { "id": "linked.tag", "title": "Tag block" }
     ]
   }

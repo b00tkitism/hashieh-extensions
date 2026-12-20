@@ -1,7 +1,7 @@
 {
   "id": "ir.abnoos.annotations",
   "name": "PDF annotations",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "tier": "internals",
   "apiVersion": "^1",
   "engines": { "affine": "~0.27.5" },
@@ -10,6 +10,12 @@
   "capabilities": ["workspace.write"],
   "activation": ["onSlot:viewer.pdf.overlay"],
   "contributes": {
-    "slots": [{ "id": "annotation.layer", "slot": "viewer.pdf.overlay", "title": "PDF highlights" }]
+    "slots": [
+      {
+        "id": "annotation.layer",
+        "slot": "viewer.pdf.overlay",
+        "title": "PDF highlights"
+      }
+    ]
   }
 }

@@ -25,7 +25,18 @@ Optional `node.ts` exports functions for `ctx.node.call`. Add `import type {} fr
 
 ## Plugins
 
-The seven independent ZIPs in `catalog/` provide the following features. Install **Block index** and **PDF annotations** first on desktop. **Linked blocks** registers editor schemas, so reload the app after enabling it. For web and Android use the catalog staging step in the fork. Commands are available from the desktop/web palette and under **Plugins → Plugin commands** on mobile.
+The seven independent ZIPs in `catalog/` provide the following features. Install **Block index** and **PDF annotations** first on desktop. **Linked blocks** registers editor schemas and the toolbar and slash-menu actions. Reload the app after enabling it. Web and Android use the catalog staging step in the fork.
+
+### Start in a note
+
+- **Remember part of a sentence.** In `The capital of France is Paris.`, select `Paris` and click the card icon in the selection toolbar. Review shows `The capital of France is […].` and leaves the original paragraph intact. Click the card marker in the margin to edit, reset or remove the card.
+- **Make a question and answer.** Type `/flash` in a paragraph, or press `Alt+Shift+C`. An existing paragraph supplies the answer. In an empty paragraph the form accepts both fields and writes the answer into the note. For an outline, put the question in the parent and indent the answers below it. Creating a card on that parent uses the current child text at review time.
+- **Study.** Open **Flashcards** in the sidebar. Switch between **Workspace** and **This document**. Use **Space** to reveal, then **1–4** to grade Again, Hard, Good or Easy and advance. Each choice shows its next interval. **Go to block** opens the note. **Manage** searches the deck and handles missing sources or changed cloze text.
+- **Connect notes.** Type `/ref` for an inline link or `/embed` for a live copy immediately below a block. Search by text or paste a copied reference. Press Enter for the first result, or use the arrow keys. Click a link or synced copy to jump to the source. Use `/prop` or selection toolbar **More → Properties and backlinks** to see incoming links and add text, numeric or JSON values.
+- **Query your notes.** Type `/sql`, run a query with `Ctrl+Enter` or `Cmd+Enter`, then use **Embed** for a live table in the note. **Edit query** updates that table in place. **Dashboard** in the sidebar holds saved queries and the tag browser.
+- **On mobile**, tap a paragraph or select text, then open **Plugins**. The first actions apply to that block. Tap **Hide answer** for a selection or **Make flashcard** for the whole paragraph. The command palette and the mobile **Plugin commands** disclosure provide additional entry points.
+
+The editor adapter discovers installed actions through `hashieh:block-tools-v1`. Features from disabled plugins disappear from contextual controls. A workspace and document ID accompany the target block; asynchronous edits check that the source is still available. BlockSuite integration stays in the internals plugin. The stable plugins can also run through their commands without the adapter.
 
 | Plugin | Available operations |
 |---|---|
@@ -34,12 +45,12 @@ The seven independent ZIPs in `catalog/` provide the following features. Install
 | `ir.abnoos.annotations` | Open a PDF, tap **Highlight**, drag a rectangle and enter a note. Tap the rectangle to edit, delete or copy its reference. |
 | `ir.abnoos.linked` | **Tag block** appends an inline `#tag`. **Transclude a block** shows a live text view of the source subtree. **Insert dynamic block or annotation reference** accepts the copied `((block))` or `((block#anchor))` label. **Insert live SQL query** embeds updating results. Requires the index and annotations. |
 | `ir.abnoos.flashcards` | **Turn block into flashcard** uses a text block as the answer. **Review due cards** schedules the next review using FSRS and your Again, Hard, Good or Easy grade. **Manage flashcards** edits questions, resets schedules or removes cards while retaining the source. |
-| `ir.abnoos.ocr` | **Recognize text in this document’s images** processes the active document locally and provides the text to AFFiNE search. **View recognized image text** displays the results for copying. Bundled recognition uses English. |
-| `ir.abnoos.customize` | In Plugins settings, save **Custom CSS** to apply it immediately. **Run custom script in sandbox** runs the saved JavaScript on demand and displays DOM output, `console.log` messages and errors in an isolated frame. |
+| `ir.abnoos.ocr` | Select an image and choose **Read image text** in its toolbar. **Recognize text in this document’s images** processes the entire active document locally. AFFiNE search indexes the text. **View recognized image text** displays the results for copying. Bundled recognition uses English. |
+| `ir.abnoos.customize` | In **Settings → Custom styles and scripts**, save **Custom CSS** to apply it. **Run saved script** displays DOM output, `console.log` messages and errors in an isolated frame below the fields. **Close output** disposes the frame. The palette also offers **Run custom script in sandbox**. |
 
 ### Paragraph tags
 
-Type or paste `Buy coffee #errands` in a paragraph. **Browse tags** shows the number of blocks with each tag. Select a tag to see the matching paragraphs, or filter by part of its name. Repeating the same tag in a paragraph counts once. Use **Tag block** from the command palette to tag another block.
+Type or paste `Buy coffee #errands` in a paragraph. Click the highlighted tag to see matching paragraphs. **Dashboard → Browse tags** shows the number of blocks with each tag and lets you filter by name. Repeating the same tag in a paragraph counts once. Use `/tag` to insert a tag from a prompt.
 
 Start tags at a word boundary after whitespace or at the beginning of a line. Letters, combining marks, numbers, underscores, hyphens and slashes work, including `#پژوهش` and `#work/design`. URL fragments and annotation IDs are ignored. Modern browsers and Android WebView use CSS Custom Highlights to color existing and edited text without changing document data or undo history. On older engines without this API, automatic indexing still works and **Tag block** provides a visible inline mark.
 

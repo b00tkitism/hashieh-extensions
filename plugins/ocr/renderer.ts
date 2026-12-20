@@ -1,8 +1,21 @@
 import type { PluginContext } from "@affine-ext/api";
 import { createWorker, type Worker } from "tesseract.js";
 import type * as Node from "./node";
-import { button, title } from "../../shared/ui";
+import { title } from "../../shared/ui";
+import { action, actionsCSS } from "../../shared/actions";
+import { contribute, target } from "../../shared/blocks";
 export function activate(ctx: PluginContext<typeof Node>) {
+  contribute(ctx, (t) => {
+    t.imageText = true;
+  });
+  ctx.ui.injectStyle(
+    actionsCSS +
+      `
+    .hsh-ocr pre { white-space:pre-wrap; font:inherit; line-height:1.55; margin:4px 0 14px; user-select:text }
+    .hsh-ocr h4 { margin:18px 0 4px; font-size:13px; font-weight:500; color:var(--ext-muted) }
+    .hsh-ocr h4:first-child { margin-top:0 }
+  `,
+  );
   let worker: Worker | undefined;
   let stopped = false;
   ctx.onDispose(() => {
@@ -25,7 +38,9 @@ export function activate(ctx: PluginContext<typeof Node>) {
       paint.fillRect(0, 0, canvas.width, canvas.height);
       paint.drawImage(image, 0, 0, canvas.width, canvas.height);
       blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob((png) => (png ? resolve(png) : reject(Error("PNG conversion failed")))),
+        canvas.toBlob((png) =>
+          png ? resolve(png) : reject(Error("PNG conversion failed")),
+        ),
       );
     } finally {
       image.close();
@@ -62,32 +77,50 @@ export function activate(ctx: PluginContext<typeof Node>) {
   ctx.search.registerContentProvider(({ blobId }) =>
     blobId ? String(ctx.storage.workspace.get("text:" + blobId) ?? "") : "",
   );
-  ctx.commands.register("ocr.results", async () => {
+  const results = async (id?: string) => {
     const ws = ctx.workspaces.current;
     if (!ws?.activeDocId) throw Error("Open a document first");
     const doc = await ctx.docs.get(ws, ws.activeDocId);
-    ctx.ui.openPanel("Recognized image text", (el) => {
+    ctx.ui.openPanel(id ? "Image text" : "Recognized image text", (el) => {
+      el.classList.add("hsh-ocr");
       const render = () => {
         el.replaceChildren();
         for (const block of doc.blocks()) {
-          if (block.flavour !== "affine:image" || typeof block.props.sourceId !== "string")
+          if (
+            (id && block.id !== id) ||
+            block.flavour !== "affine:image" ||
+            typeof block.props.sourceId !== "string"
+          )
             continue;
-          const value = ctx.storage.workspace.get("text:" + block.props.sourceId);
-          if (typeof value !== "string") continue;
-          title(el, String(block.props.caption || block.id));
-          const text = document.createElement("pre");
-          text.style.cssText = "white-space:pre-wrap;max-width:70ch";
-          text.textContent = value || "No text detected";
-          el.append(
-            text,
-            button("Copy text", () => navigator.clipboard.writeText(value)),
+          const value = ctx.storage.workspace.get(
+            "text:" + block.props.sourceId,
           );
+          if (typeof value !== "string") continue;
+          if (!id) title(el, String(block.props.caption || "Image"));
+          const text = document.createElement("pre");
+          text.textContent = value || "No text detected";
+          el.append(text);
+          if (value)
+            el.append(
+              action(
+                "Copy text",
+                async () => {
+                  await navigator.clipboard.writeText(value);
+                  ctx.ui.notify("Text copied");
+                },
+                "copy",
+                "hsh-primary",
+              ),
+            );
         }
-        if (!el.childElementCount) el.textContent = "Run image recognition to extract text.";
+        if (!el.childElementCount)
+          el.textContent = "Run image recognition to extract text.";
       };
       render();
       const updates = doc.onDidChange(render);
-      const close = ctx.workspaces.onDidClose(() => el.closest("dialog")?.close());
+      const close = ctx.workspaces.onDidClose(() =>
+        el.closest("dialog")?.close(),
+      );
       return {
         dispose() {
           close.dispose();
@@ -96,8 +129,9 @@ export function activate(ctx: PluginContext<typeof Node>) {
         },
       };
     });
-  });
-  async function extract() {
+  };
+  ctx.commands.register("ocr.results", () => results());
+  async function extract(id?: string) {
     const ws = ctx.workspaces.current;
     if (!ws?.activeDocId) throw Error("Open a document first");
     const doc = await ctx.docs.get(ws, ws.activeDocId);
@@ -106,10 +140,17 @@ export function activate(ctx: PluginContext<typeof Node>) {
       skipped = 0;
     for (const block of doc.blocks()) {
       const key = block.props.sourceId;
-      if (block.flavour !== "affine:image" || typeof key !== "string") continue;
+      if (
+        (id && block.id !== id) ||
+        block.flavour !== "affine:image" ||
+        typeof key !== "string"
+      )
+        continue;
       let text: string;
       try {
-        const existing = recognized.get(key);
+        const cached = id && ctx.storage.workspace.get("text:" + key);
+        const existing =
+          typeof cached === "string" ? cached : recognized.get(key);
         if (existing !== undefined) text = existing;
         else {
           const blob = await ctx.storage.blobs.get(key);
@@ -131,14 +172,36 @@ export function activate(ctx: PluginContext<typeof Node>) {
       });
       n++;
     }
-    ctx.ui.notify(`Recognized ${n} images${skipped ? `, skipped ${skipped}` : ""}`);
+    if (id) {
+      if (ctx.workspaces.current?.activeDocId !== doc.id) return;
+      if (!n) return ctx.ui.notify("Image unavailable");
+      return results(id);
+    }
+    ctx.ui.notify(
+      `Recognized ${n} images${skipped ? `, skipped ${skipped}` : ""}`,
+    );
   }
   let running: Promise<void> | undefined;
-  ctx.commands.register("ocr.extract", () => {
+  function run(id?: string) {
     if (running) return ctx.ui.notify("Image recognition is already running");
-    running = extract().finally(() => {
+    running = extract(id).finally(() => {
       running = undefined;
     });
     return running;
+  }
+  ctx.commands.register("ocr.extract", () => run());
+  ctx.commands.register("ocr.image", async (arg) => {
+    const at = target(ctx, arg);
+    if (!at) return ctx.ui.notify("Select an image first");
+    const ws = ctx.workspaces.current!;
+    const block = (await ctx.docs.get(ws, at.doc)).block(at.id);
+    if (
+      block?.flavour !== "affine:image" ||
+      ws.id !== ctx.workspaces.current?.id ||
+      at.doc !== ctx.workspaces.current?.activeDocId
+    )
+      return ctx.ui.notify("Select an image first");
+    ctx.ui.notify("Reading image on this device…");
+    return run(at.id);
   });
 }
