@@ -2,7 +2,7 @@
   "id": "ir.abnoos.graph",
   "name": "Knowledge graph",
   "description": "Explore linked documents, follow a neighborhood or filter by title and #tag.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "icon": "M9 5a3 3 0 1 1 6 0 3 3 0 1 1-6 0ZM2 18a3 3 0 1 1 6 0 3 3 0 1 1-6 0Zm14 0a3 3 0 1 1 6 0 3 3 0 1 1-6 0ZM11 8l-5 7m7-7 5 7m-10 3h8",
   "tier": "stable",
   "apiVersion": "^1.2.0",

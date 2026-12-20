@@ -22,6 +22,8 @@ Open **Graph** from the sidebar or the mobile Plugins sheet, type `/graph` in a 
 
 Search by title or `#tag` and combine words. **Current + neighbors** includes incoming and outgoing links. **Linked only** and **Unlinked only** use connections in the full workspace. Arrows show link direction. Repeated links between the same two documents count once per direction.
 
+BetterAFFiNE V8 and later exclude notes in Trash from plugin document lists, reads and search results. Restoring a note brings its graph connections back. Graph 1.0.2 also discards stale scan results when the list changes. Earlier hosts include trashed notes without exposing the trash flag, so update the client as well as the plugin.
+
 The graph reads native AFFiNE mentions and embeds, workspace document URLs, unique `[[titles]]`, block and annotation references and synced copies. It ignores code blocks, missing targets and ambiguous titles or block IDs. It uses stable API 1.2 with no write, storage, network or native capabilities. No scan runs at startup. The first open reads local snapshots and may load text-bearing documents into memory for rich-text marks. Four reads run at a time; large workspaces can take time. A worker computes positions. Closing the panel stops scheduling reads and terminates the worker. The plugin tracks changed notes until workspace close. Use Refresh after syncing unavailable documents.
 
 ## Create a command

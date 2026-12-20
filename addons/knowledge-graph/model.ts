@@ -164,6 +164,7 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
   type Listener = (data: Graph, remaining: number) => void;
   let listener: Listener | undefined,
     scanning = false,
+    listChanged = false,
     disposed = false;
   let timer: ReturnType<typeof setTimeout>;
   const active = () => listener && !disposed && !ctx.signal.aborted;
@@ -173,39 +174,69 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
       timer = setTimeout(() => void scan().catch(ctx.log.error), 100);
     }
   };
-  const events = ctx.docs.onDidChange(ws, ({ docId }) => {
-    dirty.add(docId);
+  const events = ctx.docs.onDidChange(ws, (event) => {
+    dirty.add(event.docId);
+    // A whole-document invalidation may be a trash, restore or deletion.
+    // Reconcile membership before publishing results from an older batch.
+    if (
+      !event.added?.length &&
+      !event.changed?.length &&
+      !event.removed?.length
+    ) {
+      listChanged = true;
+    }
     schedule();
   });
   async function scan() {
-    if (scanning || !active()) return;
+    if (scanning || !active()) {
+      return;
+    }
     scanning = true;
     try {
+      listChanged = false;
       const ids = new Set(ctx.docs.list(ws));
-      for (const key of notes.keys()) if (!ids.has(key)) notes.delete(key);
-      for (const id of dirty) if (!ids.has(id)) dirty.delete(id);
+      for (const key of notes.keys()) {
+        if (!ids.has(key)) {
+          notes.delete(key);
+        }
+      }
+      for (const id of dirty) {
+        if (!ids.has(id)) {
+          dirty.delete(id);
+        }
+      }
       for (const id of ids) {
         const note = notes.get(id);
         if (
           !note ||
           note.title !== (ctx.docs.title(ws, id)?.trim() || "Untitled")
-        )
+        ) {
           dirty.add(id);
+        }
       }
-      const publish = () =>
-        listener?.(connect([...notes.values()]), dirty.size);
+      const publish = () => {
+        if (!listChanged && active()) {
+          listener?.(connect([...notes.values()]), dirty.size);
+        }
+      };
       publish();
       let last = performance.now(),
         slice = last;
-      while (active() && dirty.size) {
+      while (active() && !listChanged && dirty.size) {
         const batch = [];
         for (const id of dirty) {
-          if (!ids.has(id)) continue;
+          if (!ids.has(id)) {
+            continue;
+          }
           dirty.delete(id);
           batch.push(id);
-          if (batch.length === 4) break;
+          if (batch.length === 4) {
+            break;
+          }
         }
-        if (!batch.length) break;
+        if (!batch.length) {
+          break;
+        }
         await Promise.all(
           batch.map(async (id) => {
             const title = ctx.docs.title(ws, id);
@@ -213,6 +244,9 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
               const blocks = await ctx.docs.readBlocks(ws, id, undefined, {
                 textRuns: true,
               });
+              if (disposed || dirty.has(id)) {
+                return;
+              }
               if (!active()) {
                 dirty.add(id);
                 return;
@@ -225,10 +259,13 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
                   b.flavour !== "affine:code",
               );
               const doc = needsHandle ? await ctx.docs.get(ws, id) : undefined;
-              if (!disposed)
+              if (!disposed && !dirty.has(id)) {
                 notes.set(id, summarize(ws.id, id, title, blocks, doc));
+              }
             } catch {
-              if (!disposed) notes.set(id, summarize(ws.id, id, title));
+              if (!disposed && !dirty.has(id)) {
+                notes.set(id, summarize(ws.id, id, title));
+              }
             }
           }),
         );
@@ -241,10 +278,12 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
           slice = performance.now();
         }
       }
-      if (active()) publish();
+      publish();
     } finally {
       scanning = false;
-      if (dirty.size) schedule();
+      if (dirty.size || listChanged) {
+        schedule();
+      }
     }
   }
   return {

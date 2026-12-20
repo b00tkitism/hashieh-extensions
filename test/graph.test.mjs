@@ -258,6 +258,56 @@ test("lazy scan, bounded concurrency, rename, delete, storage update, close and 
   assert(disposed);
 });
 
+test("a note trashed while reading a batch cannot return through a late snapshot", async (t) => {
+  const ids = new Set(["from", "to"]);
+  const gate = Promise.withResolvers();
+  let change;
+  const cache = watchGraph(
+    {
+      signal: new AbortController().signal,
+      log: console,
+      docs: {
+        list: () => [...ids],
+        title: (_, id) => id,
+        onDidChange(_, fn) {
+          change = fn;
+          return { dispose() {} };
+        },
+        async readBlocks(_, id) {
+          await gate.promise;
+          return [
+            { ...block(id, id === "from" ? "[[to]]" : ""), textRuns: [] },
+          ];
+        },
+      },
+    },
+    { id: "ws" },
+  );
+  t.after(() => cache.dispose());
+  const updates = [];
+  let settled = Promise.withResolvers();
+  cache.show((graph, remaining) => {
+    updates.push(graph.notes.map((note) => note.id));
+    if (!remaining) {
+      settled.resolve(graph);
+    }
+  });
+  ids.delete("to");
+  change({ docId: "to", added: [], changed: [], removed: [] });
+  gate.resolve();
+  const trashed = await settled.promise;
+  assert.deepEqual(
+    trashed.notes.map((note) => note.id),
+    ["from"],
+  );
+  assert.deepEqual(trashed.edges, []);
+  assert(!updates.flat().includes("to"));
+  settled = Promise.withResolvers();
+  ids.add("to");
+  change({ docId: "to", added: [], changed: [], removed: [] });
+  assert.deepEqual((await settled.promise).edges, [{ from: "from", to: "to" }]);
+});
+
 test("closing mid-scan prevents more reads; stale workspace results are discarded", async () => {
   let finish,
     reads = 0,

@@ -222,6 +222,8 @@ export interface PluginContext<
     current(): Promise<DocHandle | undefined>;
     open(ws: Workspace, id: string, blockId?: string): void;
     onDidChangeActive(fn: (ws: Workspace | undefined) => void): Disposable;
+    /** V8 hosts exclude Trash. Trash and restore invalidate the document
+     * via onDidChange; reacquire handles after a restore. */
     list(ws: Workspace): string[];
     /** Detached, local snapshots without opening a closed document. Missing or
      * incomplete local data returns undefined. Empty Change lists invalidate
