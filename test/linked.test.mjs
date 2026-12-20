@@ -72,7 +72,7 @@ async function fixture(t) {
       return y.transact(fn, "ir.abnoos.linked");
     },
   };
-  const ui = { quickPick: async ([first]) => first, input: async () => "target" };
+  const ui = { quickPick: async ([first]) => first, input: async () => "target", injectStyle() {} };
   const index = { onDidChange: () => ({ dispose() {} }), query: async () => [] };
   plugin.configure({
     editor: {

@@ -37,6 +37,12 @@ The seven independent ZIPs in `catalog/` provide the following features. Install
 | `ir.abnoos.ocr` | **Recognize text in this document’s images** processes the active document locally and provides the text to AFFiNE search. **View recognized image text** displays the results for copying. Bundled recognition uses English. |
 | `ir.abnoos.customize` | In Plugins settings, save **Custom CSS** to apply it immediately. **Run custom script in sandbox** runs the saved JavaScript on demand and displays DOM output, `console.log` messages and errors in an isolated frame. |
 
+### Paragraph tags
+
+Type or paste `Buy coffee #errands` in a paragraph. **Browse tags** shows the number of blocks with each tag. Select a tag to see the matching paragraphs, or filter by part of its name. Repeating the same tag in a paragraph counts once. Use **Tag block** from the command palette to tag another block.
+
+Start tags at a word boundary after whitespace or at the beginning of a line. Letters, combining marks, numbers, underscores, hyphens and slashes work, including `#پژوهش` and `#work/design`. URL fragments and annotation IDs are ignored. Modern browsers and Android WebView use CSS Custom Highlights to color existing and edited text without changing document data or undo history. On older engines without this API, automatic indexing still works and **Tag block** provides a visible inline mark.
+
 ### Live dashboard example
 
 Run this in **Query blocks with SQL**, then choose **Pin to dashboard** and give it a name. The result refreshes as matching blocks change. Pins belong to the current workspace on this device. Choose **Open query** to edit the SQL, or **Unpin** to remove a result. For a dashboard shared inside a document, use **Insert live SQL query** instead.

@@ -1,8 +1,18 @@
 import { fsrs, createEmptyCard, Rating, type CardInput } from "ts-fsrs";
 import type { Json, PluginContext } from "@affine-ext/api";
-import { active, button, choose, title } from "../../shared/ui";
+import { active, choose, title } from "../../shared/ui";
+import { action, actionsCSS } from "../../shared/actions";
 type Deck = Record<string, { doc: string; block: string; state: CardInput }>;
 export function activate(ctx: PluginContext) {
+  ctx.ui.injectStyle(
+    actionsCSS +
+      `
+    .hsh-review { text-align:center }
+    .hsh-review h4 { font-size:19px; line-height:1.4; font-weight:550; margin:12px 0 22px }
+    .hsh-review p { padding:18px 0; margin:0 0 16px; border-top:1px solid var(--ext-line); white-space:pre-wrap }
+    .hsh-review .hsh-controls button { flex:1; padding-inline:5px }
+  `,
+  );
   const scheduler = fsrs();
   const deck = () => (ctx.storage.workspace.get("deck") ?? {}) as unknown as Deck;
   const save = (cards: Deck) =>
@@ -85,30 +95,43 @@ export function activate(ctx: PluginContext) {
         question = doc.ext(entry.block).get("question");
       if (!block || !question) continue;
       return ctx.ui.openPanel("Review", (el) => {
+        el.classList.add("hsh-review");
         title(el, String(question));
-        const reveal = button("Show answer", () => {
-          reveal.remove();
-          const answer = document.createElement("p");
-          answer.textContent = doc.block(entry.block)?.text ?? "Source block removed";
-          el.append(answer);
-          for (const grade of [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const) {
-            el.append(
-              button(Rating[grade], () => {
-                if (ctx.workspaces.current?.id !== ws.id) throw Error("Workspace changed");
-                const cards = deck();
-                if (
-                  !doc.block(entry.block) ||
-                  JSON.stringify(cards[key]?.state) !== JSON.stringify(entry.state)
-                )
-                  throw Error("Card changed. Reopen review to see the latest version.");
-                const next = scheduler.repeat(entry.state, new Date())[grade].card;
-                save({ ...cards, [key]: { ...entry, state: next } });
-                el.closest("dialog")?.close();
-                ctx.ui.notify(`Next review: ${next.due.toLocaleString()}`);
-              }),
-            );
-          }
-        });
+        const reveal = action(
+          "Show answer",
+          () => {
+            reveal.remove();
+            const answer = document.createElement("p");
+            answer.textContent = doc.block(entry.block)?.text ?? "Source block removed";
+            const grades = document.createElement("div");
+            grades.className = "hsh-controls";
+            el.append(answer, grades);
+            for (const grade of [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const) {
+              grades.append(
+                action(
+                  Rating[grade],
+                  () => {
+                    if (ctx.workspaces.current?.id !== ws.id) throw Error("Workspace changed");
+                    const cards = deck();
+                    if (
+                      !doc.block(entry.block) ||
+                      JSON.stringify(cards[key]?.state) !== JSON.stringify(entry.state)
+                    )
+                      throw Error("Card changed. Reopen review to see the latest version.");
+                    const next = scheduler.repeat(entry.state, new Date())[grade].card;
+                    save({ ...cards, [key]: { ...entry, state: next } });
+                    el.closest("dialog")?.close();
+                    ctx.ui.notify(`Next review: ${next.due.toLocaleString()}`);
+                  },
+                  undefined,
+                  grade === Rating.Good ? "hsh-primary" : "",
+                ),
+              );
+            }
+          },
+          undefined,
+          "hsh-primary",
+        );
         el.append(reveal);
         return { dispose: () => el.replaceChildren() };
       });
@@ -119,11 +142,14 @@ export function activate(ctx: PluginContext) {
   ctx.commands.register("flashcards.review", review);
   ctx.commands.register("flashcards.manage", manage);
   ctx.ui.slots.register("flashcards.due", (el) => {
-    el.append(
-      button("New flashcard", add),
-      button("Review cards", review),
-      button("Manage cards", manage),
+    const tools = document.createElement("div");
+    tools.className = "hsh-tools";
+    tools.append(
+      action("New flashcard", add, "newCard", "hsh-nav"),
+      action("Review cards", review, "review", "hsh-nav"),
+      action("Manage cards", manage, "cards", "hsh-nav"),
     );
-    return { dispose: () => el.replaceChildren() };
+    el.append(tools);
+    return { dispose: () => tools.remove() };
   });
 }

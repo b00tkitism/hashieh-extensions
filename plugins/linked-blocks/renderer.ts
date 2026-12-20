@@ -14,6 +14,7 @@ import { z } from "zod";
 import type { BlockIndex } from "../block-index/renderer";
 import type { Annotations } from "../annotations/renderer";
 import { active, choose } from "../../shared/ui";
+import { highlightTags } from "./highlights";
 
 const query = "ir.abnoos.linked:query",
   embed = "ir.abnoos.linked:transclusion";
@@ -39,6 +40,7 @@ interface Editor extends HTMLElement {
   };
 }
 const editors = new Set<Editor>();
+let highlights: ReturnType<typeof highlightTags>;
 async function lookup(id: string) {
   if (!index) return "";
   const [block, anchor] = id.split("#");
@@ -135,8 +137,14 @@ export function configure(host: ConfigureHost) {
   customElements.define("linked-transclusion", Transclusion);
   customElements.define("linked-inline-reference", Reference);
   host.editor.onDidCreate<Editor>((e) => {
-    for (const old of editors) if (!old.isConnected) editors.delete(old);
+    for (const old of editors) {
+      if (!old.isConnected) {
+        highlights?.detach(old);
+        editors.delete(old);
+      }
+    }
     editors.add(e);
+    highlights?.attach(e);
   });
   for (const flavour of [query, embed])
     host.editor.registerSchema(
@@ -151,7 +159,7 @@ export function configure(host: ConfigureHost) {
     schema: z.object({ linkedTag: z.string().optional() }),
     match: (d) => !!d.attributes?.linkedTag,
     wrapper: true,
-    renderer: ({ children }) => html`<mark>${children}</mark>`,
+    renderer: ({ children }) => html`<mark class="hashieh-tag">${children}</mark>`,
   });
   const reference = InlineSpecExtension<Attributes>({
     name: "linkedReference",
@@ -171,6 +179,18 @@ export function configure(host: ConfigureHost) {
   }).identifier;
   class InlineContributions extends LifeCycleWatcher {
     static override key = "ir.abnoos.linked.inlines";
+    private editor?: HTMLElement;
+    override mounted() {
+      this.editor = this.std.host;
+      highlights?.attach(this.editor);
+    }
+    override unmounted() {
+      if (this.editor) {
+        highlights?.detach(this.editor);
+        for (const e of editors) if (e === this.editor) editors.delete(e);
+      }
+      this.editor = undefined;
+    }
     override created() {
       const instance = this.std.getOptional(manager);
       if (instance)
@@ -189,6 +209,8 @@ export function configure(host: ConfigureHost) {
   );
 }
 export function activate(ctx: InternalsContext) {
+  highlights = highlightTags(ctx);
+  for (const editor of editors) highlights?.attach(editor);
   index = ctx.plugins.exports<BlockIndex>("ir.abnoos.block-index");
   const refresh = () => views.forEach((fn) => fn());
   const sub: Disposable = index.onDidChange(refresh);
@@ -197,6 +219,7 @@ export function activate(ctx: InternalsContext) {
     return (await api.resolve(docId, block, anchor)) ?? `((${block}#${anchor}))`;
   };
   ctx.onDispose(() => {
+    highlights = undefined;
     sub.dispose();
     index = undefined;
     annotation = undefined;

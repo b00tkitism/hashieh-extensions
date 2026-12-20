@@ -1,6 +1,8 @@
 import type { DocHandle, PluginContext } from "@affine-ext/api";
 import type { BlockIndex } from "../block-index/renderer";
-import { active, button, choose, table, title } from "../../shared/ui";
+import { active, choose, table, title } from "../../shared/ui";
+import { action as button, actionsCSS } from "../../shared/actions";
+import { tagMatches } from "../block-index/tags";
 
 type Pin = { name: string; sql: string };
 const latest = "SELECT doc, id, text FROM blocks LIMIT 10";
@@ -8,6 +10,38 @@ const tags = `SELECT tag.value AS tag, count(*) AS blocks
   FROM blocks, json_each(blocks.tags) AS tag GROUP BY tag.value ORDER BY blocks DESC, tag`;
 
 export function activate(ctx: PluginContext) {
+  ctx.ui.injectStyle(
+    actionsCSS +
+      `
+    .hsh-query textarea {
+      display:block; font:13px/1.6 var(--affine-font-code-family,monospace);
+      width:100%; min-height:100px; padding:12px; resize:vertical; outline:none;
+      background:var(--affine-v2-layer-background-codeBlock,#8881); border-radius:8px;
+      border:1px solid var(--ext-line);
+    }
+    .hsh-query textarea:focus { border-color:var(--ext-accent) }
+    .hsh-query .hsh-controls { margin-top:12px }
+    .hsh-query .hsh-muted { margin-inline-start:auto }
+    .hsh-output:not(:empty) { margin-top:16px; border:1px solid var(--ext-line); border-radius:8px; overflow:auto }
+    .hsh-output th { background:var(--affine-v2-layer-background-secondary,#8881); font-weight:500; color:var(--ext-muted) }
+    .hsh-output tr:last-child td { border-bottom:0 }
+    .hsh-output:not(:has(table)) { border:0; color:var(--ext-muted); font-size:13px }
+    .hsh-output[role=alert] { color:var(--affine-v2-input-border-error,#c33) }
+    .hsh-tag-list { max-height:46dvh; overflow:auto; margin:12px 0 }
+    .hsh-tag-list table { width:100%; border-collapse:collapse; text-align:start; font-size:14px }
+    .hsh-tag-list tr:not(:last-child) { border-bottom:1px solid var(--ext-line) }
+    .hsh-tag-list td { padding:3px 0; overflow-wrap:anywhere }
+    .hsh-tag-list td:last-child { text-align:end; color:var(--ext-muted); padding-inline-end:8px; font-size:13px }
+    .hsh-tag-list .hsh-nav svg { color:var(--affine-v2-icon-fileIconColors-blue,#1e96eb); width:17px }
+    .hsh-tag-list p { padding:10px 0; white-space:pre-wrap }
+    .hsh-tag-list p + p { border-top:1px solid var(--ext-line) }
+    .hsh-tag-list mark { color:var(--affine-v2-text-highlight-fg-blue,#003c67); background:var(--affine-v2-text-highlight-bg-blue,#daf0ff); border-radius:3px }
+    .hsh-tools section { padding:8px; border-top:1px solid var(--affine-v2-layer-insideBorder-border,#8884); overflow-wrap:anywhere }
+    .hsh-tools section h4 { font-size:14px; font-weight:500; margin:0 0 6px }
+    .hsh-tools section button { margin:6px 6px 0 0; font-size:12px }
+    .hsh-tools section table { font-size:12px }
+  `,
+  );
   const index = ctx.plugins.exports<BlockIndex>("ir.abnoos.block-index");
   const dashboards = new Set<() => void>();
   const refresh = () => dashboards.forEach((draw) => draw());
@@ -103,50 +137,168 @@ export function activate(ctx: PluginContext) {
       };
     });
   };
+  async function pinQuery(sql: string) {
+    const workspaceKey = key();
+    await index.query(sql);
+    const name = (await ctx.ui.input("Dashboard query name"))?.trim();
+    if (!name || workspaceKey !== key()) return;
+    const list = pins();
+    if (list.some((item) => item.name === name) && !(await ctx.ui.confirm(`Replace "${name}"?`)))
+      return;
+    if (workspaceKey !== key()) return;
+    save([...pins().filter((item) => item.name !== name), { name, sql }]);
+    ctx.ui.notify(`Pinned ${name}`);
+  }
+  function browseTags() {
+    ctx.ui.openPanel("Browse tags", (el) => {
+      const filter = document.createElement("input");
+      filter.className = "ext-field";
+      filter.autofocus = true;
+      filter.type = "search";
+      filter.placeholder = "Find a tag…";
+      filter.setAttribute("aria-label", "Find a tag");
+      const list = document.createElement("div");
+      list.className = "hsh-tag-list";
+      const back = button("All tags", () => select(""), "back");
+      let selected = "",
+        revision = 0;
+      const select = (tag: string) => {
+        selected = tag;
+        if (tag) {
+          filter.replaceWith(back);
+          pin.remove();
+          back.focus();
+        } else {
+          back.replaceWith(filter);
+          el.append(pin);
+          filter.focus();
+        }
+        list.scrollTop = 0;
+        refresh();
+      };
+      const draw = async () => {
+        const ticket = ++revision;
+        if (selected) {
+          const rows = await index.query(
+            "SELECT b.text FROM blocks b, json_each(b.tags) t WHERE t.value = ? ORDER BY b.text",
+            [selected],
+          );
+          if (ticket !== revision) return;
+          list.replaceChildren();
+          title(list, `#${selected} · ${rows.length} ${rows.length === 1 ? "block" : "blocks"}`);
+          for (const row of rows) {
+            const text = String(row.text);
+            const p = document.createElement("p");
+            let start = 0;
+            for (const match of tagMatches(text)) {
+              if (match[1] !== selected) continue;
+              const end = match.index + match[0].length;
+              const mark = document.createElement("mark");
+              mark.textContent = "#" + selected;
+              p.append(text.slice(start, end - mark.textContent.length), mark);
+              start = end;
+            }
+            p.append(text.slice(start));
+            list.append(p);
+          }
+          return;
+        }
+        const rows = await index.query(tags);
+        if (ticket !== revision) return;
+        const grid = document.createElement("table");
+        grid.setAttribute("aria-label", "Tags and block counts");
+        const term = filter.value.trim().replace(/^#/, "").toLocaleLowerCase();
+        for (const { tag, blocks } of rows) {
+          const name = String(tag);
+          if (!name.toLocaleLowerCase().includes(term)) continue;
+          const tr = grid.insertRow();
+          tr.insertCell().append(button(name, () => select(name), "tags", "hsh-nav"));
+          tr.insertCell().textContent = String(blocks);
+        }
+        list.replaceChildren(
+          grid.rows.length
+            ? grid
+            : term
+              ? "No matching tags"
+              : "Type #research in a paragraph to add your first tag.",
+        );
+      };
+      const refresh = () => void draw().catch(ctx.log.error);
+      filter.oninput = refresh;
+      const change = index.onDidChange(refresh);
+      const close = ctx.workspaces.onDidClose(() => el.closest("dialog")?.close());
+      const pin = button("Pin to dashboard", () => pinQuery(tags), "pin");
+      el.append(filter, list, pin);
+      refresh();
+      return {
+        dispose() {
+          revision++;
+          change.dispose();
+          close.dispose();
+        },
+      };
+    });
+  }
   function sqlPanel(initial?: string) {
     ctx.ui.openPanel("Workspace SQL", (el) => {
       const input = document.createElement("textarea");
       const out = document.createElement("div");
+      el.classList.add("hsh-query");
+      el.closest("dialog")?.style.setProperty("--panel-width", "660px");
+      out.className = "hsh-output";
+      const controls = document.createElement("div");
+      controls.className = "hsh-controls";
+      const count = document.createElement("span");
+      count.className = "hsh-muted";
+      count.setAttribute("aria-live", "polite");
       input.setAttribute("aria-label", "SQL query");
-      input.style.cssText = "width:min(68ch, 75vw);min-height:7em;font:14px monospace";
+      input.spellcheck = false;
+      input.autofocus = true;
       input.value = initial ?? String(ctx.storage.device.get("sql") ?? latest);
       const query = async () => {
         const sql = input.value;
-        const rows = await index.query(sql);
-        if (input.value !== sql) return;
-        table(out, rows);
-        ctx.storage.device.set("sql", sql);
+        try {
+          const rows = await index.query(sql);
+          if (input.value !== sql) return;
+          out.removeAttribute("role");
+          table(out, rows);
+          count.textContent = `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
+          ctx.storage.device.set("sql", sql);
+        } catch (error) {
+          out.setAttribute("role", "alert");
+          out.textContent = String(error);
+          count.textContent = "";
+        }
       };
-      const pin = async () => {
-        const workspaceKey = key();
-        const sql = input.value;
-        await index.query(sql);
-        const name = (await ctx.ui.input("Dashboard query name"))?.trim();
-        if (!name || workspaceKey !== key()) return;
-        const list = pins();
-        if (
-          list.some((item) => item.name === name) &&
-          !(await ctx.ui.confirm(`Replace "${name}"?`))
-        )
-          return;
-        if (workspaceKey !== key()) return;
-        save([...pins().filter((item) => item.name !== name), { name, sql }]);
-        ctx.ui.notify(`Pinned ${name}`);
+      input.onkeydown = (event) => {
+        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault();
+          void query();
+        }
       };
-      el.append(input, button("Run", query), button("Pin to dashboard", pin), out);
+      controls.append(
+        button("Run", query, "run", "hsh-primary"),
+        button("Pin to dashboard", () => pinQuery(input.value), "pin"),
+        count,
+      );
+      el.append(input, controls, out);
       if (initial) void query().catch(ctx.log.error);
       return { dispose: () => el.replaceChildren() };
     });
   }
   function dashboard(el: HTMLElement) {
+    const tools = document.createElement("div");
+    tools.className = "hsh-tools";
     const summary = document.createElement("div");
+    summary.className = "hsh-muted";
     const sections = document.createElement("div");
-    el.append(
-      button("Query blocks", () => sqlPanel()),
-      button("Browse tags", () => sqlPanel(tags)),
+    tools.append(
+      button("Query blocks", () => sqlPanel(), "query", "hsh-nav"),
+      button("Browse tags", browseTags, "tags", "hsh-nav"),
       summary,
       sections,
     );
+    el.append(tools);
     let revision = 0;
     const draw = async () => {
       const ticket = ++revision;
@@ -201,7 +353,7 @@ export function activate(ctx: PluginContext) {
   ctx.commands.register("blocks.properties", selectProperty);
   ctx.commands.register("blocks.inspect", inspect);
   ctx.commands.register("blocks.sql", () => sqlPanel());
-  ctx.commands.register("blocks.tags", () => sqlPanel(tags));
+  ctx.commands.register("blocks.tags", browseTags);
   ctx.commands.register("blocks.dashboard", () => ctx.ui.openPanel("Live dashboard", dashboard));
   ctx.ui.slots.register("blocks.dashboard", dashboard);
   ctx.ui.slots.register("blocks.panel", (el) => {
