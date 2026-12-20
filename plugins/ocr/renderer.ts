@@ -42,11 +42,12 @@ export function activate(ctx: PluginContext<typeof Node>) {
     }
     if (!worker) {
       if (stopped) throw Error("OCR stopped");
-      // Pin the single language file. The library appends "/eng.traineddata.gz";
+      // Pin the single language file. The library appends "/eng.traineddata";
       // a fragment keeps that suffix out of network and offline blob URLs.
       worker = await createWorker("eng", 1, {
         workerPath: url("worker.min.js"),
-        langPath: url("eng.traineddata.gz") + "#",
+        langPath: url("eng.traineddata") + "#",
+        gzip: false,
         corePath: url("tesseract-core-lstm.wasm.js"),
         cacheMethod: "none",
         errorHandler: (error: unknown) => ctx.log.warn("OCR worker", error),

@@ -6,6 +6,7 @@ import { readFile, writeFile, mkdir, readdir, cp, rm, access, realpath } from "n
 import { watch } from "node:fs";
 import { resolve, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";
 import ts from "typescript";
 
 export const shared = new Set([
@@ -194,10 +195,17 @@ async function all() {
         ["zlibjs", "LICENSE"],
       ]);
       await mkdir(join(dir, "assets/ocr"), { recursive: true });
+      // Android's asset packager inflates *.gz files and strips the suffix.
+      // Stage the raw model so every platform verifies the exact same bytes.
+      const model = "eng.traineddata";
+      const compressed = await readFile(
+        join("node_modules/@tesseract.js-data/eng/4.0.0_best_int", model + ".gz"),
+      );
+      await rm(join(dir, "assets/ocr", model + ".gz"), { force: true });
+      await writeFile(join(dir, "assets/ocr", model), gunzipSync(compressed));
       for (const file of [
         "tesseract.js/dist/worker.min.js",
         "tesseract.js-core/tesseract-core-lstm.wasm.js",
-        "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
       ]) {
         await cp(join("node_modules", file), join(dir, "assets/ocr", file.split("/").at(-1)));
       }
