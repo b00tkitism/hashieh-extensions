@@ -1,0 +1,18 @@
+services:
+  marketplace:
+    image: betteraffine:marketplace-1.0.0
+    build:
+      context: ..
+      dockerfile: marketplace/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:8789:8789"
+    environment:
+      MARKET_ADMIN_TOKEN: ${MARKET_ADMIN_TOKEN:?Set a private marketplace token}
+    volumes:
+      - selections:/data
+volumes:
+  selections:

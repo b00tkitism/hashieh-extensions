@@ -1,7 +1,9 @@
 node_modules/
 plugins/*/dist/
-plugins/*/assets/ocr/
-plugins/*/assets/*.wasm
+addons/*/dist/
+addons/*/THIRD-PARTY.txt
+marketplace/data/
+marketplace/.env
 plugins/*/THIRD-PARTY.txt
 catalog/
 *.tsbuildinfo

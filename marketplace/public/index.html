@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BetterAFFiNE · Marketplace</title>
+    <link rel="stylesheet" href="/store.css" />
+    <script defer src="/store.js"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          aria-hidden="true"
+        >
+          <rect x="3" y="3" width="7" height="7" rx="2" />
+          <rect x="3" y="14" width="7" height="7" rx="2" />
+          <rect x="14" y="14" width="7" height="7" rx="2" />
+          <path d="M14 6.5h7m-3.5-3.5v7" />
+        </svg>
+        BetterAFFiNE <span> / </span> Marketplace
+        <button id="lock" hidden>Lock</button>
+      </div>
+    </header>
+    <main>
+      <form id="login">
+        <h1>Extension marketplace</h1>
+        <p>Manage the plugins available to your web and Android clients.</p>
+        <label
+          >Admin token
+          <input
+            type="password"
+            id="token"
+            autocomplete="off"
+            required
+            placeholder="Enter your server token"
+          />
+        </label>
+        <button class="primary">Unlock marketplace</button>
+      </form>
+      <section id="store" hidden>
+        <h1>Extensions</h1>
+        <nav aria-label="Client">
+          <button data-target="web" aria-pressed="true">Web</button>
+          <button data-target="android" aria-pressed="false">Android</button>
+        </nav>
+        <p id="description"></p>
+        <div class="tools">
+          <input
+            id="search"
+            type="search"
+            placeholder="Find an extension"
+            aria-label="Find an extension"
+          />
+          <select id="scope" aria-label="Filter by status">
+            <option value="all">All extensions</option>
+            <option value="enabled">Enabled</option>
+            <option value="disabled">Disabled</option>
+            <option value="removed">Available</option>
+          </select>
+          <button
+            id="refresh"
+            title="Refresh catalog"
+            aria-label="Refresh catalog"
+          >
+            ↻
+          </button>
+        </div>
+        <div id="items"></div>
+        <p class="footnote">
+          Changes apply when clients next reload online. Each user can also turn
+          off plugins under Settings → Plugins. Synced notes stay in AFFiNE.
+        </p>
+      </section>
+      <div role="status" id="message"></div>
+    </main>
+    <template>
+      <article>
+        <div class="row">
+          <div class="symbol" aria-hidden="true"></div>
+          <div class="summary">
+            <h2></h2>
+            <p></p>
+          </div>
+          <div class="actions"></div>
+        </div>
+        <details>
+          <summary>Details</summary>
+          <dl></dl>
+          <a>Download desktop ZIP</a>
+        </details>
+      </article>
+    </template>
+  </body>
+</html>

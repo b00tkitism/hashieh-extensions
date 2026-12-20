@@ -1,0 +1,14 @@
+**
+!package*.json
+!tsconfig.json
+!packages/**
+!plugins/**
+!addons/**
+!shared/**
+!marketplace/build.mjs
+!marketplace/server.mjs
+!marketplace/public/**
+**/node_modules
+**/dist
+**/THIRD-PARTY.txt
+**/.env*

@@ -14,8 +14,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
+      - run: npm run market:build
+      - run: node --test marketplace/test/*.test.mjs
       - uses: actions/upload-artifact@v6
         with:
           name: plugin-catalog
           path: catalog
+      - uses: actions/upload-artifact@v6
+        with:
+          name: marketplace-catalog
+          path: marketplace/catalog

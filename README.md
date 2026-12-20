@@ -4,6 +4,16 @@ Requires Node 22.24 or newer. Start with `npm ci`, `npm run typecheck`, `npm tes
 
 Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Include any bundled dependencies' notices in `THIRD-PARTY.txt` at the plugin root. The catalog build generates the FSRS notice from the installed package. Use a dedicated output folder: rebuilding the full catalog removes obsolete entries listed in its previous index. When upgrading an existing checkout, remove the generated `plugins/block-index/assets/wa-sqlite.wasm` and `plugins/block-index/THIRD-PARTY.txt` before building.
 
+## Knowledge graph and marketplace
+
+Run `npm run market:build` to also build **Knowledge graph** and the [self-hosted marketplace](marketplace/README.md). The optional plugin lives in `addons/knowledge-graph/`. Its standalone desktop package is `marketplace/catalog/ir.abnoos.graph.zip`. The default `catalog/` remains the five packages shipped with the apps.
+
+Open **Graph** from the sidebar or the mobile Plugins sheet, type `/graph` in a note, or press `Alt+Shift+G`. Click a node to open its document. Drag the background to pan, drag a node to move it, and pinch or scroll to zoom. Hover a node to see its immediate connections. With the canvas focused, use arrow keys and Enter to navigate, `+` and `−` to zoom, and `0` to fit.
+
+Search by title or `#tag` and combine words. **Current + neighbors** includes incoming and outgoing links. **Linked only** and **Unlinked only** use connections in the full workspace. Arrows show link direction. Repeated links between the same two documents count once per direction.
+
+The graph reads native AFFiNE mentions and embeds, workspace document URLs, unique `[[titles]]`, block and annotation references and synced copies. It ignores code blocks, missing targets and ambiguous titles or block IDs. It uses stable API 1.2 with no write, storage, network or native capabilities. No scan runs at startup. The first open reads local snapshots and may load text-bearing documents into memory for rich-text marks. Four reads run at a time; large workspaces can take time. A worker computes positions. Closing the panel stops scheduling reads and terminates the worker. The plugin tracks changed notes until workspace close. Use Refresh after syncing unavailable documents.
+
 ## Create a command
 
 ```sh
