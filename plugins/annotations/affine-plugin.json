@@ -1,7 +1,7 @@
 {
   "id": "ir.abnoos.annotations",
   "name": "PDF annotations",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "tier": "internals",
   "apiVersion": "^1",
   "engines": { "affine": "~0.27.5" },

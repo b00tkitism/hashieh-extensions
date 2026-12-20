@@ -111,11 +111,16 @@ class Transclusion extends LiveBlock {
     async function render(id: string, depth: number): Promise<string> {
       if (!index || visited.has(id) || depth > 32 || visited.size >= 500) return "";
       visited.add(id);
-      const [row] = await index.query("SELECT text,children FROM blocks WHERE id=?", [id]);
+      const [row] = await index.query("SELECT text,children,flavour,props FROM blocks WHERE id=?", [
+        id,
+      ]);
       if (!row) return "";
       const children = JSON.parse(String(row.children)) as string[];
+      const props = JSON.parse(String(row.props));
+      if (row.flavour === embed && typeof props.expression === "string")
+        return render(props.expression, depth + 1);
       return [
-        "  ".repeat(depth) + row.text,
+        "  ".repeat(depth) + (row.text || props.name || `[${row.flavour}]`),
         ...(await Promise.all(children.map((k) => render(k, depth + 1)))),
       ].join("\n");
     }
@@ -222,17 +227,19 @@ export function activate(ctx: InternalsContext) {
     insert(query, sql, "Query: " + sql);
   });
   ctx.commands.register("linked.embed", async () => {
-    const id = await ctx.ui.input("Block ID");
+    const id = (await ctx.ui.input("Block ID"))?.trim().replace(/^\(\(|\)\)$/g, "");
     if (id) insert(embed, id, await lookup(id));
   });
   for (const tag of [true, false])
     ctx.commands.register(tag ? "linked.tag" : "linked.ref", async () => {
       const block = await choose(ctx, await active(ctx));
       if (!block) return;
-      const target = (
-        await ctx.ui.input(tag ? "Tag" : "Target block ID or annotation reference")
-      )?.replace(/^\(\(|\)\)$/g, "");
+      const target = (await ctx.ui.input(tag ? "Tag" : "Target block ID or annotation reference"))
+        ?.trim()
+        .replace(tag ? /^#/ : /^\(\(|\)\)$/g, "");
       if (!target) return;
+      if (tag && !/^[\p{L}\p{M}\p{N}_/-]+$/u.test(target))
+        throw Error("Use letters, numbers, underscores, slashes or hyphens in tags");
       const text = store().getBlock(block.id).model.text;
       if (!text) throw Error("Choose a text block");
       text.insert(

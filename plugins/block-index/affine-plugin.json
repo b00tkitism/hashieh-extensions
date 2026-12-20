@@ -1,7 +1,7 @@
 {
   "id": "ir.abnoos.block-index",
   "name": "Block index",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "tier": "stable",
   "apiVersion": "^1.0.0",
   "platforms": ["desktop", "web", "mobile"],

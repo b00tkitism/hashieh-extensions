@@ -92,7 +92,15 @@ test("Node SQLite mirrors changes, supports backlinks, refuses writes through qu
   const [node, renderer] = modules;
   let change,
     close,
-    blocks = [{ id: "one", text: "((two))", flavour: "paragraph", children: [], props: {} }];
+    blocks = [
+      {
+        id: "one",
+        text: "((two)) ((file#page)) #research #research #پژوهش https://example.com/#fragment",
+        flavour: "paragraph",
+        children: [],
+        props: {},
+      },
+    ];
   const ctx = {
     node: { call: async (name, ...args) => node[name](...args) },
     onDispose: () => {},
@@ -115,6 +123,9 @@ test("Node SQLite mirrors changes, supports backlinks, refuses writes through qu
   };
   const index = renderer.activate(ctx);
   assert.equal((await index.backlinks("two"))[0].id, "one");
+  assert.equal((await index.backlinks("file"))[0].id, "one");
+  const tags = await index.query("SELECT tag.value AS name FROM blocks, json_each(blocks.tags) AS tag");
+  assert.deepEqual(tags.map((row) => row.name), ["research", "پژوهش"]);
   await assert.rejects(index.query("DELETE FROM blocks"), /SELECT/);
   blocks = [];
   change({ docId: "page", added: [], changed: [], removed: [] });

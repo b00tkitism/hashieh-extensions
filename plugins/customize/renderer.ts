@@ -11,7 +11,28 @@ export function activate(ctx: PluginContext) {
     ctx.ui.openPanel("Script output", (el) => {
       const sandbox = ctx.ui.createSandbox();
       const script = String(ctx.settings.get("javascript") ?? "");
-      sandbox.frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'"><body><script>${script}</script>`;
+      sandbox.frame.title = "Custom script output";
+      sandbox.frame.style.cssText = "width:min(78vw,720px);height:min(58vh,480px);border:0";
+      const code = JSON.stringify(script).replaceAll("<", "\\u003c");
+      sandbox.frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'"><style>
+        body { font:14px system-ui; overflow-wrap:anywhere; color-scheme:light dark }
+        pre { white-space:pre-wrap }
+        </style><body><script>
+        const printLine = (...items) => {
+          const line = document.createElement("pre");
+          line.textContent = items.map(value => {
+            try { return typeof value === "object" ? JSON.stringify(value, null, 2) : String(value) }
+            catch { return String(value) }
+          }).join(" ");
+          document.body.append(line);
+        };
+        console.log = printLine;
+        addEventListener("error", event => printLine(event.message));
+        addEventListener("unhandledrejection", event => printLine(String(event.reason)));
+        const source = document.createElement("script");
+        source.textContent = ${code};
+        document.body.append(source);
+      </script>`;
       el.append(sandbox.frame);
       return sandbox;
     }),

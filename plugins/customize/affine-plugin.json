@@ -1,7 +1,7 @@
 {
   "id": "ir.abnoos.customize",
   "name": "Custom styles and scripts",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "main": "dist/renderer.js",
   "apiVersion": "^1",
   "tier": "stable",

@@ -11,7 +11,12 @@ export function activate(ctx: PluginContext) {
     const doc = await active(ctx),
       block = await choose(ctx, doc);
     if (!block) return;
-    const question = await ctx.ui.input("Question (the selected block is the answer)");
+    const question = (
+      await ctx.ui.input(
+        "Question (the selected block is the answer)",
+        String(doc.ext(block.id).get("question") ?? ""),
+      )
+    )?.trim();
     if (!question) return;
     doc.transact(() => doc.ext(block.id).set("question", question));
     const cards = deck();
@@ -19,31 +24,87 @@ export function activate(ctx: PluginContext) {
     save(cards);
     ctx.ui.notify("Card saved");
   };
+  const manage = async () => {
+    const ws = ctx.workspaces.current;
+    if (!ws) throw Error("Open a workspace first");
+    const docs = new Set(ctx.docs.list(ws));
+    const cards = Object.entries(deck()).sort(
+      ([, a], [, b]) => +new Date(a.state.due) - +new Date(b.state.due),
+    );
+    const choices = new Map<string, string>();
+    for (const [key, { doc, block, state }] of cards) {
+      const handle = docs.has(doc) ? await ctx.docs.get(ws, doc) : undefined;
+      const question = handle?.block(block) && handle.ext(block).get("question");
+      const due = new Date(state.due);
+      choices.set(
+        `${due.getTime() <= Date.now() ? "Due" : due.toLocaleString()} · ${question || "Missing source"} · ${key}`,
+        key,
+      );
+    }
+    if (!choices.size) return ctx.ui.notify("No flashcards yet");
+    const key = choices.get((await ctx.ui.quickPick([...choices.keys()])) ?? "");
+    if (!key || ws.id !== ctx.workspaces.current?.id) return;
+    const action = await ctx.ui.quickPick(["Edit question", "Reset schedule", "Remove card"]);
+    if (!action || ws.id !== ctx.workspaces.current?.id) return;
+    const entry = deck()[key];
+    if (!entry) return;
+    const doc = ctx.docs.list(ws).includes(entry.doc)
+      ? await ctx.docs.get(ws, entry.doc)
+      : undefined;
+    const ext = doc?.block(entry.block) ? doc.ext(entry.block) : undefined;
+    if (action === "Edit question") {
+      if (!ext) throw Error("Source block no longer exists");
+      const value = (await ctx.ui.input("Question", String(ext.get("question") ?? "")))?.trim();
+      if (value) doc?.transact(() => ext.set("question", value));
+      return;
+    }
+    if (!(await ctx.ui.confirm(`${action}? The source block is kept.`))) return;
+    if (ws.id !== ctx.workspaces.current?.id) return;
+    const current = deck();
+    if (!current[key]) return;
+    if (action === "Reset schedule") current[key].state = createEmptyCard();
+    else {
+      if (ext) doc?.transact(() => ext.delete("question"));
+      delete current[key];
+    }
+    save(current);
+    ctx.ui.notify(action === "Reset schedule" ? "Card due now" : "Card removed");
+  };
   const review = async () => {
     const ws = ctx.workspaces.current;
     if (!ws) return;
-    for (const [key, entry] of Object.entries(deck())) {
+    const documents = new Set(ctx.docs.list(ws));
+    const due = Object.entries(deck()).sort(
+      ([, a], [, b]) => +new Date(a.state.due) - +new Date(b.state.due),
+    );
+    for (const [key, entry] of due) {
       if (new Date(entry.state.due).getTime() > Date.now()) continue;
-      if (!ctx.docs.list(ws).includes(entry.doc)) continue;
+      if (!documents.has(entry.doc)) continue;
       const doc = await ctx.docs.get(ws, entry.doc);
       const block = doc.block(entry.block),
         question = doc.ext(entry.block).get("question");
       if (!block || !question) continue;
-      const results = scheduler.repeat(entry.state, new Date());
       return ctx.ui.openPanel("Review", (el) => {
         title(el, String(question));
         const reveal = button("Show answer", () => {
           reveal.remove();
           const answer = document.createElement("p");
-          answer.textContent = block.text;
+          answer.textContent = doc.block(entry.block)?.text ?? "Source block removed";
           el.append(answer);
           for (const grade of [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const) {
             el.append(
               button(Rating[grade], () => {
                 if (ctx.workspaces.current?.id !== ws.id) throw Error("Workspace changed");
-                save({ ...deck(), [key]: { ...entry, state: results[grade].card } });
+                const cards = deck();
+                if (
+                  !doc.block(entry.block) ||
+                  JSON.stringify(cards[key]?.state) !== JSON.stringify(entry.state)
+                )
+                  throw Error("Card changed. Reopen review to see the latest version.");
+                const next = scheduler.repeat(entry.state, new Date())[grade].card;
+                save({ ...cards, [key]: { ...entry, state: next } });
                 el.closest("dialog")?.close();
-                ctx.ui.notify(`Next review: ${results[grade].card.due.toLocaleString()}`);
+                ctx.ui.notify(`Next review: ${next.due.toLocaleString()}`);
               }),
             );
           }
@@ -56,8 +117,13 @@ export function activate(ctx: PluginContext) {
   };
   ctx.commands.register("flashcards.add", add);
   ctx.commands.register("flashcards.review", review);
+  ctx.commands.register("flashcards.manage", manage);
   ctx.ui.slots.register("flashcards.due", (el) => {
-    el.append(button("New flashcard", add), button("Review cards", review));
+    el.append(
+      button("New flashcard", add),
+      button("Review cards", review),
+      button("Manage cards", manage),
+    );
     return { dispose: () => el.replaceChildren() };
   });
 }

@@ -1,17 +1,20 @@
 {
   "id": "ir.abnoos.workbench",
   "name": "Block tools",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "tier": "stable",
   "apiVersion": "^1",
   "main": "dist/renderer.js",
   "platforms": ["web", "desktop", "mobile"],
   "activation": ["onDoc"],
-  "dependencies": { "ir.abnoos.block-index": "^1" },
+  "dependencies": { "ir.abnoos.block-index": "^1.1" },
   "capabilities": ["workspace.write", "storage"],
   "contributes": {
     "commands": [
       { "id": "blocks.sql", "title": "Query blocks with SQL" },
+      { "id": "blocks.dashboard", "title": "Open live dashboard" },
+      { "id": "blocks.tags", "title": "Browse block tags" },
+      { "id": "blocks.inspect", "title": "Inspect block properties and backlinks" },
       { "id": "blocks.properties", "title": "Edit block properties" }
     ],
     "slots": [

@@ -2,11 +2,40 @@ import type { PluginContext, Json, Disposable } from "@affine-ext/api";
 import { active, button } from "../../shared/ui";
 type Page = { blobId: string; page: number; width: number; height: number; transform: number[] };
 type Mark = { x: number; y: number; width: number; height: number; note: string; id: string };
+function bounds(rect: DOMRect, start: PointerEvent, end: PointerEvent) {
+  function axis(a: number, b: number, length: number) {
+    const min = Math.max(0, Math.min(a, b, Math.max(0, length - 4)));
+    const max = Math.min(length, Math.max(a, b, min + 4));
+    return [min / length, (max - min) / length];
+  }
+  const [x, width] = axis(start.clientX - rect.left, end.clientX - rect.left, rect.width);
+  const [y, height] = axis(start.clientY - rect.top, end.clientY - rect.top, rect.height);
+  return { x, y, width, height };
+}
+function position(el: HTMLElement, area: Pick<Mark, "x" | "y" | "width" | "height">) {
+  const { x, y, width, height } = area;
+  Object.assign(el.style, {
+    left: `${x * 100}%`,
+    top: `${y * 100}%`,
+    width: `${width * 100}%`,
+    height: `${height * 100}%`,
+  });
+}
 export function activate(ctx: PluginContext) {
   ctx.ui.slots.register<Page>("annotation.layer", (el, page) => {
     const layer = document.createElement("div");
     layer.style.cssText = "position:absolute;inset:0;pointer-events:none";
     el.append(layer);
+    let preview: HTMLElement | undefined;
+    const reset = () => {
+      preview?.remove();
+      preview = undefined;
+      layer.onpointerup = layer.onpointermove = null;
+      layer.style.pointerEvents = "none";
+      layer.style.touchAction = "";
+      layer.style.cursor = "";
+    };
+    layer.onpointercancel = reset;
     let disposed = false,
       subscription: Disposable | undefined;
     active(ctx)
@@ -19,10 +48,13 @@ export function activate(ctx: PluginContext) {
         const marks = () => (ext.get(key) ?? []) as unknown as Mark[];
         const save = (data: Mark[]) => doc.transact(() => ext.set(key, data as unknown as Json));
         const draw = () => {
+          reset();
           layer.replaceChildren();
           const toggle = button("Highlight", () => {
+            if (layer.style.pointerEvents === "auto") return reset();
             layer.style.pointerEvents = "auto";
             layer.style.cursor = "crosshair";
+            layer.style.touchAction = "none";
           });
           toggle.style.cssText +=
             ";position:absolute;top:0;right:4px;pointer-events:auto;background:white;color:black";
@@ -31,7 +63,9 @@ export function activate(ctx: PluginContext) {
             const rect = document.createElement("button");
             rect.title = m.note;
             rect.setAttribute("aria-label", m.note || "Highlight");
-            rect.style.cssText = `position:absolute;background:#ffdc005c;pointer-events:auto;left:${100 * m.x}%;top:${100 * m.y}%;width:${100 * m.width}%;height:${100 * m.height}%`;
+            rect.style.cssText =
+              "position:absolute;background:#ffdc005c;pointer-events:auto;min-width:0;padding:0;border:0";
+            position(rect, m);
             rect.onclick = async () => {
               const choice = await ctx.ui.quickPick(["Copy reference", "Edit note", "Delete"]);
               if (choice === "Copy reference")
@@ -47,35 +81,43 @@ export function activate(ctx: PluginContext) {
           }
         };
         layer.onpointerdown = (e) => {
-          if (e.target !== layer) return;
+          if (e.target !== layer || !e.isPrimary || e.button !== 0) return;
           const r = layer.getBoundingClientRect();
+          if (!r.width || !r.height) return;
           layer.setPointerCapture(e.pointerId);
+          preview = document.createElement("div");
+          preview.style.cssText =
+            "position:absolute;pointer-events:none;background:#ffdc005c;outline:1px dashed #997400";
+          layer.append(preview);
+          layer.onpointermove = (event) => {
+            if (preview && event.pointerId === e.pointerId) position(preview, bounds(r, e, event));
+          };
           layer.onpointerup = async (end) => {
-            layer.style.pointerEvents = "none";
-            layer.style.cursor = "";
-            layer.onpointerup = null;
+            if (end.pointerId !== e.pointerId) return;
+            reset();
             const note = await ctx.ui.input("Annotation");
-            if (note === null) return;
+            if (disposed || note === null) return;
             save([
               ...marks(),
               {
                 id: crypto.randomUUID(),
                 note,
-                x: (Math.min(e.clientX, end.clientX) - r.left) / r.width,
-                y: (Math.min(e.clientY, end.clientY) - r.top) / r.height,
-                width: Math.max(4, Math.abs(end.clientX - e.clientX)) / r.width,
-                height: Math.max(4, Math.abs(end.clientY - e.clientY)) / r.height,
+                ...bounds(r, e, end),
               },
             ]);
           };
         };
         draw();
-        subscription = doc.onDidChange(draw);
+        subscription = doc.onDidChange(({ changed, removed }) => {
+          if (removed.includes(block.id)) layer.remove();
+          else if (changed.includes(block.id)) draw();
+        });
       })
       .catch(ctx.log.error);
     return {
       dispose() {
         disposed = true;
+        reset();
         subscription?.dispose();
         layer.remove();
       },

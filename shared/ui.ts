@@ -22,14 +22,24 @@ export function table(el: HTMLElement, rows: Record<string, unknown>[]) {
     return;
   }
   const t = document.createElement("table");
+  t.style.cssText = "width:100%;border-collapse:collapse;font-size:13px;text-align:left";
   const header = t.insertRow();
   const keys = Object.keys(rows[0]);
-  for (const key of keys) header.insertCell().textContent = key;
+  for (const key of keys) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = key;
+    header.append(th);
+  }
   for (const row of rows) {
     const tr = t.insertRow();
     for (const k of keys) tr.insertCell().textContent = String(row[k] ?? "");
   }
-  el.style.overflow = "auto";
+  for (const tr of t.rows)
+    for (const cell of tr.cells)
+      cell.style.cssText =
+        "padding:5px 8px;vertical-align:top;border-bottom:1px solid #8884;max-width:36ch;overflow-wrap:anywhere";
+  el.style.cssText = "max-height:42vh;overflow:auto";
   el.append(t);
 }
 export async function active(ctx: PluginContext): Promise<DocHandle> {
@@ -37,9 +47,15 @@ export async function active(ctx: PluginContext): Promise<DocHandle> {
   if (!ws?.activeDocId) throw Error("Open a document first");
   return ctx.docs.get(ws, ws.activeDocId);
 }
-export async function choose(ctx: PluginContext, doc: DocHandle) {
-  const blocks = doc.blocks().filter((b) => b.text);
-  const options = blocks.map((b) => `${b.text.slice(0, 70)} · ${b.id}`);
+export async function choose(ctx: PluginContext, doc: DocHandle, includeEmpty = false) {
+  const blocks = doc.blocks().filter((b) => includeEmpty || b.text);
+  if (!blocks.length) {
+    ctx.ui.notify("No matching blocks in this document");
+    return;
+  }
+  const options = blocks.map(
+    (b) => `${(b.text || String(b.props.name || b.flavour)).slice(0, 70)} · ${b.id}`,
+  );
   const value = await ctx.ui.quickPick(options);
   return value ? blocks[options.indexOf(value)] : undefined;
 }

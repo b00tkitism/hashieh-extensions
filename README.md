@@ -23,16 +23,31 @@ Internals plugins declare `engines.affine` and register schemas and services in 
 
 Optional `node.ts` exports functions for `ctx.node.call`. Add `import type {} from "@affine-ext/api/node"` to type the utility process globals. Use `ctx.node.emit` and `globalThis.onPluginEvent` to send events to the utility process, `globalThis.emitPluginEvent` and `ctx.node.onEvent` for replies. Each plugin shares one utility process across windows. Use `globalThis.pluginClientId()` during a request to partition state and `globalThis.onPluginDisconnect` for cleanup. The CLI writes `dist/node.d.ts` and `dist/rpc.d.ts`. Use `PluginContext<typeof import('./node')>` in the renderer. The block index uses native SQLite or a wa-sqlite worker. OCR uses the system `tesseract` executable on desktop and falls back to bundled Tesseract.js, WebAssembly and English data.
 
-## Examples
+## Plugins
+
+The seven independent ZIPs in `catalog/` provide the following features. Install **Block index** and **PDF annotations** first on desktop. **Linked blocks** registers editor schemas, so reload the app after enabling it. For web and Android use the catalog staging step in the fork. Commands are available from the desktop/web palette and under **Plugins → Plugin commands** on mobile.
 
 | Plugin | Available operations |
 |---|---|
-| `ir.abnoos.block-index` | Live, in-memory SQLite projection of the current workspace, backlinks, change subscriptions. `blocks(doc,id,flavour,text,props,children)`; JSON fields are encoded as strings. Each query returns up to 500 rows. |
-| `ir.abnoos.workbench` | Sidebar dashboard, workspace SQL panel, arbitrary JSON properties and backlinks. Requires the index. |
-| `ir.abnoos.annotations` | Drag a highlight on a PDF page, edit its note or copy its reference. |
-| `ir.abnoos.linked` | Tag, reference, transclude and insert live SQL query blocks. Requires the index and annotations. |
-| `ir.abnoos.flashcards` | Convert a text block to a card and grade a review with FSRS. |
-| `ir.abnoos.ocr` | Extract searchable text from image blocks in the active document. |
-| `ir.abnoos.customize` | Apply CSS settings and explicitly run a snippet in a script-only iframe. |
+| `ir.abnoos.block-index` | Live, in-memory SQLite projection of the current workspace, backlinks and change subscriptions. `blocks(doc,id,flavour,text,props,children,tags)`; JSON fields are encoded as strings. Each query returns up to 500 rows. |
+| `ir.abnoos.workbench` | **Edit block properties** accepts JSON including nested objects on any block. **Inspect block properties and backlinks** shows incoming references, lets you edit or delete properties, and copies a block reference. **Browse block tags** groups inline tags. **Query blocks with SQL** can pin named results to **Open live dashboard**. Requires the index. |
+| `ir.abnoos.annotations` | Open a PDF, tap **Highlight**, drag a rectangle and enter a note. Tap the rectangle to edit, delete or copy its reference. |
+| `ir.abnoos.linked` | **Tag block** appends an inline `#tag`. **Transclude a block** shows a live text view of the source subtree. **Insert dynamic block or annotation reference** accepts the copied `((block))` or `((block#anchor))` label. **Insert live SQL query** embeds updating results. Requires the index and annotations. |
+| `ir.abnoos.flashcards` | **Turn block into flashcard** uses a text block as the answer. **Review due cards** schedules the next review using FSRS and your Again, Hard, Good or Easy grade. **Manage flashcards** edits questions, resets schedules or removes cards while retaining the source. |
+| `ir.abnoos.ocr` | **Recognize text in this document’s images** processes the active document locally and provides the text to AFFiNE search. **View recognized image text** displays the results for copying. Bundled recognition uses English. |
+| `ir.abnoos.customize` | In Plugins settings, save **Custom CSS** to apply it immediately. **Run custom script in sandbox** runs the saved JavaScript on demand and displays DOM output, `console.log` messages and errors in an isolated frame. |
+
+### Live dashboard example
+
+Run this in **Query blocks with SQL**, then choose **Pin to dashboard** and give it a name. The result refreshes as matching blocks change. Pins belong to the current workspace on this device. Choose **Open query** to edit the SQL, or **Unpin** to remove a result. For a dashboard shared inside a document, use **Insert live SQL query** instead.
+
+```sql
+SELECT b.doc, b.id, b.text
+FROM blocks AS b, json_each(b.tags) AS tag
+WHERE tag.value = 'research'
+ORDER BY b.doc, b.id
+```
+
+Use one `SELECT` without a trailing semicolon. The index includes plain-text tags as well as the inline tag style. `props` contains the source block's native properties; a plugin's `DocHandle.ext` values are private to that plugin.
 
 Install only trusted renderers and native code. Treat SQL and snippets as user-authored code: long computations can exhaust worker resources. Scripts inside the example iframe cannot read the host DOM.

@@ -1,5 +1,5 @@
 import type { PluginContext, Workspace, Disposable, Change } from "@affine-ext/api";
-import { readOnly, schema, type Engine, type Row } from "./database";
+import { readOnly, schema, tags, type Engine, type Row } from "./database";
 import type * as Node from "./node";
 type Context = PluginContext<typeof Node>;
 function web(ctx: Context): Engine {
@@ -75,13 +75,14 @@ export function activate(ctx: Context) {
           else
             for (const key of keys) await run("DELETE FROM blocks WHERE doc=? AND id=?", [id, key]);
           for (const b of blocks) {
-            await run("INSERT INTO blocks VALUES(?,?,?,?,?,?)", [
+            await run("INSERT INTO blocks VALUES(?,?,?,?,?,?,?)", [
               id,
               b.id,
               b.flavour,
               b.text,
               JSON.stringify(b.props),
               JSON.stringify(b.children),
+              JSON.stringify(tags(b.text)),
             ]);
           }
           await run("COMMIT");
