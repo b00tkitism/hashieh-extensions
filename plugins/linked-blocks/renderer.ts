@@ -14,7 +14,7 @@ import {
   type BaseTextAttributes,
 } from "@blocksuite/affine/store";
 import type { ConfigureHost, InternalsContext } from "@affine-ext/internals";
-import type { Disposable, DocHandle } from "@affine-ext/api";
+import type { Block, Disposable, DocHandle } from "@affine-ext/api";
 import { literal } from "lit/static-html.js";
 import { html } from "lit";
 import { z } from "zod";
@@ -30,7 +30,6 @@ const query = "ir.abnoos.linked:query",
   embed = "ir.abnoos.linked:transclusion";
 let index: BlockIndex | undefined;
 let jump: ((ref: string) => Promise<void>) | undefined;
-let editQuery: ((doc: string, id: string, value: string) => void) | undefined;
 const views = new Set<() => void>();
 interface Editor extends HTMLElement {
   store: {
@@ -46,7 +45,6 @@ interface Editor extends HTMLElement {
       parent: string,
       index?: number,
     ): string;
-    updateBlock(id: string, props: Record<string, unknown>): void;
     getParent(
       id: string,
     ): { id: string; flavour: string; children: { id: string }[] } | null;
@@ -68,12 +66,10 @@ interface Editor extends HTMLElement {
 }
 const editors = new Set<Editor>();
 let highlights: ReturnType<typeof highlightTags>;
-async function lookup(id: string) {
+async function lookup(id: string, doc?: string) {
   if (!index) return "";
   const [block, anchor] = id.split("#");
-  const [row] = await index.query("SELECT doc,text FROM blocks WHERE id=?", [
-    block,
-  ]);
+  const row = await index.get(block, doc);
   if (!row) return `((${id}))`;
   if (anchor && annotation) return annotation(String(row.doc), block, anchor);
   return String(row.text);
@@ -82,14 +78,14 @@ let annotation:
   ((doc: string, block: string, anchor: string) => Promise<string>) | undefined;
 class Reference extends HTMLElement {
   private ticket = 0;
-  static observedAttributes = ["data-ref"];
+  static observedAttributes = ["data-ref", "data-doc"];
   attributeChangedCallback() {
     if (this.isConnected) this.update();
   }
   private update = () => {
     const ref = this.getAttribute("data-ref") ?? "";
     const ticket = ++this.ticket;
-    lookup(ref)
+    lookup(ref, this.dataset.doc || undefined)
       .then((text) => {
         if (ticket === this.ticket) this.textContent = text || `((${ref}))`;
       })
@@ -121,24 +117,13 @@ class Reference extends HTMLElement {
 type Attributes = BaseTextAttributes & {
   linkedTag?: string;
   linkedReference?: string;
+  linkedDoc?: string;
 };
-function cell(value: unknown) {
-  const text = String(value ?? "");
-  return text
-    .split(/(\(\([\w-]+(?:#[\w-]+)?\)\))/g)
-    .map((part, i) =>
-      i % 2
-        ? html`<linked-inline-reference
-            contenteditable="false"
-            data-ref=${part.slice(2, -2)}
-          ></linked-inline-reference>`
-        : part,
-    );
-}
 class LiveBlock extends BlockComponent<
-  BlockModel<{ expression: string; text: Text }>
+  BlockModel<{ expression: string; text: Text; sourceDoc?: string }>
 > {
   private output = "";
+  private rows: Awaited<ReturnType<BlockIndex["tagged"]>> = [];
   private ticket = 0;
   private refresh = () => {
     const ticket = ++this.ticket;
@@ -164,8 +149,16 @@ class LiveBlock extends BlockComponent<
       });
   };
   async compute() {
-    const sql = this.model.props.expression;
-    return index ? JSON.stringify(await index.query(sql), null, 2) : "";
+    const tag = this.model.props.expression.match(
+      /^#([\p{L}\p{M}\p{N}_/-]+)$/u,
+    )?.[1];
+    // Historical query blocks retain their original fallback. Never execute
+    // expressions read from a document.
+    if (!tag || !index) return "";
+    const ticket = this.ticket;
+    const rows = await index.tagged(tag, 12);
+    if (ticket === this.ticket) this.rows = rows;
+    return "#" + tag;
   }
   connectedCallback() {
     super.connectedCallback();
@@ -178,51 +171,23 @@ class LiveBlock extends BlockComponent<
     super.disconnectedCallback();
   }
   renderBlock() {
-    if (this.model.flavour !== query) return this.results();
-    return html`<div class="hsh-live-heading" contenteditable="false">
-        <span>Live query</span>
+    if (this.model.flavour === query && this.output.startsWith("#")) {
+      return html`<div class="hsh-live" contenteditable="false">
+        <strong>${this.output}</strong>
         ${
-          this.std.store.readonly
-            ? null
-            : html`<button
-                type="button"
-                class="hsh-action"
-                @click=${(e: Event) => {
-                  e.stopPropagation();
-                  editQuery?.(
-                    this.std.store.id,
-                    this.model.id,
-                    this.model.props.expression,
-                  );
-                }}
-              >
-                Edit query
-              </button>`
+          this.rows.length
+            ? this.rows.map(
+                (row) =>
+                  html`<button
+                    type="button"
+                    class="hsh-action hsh-nav"
+                    @click=${() => jump?.(row.id)}
+                  >
+                    ${row.text}
+                  </button>`,
+              )
+            : html`<span> No tagged blocks yet</span>`
         }
-      </div>
-      ${this.results()}`;
-  }
-  private results() {
-    if (this.model.flavour === query && this.output.startsWith("[")) {
-      const rows = JSON.parse(this.output) as Record<string, unknown>[];
-      if (!rows.length) return html`<span class="hsh-muted">No results</span>`;
-      const keys = Object.keys(rows[0]);
-      return html`<div class="hsh-live">
-        <table>
-          <thead>
-            <tr>
-              ${keys.map((k) => html`<th>${k}</th>`)}
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map(
-              (row) =>
-                html`<tr>
-                  ${keys.map((k) => html`<td>${cell(row[k])}</td>`)}
-                </tr>`,
-            )}
-          </tbody>
-        </table>
       </div>`;
     }
     return html`<pre style="white-space:pre-wrap">
@@ -249,25 +214,45 @@ class Transclusion extends LiveBlock {
   }
   override async compute() {
     const visited = new Set<string>();
-    async function render(id: string, depth: number): Promise<string> {
+    async function render(
+      id: string,
+      depth: number,
+      doc?: string,
+      local?: Map<string, Block>,
+    ): Promise<string> {
       if (!index || visited.has(id) || depth > 32 || visited.size >= 500)
         return "";
       visited.add(id);
-      const [row] = await index.query(
-        "SELECT text,children,flavour,props FROM blocks WHERE id=?",
-        [id],
-      );
+      const row = local ? local.get(id) : await index.get(id, doc);
       if (!row) return "";
-      const children = JSON.parse(String(row.children)) as string[];
-      const props = JSON.parse(String(row.props));
+      const { children, props } = row;
       if (row.flavour === embed && typeof props.expression === "string")
-        return render(props.expression, depth + 1);
+        return render(
+          props.expression,
+          depth + 1,
+          typeof props.sourceDoc === "string" ? props.sourceDoc : undefined,
+        );
+      // Share a single snapshot across a closed note's descendants.
+      if (
+        children.length &&
+        !local &&
+        "doc" in row &&
+        typeof row.doc === "string"
+      ) {
+        doc = row.doc;
+        const blocks = await index.blocks(doc);
+        local = new Map(blocks?.map((block) => [block.id, block]));
+      }
       return [
         "  ".repeat(depth) + (row.text || props.name || `[${row.flavour}]`),
-        ...(await Promise.all(children.map((k) => render(k, depth + 1)))),
+        ...(await Promise.all(
+          children
+            .slice(0, 500 - visited.size)
+            .map((k) => render(k, depth + 1, doc, local)),
+        )),
       ].join("\n");
     }
-    return render(this.model.props.expression, 0);
+    return render(this.model.props.expression, 0, this.model.props.sourceDoc);
   }
 }
 export function configure(host: ConfigureHost) {
@@ -289,7 +274,11 @@ export function configure(host: ConfigureHost) {
       defineBlockSchema({
         flavour,
         metadata: { version: 1, role: "content", children: [] },
-        props: (internal) => ({ expression: "", text: internal.Text("") }),
+        props: (internal) => ({
+          expression: "",
+          text: internal.Text(""),
+          sourceDoc: "",
+        }),
       }),
     );
   const tag = InlineSpecExtension<Attributes>({
@@ -302,12 +291,16 @@ export function configure(host: ConfigureHost) {
   });
   const reference = InlineSpecExtension<Attributes>({
     name: "linkedReference",
-    schema: z.object({ linkedReference: z.string().optional() }),
+    schema: z.object({
+      linkedReference: z.string().optional(),
+      linkedDoc: z.string().optional(),
+    }),
     match: (d) => !!d.attributes?.linkedReference,
     renderer: ({ delta }) =>
       html`<linked-inline-reference
         contenteditable="false"
         data-ref=${delta.attributes?.linkedReference}
+        data-doc=${delta.attributes?.linkedDoc ?? ""}
       ></linked-inline-reference>`,
   });
   // The preset explicitly lists the inline specs it consumes. Extend this
@@ -370,18 +363,13 @@ export function activate(ctx: InternalsContext) {
   ctx.ui.injectStyle(
     actionsCSS +
       `
-    .hsh-live-heading { display:flex; align-items:center; justify-content:space-between; color:var(--affine-v2-text-secondary,#777); font-size:13px }
-    .hsh-live-heading button.hsh-action { font-size:13px; border:none; color:var(--affine-primary-color,#1e96eb); background:transparent }
-    .hsh-live-heading button.hsh-action:hover { background:var(--affine-hover-color,#8881) }
     linked-inline-reference { cursor:pointer; color:var(--affine-primary-color,#1e96eb); text-decoration:underline;
       text-underline-offset:3px; text-decoration-color:var(--affine-divider-color,#8886) }
     .hsh-synced { cursor:pointer }
     .hsh-synced:hover, linked-inline-reference:hover { background:var(--affine-hover-color,#8881) }
     .hsh-live { max-height:40vh; overflow:auto; margin:4px 0 10px; border:1px solid var(--affine-border-color,#aaa5); border-radius:8px }
-    .hsh-live table { width:100%; text-align:start; border-collapse:collapse; font:14px/1.5 var(--affine-font-family,system-ui) }
-    .hsh-live :is(th,td) { text-align:start; padding:6px 12px; border-bottom:1px solid var(--affine-border-color,#aaa4) }
-    .hsh-live th { background:var(--affine-v2-layer-background-secondary,#8881); font-weight:500 }
-    .hsh-live tr:last-child td { border-bottom:none }
+    .hsh-live { padding:8px; font-size:14px; overflow-wrap:anywhere }
+    .hsh-live strong { display:block; padding:2px 6px; color:var(--affine-primary-color,#1e96eb); font-weight:500 }
     .affine-paragraph-rich-text-wrapper:has(+ .affine-block-children-container > [data-hsh-fallback]) { display:none }
     .affine-block-children-container:has(> [data-hsh-fallback]) { padding-inline-start:0 !important }
     linked-transclusion pre { font:inherit; border-inline-start:3px solid var(--affine-primary-color,#1e96eb); padding-inline-start:12px; margin:4px 0 }
@@ -390,28 +378,21 @@ export function activate(ctx: InternalsContext) {
   highlights = highlightTags(ctx);
   for (const editor of editors) highlights?.attach(editor);
   index = ctx.plugins.exports<BlockIndex>("ir.abnoos.block-index");
-  editQuery = (doc, id, value) => {
-    const ws = ctx.workspaces.current;
-    if (!ws || ws.activeDocId !== doc) return;
-    const at = { workspace: ws.id, doc, id, selected: "", offset: -1 };
-    const editor = ctx.commands.has("blocks.sql");
-    void ctx.commands
-      .execute(
-        editor ? "blocks.sql" : "linked.query",
-        at,
-        editor ? value : null,
-        value,
-      )
-      .catch((e) => ctx.ui.notify(String(e)));
-  };
   jump = async (ref) => {
     const id = ref.split("#")[0];
-    const [row] = await index!.query("SELECT doc FROM blocks WHERE id=?", [id]);
+    const row = await index!.get(id);
     if (row) locate(ctx, String(row.doc), id);
     else ctx.ui.notify("Source no longer available");
   };
   const refresh = () => views.forEach((fn) => fn());
-  const sub: Disposable = index.onDidChange(refresh);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const sub: Disposable = index.onDidChange(() => {
+    if (!views.size || timer !== undefined) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      refresh();
+    }, 120);
+  });
   annotation = async (docId, block, anchor) => {
     const api = ctx.plugins.exports<Annotations>("ir.abnoos.annotations");
     return (
@@ -424,7 +405,7 @@ export function activate(ctx: InternalsContext) {
     index = undefined;
     annotation = undefined;
     jump = undefined;
-    editQuery = undefined;
+    clearTimeout(timer);
     views.clear();
     editors.clear();
   });
@@ -448,6 +429,7 @@ export function activate(ctx: InternalsContext) {
     expression: string,
     text: string,
     after?: string,
+    sourceDoc = "",
   ) {
     edit(doc, (store) => {
       const container = after ? store.getParent(after) : null;
@@ -462,7 +444,7 @@ export function activate(ctx: InternalsContext) {
         [flavour],
       );
       const fallback = new Text(text || `((${expression}))`);
-      const child = { expression, text: new Text(text) };
+      const child = { expression, text: new Text(text), sourceDoc };
       const position = container
         ? container.children.findIndex((c) => c.id === after) + 1
         : undefined;
@@ -482,44 +464,27 @@ export function activate(ctx: InternalsContext) {
     await navigator.clipboard.writeText(`((${block.id}))`);
     ctx.ui.notify("Block reference copied");
   });
-  ctx.commands.register("linked.query", async (arg, initial, previous) => {
+  ctx.commands.register("linked.collection", async (arg, initial) => {
     const at = target(ctx, arg);
     const doc = await active(ctx);
-    const sql =
-      typeof initial === "string"
-        ? initial
-        : await ctx.ui.input(
-            "SQL query",
-            typeof previous === "string"
-              ? previous
-              : "SELECT text FROM blocks LIMIT 10",
-          );
-    if (!sql) return;
-    await index?.query(sql);
-    if (at && typeof previous === "string") {
-      edit(doc, (store) => {
-        const block = doc.block(at.id);
-        if (block?.flavour !== query || block.props.expression !== previous)
-          throw Error("Query changed. Reopen it before saving.");
-        const parent = store.getParent(at.id);
-        const fallback = "Query: " + sql;
-        store.updateBlock(at.id, { expression: sql });
-        doc.setText(at.id, fallback);
-        if (
-          parent?.flavour === "affine:paragraph" &&
-          doc.block(parent.id)?.text === block.text
-        )
-          doc.setText(parent.id, fallback);
-      });
-      return;
-    }
-    insert(doc, query, sql, "Query: " + sql, at?.id);
+    const tag = (
+      typeof initial === "string" ? initial : await ctx.ui.input("Tag")
+    )
+      ?.trim()
+      .replace(/^#/, "");
+    if (!tag) return;
+    if (!/^[\p{L}\p{M}\p{N}_/-]+$/u.test(tag))
+      throw Error("Enter a single tag");
+    insert(doc, query, "#" + tag, "Tagged blocks: " + tag, at?.id);
   });
   ctx.commands.register("linked.embed", async (arg) => {
     const at = target(ctx, arg);
     const doc = await active(ctx);
     const id = await findBlock(ctx, index!, true, at?.id);
-    if (id) insert(doc, embed, id, await lookup(id), at?.id);
+    if (id) {
+      const row = await index!.get(id);
+      insert(doc, embed, id, row?.text || `((${id}))`, at?.id, row?.doc);
+    }
   });
   for (const tag of [true, false])
     ctx.commands.register(tag ? "linked.tag" : "linked.ref", async (arg) => {
@@ -542,6 +507,7 @@ export function activate(ctx: InternalsContext) {
         throw Error(
           "Use letters, numbers, underscores, slashes or hyphens in tags",
         );
+      const docId = !tag && (await index!.get(value.split("#")[0]))?.doc;
       edit(doc, (store) => {
         const text = store.getBlock(block.id)?.model.text;
         if (!text) throw Error("Choose a text block");
@@ -550,7 +516,9 @@ export function activate(ctx: InternalsContext) {
           !tag && at && at.id === block.id && at.offset >= 0
             ? Math.min(at.offset + at.selected.length, text.length)
             : text.length,
-          tag ? { linkedTag: value } : { linkedReference: value },
+          tag
+            ? { linkedTag: value }
+            : { linkedReference: value, linkedDoc: docId || "" },
         );
       });
     });

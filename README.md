@@ -2,7 +2,7 @@
 
 Requires Node 22.24 or newer. Start with `npm ci`, `npm run typecheck`, `npm test` and `npm run build`. The catalog contains the plugin folders, individual ZIPs and an `index.json` with SHA-256 values for each ZIP, renderer and packaged file. Install dependencies before dependent plugins on desktop.
 
-Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Include any bundled dependencies' notices in `THIRD-PARTY.txt` at the plugin root. The catalog build generates these files for the SQLite and FSRS plugins from the installed packages. Review licensing and attribution before publishing. Use a dedicated output folder: rebuilding the full catalog removes obsolete entries listed in its previous index.
+Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Include any bundled dependencies' notices in `THIRD-PARTY.txt` at the plugin root. The catalog build generates the FSRS notice from the installed package. Use a dedicated output folder: rebuilding the full catalog removes obsolete entries listed in its previous index. When upgrading an existing checkout, remove the generated `plugins/block-index/assets/wa-sqlite.wasm` and `plugins/block-index/THIRD-PARTY.txt` before building.
 
 ## Create a command
 
@@ -23,9 +23,9 @@ Internals plugins declare `engines.affine` and register schemas and services in 
 
 Optional `node.ts` exports functions for `ctx.node.call`. Add `import type {} from "@affine-ext/api/node"` to type the utility process globals. Use `ctx.node.emit` and `globalThis.onPluginEvent` to send events to the utility process, `globalThis.emitPluginEvent` and `ctx.node.onEvent` for replies. Each plugin shares one utility process across windows. Use `globalThis.pluginClientId()` during a request to partition state and `globalThis.onPluginDisconnect` for cleanup. The CLI writes `dist/node.d.ts` and `dist/rpc.d.ts`. Use `PluginContext<typeof import('./node')>` in the renderer. The block index uses native SQLite or a wa-sqlite worker.
 
-### A contextual command in API 1.1
+### A contextual command in API 1.2
 
-Use `"apiVersion": "^1.1.0"` for new commands. Existing `1.0.0` manifests still load. To add a word count to the selection menu, use this declaration in `contributes.commands` and register its handler in `activate`. Add `"onCommand:example.count"` to `activation` to load on first use.
+Use `"apiVersion": "^1.2.0"` for new commands. Existing `1.0.0` and `1.1.0` manifests still load. To add a word count to the selection menu, use this declaration in `contributes.commands` and register its handler in `activate`. Add `"onCommand:example.count"` to `activation` to load on first use.
 
 ```json
 {
@@ -69,6 +69,8 @@ async function emphasize(ctx: PluginContext, at: Selection) {
 
 Use `docs.title(ws, id)` for labels, `docs.open(ws, id, blockId)` for navigation and `docs.onDidChangeActive` to refresh panels. `ui.openPanel(title, mount, {blockId, width: 400})` follows a block when space permits and adapts to narrow screens. Return a disposable from `mount`. `ctx.signal` aborts when the plugin stops. `ctx.env` reports the platform and versions. `settings.set` validates the declared schema. With `storage`, both `storage.device` and `storage.workspace` expose `entries()` and `onDidChange(keys => …)`; device notifications are local to the current context. Use `search.query` for typed results and `search.registerContentProvider` for derived content. See [the complete types](packages/api/index.d.ts) for overloads, events and return values.
 
+For read-only work across notes, use `await ctx.docs.readBlocks(ws, docId, ids?)`. This returns detached snapshots of all blocks or only the specified IDs. It prefers current edits in an open note. For a closed note it decodes a temporary local snapshot and releases it immediately. Missing or incomplete local data returns `undefined`. Use `docs.onDidChange` to invalidate cached entries; an event with all three ID lists empty invalidates the entire document. Use `docs.get` when you need an editable handle.
+
 ## Plugins
 
 The five independent ZIPs in `catalog/` are included when the application is built with `AFFINE_PLUGIN_CATALOG`. Open **Settings → Plugins** to search by command, filter by status or expand a plugin for permissions and dependencies. For a desktop build without a catalog, install **Block index** and **PDF annotations** first. **Linked blocks** registers editor schemas and requires a reload when enabled. Included plugins update with the app. User-installed plugins can be removed from their details.
@@ -79,17 +81,17 @@ The five independent ZIPs in `catalog/` are included when the application is bui
 - **Make a question and answer.** Type `/flash` in a paragraph, or press `Alt+Shift+C`. An existing paragraph supplies the answer. In an empty paragraph the form accepts both fields and writes the answer into the note. For an outline, put the question in the parent and indent the answers below it. Creating a card on that parent uses the current child text at review time.
 - **Study.** Open **Flashcards** in the sidebar. Switch between **Workspace** and **This document**. Use **Space** to reveal, then **1–4** to grade Again, Hard, Good or Easy and advance. Each choice shows its next interval. **Go to block** opens the note. **Manage** searches the deck and handles missing sources or changed cloze text.
 - **Connect notes.** Type `/ref` for an inline link or `/embed` for a live copy immediately below a block. Search by text or paste a copied reference. Press Enter for the first result, or use the arrow keys. Click a link or synced copy to jump to the source. Use `/prop` or selection toolbar **More → Properties and backlinks** to see incoming links and add text, numeric or JSON values.
-- **Query your notes.** Type `/sql`, run a query with `Ctrl+Enter` or `Cmd+Enter`, then use **Embed** for a live table in the note. **Edit query** updates that table in place. **Dashboard** in the sidebar holds saved queries and the tag browser.
+- **Follow a topic.** Click `#research` or type `/tags` and choose a tag. **Pin to dashboard** keeps a device-local shortcut with four previews. **Embed** inserts a live list of up to twelve matching blocks in an editable note. Click a result to go to its source.
 - **On mobile**, tap a paragraph or select text, then open **Plugins**. The first actions apply to that block. Tap **Hide answer** for a selection or **Make flashcard** for the whole paragraph. The command palette and the mobile **Plugin commands** disclosure provide additional entry points.
 
 Editor actions come from the manifest and disappear when their plugin is disabled. Only **Linked blocks** uses the internals tier, for custom schemas and views. Flashcards, PDF annotations, Block tools and Block index use the stable contract independently of the editor implementation.
 
 | Plugin | Available operations |
 |---|---|
-| `ir.abnoos.block-index` | Live, in-memory SQLite projection of the current workspace, backlinks and change subscriptions. `blocks(doc,id,flavour,text,props,children,tags)`; JSON fields are encoded as strings. Each query returns up to 500 rows. |
-| `ir.abnoos.workbench` | **Edit block properties** accepts JSON including nested objects on any block. **Inspect block properties and backlinks** shows incoming references, lets you edit or delete properties, and copies a block reference. **Browse block tags** groups inline tags. **Query blocks with SQL** can pin named results to **Open live dashboard**. Requires the index. |
+| `ir.abnoos.block-index` | On-demand lookups, tag counts, backlinks and change subscriptions. Requires host API 1.2. |
+| `ir.abnoos.workbench` | **Edit block properties** accepts JSON including nested objects on any block. **Inspect block properties and backlinks** shows incoming references, lets you edit or delete properties, and copies a block reference. **Browse block tags** groups inline tags and can pin a topic to **Dashboard**. Requires Block index 2. |
 | `ir.abnoos.annotations` | Open a PDF, tap **Highlight**, drag a rectangle and enter a note. Tap the rectangle to edit, delete or copy its reference. |
-| `ir.abnoos.linked` | **Tag block** appends an inline `#tag`. **Transclude a block** shows a live text view of the source subtree. **Insert dynamic block or annotation reference** accepts the copied `((block))` or `((block#anchor))` label. **Insert live SQL query** embeds updating results. Requires the index and annotations. |
+| `ir.abnoos.linked` | **Tag block** appends an inline `#tag`. **Transclude a block** shows a live text view of the source subtree. **Insert dynamic block or annotation reference** accepts the copied `((block))` or `((block#anchor))` label. **Embed tagged blocks** follows one tag. Requires the index and annotations. |
 | `ir.abnoos.flashcards` | **Turn block into flashcard** uses a text block as the answer. **Review due cards** schedules the next review using FSRS and your Again, Hard, Good or Easy grade. **Manage flashcards** edits questions, resets schedules or removes cards while retaining the source. |
 
 ### Paragraph tags
@@ -98,17 +100,10 @@ Type or paste `Buy coffee #errands` in a paragraph. Click the highlighted tag to
 
 Start tags at a word boundary after whitespace or at the beginning of a line. Letters, combining marks, numbers, underscores, hyphens and slashes work, including `#پژوهش` and `#work/design`. URL fragments and annotation IDs are ignored. Modern browsers and Android WebView use CSS Custom Highlights to color existing and edited text without changing document data or undo history. On older engines without this API, automatic indexing still works and **Tag block** provides a visible inline mark.
 
-### Live dashboard example
+### Block index 2
 
-Run this in **Query blocks with SQL**, then choose **Pin to dashboard** and give it a name. The result refreshes as matching blocks change. Pins belong to the current workspace on this device. Choose **Open query** to edit the SQL, or **Unpin** to remove a result. For a dashboard shared inside a document, use **Insert live SQL query** instead.
+Declare `"ir.abnoos.block-index": "^2"` as a dependency. Its exports are `get(blockId, docId?)`, `blocks(docId)`, `search(text, excludeId?)`, `tags()`, `tagged(tag, limit?, offset?)`, `backlinks(blockId, limit?, offset?)` and `onDidChange(callback)`. The default page size is 50. Pass a known document ID for a direct lookup. Text search uses the current and recent notes plus AFFiNE's local search. New references and synced copies carry a source document hint.
 
-```sql
-SELECT b.doc, b.id, b.text
-FROM blocks AS b, json_each(b.tags) AS tag
-WHERE tag.value = 'research'
-ORDER BY b.doc, b.id
-```
+Activation reads no documents. The first workspace-wide tag or backlink request, or resolving a reference with no known source, scans local snapshots four at a time. Only IDs, tag membership and references are retained until the workspace closes. The first scan can take time on a large workspace. Results reflect locally available notes, and edits invalidate the affected IDs. No worker or native database is required by these plugins.
 
-Use one `SELECT` without a trailing semicolon. The index includes plain-text tags as well as the inline tag style. `props` contains the source block's native properties; a plugin's `DocHandle.ext` values are private to that plugin.
-
-Install only trusted renderers and native code. Long SQL queries can exhaust worker resources.
+Version 2 removes the SQL interface. Update Linked blocks and Block tools together with the index. Old embedded queries keep their readable fallback and never execute; old dashboard pins are left untouched in separate device storage. Install only trusted renderers and native code.

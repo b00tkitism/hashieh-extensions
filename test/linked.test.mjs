@@ -83,7 +83,7 @@ async function fixture(t) {
   };
   const index = {
     onDidChange: () => ({ dispose() {} }),
-    query: async () => [],
+    get: async () => ({ doc: "sourceDoc", text: "target text" }),
   };
   plugin.configure({
     editor: {
@@ -124,7 +124,7 @@ async function fixture(t) {
 test("linked commands batch the fallback and child, tag and reference under the document origin", async (t) => {
   const { execute, updates, transactions, blocks, text } = await fixture(t);
   for (const [command, size] of [
-    ["query", 3],
+    ["collection", 3],
     ["embed", 5],
     ["tag", 5],
     ["ref", 5],
@@ -134,11 +134,13 @@ test("linked commands batch the fallback and child, tag and reference under the 
     assert.deepEqual(updates.splice(0), [{ origin: "ir.abnoos.linked", size }]);
   }
   assert.equal(blocks.get("2").parent, "1");
+  assert.equal(blocks.get("2").expression, "#target");
   assert.equal(blocks.get("4").parent, "3");
   assert.equal(text.toString(), "original #target((target))");
   const delta = text.toDelta();
   assert.equal(delta[1].attributes.linkedTag, "target");
   assert.equal(delta[2].attributes.linkedReference, "target");
+  assert.equal(delta[2].attributes.linkedDoc, "sourceDoc");
 });
 
 test("cancellation, changed selection, permission loss and missing schemas leave no partial writes", async (t) => {
@@ -159,7 +161,7 @@ test("cancellation, changed selection, permission loss and missing schemas leave
   store.schema.validate = () => {
     throw Error("missing child schema");
   };
-  await assert.rejects(execute("query"), /missing child schema/);
+  await assert.rejects(execute("collection"), /missing child schema/);
   handle.transact = () => {
     throw Error("Read-only document");
   };

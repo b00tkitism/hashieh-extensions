@@ -41,28 +41,12 @@ export function findBlock(
             term.match(/[?&]blockIds=([\w-]+)/)?.[1] ??
             term;
           const id = ref.split("#")[0];
-          const rows = await index.query(
-            `SELECT id, doc, text, props FROM blocks WHERE id != ? AND
-           (id = ? OR (text != '' AND instr(lower(text),lower(?)) > 0))
-           AND (? != '' OR (doc = ? AND flavour IN ('affine:paragraph','affine:list')))
-           ORDER BY id = ? DESC, doc = ? DESC, length(text) LIMIT 7`,
-            [
-              exclude ?? "",
-              id,
-              term,
-              term,
-              ctx.workspaces.current?.activeDocId ?? "",
-              id,
-              ctx.workspaces.current?.activeDocId ?? "",
-            ],
-          );
+          const rows = await index.search(term, exclude);
           if (ticket !== revision) return;
           for (const row of rows) {
             const direct = row.id === id;
             const target = direct && !embed ? ref : String(row.id);
-            const label = String(
-              row.text || JSON.parse(String(row.props)).name || "Block",
-            );
+            const label = String(row.text || row.props.name || "Block");
             const item = action(
               label.slice(0, 130),
               () => finish(target),
@@ -87,16 +71,26 @@ export function findBlock(
             list.append(empty);
           }
         };
-        field.oninput = () => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const run = () => {
+          clearTimeout(timer);
+          timer = undefined;
           pending = search().catch((e) => {
-            list.textContent = e.message;
+            if (el.isConnected) list.textContent = e.message;
           });
+        };
+        field.oninput = () => {
+          revision++;
+          clearTimeout(timer);
+          list.replaceChildren();
+          timer = setTimeout(run, 120);
         };
         pending = search().catch(ctx.log.error);
         field.onkeydown = async (e) => {
           if (e.isComposing || !["Enter", "ArrowDown"].includes(e.key)) return;
           e.preventDefault();
           e.stopPropagation();
+          if (timer !== undefined) run();
           const ticket = revision;
           await pending;
           if (ticket !== revision) return;
@@ -119,6 +113,7 @@ export function findBlock(
         const close = ctx.workspaces.onDidClose(() => panel.dispose());
         return {
           dispose() {
+            clearTimeout(timer);
             revision++;
             close.dispose();
             resolve(undefined);

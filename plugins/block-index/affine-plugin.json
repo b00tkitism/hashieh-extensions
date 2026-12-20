@@ -1,14 +1,12 @@
 {
   "id": "ir.abnoos.block-index",
   "name": "Block index",
-  "description": "Keeps a local, searchable index of blocks for links, tags and queries.",
+  "description": "Finds tags and linked blocks on demand without opening closed notes.",
   "icon": "M4 6a8 3 0 0 0 16 0 8 3 0 0 0-16 0Zm0 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "tier": "stable",
-  "apiVersion": "^1.0.0",
+  "apiVersion": "^1.2.0",
   "platforms": ["desktop", "web", "mobile"],
   "main": "dist/renderer.js",
-  "node": "dist/node.js",
-  "activation": ["onWorkspace"],
-  "capabilities": ["node", "storage"]
+  "activation": ["onWorkspace"]
 }

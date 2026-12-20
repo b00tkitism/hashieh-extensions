@@ -250,14 +250,6 @@ async function all() {
     if (!f.isDirectory()) continue;
     const dir = join(root, f.name);
     if (f.name === "flashcards") await notices(dir, [["ts-fsrs", "LICENSE"]]);
-    if (f.name === "block-index") {
-      await notices(dir, [["@journeyapps/wa-sqlite", "LICENSE"]]);
-      await mkdir(join(dir, "assets"), { recursive: true });
-      await cp(
-        "node_modules/@journeyapps/wa-sqlite/dist/wa-sqlite.wasm",
-        join(dir, "assets/wa-sqlite.wasm"),
-      );
-    }
     const result = await packagePlugin(dir, out);
     if (plugins.some((p) => p.id === result.id))
       throw Error(`Duplicate plugin ${result.id}`);

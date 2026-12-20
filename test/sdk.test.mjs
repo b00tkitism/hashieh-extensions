@@ -57,7 +57,7 @@ test("validates contextual actions before bundling", async (t) => {
   const dir = await create(t);
   const file = join(dir, "affine-plugin.json");
   const manifest = JSON.parse(await readFile(file));
-  assert.equal(manifest.apiVersion, "^1.1.0");
+  assert.equal(manifest.apiVersion, "^1.2.0");
   const [cmd] = manifest.contributes.commands;
   assert.ok(cmd.editor.surfaces.includes("slash"));
   for (const changes of [
@@ -118,70 +118,6 @@ test("TSX uses the host JSX runtime and workers cannot import application module
   ]);
   await writeFile(join(dir, "worker.ts"), `import "@affine/core"`);
   await assert.rejects(compile(dir), /Host modules require a renderer/);
-});
-test("Node SQLite mirrors changes, supports backlinks, refuses writes through query", async (t) => {
-  const modules = await Promise.all(
-    ["node", "renderer"].map(async (name) => {
-      const result = await build({
-        entryPoints: [resolve("plugins/block-index/" + name + ".ts")],
-        bundle: true,
-        format: "esm",
-        platform: "node",
-        write: false,
-      });
-      return import(
-        "data:text/javascript;base64," +
-          Buffer.from(result.outputFiles[0].contents).toString("base64")
-      );
-    }),
-  );
-  const [node, renderer] = modules;
-  let change,
-    close,
-    blocks = [
-      {
-        id: "one",
-        text: "((two)) ((file#page)) #research #research #پژوهش https://example.com/#fragment",
-        flavour: "paragraph",
-        children: [],
-        props: {},
-      },
-    ];
-  const ctx = {
-    node: { call: async (name, ...args) => node[name](...args) },
-    onDispose: () => {},
-    log: console,
-    workspaces: {
-      current: { id: "w" },
-      onDidOpen() {},
-      onDidClose(fn) {
-        close = fn;
-      },
-    },
-    docs: {
-      list: () => ["page"],
-      get: async () => ({ blocks: () => blocks }),
-      onDidChange: (_, fn) => {
-        change = fn;
-        return { dispose() {} };
-      },
-    },
-  };
-  const index = renderer.activate(ctx);
-  assert.equal((await index.backlinks("two"))[0].id, "one");
-  assert.equal((await index.backlinks("file"))[0].id, "one");
-  const tags = await index.query(
-    "SELECT tag.value AS name FROM blocks, json_each(blocks.tags) AS tag",
-  );
-  assert.deepEqual(
-    tags.map((row) => row.name),
-    ["research", "پژوهش"],
-  );
-  await assert.rejects(index.query("DELETE FROM blocks"), /SELECT/);
-  blocks = [];
-  change({ docId: "page", added: [], changed: [], removed: [] });
-  assert.equal((await index.query("SELECT * FROM blocks")).length, 0);
-  close();
 });
 test(
   "npm-style symlink dev command publishes changed code and a revision",

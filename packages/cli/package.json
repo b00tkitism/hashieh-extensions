@@ -1,6 +1,6 @@
 {
   "name": "create-affine-plugin",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "bin": {
     "affine-plugin": "./build.mjs",
     "create-affine-plugin": "./create.mjs"

@@ -219,6 +219,10 @@ export interface PluginContext<
     open(ws: Workspace, id: string, blockId?: string): void;
     onDidChangeActive(fn: (ws: Workspace | undefined) => void): Disposable;
     list(ws: Workspace): string[];
+    /** Detached, local snapshots without opening a closed document. Missing or
+     * incomplete local data returns undefined. Empty Change lists invalidate
+     * all snapshots for that document. */
+    readBlocks(ws: Workspace, id: string, ids?: string[]): Promise<Block[] | undefined>;
     get(ws: Workspace, id: string): Promise<DocHandle>;
     onDidChange(ws: Workspace, fn: (event: Change) => void): Disposable;
   };
