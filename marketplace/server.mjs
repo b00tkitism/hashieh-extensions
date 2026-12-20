@@ -15,8 +15,8 @@ import {
   readBounded,
   readPackage,
   validId,
+  verifyArchive,
 } from "create-affine-plugin/catalog.mjs";
-import { unzipSync } from "fflate";
 import semver from "semver";
 
 const here = import.meta.dirname;
@@ -41,33 +41,6 @@ const builtIn = (id, target) => target === "android" && bundled.has(id);
 const supported = (m, target) =>
   m.platforms.includes(target) ||
   (target === "android" && m.platforms.includes("mobile"));
-
-// Desktop receives the ZIP, while web and Android load individual files.
-// Check each entry's size against the verified package before decompression.
-function verifyArchive(id, zip, files) {
-  const seen = new Set();
-  const mismatch = `ZIP contents disagree with catalog: ${id}`;
-  const archive = unzipSync(zip, {
-    filter({ name, originalSize }) {
-      if (seen.has(name) || seen.size >= limits.files) {
-        throw Error(mismatch);
-      }
-      seen.add(name);
-      if (name.endsWith("/")) {
-        return false;
-      }
-      if (files.get(name)?.length !== originalSize) {
-        throw Error(`${mismatch}/${name}`);
-      }
-      return true;
-    },
-  });
-  for (const [name, bytes] of files) {
-    if (!Object.hasOwn(archive, name) || !bytes.equals(archive[name])) {
-      throw Error(`${mismatch}/${name}`);
-    }
-  }
-}
 
 // Read trusted, operator-supplied catalogs once. Requests access only verified
 // bytes held in the map. No HTTP endpoint can upload, replace or evaluate code.

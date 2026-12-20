@@ -1,5 +1,6 @@
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
+import { unzipSync } from "fflate";
 
 // Keep the standalone CLI and marketplace compatible with the host's limits.
 export const limits = {
@@ -73,4 +74,31 @@ export function readPackage(dir, names) {
     files.set(name, bytes);
   }
   return files;
+}
+
+// Desktop receives the ZIP, while web and Android load individual files.
+// Check each entry's size against the verified package before decompression.
+export function verifyArchive(id, zip, files) {
+  const seen = new Set();
+  const mismatch = `ZIP contents disagree with catalog: ${id}`;
+  const archive = unzipSync(zip, {
+    filter({ name, originalSize }) {
+      if (seen.has(name) || seen.size >= limits.files) {
+        throw Error(mismatch);
+      }
+      seen.add(name);
+      if (name.endsWith("/")) {
+        return false;
+      }
+      if (files.get(name)?.length !== originalSize) {
+        throw Error(`${mismatch}/${name}`);
+      }
+      return true;
+    },
+  });
+  for (const [name, bytes] of files) {
+    if (!Object.hasOwn(archive, name) || !bytes.equals(archive[name])) {
+      throw Error(`${mismatch}/${name}`);
+    }
+  }
 }

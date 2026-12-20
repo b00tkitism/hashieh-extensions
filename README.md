@@ -4,7 +4,11 @@ Requires Node 22.24 or newer. Start with `npm ci`, `npm run typecheck`, `npm tes
 
 Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Include any bundled dependencies' notices in `THIRD-PARTY.txt` at the plugin root. The catalog build generates the FSRS notice from the installed package. Use a dedicated output folder: rebuilding the full catalog removes obsolete entries listed in its previous index. When upgrading an existing checkout, remove the generated `plugins/block-index/assets/wa-sqlite.wasm` and `plugins/block-index/THIRD-PARTY.txt` before building.
 
-The CLI stages a full catalog before replacing published packages. A failed compilation or validation leaves the previous catalog intact. Run one build at a time per output directory. Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can contain up to 4,096 files, with a 256 KiB manifest, 32 MiB per other file and 128 MiB each for the expanded package and ZIP. Use letters, digits, underscores, hyphens and non-leading dots in file names. `index.json` and `revision.json` are reserved catalog names.
+The CLI stages packages and checks existing ZIPs against their expanded files before replacing them. `pack` refuses to overwrite an indexed plugin. Rebuild that catalog with `npm run build` or use a separate output directory. Keep development feeds separate from production catalogs and keep all outputs outside the plugin's `dist/` and `assets/`.
+
+Each output directory allows one publisher at a time. A failed compilation or validation leaves the previous catalog intact. If a build is interrupted and `.build-lock/` remains, stop other builds and move the lock directory aside. Check `previous/` for backups before rebuilding into an empty output directory. Keep the backups until you have verified the replacement.
+
+Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can contain up to 4,096 files, with a 256 KiB manifest, 32 MiB per other file and 128 MiB each for the expanded package and ZIP. Use letters, digits, underscores, hyphens and non-leading dots in file names. `index.json` and `revision.json` are reserved catalog names.
 
 ## Knowledge graph and marketplace
 
@@ -33,7 +37,7 @@ In production, enable a network plugin in **Settings → Plugins** after reviewi
 
 `packages/api/index.d.ts` is the stable contract. Version 1 introduces the API. Additive changes are minor; deprecate for at least one minor before removing in a major. Keep a compatibility adapter for the preceding released major. The SDK provides React and Lit slot mounts. Declare every command, slot, platform, dependency and requested capability. Return a disposable from every mount. Use `DocHandle.transact` for writes. Store private data under `doc.ext(blockId)` or the plugin's workspace or device storage. Only the device cache is removed on uninstall.
 
-Internals plugins declare `engines.affine` and register schemas and services in synchronous `configure`. Use `editor.registerSchema` for schemas that also need to work in AFFiNE ZIP transfers. The compiler rewrites shared imports to the host table. `npm run upgrade -- /path/to/affine` checks the compiler's table against the built fork, regenerates `packages/internals/generated/modules.d.ts`, and typechecks internals entries against actual upstream declarations. This extra upgrade check requires a typechecked fork; normal builds run independently.
+Internals plugins declare `engines.affine` and register schemas and services in synchronous `configure`. Use `editor.registerSchema` for schemas that also need to work in AFFiNE ZIP transfers. The compiler rewrites shared imports to the host table. `npm run upgrade -- /path/to/affine` checks the shared modules and catalog limits against a trusted, typechecked fork. It imports the host's `limits.ts` when present, checks internals plugins against upstream declarations and stages the generated files before replacing the previous declarations. Normal builds run independently.
 
 ### Which capabilities do I need?
 

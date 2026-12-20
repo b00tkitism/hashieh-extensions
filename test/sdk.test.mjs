@@ -17,6 +17,7 @@ import {
   buildCatalog,
   compile,
   packagePlugin,
+  shared,
 } from "../packages/cli/build.mjs";
 import {
   encodeCatalog,
@@ -188,6 +189,195 @@ test("catalog limits use UTF-8 bytes and the complete package budget", async (t)
   limits.package = 8;
   limits.asset = 3;
   assert.throws(() => readPackage(dir, files), /too large/);
+});
+test("upgrade detects host limit changes before rewriting declarations", async (t) => {
+  const dir = await create(t);
+  const frontend = join(dir, "packages/frontend");
+  await mkdir(join(frontend, "core"), { recursive: true });
+  await writeFile(join(frontend, "core/package.json"), '{"version":"0.27.5"}');
+  const host = join(frontend, "plugin-host/src");
+  await mkdir(host, { recursive: true });
+  const changed = { ...limits, files: limits.files - 1 };
+  await writeFile(
+    join(host, "limits.ts"),
+    `export const limits = ${JSON.stringify(changed)} as const;`,
+  );
+  assert.throws(
+    () =>
+      execFileSync(
+        process.execPath,
+        [resolve("scripts/check-upgrade.mjs"), dir],
+        {
+          cwd: dir,
+          stdio: "pipe",
+        },
+      ),
+    /Catalog limit mismatch: files/,
+  );
+  await assert.rejects(
+    readFile(join(dir, "packages/internals/generated/modules.d.ts")),
+    {
+      code: "ENOENT",
+    },
+  );
+});
+test("a failed compatibility check preserves the working declarations", async (t) => {
+  const dir = await create(t);
+  const host = join(dir, "packages/frontend/plugin-host/src");
+  const core = join(dir, "packages/frontend/core");
+  const generated = join(dir, "packages/internals/generated");
+  for (const folder of [host, core, generated, join(dir, "plugins")]) {
+    await mkdir(folder, { recursive: true });
+  }
+  await writeFile(join(core, "package.json"), '{"version":"0.28.0"}');
+  await writeFile(
+    join(host, "shared.ts"),
+    [...shared].map((name) => `export * from '${name}';`).join("\n"),
+  );
+  const modules = join(generated, "modules.d.ts");
+  await writeFile(modules, "// working declarations\n");
+  assert.throws(
+    () =>
+      execFileSync(
+        process.execPath,
+        [resolve("scripts/check-upgrade.mjs"), dir],
+        {
+          cwd: dir,
+          stdio: "pipe",
+        },
+      ),
+    /diagnostics against AFFiNE 0.28.0/,
+  );
+  assert.equal(await readFile(modules, "utf8"), "// working declarations\n");
+});
+test("standalone packs cannot invalidate indexed plugins or replace a ZIP with a directory", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  const original = await packagePlugin(dir, out);
+  const zip = join(out, original.id + ".zip");
+  const bytes = await readFile(zip);
+  const index = join(out, "index.json");
+  const listing = JSON.stringify([original]);
+  await writeFile(index, listing);
+  await writeFile(join(dir, "renderer.ts"), "export const version = 2;");
+  await assert.rejects(packagePlugin(dir, out), /indexed plugin/);
+  const path = join(dir, "affine-plugin.json");
+  const manifest = JSON.parse(await readFile(path));
+  manifest.id += ".zip";
+  await writeFile(path, JSON.stringify(manifest));
+  await assert.rejects(packagePlugin(dir, out), /indexed plugin/);
+  assert.equal(await readFile(index, "utf8"), listing);
+  assert.deepEqual(await readFile(zip), bytes);
+  await rm(index);
+  await assert.rejects(packagePlugin(dir, out), /output collision/);
+  assert.deepEqual(await readFile(zip), bytes);
+});
+test("the development watcher refuses a production catalog before its first rebuild", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  const original = await packagePlugin(dir, out);
+  const index = join(out, "index.json");
+  const listing = JSON.stringify([original]);
+  const zip = join(out, original.id + ".zip");
+  const bytes = await readFile(zip);
+  await writeFile(index, listing);
+  await writeFile(join(dir, "renderer.ts"), "export const version = 2;");
+  assert.throws(
+    () =>
+      execFileSync(
+        process.execPath,
+        [resolve("packages/cli/build.mjs"), "dev"],
+        {
+          cwd: dir,
+          env: { ...process.env, AFFINE_PLUGIN_OUTPUT: out },
+          stdio: "pipe",
+          timeout: 10000,
+        },
+      ),
+    /separate development catalog/,
+  );
+  assert.equal(await readFile(index, "utf8"), listing);
+  assert.deepEqual(await readFile(zip), bytes);
+  await assert.rejects(readFile(join(out, "revision.json")), {
+    code: "ENOENT",
+  });
+});
+test("a package destination cannot replace source code or unrelated directories", async (t) => {
+  const dir = await create(t);
+  const out = resolve(dir, "..");
+  const target = join(out, "org.example.template");
+  await mkdir(target);
+  await writeFile(join(target, "notes.txt"), "keep");
+  await assert.rejects(packagePlugin(dir, out), /output collision/);
+  assert.equal(await readFile(join(target, "notes.txt"), "utf8"), "keep");
+  await rm(target, { recursive: true });
+  await rename(dir, target);
+  const source = await readFile(join(target, "renderer.ts"));
+  await assert.rejects(packagePlugin(target, out), /output collision/);
+  assert.deepEqual(await readFile(join(target, "renderer.ts")), source);
+});
+test("standalone publication preserves unrelated ZIPs and extra files in existing packages", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  const id = "org.example.template";
+  const zip = join(out, id + ".zip");
+  await mkdir(out);
+  await writeFile(zip, "keep");
+  await assert.rejects(packagePlugin(dir, out), /output collision/);
+  assert.equal(await readFile(zip, "utf8"), "keep");
+  await rm(zip);
+  await packagePlugin(dir, out);
+  const notes = join(out, id, "notes.txt");
+  await writeFile(notes, "user notes");
+  await assert.rejects(packagePlugin(dir, out), /ZIP contents/);
+  assert.equal(await readFile(notes, "utf8"), "user notes");
+});
+test("a published package is never cleaned as if it were a source tree", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  const { id } = await packagePlugin(dir, out);
+  const expanded = join(out, id);
+  const renderer = join(expanded, "dist/renderer.js");
+  const bytes = await readFile(renderer);
+  await assert.rejects(compile(expanded), /Missing renderer source/);
+  assert.deepEqual(await readFile(renderer), bytes);
+});
+test("publishing refuses outputs inside generated files or packaged assets", async (t) => {
+  const dir = await create(t);
+  for (const folder of ["dist", "assets"]) {
+    const root = join(dir, folder);
+    await mkdir(root);
+    const keep = join(root, "keep.txt");
+    await writeFile(keep, "keep");
+    await assert.rejects(
+      packagePlugin(dir, join(root, "catalog")),
+      /output inside/,
+    );
+    assert.equal(await readFile(keep, "utf8"), "keep");
+  }
+});
+test("only one publisher can modify an output at a time", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  await buildCatalog(out, async (stage) => {
+    await assert.rejects(packagePlugin(dir, out), /already in progress/);
+    return [await packagePlugin(dir, stage)];
+  });
+  const index = join(out, "index.json");
+  const before = await readFile(index);
+  await buildCatalog(out, async (stage) => [await packagePlugin(dir, stage)]);
+  assert.deepEqual(await readFile(index), before);
+});
+test("a catalog build cannot replace a development feed", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  await mkdir(out);
+  await writeFile(join(out, "revision.json"), '{"time":1}');
+  await assert.rejects(
+    buildCatalog(out, async () => []),
+    /development catalog/,
+  );
+  await assert.rejects(readFile(join(out, "index.json")), { code: "ENOENT" });
 });
 test("validates contextual actions before bundling", async (t) => {
   const dir = await create(t);

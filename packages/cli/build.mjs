@@ -6,18 +6,15 @@ import {
   readFile,
   writeFile,
   mkdir,
-  mkdtemp,
   lstat,
   readdir,
   opendir,
-  rename,
   cp,
   rm,
-  access,
   realpath,
 } from "node:fs/promises";
 import { watch } from "node:fs";
-import { dirname, resolve, join } from "node:path";
+import { dirname, resolve, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import ts from "typescript";
@@ -27,7 +24,9 @@ import {
   readBounded,
   readPackage,
   validId,
+  verifyArchive,
 } from "./catalog.mjs";
+import { publishOutput } from "./output.mjs";
 
 export const shared = new Set([
   "react",
@@ -44,11 +43,16 @@ export const shared = new Set([
   "@blocksuite/affine/std/inline",
   "@blocksuite/affine/store",
 ]);
-const exists = (file) =>
-  access(file).then(
-    () => true,
-    () => false,
-  );
+async function statIfPresent(file) {
+  try {
+    return await lstat(file);
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      throw error;
+    }
+  }
+}
+const exists = async (file) => Boolean(await statIfPresent(file));
 export function rewrite(tier, renderer = true) {
   return {
     name: "affine-shared-modules",
@@ -64,13 +68,20 @@ export function rewrite(tier, renderer = true) {
               /^@(?:affine|affine-ext\/host|blocksuite|toeverything\/infra)(?:\/|$)/.test(
                 path,
               )
-            )
+            ) {
               throw Error(`Host modules require a renderer: ${path}`);
+            }
             return;
           }
-          if (!shared.has(path)) throw Error(`Unlisted shared module: ${path}`);
-          if (tier === "stable" && /^@(?:blocksuite|toeverything)\//.test(path))
+          if (!shared.has(path)) {
+            throw Error(`Unlisted shared module: ${path}`);
+          }
+          if (
+            tier === "stable" &&
+            /^@(?:blocksuite|toeverything)\//.test(path)
+          ) {
             throw Error(`Internals tier required: ${path}`);
+          }
           return { path, namespace: "shared" };
         },
       );
@@ -92,7 +103,9 @@ async function nodeTypes(file, dir) {
     outDir: join(dir, "dist"),
   });
   const result = program.emit();
-  if (result.emitSkipped) throw Error("Could not generate Node declarations");
+  if (result.emitSkipped) {
+    throw Error("Could not generate Node declarations");
+  }
   await writeFile(
     join(dir, "dist/rpc.d.ts"),
     `export type RPC = import('@affine-ext/api').NodeAPI<typeof import('./node.js')>;\n`,
@@ -117,8 +130,9 @@ export async function compile(dir) {
       (typeof value !== "string" ||
         value.length > 2048 ||
         !/^[Mm][MmLlHhVvCcSsQqTtAaZz\d.,\s+-]*$/.test(value))
-    )
+    ) {
       throw Error("Expected SVG path data");
+    }
   };
   checkIcon(m.icon);
   const commands = new Set();
@@ -131,12 +145,16 @@ export async function compile(dir) {
       !command.title ||
       command.title.length > 200 ||
       commands.has(command.id)
-    )
+    ) {
       throw Error(`Missing or duplicate command: ${command.id}`);
+    }
     commands.add(command.id);
-    if (command.editor === undefined) continue;
-    if (!command.editor || typeof command.editor !== "object")
+    if (command.editor === undefined) {
+      continue;
+    }
+    if (!command.editor || typeof command.editor !== "object") {
       throw Error(`Invalid editor context: ${command.id}`);
+    }
     const { surfaces, write, selection, flavours, aliases } = command.editor;
     const names = (value) =>
       Array.isArray(value) &&
@@ -148,8 +166,9 @@ export async function compile(dir) {
       (flavours !== undefined && (!names(flavours) || !flavours.length)) ||
       (aliases !== undefined && !names(aliases)) ||
       (write !== undefined && typeof write !== "boolean")
-    )
+    ) {
       throw Error(`Invalid editor context: ${command.id}`);
+    }
     if (
       !Array.isArray(surfaces) ||
       !surfaces.length ||
@@ -158,10 +177,18 @@ export async function compile(dir) {
       ) ||
       new Set(surfaces).size !== surfaces.length ||
       (surfaces.includes("toolbar") && surfaces.includes("more"))
-    )
+    ) {
       throw Error(`Invalid editor surfaces: ${command.id}`);
-    if (write && !m.capabilities?.includes("workspace.write"))
+    }
+    if (write && !m.capabilities?.includes("workspace.write")) {
       throw Error(`${command.id} requires workspace.write`);
+    }
+  }
+  const renderer = (await exists(join(dir, "renderer.ts")))
+    ? "renderer.ts"
+    : "renderer.tsx";
+  if (!(await statIfPresent(join(dir, renderer)))?.isFile()) {
+    throw Error(`Missing renderer source in ${dir}`);
   }
   await rm(join(dir, "dist"), { recursive: true, force: true });
   await mkdir(join(dir, "dist"), { recursive: true });
@@ -174,13 +201,13 @@ export async function compile(dir) {
     logLevel: "silent",
   };
   for (const name of ["renderer", "worker", "node"]) {
-    let file = join(dir, name + ".ts");
-    if (name === "renderer" && !(await exists(file))) file += "x";
+    const file = join(dir, name === "renderer" ? renderer : name + ".ts");
     if (
       (name === "worker" && !(await exists(file))) ||
       (name === "node" && !m.node)
-    )
+    ) {
       continue;
+    }
     const node = name === "node";
     await build({
       ...opts,
@@ -189,10 +216,13 @@ export async function compile(dir) {
       platform: node ? "node" : "browser",
       plugins: [rewrite(m.tier, name === "renderer")],
     });
-    if (node) await nodeTypes(file, dir);
+    if (node) {
+      await nodeTypes(file, dir);
+    }
   }
-  if (await exists(join(dir, "style.css")))
+  if (await exists(join(dir, "style.css"))) {
     await cp(join(dir, "style.css"), join(dir, "dist/style.css"));
+  }
   return m;
 }
 async function packageNames(dir, manifest) {
@@ -207,13 +237,24 @@ async function packageNames(dir, manifest) {
   if (await exists(join(dir, "THIRD-PARTY.txt"))) {
     names.add("THIRD-PARTY.txt");
   }
+  const folders = ["dist"];
+  if (await exists(join(dir, "assets"))) {
+    if (!(await lstat(join(dir, "assets"))).isDirectory()) {
+      throw Error("Expected an assets directory");
+    }
+    folders.push("assets");
+  }
+  return collectFiles(dir, folders, names);
+}
+
+async function collectFiles(dir, folders, names = new Set()) {
   let directories = 0;
   async function collect(folder) {
     if (++directories > limits.files) {
       throw Error("Too many plugin directories");
     }
     for await (const entry of await opendir(join(dir, folder))) {
-      const name = `${folder}/${entry.name}`;
+      const name = folder ? `${folder}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
         await collect(name);
       } else if (entry.isFile()) {
@@ -226,17 +267,19 @@ async function packageNames(dir, manifest) {
       }
     }
   }
-  await collect("dist");
-  if (await exists(join(dir, "assets"))) {
-    if (!(await lstat(join(dir, "assets"))).isDirectory()) {
-      throw Error("Expected an assets directory");
-    }
-    await collect("assets");
+  for (const folder of folders) {
+    await collect(folder);
   }
   return [...names].sort();
 }
 
-export async function packagePlugin(dir, out) {
+async function writePackage(dir, out) {
+  // Compilation cleans dist, and packaging recursively collects assets.
+  const [source, stage] = await Promise.all([realpath(dir), realpath(out)]);
+  const [folder] = relative(source, stage).split(sep);
+  if (folder === "dist" || folder === "assets") {
+    throw Error(`Cannot build plugin output inside ${folder}`);
+  }
   const m = await compile(dir);
   const names = await packageNames(dir, m);
   const files = readPackage(dir, names);
@@ -265,84 +308,144 @@ export async function packagePlugin(dir, out) {
   // used for the archive and its hashes, even if a source changes meanwhile.
   encodeCatalog([entry]);
   const target = join(out, m.id);
-  await rm(target, { recursive: true, force: true });
+  await mkdir(target);
   for (const [name, body] of files) {
     const file = join(target, name);
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, body, { flag: "wx" });
   }
-  await writeFile(join(out, m.id + ".zip"), bytes);
+  await writeFile(join(out, m.id + ".zip"), bytes, { flag: "wx" });
   return entry;
 }
+
+export async function packagePlugin(dir, out) {
+  const [entry] = await publish(out, "pack", async (stage) => [
+    await writePackage(dir, stage),
+  ]);
+  return entry;
+}
+
 async function notices(dir, libraries) {
   const sections = [];
   for (const [name, license] of libraries) {
     const root = join("node_modules", name);
     const metadata = JSON.parse(await readFile(join(root, "package.json")));
     sections.push(`${name} ${metadata.version} (${metadata.license ?? "MIT"})`);
-    if (license) sections.push(await readFile(join(root, license), "utf8"));
+    if (license) {
+      sections.push(await readFile(join(root, license), "utf8"));
+    }
   }
   await writeFile(join(dir, "THIRD-PARTY.txt"), sections.join("\n\n") + "\n");
 }
-// Build every package before touching the published files. Only move names
-// owned by the previous or new index; other files in the output stay put.
-export async function buildCatalog(out, populate) {
-  await mkdir(out, { recursive: true });
-  const temp = await mkdtemp(join(out, ".build-"));
-  const stage = join(temp, "next");
-  const backup = join(temp, "previous");
+
+export function buildCatalog(out, populate) {
+  return publish(out, "all", populate);
+}
+
+function packagePaths(entries) {
+  if (!Array.isArray(entries) || entries.length > limits.plugins) {
+    throw Error("Expected a bounded plugin catalog array");
+  }
+  const paths = new Set();
+  for (const { id } of entries) {
+    if (!validId(id) || paths.has(id) || paths.has(id + ".zip")) {
+      throw Error(`Invalid or duplicate plugin: ${id}`);
+    }
+    paths.add(id);
+    paths.add(id + ".zip");
+  }
+  return paths;
+}
+
+// An ID can also name a source tree or an unrelated ZIP. Only replace a
+// complete output pair, including when retiring an ID from the old index.
+async function checkDestination(out, id) {
+  const dir = join(out, id);
+  const zip = dir + ".zip";
+  const folder = await statIfPresent(dir);
+  const archive = await statIfPresent(zip);
+  if (!folder && !archive) {
+    return false;
+  }
+  if (!folder?.isDirectory() || !archive?.isFile()) {
+    throw Error(`Plugin output collision: ${dir}`);
+  }
+  const files = readPackage(dir, await collectFiles(dir, [""]));
+  const manifest = files.get("affine-plugin.json");
+  if (!manifest || JSON.parse(manifest).id !== id) {
+    throw Error(`Plugin output collision: ${dir}`);
+  }
+  verifyArchive(id, readBounded(zip, limits.package), files);
+  return true;
+}
+
+// A standalone pack has no index. Only a full build may retire indexed IDs.
+async function preparePublication(out, stage, mode, populate) {
   const index = join(out, "index.json");
-  const moves = [];
-  let cleanup = true;
-  async function move(from, to) {
-    await rename(from, to);
-    moves.push({ from, to });
+  const revision = join(out, "revision.json");
+  const development = await exists(revision);
+  const indexed = await exists(index);
+  if (
+    (mode === "all" && development) ||
+    (mode === "dev" && indexed !== development)
+  ) {
+    throw Error("Use a separate development catalog directory");
   }
-  try {
-    await mkdir(stage);
-    await mkdir(backup);
-    const entries = await populate(stage);
-    const next = new Set();
-    for (const { id } of entries) {
-      if (!validId(id) || next.has(id) || next.has(id + ".zip")) {
-        throw Error(`Invalid or duplicate plugin: ${id}`);
-      }
-      next.add(id);
-      next.add(id + ".zip");
-    }
-    await writeFile(join(stage, "index.json"), encodeCatalog(entries, true));
-    const previous = (await exists(index))
-      ? JSON.parse(readBounded(index, limits.index))
-      : [];
-    const owned = new Set(next);
-    for (const { id } of previous) {
-      if (validId(id)) {
-        owned.add(id);
-        owned.add(id + ".zip");
-      }
-    }
-    for (const name of owned) {
-      if (await exists(join(out, name))) {
-        await move(join(out, name), join(backup, name));
-      }
-    }
+  const previous = indexed ? JSON.parse(readBounded(index, limits.index)) : [];
+  const old = packagePaths(previous);
+  const entries = await populate(stage);
+  const next = packagePaths(entries);
+  const replace = new Set();
+  if (mode === "pack") {
     for (const name of next) {
-      await move(join(stage, name), join(out, name));
+      if (old.has(name)) {
+        throw Error(
+          `Cannot overwrite indexed plugin ${name}; rebuild the catalog`,
+        );
+      }
     }
-    await rename(join(stage, "index.json"), index);
-  } catch (error) {
-    // Keep recovery files if the filesystem also prevents rollback.
-    cleanup = false;
-    for (const { from, to } of moves.reverse()) {
-      await rename(to, from);
+  } else {
+    await writeFile(join(stage, "index.json"), encodeCatalog(entries, true));
+  }
+  if (mode === "dev") {
+    if (
+      indexed &&
+      (previous.length !== 1 ||
+        previous[0].id !== entries[0].id ||
+        !Number.isSafeInteger(JSON.parse(readBounded(revision, 1024)).time))
+    ) {
+      throw Error("Use a separate development catalog directory");
     }
-    cleanup = true;
-    throw error;
-  } finally {
-    if (cleanup) {
-      await rm(temp, { recursive: true, force: true });
+    await writeFile(
+      join(stage, "revision.json"),
+      JSON.stringify({ time: Date.now() }),
+    );
+    for (const name of ["index.json", "revision.json"]) {
+      next.add(name);
+      if (indexed) {
+        replace.add(name);
+      }
     }
   }
+  const owned = mode === "all" ? [...previous, ...entries] : entries;
+  for (const id of new Set(owned.map((entry) => entry.id))) {
+    if (await checkDestination(out, id)) {
+      replace.add(id);
+      replace.add(id + ".zip");
+    }
+  }
+  return {
+    result: entries,
+    next,
+    replace,
+    commit: mode === "all" ? "index.json" : undefined,
+  };
+}
+
+function publish(out, mode, populate) {
+  return publishOutput(out, (stage) =>
+    preparePublication(out, stage, mode, populate),
+  );
 }
 
 async function buildPlugins(out) {
@@ -359,7 +462,7 @@ async function buildPlugins(out) {
     if (f.name === "flashcards") {
       await notices(dir, [["ts-fsrs", "LICENSE"]]);
     }
-    const result = await packagePlugin(dir, out);
+    const result = await writePackage(dir, out);
     plugins.push(result);
     console.log(result.id);
   }
@@ -378,12 +481,9 @@ if (
     if (mode === "dev") {
       const out = resolve(process.env.AFFINE_PLUGIN_OUTPUT ?? "catalog");
       const rebuild = async () => {
-        const entry = await packagePlugin(resolve(folder), out);
-        await writeFile(join(out, "index.json"), encodeCatalog([entry]));
-        await writeFile(
-          join(out, "revision.json"),
-          JSON.stringify({ time: Date.now() }),
-        );
+        const [entry] = await publish(out, "dev", async (stage) => [
+          await writePackage(resolve(folder), stage),
+        ]);
         console.log("Rebuilt", entry.id, "in", out);
       };
       let timer;
@@ -392,9 +492,10 @@ if (
         if (
           !file ||
           /^(dist|catalog|node_modules|\.git)(?:[\\/]|$)/.test(file) ||
-          resolve(folder, file).startsWith(out)
-        )
+          resolve(folder, file).startsWith(out + sep)
+        ) {
           return;
+        }
         clearTimeout(timer);
         timer = setTimeout(() => {
           queue = queue.then(rebuild).catch(console.error);
@@ -402,7 +503,10 @@ if (
       });
       queue = queue.then(rebuild);
       await queue;
-    } else if (mode === "build") await compile(folder);
-    else throw Error("Expected build, dev, pack or all");
+    } else if (mode === "build") {
+      await compile(folder);
+    } else {
+      throw Error("Expected build, dev, pack or all");
+    }
   }
 }
