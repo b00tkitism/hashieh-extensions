@@ -75,7 +75,8 @@ async function lookup(id: string, doc?: string) {
   return String(row.text);
 }
 let annotation:
-  ((doc: string, block: string, anchor: string) => Promise<string>) | undefined;
+  | ((doc: string, block: string, anchor: string) => Promise<string>)
+  | undefined;
 class Reference extends HTMLElement {
   private ticket = 0;
   static observedAttributes = ["data-ref", "data-doc"];
@@ -174,24 +175,23 @@ class LiveBlock extends BlockComponent<
     if (this.model.flavour === query && this.output.startsWith("#")) {
       return html`<div class="hsh-live" contenteditable="false">
         <strong>${this.output}</strong>
-        ${
-          this.rows.length
-            ? this.rows.map(
-                (row) =>
-                  html`<button
-                    type="button"
-                    class="hsh-action hsh-nav"
-                    @click=${() => jump?.(row.id)}
-                  >
-                    ${row.text}
-                  </button>`,
-              )
-            : html`<span> No tagged blocks yet</span>`
-        }
+        ${this.rows.length
+          ? this.rows.map(
+              (row) =>
+                html`<button
+                  type="button"
+                  class="hsh-action hsh-nav"
+                  @click=${() => jump?.(row.id)}
+                >
+                  ${row.text}
+                </button>`,
+            )
+          : html`<span> No tagged blocks yet</span>`}
       </div>`;
     }
     return html`<pre style="white-space:pre-wrap">
-${this.output || this.model.props.text.toString()}</pre>`;
+${this.output || this.model.props.text.toString()}</pre
+    >`;
   }
 }
 class Transclusion extends LiveBlock {
@@ -295,13 +295,34 @@ export function configure(host: ConfigureHost) {
       linkedReference: z.string().optional(),
       linkedDoc: z.string().optional(),
     }),
-    match: (d) => !!d.attributes?.linkedReference,
-    renderer: ({ delta }) =>
-      html`<linked-inline-reference
-        contenteditable="false"
-        data-ref=${delta.attributes?.linkedReference}
-        data-doc=${delta.attributes?.linkedDoc ?? ""}
-      ></linked-inline-reference>`,
+    match: (d) =>
+      !!d.attributes?.linkedReference &&
+      d.insert.includes(`((${d.attributes.linkedReference}))`),
+    // BlockSuite computes offsets from v-text, not from the visible link
+    // label. Keep the original token's UTF-16 length and empty caret stops
+    // on either side, including when the link is the whole paragraph.
+    renderer: ({ delta }) => {
+      // Typing next to a reference can extend its attributes. Render the
+      // surrounding text normally, even when Yjs merges identical links.
+      const ref = delta.attributes?.linkedReference;
+      const token = `((${ref}))`;
+      return html`${delta.insert
+        .split(token)
+        .map(
+          (insert, i) =>
+            html`${i
+              ? html`<span contenteditable="false"
+                  ><linked-inline-reference
+                    data-ref=${ref}
+                    data-doc=${delta.attributes?.linkedDoc ?? ""}
+                  ></linked-inline-reference
+                  ><v-text hidden .str=${token}></v-text
+                ></span>`
+              : null}${insert
+              ? html`<affine-text .delta=${{ ...delta, insert }}></affine-text>`
+              : html`<v-text></v-text>`}`,
+        )}`;
+    },
   });
   // The preset explicitly lists the inline specs it consumes. Extend this
   // editor's instance after DI setup and before it creates any rich text.

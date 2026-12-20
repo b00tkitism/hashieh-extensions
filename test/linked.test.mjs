@@ -16,6 +16,7 @@ async function fixture(t) {
     plugins: [rewrite("internals")],
   });
   const identity = (value) => value;
+  const specs = new Map();
   globalThis.HTMLElement = class {};
   globalThis.customElements = { define() {} };
   globalThis.__AFFINE_EXT__ = {
@@ -25,10 +26,14 @@ async function fixture(t) {
         LifeCycleWatcher: class {},
       },
       "@blocksuite/affine/std/inline": {
-        InlineSpecExtension: identity,
+        InlineSpecExtension(spec) {
+          specs.set(spec.name, spec);
+          return spec;
+        },
         InlineManagerExtension: identity,
       },
       "@blocksuite/affine/store": { Text: Y.Text, defineBlockSchema: identity },
+      lit: { html: (strings, ...values) => ({ strings, values }) },
       zod: { z },
     },
   };
@@ -109,6 +114,7 @@ async function fixture(t) {
     delete globalThis.__AFFINE_EXT__;
   });
   return {
+    specs,
     execute: (name) => commands.get(`linked.${name}`)(),
     store,
     current,
@@ -120,6 +126,41 @@ async function fixture(t) {
     text,
   };
 }
+
+test("inline references preserve model offsets and adjacent text when Yjs merges runs", async (t) => {
+  const { specs } = await fixture(t);
+  const spec = specs.get("linkedReference");
+  const attributes = { linkedReference: "source#mark", linkedDoc: "doc" };
+  const token = "((source#mark))";
+  assert.equal(spec.match({ insert: "ordinary", attributes }), false);
+  assert.equal(spec.match({ insert: token }), false);
+  assert.equal(spec.match({ insert: token.slice(0, -1), attributes }), false);
+  for (const insert of [token, `${token} end`, `🌙${token}${token} after`]) {
+    const delta = { insert, attributes };
+    assert.ok(spec.match(delta));
+    const parts = [];
+    function collect(node) {
+      if (Array.isArray(node)) return node.forEach(collect);
+      if (!node?.strings) return;
+      const markup = node.strings.join("");
+      if (markup.includes("<linked-inline-reference")) {
+        assert.match(markup, /<v-text hidden/);
+        assert.deepEqual(node.values, ["source#mark", "doc", token]);
+        parts.push(token);
+      } else if (markup.includes("<affine-text")) {
+        parts.push(node.values[0].insert);
+      } else {
+        node.values.forEach(collect);
+      }
+    }
+    collect(spec.renderer({ delta }));
+    assert.equal(parts.join(""), insert);
+    assert.equal(
+      parts.filter((p) => p === token).length,
+      insert.split(token).length - 1,
+    );
+  }
+});
 
 test("linked commands batch the fallback and child, tag and reference under the document origin", async (t) => {
   const { execute, updates, transactions, blocks, text } = await fixture(t);
