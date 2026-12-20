@@ -44,7 +44,10 @@ button.hsh-action svg {
 button.hsh-action:hover { background:var(--affine-v2-layer-background-hoverOverlay,#8882) }
 button.hsh-action[hidden] { display:none }
 button.hsh-action:focus-visible { outline:2px solid var(--affine-primary-color,#1e96eb); outline-offset:-2px }
-button.hsh-action.hsh-primary { color:white; background:var(--affine-v2-button-primary,#1e96eb); border-color:transparent }
+/* The dialog's generic hover rule loads later. WebView keeps :hover after a tap. */
+button.hsh-action.hsh-primary, button.hsh-action.hsh-primary:hover {
+  color:white; background:var(--affine-v2-button-primary,#1e96eb); border-color:transparent;
+}
 button.hsh-action.hsh-primary:hover { filter:brightness(.94) }
 button.hsh-action.hsh-nav {
   width:100%; min-height:30px; padding:4px 6px; justify-content:flex-start; border:0;
