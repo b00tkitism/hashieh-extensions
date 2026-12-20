@@ -10,5 +10,7 @@
 !marketplace/public/**
 **/node_modules
 **/dist
+**/.dist-lock
+**/.build-lock
 **/THIRD-PARTY.txt
 **/.env*

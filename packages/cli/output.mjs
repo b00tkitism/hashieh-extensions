@@ -3,9 +3,9 @@ import { join } from "node:path";
 
 // Keep staging and backups on the destination filesystem. Creating this
 // directory also locks the output until publication or rollback completes.
-export async function publishOutput(out, prepare) {
+export async function publishOutput(out, prepare, lockName = ".build-lock") {
   await mkdir(out, { recursive: true });
-  const temp = join(out, ".build-lock");
+  const temp = join(out, lockName);
   try {
     await mkdir(temp);
   } catch (error) {

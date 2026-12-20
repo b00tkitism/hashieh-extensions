@@ -6,7 +6,9 @@ Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Inc
 
 The CLI stages packages and checks existing ZIPs against their expanded files before replacing them. `pack` refuses to overwrite an indexed plugin. Rebuild that catalog with `npm run build` or use a separate output directory. Keep development feeds separate from production catalogs and keep all outputs outside the plugin's `dist/` and `assets/`.
 
-Each output directory allows one publisher at a time. A failed compilation or validation leaves the previous catalog intact. If a build is interrupted and `.build-lock/` remains, stop other builds and move the lock directory aside. Check `previous/` for backups before rebuilding into an empty output directory. Keep the backups until you have verified the replacement.
+The CLI validates the manifest before compiling. It builds the renderer, worker, styles and optional Node declarations together, then replaces the plugin's generated `dist/` directory. A failed compile preserves the previous `dist/`. Before replacing a catalog, the CLI checks each staged manifest, file and ZIP against the index, including packages copied from a separate build.
+
+Each plugin source and each output directory allow one build at a time. If a build is interrupted and `.dist-lock/` in the plugin source or `.build-lock/` in the output remains, stop other builds and move the lock directory aside. Check `previous/` for backups before rebuilding into an empty output directory. Keep the backups until you have verified the replacement.
 
 Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can contain up to 4,096 files, with a 256 KiB manifest, 32 MiB per other file and 128 MiB each for the expanded package and ZIP. Use letters, digits, underscores, hyphens and non-leading dots in file names. `index.json` and `revision.json` are reserved catalog names.
 

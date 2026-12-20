@@ -1,4 +1,6 @@
 node_modules/
+.dist-lock/
+.build-lock/
 plugins/*/dist/
 addons/*/dist/
 addons/*/THIRD-PARTY.txt

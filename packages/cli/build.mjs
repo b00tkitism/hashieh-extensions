@@ -10,22 +10,22 @@ import {
   readdir,
   opendir,
   cp,
-  rm,
   realpath,
 } from "node:fs/promises";
 import { watch } from "node:fs";
 import { dirname, resolve, join, relative, sep } from "node:path";
-import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import ts from "typescript";
 import {
   encodeCatalog,
   limits,
   readBounded,
+  readIndexedPackage,
   readPackage,
   validId,
   verifyArchive,
 } from "./catalog.mjs";
+import { validateManifest } from "./manifest.mjs";
 import { publishOutput } from "./output.mjs";
 
 export const shared = new Set([
@@ -91,7 +91,7 @@ export function rewrite(tier, renderer = true) {
     },
   };
 }
-async function nodeTypes(file, dir) {
+async function nodeTypes(file, dir, outDir) {
   const program = ts.createProgram([file], {
     target: ts.ScriptTarget.ESNext,
     module: ts.ModuleKind.ESNext,
@@ -100,98 +100,29 @@ async function nodeTypes(file, dir) {
     emitDeclarationOnly: true,
     skipLibCheck: true,
     rootDir: dir,
-    outDir: join(dir, "dist"),
+    outDir,
   });
   const result = program.emit();
   if (result.emitSkipped) {
     throw Error("Could not generate Node declarations");
   }
   await writeFile(
-    join(dir, "dist/rpc.d.ts"),
+    join(outDir, "rpc.d.ts"),
     `export type RPC = import('@affine-ext/api').NodeAPI<typeof import('./node.js')>;\n`,
   );
 }
-export async function compile(dir) {
-  dir = resolve(dir);
+async function compileTo(dir, dist) {
   const m = JSON.parse(
     readBounded(join(dir, "affine-plugin.json"), limits.manifest),
   );
-  if (
-    !validId(m.id) ||
-    m.main !== "dist/renderer.js" ||
-    !["stable", "internals"].includes(m.tier) ||
-    (m.node && m.node !== "dist/node.js")
-  ) {
-    throw Error("Invalid manifest");
-  }
-  const checkIcon = (value) => {
-    if (
-      value !== undefined &&
-      (typeof value !== "string" ||
-        value.length > 2048 ||
-        !/^[Mm][MmLlHhVvCcSsQqTtAaZz\d.,\s+-]*$/.test(value))
-    ) {
-      throw Error("Expected SVG path data");
-    }
-  };
-  checkIcon(m.icon);
-  const commands = new Set();
-  for (const command of m.contributes?.commands ?? []) {
-    checkIcon(command.icon);
-    if (
-      typeof command.id !== "string" ||
-      !/^[\w.-]+$/.test(command.id) ||
-      typeof command.title !== "string" ||
-      !command.title ||
-      command.title.length > 200 ||
-      commands.has(command.id)
-    ) {
-      throw Error(`Missing or duplicate command: ${command.id}`);
-    }
-    commands.add(command.id);
-    if (command.editor === undefined) {
-      continue;
-    }
-    if (!command.editor || typeof command.editor !== "object") {
-      throw Error(`Invalid editor context: ${command.id}`);
-    }
-    const { surfaces, write, selection, flavours, aliases } = command.editor;
-    const names = (value) =>
-      Array.isArray(value) &&
-      value.every((n) => typeof n === "string" && n.length && n.length <= 200);
-    if (
-      (command.editor.title !== undefined && !names([command.editor.title])) ||
-      (selection !== undefined &&
-        !["text", "caret", "block"].includes(selection)) ||
-      (flavours !== undefined && (!names(flavours) || !flavours.length)) ||
-      (aliases !== undefined && !names(aliases)) ||
-      (write !== undefined && typeof write !== "boolean")
-    ) {
-      throw Error(`Invalid editor context: ${command.id}`);
-    }
-    if (
-      !Array.isArray(surfaces) ||
-      !surfaces.length ||
-      surfaces.some(
-        (s) => !["toolbar", "more", "slash", "mobile"].includes(s),
-      ) ||
-      new Set(surfaces).size !== surfaces.length ||
-      (surfaces.includes("toolbar") && surfaces.includes("more"))
-    ) {
-      throw Error(`Invalid editor surfaces: ${command.id}`);
-    }
-    if (write && !m.capabilities?.includes("workspace.write")) {
-      throw Error(`${command.id} requires workspace.write`);
-    }
-  }
+  validateManifest(m);
   const renderer = (await exists(join(dir, "renderer.ts")))
     ? "renderer.ts"
     : "renderer.tsx";
   if (!(await statIfPresent(join(dir, renderer)))?.isFile()) {
     throw Error(`Missing renderer source in ${dir}`);
   }
-  await rm(join(dir, "dist"), { recursive: true, force: true });
-  await mkdir(join(dir, "dist"), { recursive: true });
+  await mkdir(dist);
   const opts = {
     bundle: true,
     target: "es2022",
@@ -212,32 +143,57 @@ export async function compile(dir) {
     await build({
       ...opts,
       entryPoints: [file],
-      outfile: join(dir, "dist", name + ".js"),
+      outfile: join(dist, name + ".js"),
       platform: node ? "node" : "browser",
       plugins: [rewrite(m.tier, name === "renderer")],
     });
     if (node) {
-      await nodeTypes(file, dir);
+      await nodeTypes(file, dir, dist);
     }
   }
   if (await exists(join(dir, "style.css"))) {
-    await cp(join(dir, "style.css"), join(dir, "dist/style.css"));
+    await cp(join(dir, "style.css"), join(dist, "style.css"));
   }
   return m;
 }
-async function packageNames(dir, manifest) {
-  const names = new Set(["affine-plugin.json"]);
+
+// Different catalogs may build the same plugin. Keep the source locked until
+// the package has read this build's files, and replace dist as a single unit.
+async function buildPlugin(dir, consume) {
+  const source = await realpath(dir);
+  return publishOutput(
+    source,
+    async (stage) => {
+      const current = await statIfPresent(join(source, "dist"));
+      if (current && !current.isDirectory()) {
+        throw Error("dist must be a directory");
+      }
+      const manifest = await compileTo(source, join(stage, "dist"));
+      return {
+        next: ["dist"],
+        replace: current ? ["dist"] : [],
+        result: await consume(manifest, stage),
+      };
+    },
+    ".dist-lock",
+  );
+}
+
+export function compile(dir) {
+  return buildPlugin(dir, (manifest) => manifest);
+}
+
+async function packageNames(dir, manifest, stage) {
+  const names = new Set(await collectFiles(stage, ["dist"]));
+  names.add("affine-plugin.json");
   const settings = manifest.contributes?.settings?.$ref;
   if (settings !== undefined) {
-    if (typeof settings !== "string") {
-      throw Error("Invalid settings path");
-    }
     names.add(settings.replace(/^\.\//, ""));
   }
   if (await exists(join(dir, "THIRD-PARTY.txt"))) {
     names.add("THIRD-PARTY.txt");
   }
-  const folders = ["dist"];
+  const folders = [];
   if (await exists(join(dir, "assets"))) {
     if (!(await lstat(join(dir, "assets"))).isDirectory()) {
       throw Error("Expected an assets directory");
@@ -274,15 +230,20 @@ async function collectFiles(dir, folders, names = new Set()) {
 }
 
 async function writePackage(dir, out) {
-  // Compilation cleans dist, and packaging recursively collects assets.
+  // Compilation replaces dist, and packaging recursively collects assets.
   const [source, stage] = await Promise.all([realpath(dir), realpath(out)]);
   const [folder] = relative(source, stage).split(sep);
   if (folder === "dist" || folder === "assets") {
     throw Error(`Cannot build plugin output inside ${folder}`);
   }
-  const m = await compile(dir);
-  const names = await packageNames(dir, m);
-  const files = readPackage(dir, names);
+  return buildPlugin(source, (manifest, generated) =>
+    stagePackage(source, out, manifest, generated),
+  );
+}
+
+async function stagePackage(dir, out, m, generated) {
+  const names = await packageNames(dir, m, generated);
+  const files = readPackage(dir, names, generated);
   if (!isDeepStrictEqual(JSON.parse(files.get("affine-plugin.json")), m)) {
     throw Error("Manifest changed during compilation");
   }
@@ -406,6 +367,15 @@ async function preparePublication(out, stage, mode, populate) {
     }
   } else {
     await writeFile(join(stage, "index.json"), encodeCatalog(entries, true));
+    // A catalog can also contain packages copied from a separate build.
+    // Verify the staged bytes before moving any part of the old catalog.
+    for (const entry of entries) {
+      const { bytes } = readIndexedPackage(stage, entry);
+      const names = await collectFiles(join(stage, entry.id), [""]);
+      if (names.length !== bytes.size) {
+        throw Error(`Unlisted files in staged package: ${entry.id}`);
+      }
+    }
   }
   if (mode === "dev") {
     if (
@@ -468,10 +438,7 @@ async function buildPlugins(out) {
   }
   return plugins;
 }
-if (
-  process.argv[1] &&
-  pathToFileURL(await realpath(process.argv[1])).href === import.meta.url
-) {
+if (import.meta.main) {
   const [mode = "build", folder = "."] = process.argv.slice(2);
   if (mode === "all") {
     await buildCatalog(resolve("catalog"), buildPlugins);
@@ -491,7 +458,9 @@ if (
       watch(resolve(folder), { recursive: true }, (_, file) => {
         if (
           !file ||
-          /^(dist|catalog|node_modules|\.git)(?:[\\/]|$)/.test(file) ||
+          /^(dist|catalog|node_modules|\.git|\.dist-lock)(?:[\\/]|$)/.test(
+            file,
+          ) ||
           resolve(folder, file).startsWith(out + sep)
         ) {
           return;

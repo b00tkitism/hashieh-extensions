@@ -13,9 +13,7 @@ import {
   encodeCatalog,
   limits,
   readBounded,
-  readPackage,
-  validId,
-  verifyArchive,
+  readIndexedPackage,
 } from "create-affine-plugin/catalog.mjs";
 import semver from "semver";
 
@@ -59,37 +57,13 @@ export function loadCatalog(roots) {
   encodeCatalog(catalogs.flatMap(({ entries }) => entries));
   for (const { root, entries } of catalogs) {
     for (const entry of entries) {
-      const { id, files, version, zipSha256 } = entry;
-      if (!validId(id) || packages.has(id)) {
+      const { id } = entry;
+      if (packages.has(id)) {
         throw Error(`Invalid or duplicate plugin: ${id}`);
       }
-      if (!files || typeof files !== "object" || Array.isArray(files)) {
-        throw Error(`Missing file digests: ${id}`);
-      }
-      const bytes = readPackage(join(root, id), Object.keys(files));
-      for (const [file, body] of bytes) {
-        if (sha(body) !== files[file]) {
-          throw Error(`Integrity mismatch: ${id}/${file}`);
-        }
-      }
-      if (!bytes.has("affine-plugin.json")) {
-        throw Error(`Missing manifest: ${id}`);
-      }
-      const manifest = JSON.parse(bytes.get("affine-plugin.json"));
-      const settings = manifest.contributes?.settings?.$ref;
+      const plugin = readIndexedPackage(root, entry);
+      const { manifest } = plugin;
       if (
-        manifest.id !== id ||
-        manifest.version !== version ||
-        !semver.valid(version) ||
-        manifest.main !== "dist/renderer.js" ||
-        !bytes.has(manifest.main) ||
-        entry.sha256 !== files[manifest.main] ||
-        (manifest.node !== undefined &&
-          (manifest.node !== "dist/node.js" || !bytes.has(manifest.node))) ||
-        (manifest.contributes?.settings !== undefined &&
-          (typeof settings !== "string" ||
-            !bytes.has(settings.replace(/^\.\//, "")))) ||
-        !Array.isArray(manifest.platforms) ||
         !["1.2.0", "1.1.0", "1.0.0"].some((v) =>
           semver.satisfies(v, manifest.apiVersion),
         ) ||
@@ -98,12 +72,7 @@ export function loadCatalog(roots) {
       ) {
         throw Error(`Manifest incompatible with this release: ${id}`);
       }
-      const zip = readBounded(join(root, id + ".zip"), limits.package);
-      if (sha(zip) !== zipSha256) {
-        throw Error(`ZIP integrity mismatch: ${id}`);
-      }
-      verifyArchive(id, zip, bytes);
-      packages.set(id, { entry, manifest, bytes, zip });
+      packages.set(id, plugin);
     }
   }
   return packages;

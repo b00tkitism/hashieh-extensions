@@ -1,6 +1,10 @@
+import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
 import { unzipSync } from "fflate";
+import { packagePath, validId, validateManifest } from "./manifest.mjs";
+
+export { validId };
 
 // Keep the standalone CLI and marketplace compatible with the host's limits.
 export const limits = {
@@ -11,16 +15,6 @@ export const limits = {
   asset: 32 * 1024 * 1024,
   package: 128 * 1024 * 1024,
 };
-
-export function validId(id) {
-  return (
-    typeof id === "string" &&
-    id.length <= 160 &&
-    id !== "index.json" &&
-    id !== "revision.json" &&
-    /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(id)
-  );
-}
 
 export function encodeCatalog(entries, pretty = false) {
   if (entries.length > limits.plugins) {
@@ -50,7 +44,7 @@ export function readBounded(file, limit) {
   return bytes;
 }
 
-export function readPackage(dir, names) {
+export function readPackage(dir, names, generated = dir) {
   if (names.length > limits.files) {
     throw Error("Too many files in plugin");
   }
@@ -61,10 +55,10 @@ export function readPackage(dir, names) {
   const files = new Map();
   let remaining = limits.package;
   for (const name of names) {
-    if (!/^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/.test(name)) {
+    if (!packagePath.test(name)) {
       throw Error(`Invalid package path: ${name}`);
     }
-    const file = join(root, name);
+    const file = join(name.startsWith("dist/") ? generated : dir, name);
     if (!realpathSync(file).startsWith(root + sep)) {
       throw Error(`File outside plugin directory: ${name}`);
     }
@@ -74,6 +68,47 @@ export function readPackage(dir, names) {
     files.set(name, bytes);
   }
   return files;
+}
+
+// Publication and marketplace startup must agree on the exact bytes that
+// clients will receive, including packages copied from another catalog.
+export function readIndexedPackage(root, entry) {
+  const { id, files, version, zipSha256 } = entry;
+  if (!validId(id)) {
+    throw Error(`Invalid plugin: ${id}`);
+  }
+  if (!files || typeof files !== "object" || Array.isArray(files)) {
+    throw Error(`Missing file digests: ${id}`);
+  }
+  const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  const bytes = readPackage(join(root, id), Object.keys(files));
+  for (const [file, body] of bytes) {
+    if (sha(body) !== files[file]) {
+      throw Error(`Integrity mismatch: ${id}/${file}`);
+    }
+  }
+  if (!bytes.has("affine-plugin.json")) {
+    throw Error(`Missing manifest: ${id}`);
+  }
+  const manifest = JSON.parse(bytes.get("affine-plugin.json"));
+  validateManifest(manifest);
+  const settings = manifest.contributes?.settings?.$ref;
+  if (
+    manifest.id !== id ||
+    manifest.version !== version ||
+    !bytes.has(manifest.main) ||
+    entry.sha256 !== files[manifest.main] ||
+    (manifest.node && !bytes.has(manifest.node)) ||
+    (settings && !bytes.has(settings.replace(/^\.\//, "")))
+  ) {
+    throw Error(`Manifest disagrees with catalog: ${id}`);
+  }
+  const zip = readBounded(join(root, id + ".zip"), limits.package);
+  if (sha(zip) !== zipSha256) {
+    throw Error(`ZIP integrity mismatch: ${id}`);
+  }
+  verifyArchive(id, zip, bytes);
+  return { entry, manifest, bytes, zip };
 }
 
 // Desktop receives the ZIP, while web and Android load individual files.

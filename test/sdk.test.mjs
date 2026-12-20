@@ -4,6 +4,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
   rename,
   rm,
   symlink,
@@ -24,6 +25,7 @@ import {
   limits,
   readPackage,
 } from "../packages/cli/catalog.mjs";
+import { publishOutput } from "../packages/cli/output.mjs";
 import { unzipSync } from "fflate";
 
 async function create(t) {
@@ -146,7 +148,109 @@ test("a later build failure leaves the published catalog usable", async (t) => {
   await assert.rejects(readFile(join(out, id + ".zip")), { code: "ENOENT" });
   assert.equal(await readFile(join(out, "keep.txt"), "utf8"), "unrelated");
 });
-test("publishing rolls back files already moved if a staged ZIP is missing", async (t) => {
+test("a failed renderer, worker or package build preserves the last complete dist", async (t) => {
+  const dir = await create(t);
+  const renderer = join(dir, "renderer.ts");
+  const worker = join(dir, "worker.ts");
+  const style = join(dir, "style.css");
+  const dist = join(dir, "dist");
+  const snapshot = async () => {
+    const files = new Map();
+    for (const name of await readdir(dist)) {
+      files.set(name, await readFile(join(dist, name)));
+    }
+    return files;
+  };
+  await writeFile(worker, "export const version = 1;");
+  await writeFile(style, "p { color: red }");
+  await compile(dir);
+  const previous = await snapshot();
+  assert.equal(previous.size, 3);
+  await writeFile(renderer, "export const broken = ;");
+  await assert.rejects(compile(dir), /Build failed/);
+  assert.deepEqual(await snapshot(), previous);
+  await writeFile(renderer, "export const version = 2;");
+  await writeFile(worker, "export const broken = ;");
+  await assert.rejects(compile(dir), /Build failed/);
+  assert.deepEqual(await snapshot(), previous);
+  await rm(worker);
+  await rm(style);
+  await mkdir(join(dir, "assets"));
+  const invalid = join(dir, "assets/bad path");
+  await writeFile(invalid, "invalid");
+  await assert.rejects(
+    packagePlugin(dir, join(dir, "catalog")),
+    /Invalid package path/,
+  );
+  assert.deepEqual(await snapshot(), previous);
+  await rm(invalid);
+  await compile(dir);
+  const next = await snapshot();
+  assert.deepEqual([...next.keys()], ["renderer.js"]);
+  assert.notDeepEqual(next.get("renderer.js"), previous.get("renderer.js"));
+});
+test("builds sharing a source respect its lock even with different catalogs", async (t) => {
+  const dir = await create(t);
+  const lock = join(dir, ".dist-lock");
+  await mkdir(lock);
+  const backup = join(lock, "previous");
+  await writeFile(backup, "saved");
+  await assert.rejects(compile(dir), /recovery needed/);
+  await assert.rejects(
+    packagePlugin(dir, join(dir, "catalog")),
+    /recovery needed/,
+  );
+  assert.equal(await readFile(backup, "utf8"), "saved");
+});
+test("a build refuses a non-directory dist without replacing it", async (t) => {
+  const dir = await create(t);
+  const dist = join(dir, "dist");
+  await writeFile(dist, "unrelated");
+  await assert.rejects(compile(dir), /dist must be a directory/);
+  assert.equal(await readFile(dist, "utf8"), "unrelated");
+});
+test("staged files, ZIP and index must agree before the previous catalog is replaced", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  const [original] = await buildCatalog(out, async (stage) => [
+    await packagePlugin(dir, stage),
+  ]);
+  const zip = original.id + ".zip";
+  const renderer = original.id + "/dist/renderer.js";
+  const names = [zip, renderer, "index.json"];
+  const snapshot = () =>
+    Promise.all(names.map((name) => readFile(join(out, name))));
+  const previous = await snapshot();
+  await writeFile(join(dir, "renderer.ts"), "export const version = 2;");
+  for (const [file, error] of [
+    [renderer, /Integrity mismatch/],
+    [zip, /ZIP integrity mismatch/],
+    [original.id + "/extra.txt", /Unlisted/],
+    [null, /Manifest/],
+  ]) {
+    await assert.rejects(
+      buildCatalog(out, async (stage) => {
+        const entry = await packagePlugin(dir, stage);
+        if (file) {
+          await writeFile(join(stage, file), "stale");
+        } else {
+          entry.version = "0.9.0";
+        }
+        return [entry];
+      }),
+      error,
+    );
+    assert.deepEqual(await snapshot(), previous);
+  }
+});
+test("the CLI module can be imported from a stdin program", () => {
+  const result = execFileSync(process.execPath, ["--input-type=module", "-"], {
+    input: `import { compile } from "./packages/cli/build.mjs"; console.log(typeof compile);`,
+    stdio: "pipe",
+  });
+  assert.equal(result.toString().trim(), "function");
+});
+test("a missing staged ZIP leaves the published catalog intact", async (t) => {
   const dir = await create(t);
   const out = join(dir, "catalog");
   const publish = (populate) => buildCatalog(out, populate);
@@ -169,6 +273,22 @@ test("publishing rolls back files already moved if a staged ZIP is missing", asy
     await readFile(join(out, id, "dist/renderer.js")),
     Buffer.from(unzipSync(original)["dist/renderer.js"]),
   );
+});
+test("a failed final rename rolls back the replacement directory", async (t) => {
+  const dir = await create(t);
+  const dist = join(dir, "dist");
+  await mkdir(dist);
+  await writeFile(join(dist, "renderer.js"), "previous");
+  await assert.rejects(
+    publishOutput(dir, async (stage) => {
+      await mkdir(join(stage, "dist"));
+      await writeFile(join(stage, "dist/renderer.js"), "replacement");
+      return { next: ["dist"], replace: ["dist"], commit: "missing.json" };
+    }),
+    { code: "ENOENT" },
+  );
+  assert.equal(await readFile(join(dist, "renderer.js"), "utf8"), "previous");
+  assert.ok(!(await readdir(dir)).includes(".build-lock"));
 });
 test("catalog limits use UTF-8 bytes and the complete package budget", async (t) => {
   assert.throws(
@@ -378,6 +498,80 @@ test("a catalog build cannot replace a development feed", async (t) => {
     /development catalog/,
   );
   await assert.rejects(readFile(join(out, "index.json")), { code: "ENOENT" });
+});
+test("host-incompatible manifests cannot replace a working plugin", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  const file = join(dir, "affine-plugin.json");
+  const manifest = JSON.parse(await readFile(file));
+  const entry = await packagePlugin(dir, out);
+  const zip = join(out, entry.id + ".zip");
+  const previous = await readFile(zip);
+  const slot = { id: "example", title: "Test", slot: "sidebar" };
+  await writeFile(join(dir, "node.ts"), "export const version = 1;");
+  for (const change of [
+    { version: "next" },
+    { apiVersion: "bad range" },
+    { name: "" },
+    { tier: "internals" },
+    { engines: { affine: "not a version" } },
+    { capabilities: ["unknown"] },
+    { activation: ["unknown"] },
+    { platforms: [] },
+    { platforms: ["other"] },
+    { node: "dist/node.js" },
+    { dependencies: { "org.example.lib": "???" } },
+    { contributes: { slots: [slot, slot] } },
+    { contributes: { settings: {} } },
+    { contributes: { blockFlavours: [manifest.id + ":card"] } },
+    {
+      tier: "internals",
+      engines: { affine: "~0.27.5" },
+      contributes: { blockFlavours: ["org.other:card"] },
+    },
+  ]) {
+    await writeFile(file, JSON.stringify({ ...manifest, ...change }));
+    await assert.rejects(
+      packagePlugin(dir, out),
+      /Invalid manifest/,
+      JSON.stringify(change),
+    );
+    assert.deepEqual(await readFile(zip), previous);
+  }
+});
+test("Node declarations ship with the staged bundle and disappear when removed", async (t) => {
+  const dir = await create(t);
+  const out = join(dir, "catalog");
+  const file = join(dir, "affine-plugin.json");
+  const manifest = JSON.parse(await readFile(file));
+  await writeFile(
+    file,
+    JSON.stringify({
+      ...manifest,
+      node: "dist/node.js",
+      capabilities: ["node"],
+    }),
+  );
+  await writeFile(
+    join(dir, "node.ts"),
+    "export function double(n: number) { return n * 2; }",
+  );
+  const entry = await packagePlugin(dir, out);
+  const zip = unzipSync(await readFile(join(out, entry.id + ".zip")));
+  for (const name of ["dist/node.js", "dist/node.d.ts", "dist/rpc.d.ts"]) {
+    assert.deepEqual(Buffer.from(zip[name]), await readFile(join(dir, name)));
+  }
+  assert.match(
+    new TextDecoder().decode(zip["dist/node.d.ts"]),
+    /double\(n: number\)/,
+  );
+  await writeFile(file, JSON.stringify(manifest));
+  const next = await packagePlugin(dir, out);
+  assert.deepEqual(Object.keys(next.files), [
+    "affine-plugin.json",
+    "dist/renderer.js",
+  ]);
+  assert.deepEqual(await readdir(join(dir, "dist")), ["renderer.js"]);
 });
 test("validates contextual actions before bundling", async (t) => {
   const dir = await create(t);

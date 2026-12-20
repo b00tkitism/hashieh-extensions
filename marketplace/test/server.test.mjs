@@ -152,6 +152,29 @@ test("a ZIP with a valid digest must deliver the same files as the feed", async 
     assert.throws(() => loadCatalog([copy]), /ZIP contents/);
   }
 });
+test("a consistent package must still have a valid host manifest", async (t) => {
+  const { data } = await setup(t);
+  const copy = join(data, "copy");
+  await cp(roots[0], copy, { recursive: true });
+  const index = join(copy, "index.json");
+  const entries = JSON.parse(await readFile(index));
+  const entry = entries.find((item) => item.id === graph);
+  const path = join(copy, graph + ".zip");
+  const files = unzipSync(await readFile(path));
+  const name = "affine-plugin.json";
+  const manifest = JSON.parse(new TextDecoder().decode(files[name]));
+  manifest.tier = "internals";
+  delete manifest.engines;
+  const bytes = Buffer.from(JSON.stringify(manifest));
+  files[name] = bytes;
+  const zip = zipSync(files);
+  entry.files[name] = createHash("sha256").update(bytes).digest("hex");
+  entry.zipSha256 = createHash("sha256").update(zip).digest("hex");
+  await writeFile(join(copy, graph, name), bytes);
+  await writeFile(path, zip);
+  await writeFile(index, JSON.stringify(entries));
+  assert.throws(() => loadCatalog([copy]), /Invalid manifest.*engines/);
+});
 test("catalog and file counts are checked before loading packages", async (t) => {
   const { data } = await setup(t);
   const path = join(data, "index.json");
