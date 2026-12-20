@@ -1,10 +1,12 @@
 {
   "id": "ir.abnoos.linked",
   "name": "Linked blocks",
-  "version": "1.3.0",
+  "description": "Reference a block, embed a synced copy or tag a paragraph.",
+  "icon": "m10 13 4-4M7.5 10 5 12.5a4.6 4.6 0 1 0 6.5 6.5l2.5-2.5M10 7.5 12.5 5a4.6 4.6 0 1 1 6.5 6.5L16.5 14",
+  "version": "1.4.0",
   "tier": "internals",
   "engines": { "affine": "~0.27.5" },
-  "apiVersion": "^1",
+  "apiVersion": "^1.1.0",
   "main": "dist/renderer.js",
   "platforms": ["web", "desktop", "mobile"],
   "dependencies": {
@@ -19,14 +21,47 @@
       "ir.abnoos.linked:transclusion"
     ],
     "commands": [
-      { "id": "linked.copy", "title": "Copy block reference" },
+      {
+        "id": "linked.copy",
+        "title": "Copy block reference",
+        "icon": "M9 9h11v12H9zM5 15H3V3h11v2",
+        "editor": { "surfaces": ["more", "mobile"] }
+      },
       { "id": "linked.query", "title": "Insert live SQL query" },
-      { "id": "linked.embed", "title": "Transclude a block" },
+      {
+        "id": "linked.embed",
+        "title": "Transclude a block",
+        "icon": "M9 5H5v14h4m6-14h4v14h-4M8 12h8m-3-3 3 3-3 3",
+        "editor": {
+          "title": "Embed synced block",
+          "surfaces": ["slash", "more", "mobile"],
+          "aliases": ["embed", "transclude"],
+          "flavours": ["affine:paragraph", "affine:list"],
+          "write": true
+        }
+      },
       {
         "id": "linked.ref",
-        "title": "Insert dynamic block or annotation reference"
+        "title": "Insert dynamic block or annotation reference",
+        "icon": "m10 13 4-4M7.5 10 5 12.5a4.6 4.6 0 1 0 6.5 6.5l2.5-2.5M10 7.5 12.5 5a4.6 4.6 0 1 1 6.5 6.5L16.5 14",
+        "editor": {
+          "title": "Insert reference",
+          "surfaces": ["slash", "more", "mobile"],
+          "aliases": ["ref", "link", "pdf"],
+          "flavours": ["affine:paragraph", "affine:list"],
+          "write": true
+        }
       },
-      { "id": "linked.tag", "title": "Tag block" }
+      {
+        "id": "linked.tag",
+        "title": "Tag block",
+        "icon": "M10 3 6 21M18 3l-4 18M4 9h17M3 15h17",
+        "editor": {
+          "surfaces": ["slash", "more", "mobile"],
+          "flavours": ["affine:paragraph", "affine:list"],
+          "write": true
+        }
+      }
     ]
   }
 }

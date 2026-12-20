@@ -19,7 +19,9 @@ function rangesFor(line: Element) {
     if (!text.length) continue;
     // On mobile even editable paragraphs live under a noneditable page root.
     // Only ignore inline embeds inside this line, never enclosing editor roots.
-    const embed = text.parentElement?.closest('linked-inline-reference,[contenteditable="false"]');
+    const embed = text.parentElement?.closest(
+      'linked-inline-reference,[contenteditable="false"]',
+    );
     if (embed && line.contains(embed)) {
       content += "\uFFFC";
       continue;
@@ -54,7 +56,8 @@ function observe(editor: HTMLElement, highlight: Highlight) {
   };
   const update = (line: Element) => {
     clear(line);
-    if (line.closest("editor-host") !== editor || !line.closest("rich-text")) return;
+    if (line.closest("editor-host") !== editor || !line.closest("rich-text"))
+      return;
     const ranges = rangesFor(line);
     if (ranges.length) lines.set(line, ranges);
     for (const range of ranges) highlight.add(range);
@@ -63,7 +66,9 @@ function observe(editor: HTMLElement, highlight: Highlight) {
     const dirty = new Set<Element>();
     for (const mutation of mutations) {
       const el =
-        mutation.target instanceof Element ? mutation.target : mutation.target.parentElement;
+        mutation.target instanceof Element
+          ? mutation.target
+          : mutation.target.parentElement;
       const line = el?.closest("v-line");
       if (line) dirty.add(line);
       for (const node of [...mutation.removedNodes, ...mutation.addedNodes]) {
@@ -75,7 +80,11 @@ function observe(editor: HTMLElement, highlight: Highlight) {
     for (const line of dirty) update(line);
   });
   editor.querySelectorAll("v-line").forEach(update);
-  observer.observe(editor, { childList: true, characterData: true, subtree: true });
+  observer.observe(editor, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
   return () => {
     observer.disconnect();
     for (const line of lines.keys()) clear(line);
@@ -83,7 +92,11 @@ function observe(editor: HTMLElement, highlight: Highlight) {
 }
 
 export function highlightTags(ctx: PluginContext) {
-  if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight === "undefined") {
+  if (
+    typeof CSS === "undefined" ||
+    !CSS.highlights ||
+    typeof Highlight === "undefined"
+  ) {
     ctx.ui.injectStyle(`mark.hashieh-tag { ${colors} }`);
     return;
   }
@@ -94,6 +107,43 @@ export function highlightTags(ctx: PluginContext) {
     ::highlight(${name}) { ${colors} }
   `);
   const observers = new Map<HTMLElement, () => void>();
+  const click = (event: MouseEvent) => {
+    if (
+      event.button ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      !(event.target instanceof Element) ||
+      !getSelection()?.isCollapsed
+    )
+      return;
+    const line = event.target.closest("v-line");
+    if (
+      !line ||
+      !observers.has(line.closest("editor-host")!) ||
+      !ctx.commands.has("blocks.tags")
+    )
+      return;
+    for (const range of highlight) {
+      if (!(range instanceof Range) || !line.contains(range.startContainer))
+        continue;
+      if (
+        ![...range.getClientRects()].some(
+          (b) =>
+            b.left <= event.clientX &&
+            event.clientX <= b.right &&
+            b.top <= event.clientY &&
+            event.clientY <= b.bottom,
+        )
+      )
+        continue;
+      void ctx.commands
+        .execute("blocks.tags", range.toString().slice(1))
+        .catch(ctx.log.error);
+      break;
+    }
+  };
+  document.addEventListener("click", click, { signal: ctx.signal });
   ctx.onDispose(() => {
     for (const stop of observers.values()) stop();
     observers.clear();
@@ -101,7 +151,8 @@ export function highlightTags(ctx: PluginContext) {
   });
   return {
     attach(editor: HTMLElement) {
-      if (!observers.has(editor)) observers.set(editor, observe(editor, highlight));
+      if (!observers.has(editor))
+        observers.set(editor, observe(editor, highlight));
     },
     detach(editor: HTMLElement) {
       observers.get(editor)?.();

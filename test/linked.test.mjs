@@ -20,7 +20,10 @@ async function fixture(t) {
   globalThis.customElements = { define() {} };
   globalThis.__AFFINE_EXT__ = {
     modules: {
-      "@blocksuite/affine/std": { BlockComponent: class {}, LifeCycleWatcher: class {} },
+      "@blocksuite/affine/std": {
+        BlockComponent: class {},
+        LifeCycleWatcher: class {},
+      },
       "@blocksuite/affine/std/inline": {
         InlineSpecExtension: identity,
         InlineManagerExtension: identity,
@@ -30,7 +33,8 @@ async function fixture(t) {
     },
   };
   const plugin = await import(
-    "data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64")
+    "data:text/javascript;base64," +
+      Buffer.from(outputFiles[0].contents).toString("base64")
   );
   const y = new Y.Doc();
   const blocks = y.getMap("blocks");
@@ -72,8 +76,15 @@ async function fixture(t) {
       return y.transact(fn, "ir.abnoos.linked");
     },
   };
-  const ui = { quickPick: async ([first]) => first, input: async () => "target", injectStyle() {} };
-  const index = { onDidChange: () => ({ dispose() {} }), query: async () => [] };
+  const ui = {
+    quickPick: async ([first]) => first,
+    input: async () => "target",
+    injectStyle() {},
+  };
+  const index = {
+    onDidChange: () => ({ dispose() {} }),
+    query: async () => [],
+  };
   plugin.configure({
     editor: {
       onDidCreate: (fn) => fn({ isConnected: true, store }),
@@ -83,9 +94,10 @@ async function fixture(t) {
   });
   plugin.activate({
     workspaces: { current },
+    selection: { get: () => undefined },
     docs: { get: async () => handle },
     plugins: { exports: () => index },
-    commands: { register: (id, fn) => commands.set(id, fn) },
+    commands: { present() {}, register: (id, fn) => commands.set(id, fn) },
     ui,
     onDispose: (fn) => t.after(fn),
   });
@@ -130,7 +142,8 @@ test("linked commands batch the fallback and child, tag and reference under the 
 });
 
 test("cancellation, changed selection, permission loss and missing schemas leave no partial writes", async (t) => {
-  const { execute, ui, store, current, handle, updates, blocks } = await fixture(t);
+  const { execute, ui, store, current, handle, updates, blocks } =
+    await fixture(t);
   ui.input = async () => null;
   await execute("embed");
   ui.input = async () => {

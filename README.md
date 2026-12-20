@@ -2,7 +2,7 @@
 
 Requires Node 22.24 or newer. Start with `npm ci`, `npm run typecheck`, `npm test` and `npm run build`. The catalog contains the plugin folders, individual ZIPs and an `index.json` with SHA-256 values for each ZIP, renderer and packaged file. Install dependencies before dependent plugins on desktop.
 
-Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Include any bundled dependencies' notices in `THIRD-PARTY.txt` at the plugin root. The catalog build generates these files for the SQLite, OCR and FSRS examples from the installed packages. Review licensing and attribution, including bundled model data and native libraries, before publishing.
+Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Include any bundled dependencies' notices in `THIRD-PARTY.txt` at the plugin root. The catalog build generates these files for the SQLite and FSRS plugins from the installed packages. Review licensing and attribution before publishing. Use a dedicated output folder: rebuilding the full catalog removes obsolete entries listed in its previous index.
 
 ## Create a command
 
@@ -21,11 +21,57 @@ For local development, set `AFFINE_PLUGIN_OUTPUT` to an **isolated** directory m
 
 Internals plugins declare `engines.affine` and register schemas and services in synchronous `configure`. Use `editor.registerSchema` for schemas that also need to work in AFFiNE ZIP transfers. The compiler rewrites shared imports to the host table. `npm run upgrade -- /path/to/affine` checks the compiler's table against the built fork, regenerates `packages/internals/generated/modules.d.ts`, and typechecks internals entries against actual upstream declarations. This extra upgrade check requires a typechecked fork; normal builds run independently.
 
-Optional `node.ts` exports functions for `ctx.node.call`. Add `import type {} from "@affine-ext/api/node"` to type the utility process globals. Use `ctx.node.emit` and `globalThis.onPluginEvent` to send events to the utility process, `globalThis.emitPluginEvent` and `ctx.node.onEvent` for replies. Each plugin shares one utility process across windows. Use `globalThis.pluginClientId()` during a request to partition state and `globalThis.onPluginDisconnect` for cleanup. The CLI writes `dist/node.d.ts` and `dist/rpc.d.ts`. Use `PluginContext<typeof import('./node')>` in the renderer. The block index uses native SQLite or a wa-sqlite worker. OCR uses the system `tesseract` executable on desktop and falls back to bundled Tesseract.js, WebAssembly and English data.
+Optional `node.ts` exports functions for `ctx.node.call`. Add `import type {} from "@affine-ext/api/node"` to type the utility process globals. Use `ctx.node.emit` and `globalThis.onPluginEvent` to send events to the utility process, `globalThis.emitPluginEvent` and `ctx.node.onEvent` for replies. Each plugin shares one utility process across windows. Use `globalThis.pluginClientId()` during a request to partition state and `globalThis.onPluginDisconnect` for cleanup. The CLI writes `dist/node.d.ts` and `dist/rpc.d.ts`. Use `PluginContext<typeof import('./node')>` in the renderer. The block index uses native SQLite or a wa-sqlite worker.
+
+### A contextual command in API 1.1
+
+Use `"apiVersion": "^1.1.0"` for new commands. Existing `1.0.0` manifests still load. To add a word count to the selection menu, use this declaration in `contributes.commands` and register its handler in `activate`. Add `"onCommand:example.count"` to `activation` to load on first use.
+
+```json
+{
+  "id": "example.count",
+  "title": "Count selected words",
+  "editor": { "surfaces": ["more", "mobile"], "selection": "text" }
+}
+```
+
+```ts
+import type { PluginContext, Selection } from "@affine-ext/api";
+
+export function activate(ctx: PluginContext) {
+  ctx.commands.register("example.count", arg => {
+    const at = (arg as Selection | undefined) ?? ctx.selection.get();
+    const words = at?.selected.trim().match(/\S+/gu);
+    ctx.ui.notify(words ? `${words.length} words` : "Select some text first");
+  });
+}
+```
+
+The editor supplies a plain snapshot. A palette or keyboard invocation can have no argument. `selection.get()` returns a single target; `getAll()` returns block selections or the endpoints of a text range. `offset` and `length` are UTF-16 units. `offset: -1, length: 0` selects the whole block. Subscribe with `onDidChange` and restore with `set`. Use the same command on `slash`, `mobile`, and either `toolbar` or `more`. `aliases` aid discovery. Restrict it by `flavours`, `selection` or `write`. `commands.present` can synchronously return a shorter label, `false` to hide, or `undefined` for the default. `commands.list()` and `has(id)` expose available commands. For a margin button, call `ui.registerBlockMarkers(commandId)` once, then `.set(docId, blockIds)` when the active document or data changes.
+
+### Editing safely
+
+Request `workspace.write` and set `editor.write` for editing commands. Recheck the target after any asynchronous prompt. For example, to bold the current selection:
+
+```ts
+async function emphasize(ctx: PluginContext, at: Selection) {
+  const doc = await ctx.docs.current();
+  const ws = ctx.workspaces.current;
+  if (!doc?.canWrite || ws?.id !== at.workspace || ws.activeDocId !== at.doc ||
+      doc.id !== at.doc || at.offset < 0 || !at.length) return;
+  const text = doc.block(at.id)?.text;
+  if (text?.slice(at.offset, at.offset + at.length) !== at.selected) return;
+  doc.transact(() => doc.formatText(at.id, at.offset, at.length, { bold: true }));
+}
+```
+
+`textRuns` returns detached text and formatting. `replaceText` edits a range. `parent`, `insertBlock`, `updateBlock`, `moveBlock` and `deleteBlock` use block IDs. The active editor supports structural writes on paragraphs, lists and code, under a note, paragraph or list. Omit `before` to append. Removing a subtree requires `{recursive: true}`. Validate all inputs before entering `transact`: callbacks are synchronous, nesting is rejected and Yjs does not roll back prior writes on exceptions.
+
+Use `docs.title(ws, id)` for labels, `docs.open(ws, id, blockId)` for navigation and `docs.onDidChangeActive` to refresh panels. `ui.openPanel(title, mount, {blockId, width: 400})` follows a block when space permits and adapts to narrow screens. Return a disposable from `mount`. `ctx.signal` aborts when the plugin stops. `ctx.env` reports the platform and versions. `settings.set` validates the declared schema. With `storage`, both `storage.device` and `storage.workspace` expose `entries()` and `onDidChange(keys => …)`; device notifications are local to the current context. Use `search.query` for typed results and `search.registerContentProvider` for derived content. See [the complete types](packages/api/index.d.ts) for overloads, events and return values.
 
 ## Plugins
 
-The seven independent ZIPs in `catalog/` provide the following features. Install **Block index** and **PDF annotations** first on desktop. **Linked blocks** registers editor schemas and the toolbar and slash-menu actions. Reload the app after enabling it. Web and Android use the catalog staging step in the fork.
+The five independent ZIPs in `catalog/` are included when the application is built with `AFFINE_PLUGIN_CATALOG`. Open **Settings → Plugins** to search by command, filter by status or expand a plugin for permissions and dependencies. For a desktop build without a catalog, install **Block index** and **PDF annotations** first. **Linked blocks** registers editor schemas and requires a reload when enabled. Included plugins update with the app. User-installed plugins can be removed from their details.
 
 ### Start in a note
 
@@ -36,7 +82,7 @@ The seven independent ZIPs in `catalog/` provide the following features. Install
 - **Query your notes.** Type `/sql`, run a query with `Ctrl+Enter` or `Cmd+Enter`, then use **Embed** for a live table in the note. **Edit query** updates that table in place. **Dashboard** in the sidebar holds saved queries and the tag browser.
 - **On mobile**, tap a paragraph or select text, then open **Plugins**. The first actions apply to that block. Tap **Hide answer** for a selection or **Make flashcard** for the whole paragraph. The command palette and the mobile **Plugin commands** disclosure provide additional entry points.
 
-The editor adapter discovers installed actions through `hashieh:block-tools-v1`. Features from disabled plugins disappear from contextual controls. A workspace and document ID accompany the target block; asynchronous edits check that the source is still available. BlockSuite integration stays in the internals plugin. The stable plugins can also run through their commands without the adapter.
+Editor actions come from the manifest and disappear when their plugin is disabled. Only **Linked blocks** uses the internals tier, for custom schemas and views. Flashcards, PDF annotations, Block tools and Block index use the stable contract independently of the editor implementation.
 
 | Plugin | Available operations |
 |---|---|
@@ -45,8 +91,6 @@ The editor adapter discovers installed actions through `hashieh:block-tools-v1`.
 | `ir.abnoos.annotations` | Open a PDF, tap **Highlight**, drag a rectangle and enter a note. Tap the rectangle to edit, delete or copy its reference. |
 | `ir.abnoos.linked` | **Tag block** appends an inline `#tag`. **Transclude a block** shows a live text view of the source subtree. **Insert dynamic block or annotation reference** accepts the copied `((block))` or `((block#anchor))` label. **Insert live SQL query** embeds updating results. Requires the index and annotations. |
 | `ir.abnoos.flashcards` | **Turn block into flashcard** uses a text block as the answer. **Review due cards** schedules the next review using FSRS and your Again, Hard, Good or Easy grade. **Manage flashcards** edits questions, resets schedules or removes cards while retaining the source. |
-| `ir.abnoos.ocr` | Select an image and choose **Read image text** in its toolbar. **Recognize text in this document’s images** processes the entire active document locally. AFFiNE search indexes the text. **View recognized image text** displays the results for copying. Bundled recognition uses English. |
-| `ir.abnoos.customize` | In **Settings → Custom styles and scripts**, save **Custom CSS** to apply it. **Run saved script** displays DOM output, `console.log` messages and errors in an isolated frame below the fields. **Close output** disposes the frame. The palette also offers **Run custom script in sandbox**. |
 
 ### Paragraph tags
 
@@ -67,4 +111,4 @@ ORDER BY b.doc, b.id
 
 Use one `SELECT` without a trailing semicolon. The index includes plain-text tags as well as the inline tag style. `props` contains the source block's native properties; a plugin's `DocHandle.ext` values are private to that plugin.
 
-Install only trusted renderers and native code. Treat SQL and snippets as user-authored code: long computations can exhaust worker resources. Scripts inside the example iframe cannot read the host DOM.
+Install only trusted renderers and native code. Long SQL queries can exhaust worker resources.

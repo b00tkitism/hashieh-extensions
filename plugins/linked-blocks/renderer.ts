@@ -21,9 +21,8 @@ import { z } from "zod";
 import type { BlockIndex } from "../block-index/renderer";
 import type { Annotations } from "../annotations/renderer";
 import { active } from "../../shared/ui";
-import { locate, source, target, tools } from "../../shared/blocks";
+import { locate, source, target } from "../../shared/blocks";
 import { actionsCSS } from "../../shared/actions";
-import { connect, editorActions } from "./editor";
 import { findBlock } from "./search";
 import { highlightTags } from "./highlights";
 
@@ -69,7 +68,6 @@ interface Editor extends HTMLElement {
 }
 const editors = new Set<Editor>();
 let highlights: ReturnType<typeof highlightTags>;
-let controls: ReturnType<typeof connect> | undefined;
 async function lookup(id: string) {
   if (!index) return "";
   const [block, anchor] = id.split("#");
@@ -81,8 +79,7 @@ async function lookup(id: string) {
   return String(row.text);
 }
 let annotation:
-  | ((doc: string, block: string, anchor: string) => Promise<string>)
-  | undefined;
+  ((doc: string, block: string, anchor: string) => Promise<string>) | undefined;
 class Reference extends HTMLElement {
   private ticket = 0;
   static observedAttributes = ["data-ref"];
@@ -184,22 +181,24 @@ class LiveBlock extends BlockComponent<
     if (this.model.flavour !== query) return this.results();
     return html`<div class="hsh-live-heading" contenteditable="false">
         <span>Live query</span>
-        ${this.std.store.readonly
-          ? null
-          : html`<button
-              type="button"
-              class="hsh-action"
-              @click=${(e: Event) => {
-                e.stopPropagation();
-                editQuery?.(
-                  this.std.store.id,
-                  this.model.id,
-                  this.model.props.expression,
-                );
-              }}
-            >
-              Edit query
-            </button>`}
+        ${
+          this.std.store.readonly
+            ? null
+            : html`<button
+                type="button"
+                class="hsh-action"
+                @click=${(e: Event) => {
+                  e.stopPropagation();
+                  editQuery?.(
+                    this.std.store.id,
+                    this.model.id,
+                    this.model.props.expression,
+                  );
+                }}
+              >
+                Edit query
+              </button>`
+        }
       </div>
       ${this.results()}`;
   }
@@ -227,8 +226,7 @@ class LiveBlock extends BlockComponent<
       </div>`;
     }
     return html`<pre style="white-space:pre-wrap">
-${this.output || this.model.props.text.toString()}</pre
-    >`;
+${this.output || this.model.props.text.toString()}</pre>`;
   }
 }
 class Transclusion extends LiveBlock {
@@ -280,13 +278,11 @@ export function configure(host: ConfigureHost) {
     for (const old of editors) {
       if (!old.isConnected) {
         highlights?.detach(old);
-        controls?.detach(old);
         editors.delete(old);
       }
     }
     editors.add(e);
     highlights?.attach(e);
-    controls?.attach(e);
   });
   for (const flavour of [query, embed])
     host.editor.registerSchema(
@@ -326,12 +322,10 @@ export function configure(host: ConfigureHost) {
     override mounted() {
       this.editor = this.std.host;
       highlights?.attach(this.editor);
-      controls?.attach(this.editor);
     }
     override unmounted() {
       if (this.editor) {
         highlights?.detach(this.editor);
-        controls?.detach(this.editor);
         for (const e of editors) if (e === this.editor) editors.delete(e);
       }
       this.editor = undefined;
@@ -345,10 +339,6 @@ export function configure(host: ConfigureHost) {
         );
     }
   }
-  host.editor.registerView(
-    ["page", "edgeless", "mobile-page", "mobile-edgeless"],
-    () => editorActions,
-  );
   host.editor.registerView(
     [
       "page",
@@ -368,7 +358,15 @@ export function configure(host: ConfigureHost) {
   );
 }
 export function activate(ctx: InternalsContext) {
-  if (typeof document !== "undefined") controls = connect(ctx, editors);
+  for (const [command, label] of [
+    ["linked.copy", "Copy reference"],
+    ["linked.embed", "Embed block"],
+    ["linked.ref", "Reference"],
+  ] as const) {
+    ctx.commands.present(command, (_, surface) =>
+      surface === "mobile" ? label : undefined,
+    );
+  }
   ctx.ui.injectStyle(
     actionsCSS +
       `
@@ -396,7 +394,7 @@ export function activate(ctx: InternalsContext) {
     const ws = ctx.workspaces.current;
     if (!ws || ws.activeDocId !== doc) return;
     const at = { workspace: ws.id, doc, id, selected: "", offset: -1 };
-    const editor = tools().inspect;
+    const editor = ctx.commands.has("blocks.sql");
     void ctx.commands
       .execute(
         editor ? "blocks.sql" : "linked.query",
@@ -421,7 +419,6 @@ export function activate(ctx: InternalsContext) {
     );
   };
   ctx.onDispose(() => {
-    controls = undefined;
     highlights = undefined;
     sub.dispose();
     index = undefined;

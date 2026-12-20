@@ -1,14 +1,7 @@
 import type { DocHandle, Json, PluginContext } from "@affine-ext/api";
 import type { BlockIndex } from "../block-index/renderer";
 import { active, table, title } from "../../shared/ui";
-import {
-  contribute,
-  label,
-  locate,
-  source,
-  target,
-  tools,
-} from "../../shared/blocks";
+import { label, locate, source, target } from "../../shared/blocks";
 import { action as button, actionsCSS } from "../../shared/actions";
 import { tagMatches } from "../block-index/tags";
 
@@ -18,9 +11,9 @@ const tags = `SELECT tag.value AS tag, count(*) AS blocks
   FROM blocks, json_each(blocks.tags) AS tag GROUP BY tag.value ORDER BY blocks DESC, tag`;
 
 export function activate(ctx: PluginContext) {
-  contribute(ctx, (t) => {
-    t.inspect = true;
-  });
+  ctx.commands.present("blocks.inspect", (_, surface) =>
+    surface === "mobile" ? "Block info" : undefined,
+  );
   ctx.ui.injectStyle(
     actionsCSS +
       `
@@ -47,13 +40,27 @@ export function activate(ctx: PluginContext) {
     .hsh-tag-list p { padding:10px 0; white-space:pre-wrap }
     .hsh-tag-list p + p { border-top:1px solid var(--ext-line) }
     .hsh-tag-list mark { color:var(--affine-v2-text-highlight-fg-blue,#003c67); background:var(--affine-v2-text-highlight-bg-blue,#daf0ff); border-radius:3px }
-    .hsh-tools section { padding:8px; border-top:1px solid var(--affine-v2-layer-insideBorder-border,#8884); overflow-wrap:anywhere }
+    .hsh-tools .hsh-sections { display:grid; gap:12px; margin-top:8px; min-width:0 }
+    .hsh-tools .hsh-sections section { padding:14px; border:1px solid var(--ext-line); border-radius:10px; min-width:0; overflow-wrap:anywhere }
+    .hsh-tools .hsh-sections table { width:100% }
+    .hsh-tools .hsh-sections section > div { max-height:32dvh; overflow:auto }
+    .hsh-tools .hsh-controls .hsh-action { flex:1 }
+    .hsh-tools .hsh-muted { margin-top:6px }
+    .hsh-output table { width:100% }
+    .hsh-examples { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-bottom:8px; color:var(--ext-muted); font-size:12px }
+    .hsh-examples button.hsh-action { font-size:12px; padding:2px 8px; min-height:28px; background:var(--ext-hover); border:none }
     .hsh-tools section h4 { font-size:14px; font-weight:500; margin:0 0 6px }
     .hsh-tools section button { margin:6px 6px 0 0; font-size:12px }
     .hsh-tools section table { font-size:12px }
     .hsh-block-info { display:grid; gap:12px }
-    .hsh-block-info h4 { font-weight:500; margin:4px 0 0 }
-    .hsh-block-info .hsh-preview { padding-inline-start:12px; border-inline-start:2px solid var(--ext-line); margin:0; max-height:8em; overflow:auto }
+    .hsh-block-info h4 { font-weight:500; font-size:12px; color:var(--ext-muted); margin:4px 0 0 }
+    .hsh-block-info .hsh-preview { padding:6px 10px; border-inline-start:2px solid var(--ext-accent); margin:0; max-height:5em; overflow:auto }
+    .hsh-block-info .hsh-preview-wrap { display:flex; gap:8px; align-items:center; justify-content:space-between }
+    .hsh-block-info button.hsh-copy { padding:6px; flex:none; border:none; color:var(--ext-muted) }
+    .hsh-block-info .hsh-backlinks { font-size:13px; color:var(--ext-muted) }
+    .hsh-block-info .hsh-backlinks table { width:100% }
+    .hsh-block-info .hsh-controls button.hsh-action { padding:2px 6px; border:none; color:var(--ext-muted) }
+    .hsh-block-info .hsh-controls button:last-child:hover { color:var(--affine-v2-input-border-error,#c64a4a) }
     .hsh-block-info .hsh-controls { padding:6px 0; border-top:1px solid var(--ext-line) }
     .hsh-block-info .hsh-controls span { flex:1; min-width:90px; overflow-wrap:anywhere }
     .hsh-block-info button.hsh-action { font-size:13px }
@@ -64,10 +71,6 @@ export function activate(ctx: PluginContext) {
     .hsh-properties .hsh-controls { justify-content:end }
     .hsh-properties [role=alert] { color:var(--affine-v2-input-border-error,#c64a4a) }
     .hsh-properties [role=alert]:empty { display:none }
-    .hsh-mobile-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px; margin-bottom:8px }
-    .hsh-mobile-actions .hsh-action.hsh-nav { font-size:13px; gap:6px }
-    .hsh-mobile-actions .hsh-muted { grid-column:1/-1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-    button:has(+ dialog.affine-ext-sheet) { bottom:calc(124px + env(safe-area-inset-bottom)) !important }
   `,
   );
   const index = ctx.plugins.exports<BlockIndex>("ir.abnoos.block-index");
@@ -158,102 +161,112 @@ export function activate(ctx: PluginContext) {
     const block = await source(ctx, doc, at, true);
     if (!block) return;
     const id = block.id;
-    ctx.ui.openPanel("Block properties and backlinks", (el) => {
-      el.classList.add("hsh-block-info");
-      const details = document.createElement("div");
-      const out = document.createElement("div");
-      const ref = document.createElement("p");
-      ref.className = "hsh-preview";
-      ref.textContent = label(block);
-      el.append(
-        ref,
-        button(
-          "Copy block reference",
+    ctx.ui.openPanel(
+      "Block properties and backlinks",
+      (el) => {
+        el.classList.add("hsh-block-info");
+        const details = document.createElement("div");
+        const out = document.createElement("div");
+        const ref = document.createElement("p");
+        ref.className = "hsh-preview";
+        ref.textContent = label(block);
+        out.className = "hsh-backlinks";
+        const preview = document.createElement("div");
+        preview.className = "hsh-preview-wrap";
+        const copy = button(
+          "",
           async () => {
             await navigator.clipboard.writeText(`((${id}))`);
             ctx.ui.notify("Block reference copied");
           },
           "copy",
-          "hsh-nav",
-        ),
-        details,
-      );
-      title(el, "Backlinks");
-      el.append(out);
-      let revision = 0;
-      const draw = async () => {
-        const ticket = ++revision;
-        if (!doc.block(id)) {
-          details.textContent = "Block deleted";
-          out.replaceChildren();
-          return;
-        }
-        const ext = doc.ext(id);
-        ref.textContent = label(doc.block(id)!);
-        details.replaceChildren();
-        for (const [name, value] of Object.entries(ext.entries())) {
-          const row = document.createElement("div");
-          row.className = "hsh-controls";
-          const text = document.createElement("span");
-          text.textContent = `${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`;
-          row.append(
-            text,
-            button("Edit", () => edit(doc, id, name)),
-            button("Delete", async () => {
-              if (await ctx.ui.confirm(`Delete property "${name}"?`))
-                doc.transact(() => ext.delete(name));
-            }),
-          );
-          details.append(row);
-        }
-        if (tools().writable !== false)
-          details.append(
-            button("Add property", () => edit(doc, id), "inspect", "hsh-nav"),
-          );
-        const rows = await index.backlinks(id);
-        if (ticket !== revision) return;
-        out.replaceChildren();
-        if (!rows.length) out.textContent = "No links to this block yet.";
-        for (const row of rows) {
-          const tr =
-            out.querySelector("table") ?? document.createElement("table");
-          if (!tr.isConnected) out.append(tr);
-          const caption =
-            row.flavour === "ir.abnoos.linked:transclusion"
-              ? "Synced copy"
-              : String(row.text || "")
-                  .replace(/\(\([\w-]+(?:#[\w-]+)?\)\)/g, "")
-                  .trim() || "Block reference";
-          tr.insertRow()
-            .insertCell()
-            .append(
-              button(
-                caption,
-                () => {
-                  el.closest("dialog")?.close();
-                  locate(ctx, String(row.doc), String(row.id));
-                },
-                "link",
-                "hsh-nav",
-              ),
+          "hsh-copy",
+        );
+        copy.title = "Copy block reference";
+        copy.setAttribute("aria-label", copy.title);
+        preview.append(ref, copy);
+        el.append(preview);
+        title(el, "Properties");
+        el.append(details);
+        title(el, "Backlinks");
+        el.append(out);
+        let revision = 0;
+        const draw = async () => {
+          const ticket = ++revision;
+          if (!doc.block(id)) {
+            details.textContent = "Block deleted";
+            out.replaceChildren();
+            return;
+          }
+          const ext = doc.ext(id);
+          ref.textContent = label(doc.block(id)!);
+          details.replaceChildren();
+          for (const [name, value] of Object.entries(ext.entries())) {
+            const row = document.createElement("div");
+            row.className = "hsh-controls";
+            const text = document.createElement("span");
+            text.textContent = `${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`;
+            row.append(text);
+            if (doc.canWrite)
+              row.append(
+                button("Edit", () => edit(doc, id, name)),
+                button("Delete", async () => {
+                  if (await ctx.ui.confirm(`Delete property "${name}"?`))
+                    doc.transact(() => ext.delete(name));
+                }),
+              );
+            details.append(row);
+          }
+          if (doc.canWrite)
+            details.append(
+              button("Add property", () => edit(doc, id), "inspect", "hsh-nav"),
             );
-        }
-      };
-      const update = () => void draw().catch(ctx.log.error);
-      const change = index.onDidChange(update);
-      const close = ctx.workspaces.onDidClose(() =>
-        el.closest("dialog")?.close(),
-      );
-      update();
-      return {
-        dispose() {
-          revision++;
-          change.dispose();
-          close.dispose();
-          el.replaceChildren();
-        },
-      };
-    });
+          const rows = await index.backlinks(id);
+          if (ticket !== revision) return;
+          out.replaceChildren();
+          if (!rows.length) out.textContent = "No links to this block yet.";
+          for (const row of rows) {
+            const tr =
+              out.querySelector("table") ?? document.createElement("table");
+            if (!tr.isConnected) out.append(tr);
+            const caption =
+              row.flavour === "ir.abnoos.linked:transclusion"
+                ? "Synced copy"
+                : String(row.text || "")
+                    .replace(/\(\([\w-]+(?:#[\w-]+)?\)\)/g, "")
+                    .trim() || "Block reference";
+            tr.insertRow()
+              .insertCell()
+              .append(
+                button(
+                  caption,
+                  () => {
+                    el.closest("dialog")?.close();
+                    locate(ctx, String(row.doc), String(row.id));
+                  },
+                  "link",
+                  "hsh-nav",
+                ),
+              );
+          }
+        };
+        const update = () => void draw().catch(ctx.log.error);
+        const change = index.onDidChange(update);
+        const close = ctx.workspaces.onDidClose(() =>
+          el.closest("dialog")?.close(),
+        );
+        update();
+        return {
+          dispose() {
+            revision++;
+            change.dispose();
+            close.dispose();
+            el.replaceChildren();
+          },
+        };
+      },
+      { blockId: id, width: 400 },
+    );
   };
   async function pinQuery(sql: string) {
     const workspaceKey = key();
@@ -379,67 +392,100 @@ export function activate(ctx: PluginContext) {
   }
   function sqlPanel(initial?: string, arg?: Json, previous?: Json) {
     const at = target(ctx, arg);
-    ctx.ui.openPanel("Workspace SQL", (el) => {
-      const input = document.createElement("textarea");
-      const out = document.createElement("div");
-      el.classList.add("hsh-query");
-      el.closest("dialog")?.style.setProperty("--panel-width", "660px");
-      out.className = "hsh-output";
-      const controls = document.createElement("div");
-      controls.className = "hsh-controls";
-      const count = document.createElement("span");
-      count.className = "hsh-muted";
-      count.setAttribute("aria-live", "polite");
-      input.setAttribute("aria-label", "SQL query");
-      input.spellcheck = false;
-      input.autofocus = true;
-      input.value = initial ?? String(ctx.storage.device.get("sql") ?? latest);
-      const query = async () => {
-        const sql = input.value;
-        try {
-          const rows = await index.query(sql);
-          if (input.value !== sql) return;
-          out.removeAttribute("role");
-          table(out, rows);
-          count.textContent = `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
-          ctx.storage.device.set("sql", sql);
-        } catch (error) {
-          out.setAttribute("role", "alert");
-          out.textContent = String(error);
-          count.textContent = "";
-        }
-      };
-      input.onkeydown = (event) => {
-        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-          event.preventDefault();
-          void query();
-        }
-      };
-      controls.append(
-        button("Run", query, "run", "hsh-primary"),
-        button("Pin to dashboard", () => pinQuery(input.value), "pin"),
-        count,
-      );
-      if (tools().linked && tools().writable !== false)
-        count.before(
-          button(
-            typeof previous === "string" ? "Save changes" : "Embed",
-            async () => {
-              await ctx.commands.execute(
-                "linked.query",
-                at ?? null,
-                input.value,
-                previous ?? null,
-              );
-              el.closest("dialog")?.close();
-            },
-            "embed",
-          ),
+    ctx.ui.openPanel(
+      "Workspace SQL",
+      (el) => {
+        const input = document.createElement("textarea");
+        const out = document.createElement("div");
+        el.classList.add("hsh-query");
+        out.className = "hsh-output";
+        const controls = document.createElement("div");
+        controls.className = "hsh-controls";
+        const count = document.createElement("span");
+        count.className = "hsh-muted";
+        count.setAttribute("aria-live", "polite");
+        input.setAttribute("aria-label", "SQL query");
+        input.spellcheck = false;
+        input.autofocus = true;
+        input.value =
+          initial ?? String(ctx.storage.device.get("sql") ?? latest);
+        const query = async () => {
+          const sql = input.value;
+          try {
+            const rows = await index.query(sql);
+            if (input.value !== sql) return;
+            out.removeAttribute("role");
+            table(out, rows);
+            count.textContent = `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
+            ctx.storage.device.set("sql", sql);
+          } catch (error) {
+            out.setAttribute("role", "alert");
+            out.textContent = String(error);
+            count.textContent = "";
+          }
+        };
+        input.onkeydown = (event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            void query();
+          }
+        };
+        controls.append(
+          button("Run", query, "run", "hsh-primary"),
+          button("Pin to dashboard", () => pinQuery(input.value), "pin"),
+          count,
         );
-      el.append(input, controls, out);
-      if (initial) void query().catch(ctx.log.error);
-      return { dispose: () => el.replaceChildren() };
-    });
+        const examples = document.createElement("div");
+        examples.className = "hsh-examples";
+        examples.append("Examples");
+        for (const [name, sql] of [
+          ["Blocks", latest],
+          ["Tags", tags],
+          [
+            "Tasks",
+            "SELECT text FROM blocks WHERE flavour = 'affine:list' AND json_extract(props, '$.type') = 'todo' LIMIT 20",
+          ],
+        ])
+          examples.append(
+            button(name, () => {
+              input.value = sql;
+              input.focus();
+              return query();
+            }),
+          );
+        if (ctx.commands.has("linked.query"))
+          void ctx.docs
+            .current()
+            .then((doc) => {
+              if (
+                !doc?.canWrite ||
+                !el.isConnected ||
+                ctx.workspaces.current?.activeDocId !== doc.id
+              )
+                return;
+              count.before(
+                button(
+                  typeof previous === "string" ? "Save changes" : "Embed",
+                  async () => {
+                    await ctx.commands.execute(
+                      "linked.query",
+                      at ?? null,
+                      input.value,
+                      previous ?? null,
+                    );
+                    el.closest("dialog")?.close();
+                  },
+                  "embed",
+                ),
+              );
+            })
+            .catch(ctx.log.error);
+        el.append(examples, input, controls, out);
+        if (initial) void query().catch(ctx.log.error);
+        return { dispose: () => el.replaceChildren() };
+      },
+      { width: 660 },
+    );
   }
   function dashboard(el: HTMLElement) {
     const tools = document.createElement("div");
@@ -447,7 +493,10 @@ export function activate(ctx: PluginContext) {
     const summary = document.createElement("div");
     summary.className = "hsh-muted";
     const sections = document.createElement("div");
-    tools.append(
+    sections.className = "hsh-sections";
+    const shortcuts = document.createElement("div");
+    shortcuts.className = "hsh-controls";
+    shortcuts.append(
       button(
         "Query blocks",
         () => {
@@ -455,7 +504,7 @@ export function activate(ctx: PluginContext) {
           sqlPanel();
         },
         "query",
-        "hsh-nav",
+        "",
       ),
       button(
         "Browse tags",
@@ -464,11 +513,10 @@ export function activate(ctx: PluginContext) {
           browseTags();
         },
         "tags",
-        "hsh-nav",
+        "",
       ),
-      summary,
-      sections,
     );
+    tools.append(shortcuts, summary, sections);
     el.append(tools);
     let revision = 0;
     const draw = async () => {
@@ -504,7 +552,15 @@ export function activate(ctx: PluginContext) {
           return group;
         }),
       );
-      if (ticket === revision) sections.replaceChildren(...views);
+      if (ticket === revision) {
+        sections.replaceChildren(...views);
+        if (!views.length) {
+          const empty = document.createElement("div");
+          empty.className = "ext-empty";
+          empty.textContent = "Pin a query or tag to see live results here.";
+          sections.append(empty);
+        }
+      }
     };
     const update = () => void draw().catch(ctx.log.error);
     dashboards.add(update);
@@ -530,13 +586,15 @@ export function activate(ctx: PluginContext) {
   );
   ctx.commands.register("blocks.tags", browseTags);
   ctx.commands.register("blocks.dashboard", () =>
-    ctx.ui.openPanel("Live dashboard", dashboard),
+    ctx.ui.openPanel("Live dashboard", dashboard, { width: 580 }),
   );
   ctx.ui.slots.register("blocks.dashboard", (el) => {
-    if (el.closest(".affine-ext-sheet")) return dashboard(el);
     const open = button(
       "Dashboard",
-      () => ctx.commands.execute("blocks.dashboard"),
+      () => {
+        el.closest("dialog")?.close();
+        return ctx.commands.execute("blocks.dashboard");
+      },
       "query",
       "hsh-nav",
     );
@@ -544,81 +602,6 @@ export function activate(ctx: PluginContext) {
     return {
       dispose() {
         open.remove();
-      },
-    };
-  });
-  ctx.ui.slots.register("blocks.panel", (el) => {
-    const sheet = el.closest<HTMLDialogElement>(".affine-ext-sheet");
-    const draw = async () => {
-      const info = tools();
-      const at = info.current;
-      const block = at && (await active(ctx)).block(at.id);
-      const group = document.createElement("div");
-      group.className = "hsh-mobile-actions";
-      const summary = document.createElement("div");
-      summary.className = "hsh-muted";
-      summary.textContent = block
-        ? label(block)
-        : "Block properties & backlinks";
-      group.append(summary);
-      function add(
-        name: string,
-        id: string,
-        icon: Parameters<typeof button>[2],
-      ) {
-        group.append(
-          button(
-            name,
-            () => {
-              if (at) sheet?.close();
-              return ctx.commands.execute(id, at ?? null);
-            },
-            icon,
-            "hsh-nav",
-          ),
-        );
-      }
-      if (
-        block &&
-        at &&
-        info.cards &&
-        info.writable &&
-        /^affine:(paragraph|list|code)$/.test(block.flavour)
-      ) {
-        const existing = info.cards.includes(at.id);
-        add(
-          existing
-            ? "Edit flashcard"
-            : at.selected
-              ? "Hide answer"
-              : "Make flashcard",
-          existing ? "flashcards.edit" : "flashcards.add",
-          "cards",
-        );
-      }
-      if (block?.flavour === "affine:image" && info.imageText && info.writable)
-        add("Read image text", "ocr.image", "imageText");
-      if (info.writable !== false)
-        add("Edit property", "blocks.properties", "inspect");
-      add(block ? "Backlinks" : "Inspect block", "blocks.inspect", "link");
-      if (block && info.linked) {
-        add("Copy reference", "linked.copy", "copy");
-        if (info.writable && /^affine:(paragraph|list)$/.test(block.flavour)) {
-          add("Reference", "linked.ref", "link");
-          add("Embed block", "linked.embed", "embed");
-        }
-      }
-      el.replaceChildren(group);
-    };
-    const update = () => void draw().catch(ctx.log.error);
-    const observer = new MutationObserver(update);
-    if (sheet)
-      observer.observe(sheet, { attributes: true, attributeFilter: ["open"] });
-    update();
-    return {
-      dispose: () => {
-        observer.disconnect();
-        el.replaceChildren();
       },
     };
   });

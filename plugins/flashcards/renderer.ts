@@ -2,14 +2,7 @@ import { fsrs, createEmptyCard, Rating, type CardInput } from "ts-fsrs";
 import type { Json, PluginContext } from "@affine-ext/api";
 import { active } from "../../shared/ui";
 import { action, actionsCSS } from "../../shared/actions";
-import {
-  changed,
-  contribute,
-  locate,
-  source,
-  target,
-  tools,
-} from "../../shared/blocks";
+import { locate, source, target } from "../../shared/blocks";
 import { content, mask } from "./content";
 
 type Card = { doc: string; block: string; state: CardInput };
@@ -55,27 +48,42 @@ export function activate(ctx: PluginContext) {
       ? (ctx.storage.workspace.get("deck") ?? {})
       : {}) as unknown as Deck;
   const badges = new Set<HTMLElement>();
+  const markers = ctx.ui.registerBlockMarkers("flashcards.edit");
+  ctx.commands.present("flashcards.add", (at, surface) => {
+    if (deck()[`${at.doc}:${at.id}`]) return false;
+    if (at.selected.trim())
+      return surface === "mobile"
+        ? "Hide answer"
+        : "Hide selection on flashcard";
+  });
+  ctx.commands.present("flashcards.edit", (at) =>
+    deck()[`${at.doc}:${at.id}`] ? "Edit flashcard" : false,
+  );
   const update = () => {
-    const n = Object.values(deck()).filter((c) => due(c) <= Date.now()).length;
+    const cards = Object.values(deck());
+    const n = cards.filter((c) => due(c) <= Date.now()).length;
     for (const badge of badges) badge.textContent = n ? String(n) : "";
-    document.dispatchEvent(new Event(changed));
+    const id = ctx.workspaces.current?.activeDocId;
+    if (id)
+      markers.set(
+        id,
+        cards.filter((c) => c.doc === id).map((c) => c.block),
+      );
   };
   const timer = setInterval(update, 60000);
   ctx.onDispose(() => clearInterval(timer));
   ctx.workspaces.onDidOpen(update);
   ctx.workspaces.onDidClose(update);
-  contribute(ctx, (t) => {
-    const id = ctx.workspaces.current?.activeDocId;
-    t.cards = Object.values(deck())
-      .filter((c) => c.doc === id)
-      .map((c) => c.block);
+  ctx.docs.onDidChangeActive(update);
+  ctx.storage.workspace.onDidChange((keys) => {
+    if (keys.includes("deck")) update();
   });
+  update();
   function save(cards: Deck) {
     ctx.storage.workspace.set(
       "deck",
       JSON.parse(JSON.stringify(cards)) as Json,
     );
-    update();
   }
   async function compose(arg?: Json, edit = false) {
     const at = target(ctx, arg);
@@ -86,7 +94,8 @@ export function activate(ctx: PluginContext) {
     if (deck()[key]) return editCard(key);
     if (edit) return ctx.ui.notify("This block has no flashcard");
     const ext = doc.ext(block.id);
-    const selected = at?.selected?.trim();
+    const selected =
+      at?.selected?.trim() === block.text.trim() ? "" : at?.selected?.trim();
     const gap =
       selected && at
         ? { text: selected, offset: at.offset + at.selected.indexOf(selected) }
@@ -115,48 +124,66 @@ export function activate(ctx: PluginContext) {
         ...deck(),
         [key]: { doc: doc.id, block: block.id, state: createEmptyCard() },
       });
-      if (gap && at) tools().collapse?.(at);
+      const current = ctx.selection.get();
+      if (
+        gap &&
+        at &&
+        current?.id === at.id &&
+        current.doc === at.doc &&
+        current.offset === at.offset &&
+        current.selected === at.selected
+      )
+        ctx.selection.set({
+          ...current,
+          offset: at.offset + at.selected.length,
+          length: 0,
+        });
       ctx.ui.notify("Card saved");
     };
     if (front) return store(front);
     if (children && block.text.trim()) return store(block.text);
-    ctx.ui.openPanel("Make flashcard", (el) => {
-      el.className += " hsh-study";
-      const question = document.createElement("input");
-      question.className = "ext-field";
-      question.placeholder = "What do you want to remember?";
-      question.autofocus = true;
-      question.setAttribute("aria-label", "Question");
-      const answer = document.createElement("textarea");
-      answer.className = "ext-field";
-      answer.rows = 3;
-      answer.setAttribute("aria-label", "Answer");
-      answer.placeholder = "Write the answer here to add it to this block";
-      const submit = action(
-        "Save card",
-        () => {
-          if (!question.value.trim()) return question.focus();
-          if (!block.text.trim() && !answer.value.trim()) return answer.focus();
-          store(question.value.trim(), answer.value.trim() || undefined);
-          el.closest("dialog")?.close();
-        },
-        "newCard",
-        "hsh-primary",
-      );
-      question.onkeydown = (e) => {
-        if (e.key === "Enter" && !e.isComposing) {
-          e.preventDefault();
-          submit.click();
-        }
-      };
-      el.append(
-        question,
-        element("span", "Answer · linked to this block", "hsh-muted"),
-        block.text.trim() ? element("p", block.text, "hsh-source") : answer,
-        submit,
-      );
-      return { dispose: () => el.replaceChildren() };
-    });
+    ctx.ui.openPanel(
+      "Make flashcard",
+      (el) => {
+        el.className += " hsh-study";
+        const question = document.createElement("input");
+        question.className = "ext-field";
+        question.placeholder = "What do you want to remember?";
+        question.autofocus = true;
+        question.setAttribute("aria-label", "Question");
+        const answer = document.createElement("textarea");
+        answer.className = "ext-field";
+        answer.rows = 3;
+        answer.setAttribute("aria-label", "Answer");
+        answer.placeholder = "Write the answer here to add it to this block";
+        const submit = action(
+          "Save card",
+          () => {
+            if (!question.value.trim()) return question.focus();
+            if (!block.text.trim() && !answer.value.trim())
+              return answer.focus();
+            store(question.value.trim(), answer.value.trim() || undefined);
+            el.closest("dialog")?.close();
+          },
+          "newCard",
+          "hsh-primary",
+        );
+        question.onkeydown = (e) => {
+          if (e.key === "Enter" && !e.isComposing) {
+            e.preventDefault();
+            submit.click();
+          }
+        };
+        el.append(
+          question,
+          element("span", "Answer · linked to this block", "hsh-muted"),
+          block.text.trim() ? element("p", block.text, "hsh-source") : answer,
+          submit,
+        );
+        return { dispose: () => el.replaceChildren() };
+      },
+      { blockId: block.id, width: 390 },
+    );
   }
   async function read(entry: Card) {
     const ws = ctx.workspaces.current;
@@ -468,9 +495,7 @@ export function activate(ctx: PluginContext) {
                           .map(due),
                       ),
                     ).toLocaleString()}`
-                  : tools().linked
-                    ? "Select an answer and tap the card icon, or type /flashcard in a paragraph."
-                    : "Use Turn block into flashcard from the command palette.",
+                  : "Select an answer and tap the card icon, or type /flashcard in a paragraph.",
               "hsh-muted",
             ),
             action("Done", () => dialog.close(), undefined, "hsh-primary"),

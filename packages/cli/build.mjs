@@ -2,11 +2,19 @@
 import { build } from "esbuild";
 import { zipSync } from "fflate";
 import { createHash } from "node:crypto";
-import { readFile, writeFile, mkdir, readdir, cp, rm, access, realpath } from "node:fs/promises";
+import {
+  readFile,
+  writeFile,
+  mkdir,
+  readdir,
+  cp,
+  rm,
+  access,
+  realpath,
+} from "node:fs/promises";
 import { watch } from "node:fs";
 import { resolve, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { gunzipSync } from "node:zlib";
 import ts from "typescript";
 
 export const shared = new Set([
@@ -40,7 +48,11 @@ export function rewrite(tier, renderer = true) {
         },
         ({ path }) => {
           if (!renderer) {
-            if (/^@(?:affine|affine-ext\/host|blocksuite|toeverything\/infra)(?:\/|$)/.test(path))
+            if (
+              /^@(?:affine|affine-ext\/host|blocksuite|toeverything\/infra)(?:\/|$)/.test(
+                path,
+              )
+            )
               throw Error(`Host modules require a renderer: ${path}`);
             return;
           }
@@ -84,6 +96,58 @@ export async function compile(dir) {
     (m.node && m.node !== "dist/node.js")
   )
     throw Error("Invalid manifest");
+  const checkIcon = (value) => {
+    if (
+      value !== undefined &&
+      (typeof value !== "string" ||
+        value.length > 2048 ||
+        !/^[Mm][MmLlHhVvCcSsQqTtAaZz\d.,\s+-]*$/.test(value))
+    )
+      throw Error("Expected SVG path data");
+  };
+  checkIcon(m.icon);
+  const commands = new Set();
+  for (const command of m.contributes?.commands ?? []) {
+    checkIcon(command.icon);
+    if (
+      typeof command.id !== "string" ||
+      !/^[\w.-]+$/.test(command.id) ||
+      typeof command.title !== "string" ||
+      !command.title ||
+      command.title.length > 200 ||
+      commands.has(command.id)
+    )
+      throw Error(`Missing or duplicate command: ${command.id}`);
+    commands.add(command.id);
+    if (command.editor === undefined) continue;
+    if (!command.editor || typeof command.editor !== "object")
+      throw Error(`Invalid editor context: ${command.id}`);
+    const { surfaces, write, selection, flavours, aliases } = command.editor;
+    const names = (value) =>
+      Array.isArray(value) &&
+      value.every((n) => typeof n === "string" && n.length && n.length <= 200);
+    if (
+      (command.editor.title !== undefined && !names([command.editor.title])) ||
+      (selection !== undefined &&
+        !["text", "caret", "block"].includes(selection)) ||
+      (flavours !== undefined && (!names(flavours) || !flavours.length)) ||
+      (aliases !== undefined && !names(aliases)) ||
+      (write !== undefined && typeof write !== "boolean")
+    )
+      throw Error(`Invalid editor context: ${command.id}`);
+    if (
+      !Array.isArray(surfaces) ||
+      !surfaces.length ||
+      surfaces.some(
+        (s) => !["toolbar", "more", "slash", "mobile"].includes(s),
+      ) ||
+      new Set(surfaces).size !== surfaces.length ||
+      (surfaces.includes("toolbar") && surfaces.includes("more"))
+    )
+      throw Error(`Invalid editor surfaces: ${command.id}`);
+    if (write && !m.capabilities?.includes("workspace.write"))
+      throw Error(`${command.id} requires workspace.write`);
+  }
   await rm(join(dir, "dist"), { recursive: true, force: true });
   await mkdir(join(dir, "dist"), { recursive: true });
   const opts = {
@@ -97,7 +161,11 @@ export async function compile(dir) {
   for (const name of ["renderer", "worker", "node"]) {
     let file = join(dir, name + ".ts");
     if (name === "renderer" && !(await exists(file))) file += "x";
-    if ((name === "worker" && !(await exists(file))) || (name === "node" && !m.node)) continue;
+    if (
+      (name === "worker" && !(await exists(file))) ||
+      (name === "node" && !m.node)
+    )
+      continue;
     const node = name === "node";
     await build({
       ...opts,
@@ -133,7 +201,10 @@ export async function packagePlugin(dir, out) {
     }
     await cp(join(dir, root), join(target, root), { recursive: true });
   }
-  for (const f of await readdir(target, { recursive: true, withFileTypes: true })) {
+  for (const f of await readdir(target, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
     if (f.isSymbolicLink()) throw Error("Unsupported asset link");
     if (!f.isFile()) continue;
     const file = join(f.parentPath, f.name);
@@ -142,9 +213,12 @@ export async function packagePlugin(dir, out) {
   // DOS timestamps in ZIPs use local time. Use the same calendar date in
   // every timezone and a fixed entry order so identical builds hash equally.
   const names = Object.keys(files).sort();
-  const bytes = zipSync(Object.fromEntries(names.map((name) => [name, files[name]])), {
-    mtime: new Date(2000, 0, 1),
-  });
+  const bytes = zipSync(
+    Object.fromEntries(names.map((name) => [name, files[name]])),
+    {
+      mtime: new Date(2000, 0, 1),
+    },
+  );
   await writeFile(join(out, m.id + ".zip"), bytes);
   const sha = (b) => createHash("sha256").update(b).digest("hex");
   return {
@@ -170,7 +244,9 @@ async function all() {
     out = resolve("catalog");
   const plugins = [];
   const entries = await readdir(root, { withFileTypes: true });
-  for (const f of entries.sort((a, b) => (a.name < b.name ? -1 : a.name === b.name ? 0 : 1))) {
+  for (const f of entries.sort((a, b) =>
+    a.name < b.name ? -1 : a.name === b.name ? 0 : 1,
+  )) {
     if (!f.isDirectory()) continue;
     const dir = join(root, f.name);
     if (f.name === "flashcards") await notices(dir, [["ts-fsrs", "LICENSE"]]);
@@ -182,52 +258,46 @@ async function all() {
         join(dir, "assets/wa-sqlite.wasm"),
       );
     }
-    if (f.name === "ocr") {
-      await notices(dir, [
-        ["tesseract.js", "LICENSE.md"],
-        ["tesseract.js-core", "LICENSE"],
-        ["@tesseract.js-data/eng"],
-        ["bmp-js", "LICENSE"],
-        ["idb-keyval"],
-        ["is-url", "LICENSE-MIT"],
-        ["regenerator-runtime", "LICENSE"],
-        ["wasm-feature-detect", "LICENSE"],
-        ["zlibjs", "LICENSE"],
-      ]);
-      await mkdir(join(dir, "assets/ocr"), { recursive: true });
-      // Android's asset packager inflates *.gz files and strips the suffix.
-      // Stage the raw model so every platform verifies the exact same bytes.
-      const model = "eng.traineddata";
-      const compressed = await readFile(
-        join("node_modules/@tesseract.js-data/eng/4.0.0_best_int", model + ".gz"),
-      );
-      await rm(join(dir, "assets/ocr", model + ".gz"), { force: true });
-      await writeFile(join(dir, "assets/ocr", model), gunzipSync(compressed));
-      for (const file of [
-        "tesseract.js/dist/worker.min.js",
-        "tesseract.js-core/tesseract-core-lstm.wasm.js",
-      ]) {
-        await cp(join("node_modules", file), join(dir, "assets/ocr", file.split("/").at(-1)));
-      }
-    }
     const result = await packagePlugin(dir, out);
-    if (plugins.some((p) => p.id === result.id)) throw Error(`Duplicate plugin ${result.id}`);
+    if (plugins.some((p) => p.id === result.id))
+      throw Error(`Duplicate plugin ${result.id}`);
     plugins.push(result);
     console.log(result.id);
   }
-  await writeFile(join(out, "index.json"), JSON.stringify(plugins, null, 2) + "\n");
+  const index = join(out, "index.json");
+  // Only prune artifacts previously owned by this generated catalog.
+  const previous = (await exists(index))
+    ? JSON.parse(await readFile(index, "utf8"))
+    : [];
+  for (const { id } of previous) {
+    if (
+      !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(id) ||
+      plugins.some((p) => p.id === id)
+    )
+      continue;
+    await rm(join(out, id), { recursive: true, force: true });
+    await rm(join(out, id + ".zip"), { force: true });
+  }
+  await writeFile(index, JSON.stringify(plugins, null, 2) + "\n");
 }
-if (process.argv[1] && pathToFileURL(await realpath(process.argv[1])).href === import.meta.url) {
+if (
+  process.argv[1] &&
+  pathToFileURL(await realpath(process.argv[1])).href === import.meta.url
+) {
   const [mode = "build", folder = "."] = process.argv.slice(2);
   if (mode === "all") await all();
-  else if (mode === "pack") console.log(await packagePlugin(resolve(folder), resolve("catalog")));
+  else if (mode === "pack")
+    console.log(await packagePlugin(resolve(folder), resolve("catalog")));
   else {
     if (mode === "dev") {
       const out = resolve(process.env.AFFINE_PLUGIN_OUTPUT ?? "catalog");
       const rebuild = async () => {
         const entry = await packagePlugin(resolve(folder), out);
         await writeFile(join(out, "index.json"), JSON.stringify([entry]));
-        await writeFile(join(out, "revision.json"), JSON.stringify({ time: Date.now() }));
+        await writeFile(
+          join(out, "revision.json"),
+          JSON.stringify({ time: Date.now() }),
+        );
         console.log("Rebuilt", entry.id, "in", out);
       };
       let timer;

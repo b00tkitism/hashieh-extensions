@@ -23,7 +23,11 @@ await write("package.json", {
     typecheck: "tsc",
     pack: "affine-plugin pack",
   },
-  devDependencies: { "@affine-ext/api": "^1", "create-affine-plugin": "^1", typescript: "^5.9.3" },
+  devDependencies: {
+    "@affine-ext/api": "^1.1.0",
+    "create-affine-plugin": "^1.1.0",
+    typescript: "^5.9.3",
+  },
 });
 await write("tsconfig.json", {
   compilerOptions: {
@@ -40,12 +44,20 @@ await write("affine-plugin.json", {
   id,
   name: id,
   version: "1.0.0",
-  apiVersion: "^1",
+  apiVersion: "^1.1.0",
   tier: "stable",
   platforms: ["web", "desktop", "mobile"],
   main: "dist/renderer.js",
   activation: ["onCommand:" + id + ".hello"],
-  contributes: { commands: [{ id: id + ".hello", title: "Hello from " + id }] },
+  contributes: {
+    commands: [
+      {
+        id: id + ".hello",
+        title: "Hello from " + id,
+        editor: { surfaces: ["slash", "more", "mobile"], aliases: ["hello"] },
+      },
+    ],
+  },
 });
 await write(
   "renderer.ts",

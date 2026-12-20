@@ -1,7 +1,9 @@
 {
   "id": "ir.abnoos.block-index",
   "name": "Block index",
-  "version": "1.1.2",
+  "description": "Keeps a local, searchable index of blocks for links, tags and queries.",
+  "icon": "M4 6a8 3 0 0 0 16 0 8 3 0 0 0-16 0Zm0 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0",
+  "version": "1.2.0",
   "tier": "stable",
   "apiVersion": "^1.0.0",
   "platforms": ["desktop", "web", "mobile"],
