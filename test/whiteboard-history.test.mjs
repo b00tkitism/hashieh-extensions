@@ -266,6 +266,76 @@ test("draft writes are atomic across document closure, account changes, recovery
   assert.deepEqual(await ctx.storage.local.open("drafts:d").keys(), []);
 });
 
+test("slow draft storage coalesces completed gestures and only acknowledges the latest scene", async () => {
+  const ctx = draftFixture();
+  const db = ctx.storage.local.open("drafts:d");
+  const commit = db.commit;
+  const ready = Promise.withResolvers();
+  const messages = [];
+  const captures = [];
+  let version = 0;
+  db.commit = async (batch) => {
+    await ready.promise;
+    await commit(batch);
+  };
+  const session = autosave(
+    ctx,
+    "d",
+    () => {
+      captures.push(version);
+      return { name: "Board", scene: String(version) };
+    },
+    (message) => messages.push(message),
+  );
+  for (version = 1; version <= 50; version++) {
+    session.changed();
+    session.flush();
+  }
+  version = 50;
+  assert.deepEqual(captures, [1]);
+  assert.deepEqual(messages, []);
+  ready.resolve();
+  await new Promise(setImmediate);
+  assert.deepEqual(captures, [1, 50]);
+  assert.deepEqual(messages, ["Draft saved locally"]);
+  const store = await drafts(ctx, "d");
+  const [last] = await store.list();
+  assert.equal(await store.get(last), "50");
+  session.close(true);
+  assert.deepEqual(await store.list(), []);
+});
+
+test("a recovery checkpoint waits for acknowledgement and cannot promise a draft after quota failure", async () => {
+  const ctx = draftFixture();
+  const db = ctx.storage.local.open("drafts:d");
+  const commit = db.commit;
+  const ready = Promise.withResolvers();
+  const messages = [];
+  db.commit = async () => {
+    await ready.promise;
+    throw new DOMException("Full", "QuotaExceededError");
+  };
+  const session = autosave(
+    ctx,
+    "d",
+    () => ({ name: "A", scene: "final" }),
+    (message) => messages.push(message),
+  );
+  const result = session.checkpoint();
+  assert.deepEqual(messages, []);
+  ready.resolve();
+  assert.equal(await result, false);
+  assert.match(messages[0], /unavailable/);
+  assert.deepEqual(await db.keys(), []);
+  db.commit = commit;
+  assert.equal(await session.checkpoint(), true);
+  session.close();
+  assert.equal(await session.checkpoint(), false);
+  const store = await drafts(ctx, "d");
+  const [entry] = await store.list();
+  assert.equal(await store.get(entry), "final");
+});
+
 test("stale recovery and discard cannot replace a draft edited in another window", async () => {
   const ctx = draftFixture();
   let value = "original";

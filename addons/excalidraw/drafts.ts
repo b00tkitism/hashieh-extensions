@@ -153,6 +153,8 @@ export function autosave(
   let finished = false;
   let pending = false;
   let serial = 0;
+  let writing: Promise<void> | undefined;
+  let requested = false;
   const failure = () =>
     report("Local draft unavailable. Export your drawing before leaving.");
   function capture(): LocalChange[] | undefined {
@@ -214,10 +216,16 @@ export function autosave(
     if (finished || !pending) {
       return;
     }
+    // At most one serialized scene waits on storage. New edits stay in the
+    // editor until the writer is available; disposal still captures them.
+    if (writing) {
+      requested = true;
+      return;
+    }
     const sequence = ++serial;
     try {
       const batch = capture()!;
-      void writer
+      writing = writer
         .commit(batch)
         .then(async () => {
           if (sequence !== serial || finished) {
@@ -231,7 +239,7 @@ export function autosave(
             }
             return;
           }
-          if (sequence === serial && !finished) {
+          if (sequence === serial && !finished && !pending) {
             report("Draft saved locally");
           }
         })
@@ -240,8 +248,16 @@ export function autosave(
             pending = true;
             failure();
           }
+        })
+        .finally(() => {
+          writing = undefined;
+          if (requested) {
+            requested = false;
+            flush();
+          }
         });
     } catch {
+      pending = true;
       failure();
     }
   }
@@ -251,11 +267,25 @@ export function autosave(
       timer = setTimeout(flush, 450);
     }
   }
+  // Only offer to leave with a recovery draft after the latest snapshot
+  // actually reached the device. Do not retry quota failures in a loop.
+  async function checkpoint() {
+    if (finished) {
+      return false;
+    }
+    changed();
+    flush();
+    while (writing) {
+      await writing;
+    }
+    return !pending && !finished;
+  }
   function saved(next: Draft["original"]) {
     original = next;
     clearTimeout(timer);
     timer = undefined;
     pending = false;
+    requested = false;
     serial++;
     void writer.commit(removeBatch(id)).catch(cleanupFailure);
     void retire()?.catch(cleanupFailure);
@@ -270,5 +300,5 @@ export function autosave(
     finished = true;
     writer.dispose();
   }
-  return { changed, flush, saved, close };
+  return { changed, flush, checkpoint, saved, close };
 }

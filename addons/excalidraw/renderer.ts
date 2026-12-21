@@ -8,7 +8,7 @@ import {
   title,
   type Board,
 } from "./canvas";
-import { editBoard, warmEditor } from "./dialog";
+import { editBoard, editorScript, warmEditor } from "./dialog";
 import { icon } from "./controls";
 import { canvasActions, thumbnails } from "./launch";
 import type { Recovery } from "./drafts";
@@ -17,9 +17,11 @@ import { boardTools, legacyQueue, showDrafts } from "./recovery";
 export function activate(ctx: PluginContext) {
   let panel: Disposable | undefined;
   let drawing: ReturnType<typeof editBoard> | undefined;
+  let opening: AbortController | undefined;
   let generation = 0;
   const reset = () => {
     generation++;
+    opening?.abort();
     panel?.dispose();
     drawing?.dispose();
     panel = drawing = undefined;
@@ -28,14 +30,64 @@ export function activate(ctx: PluginContext) {
   ctx.workspaces.onDidClose(reset);
   ctx.docs.onDidChangeActive(reset);
 
+  async function openCanvas() {
+    const request = new AbortController();
+    opening = request;
+    let progress: Disposable | undefined;
+    const timer = setTimeout(() => {
+      if (!request.signal.aborted) {
+        progress = ctx.ui.openPanel(
+          "Opening canvas…",
+          (el, surface) => {
+            const cancel = document.createElement("button");
+            cancel.textContent = "Cancel";
+            cancel.onclick = () => surface.close();
+            el.append(cancel);
+            return {
+              dispose() {
+                if (opening === request) {
+                  request.abort();
+                }
+              },
+            };
+          },
+          { width: 320 },
+        );
+      }
+    }, 750);
+    try {
+      const canvas = await ctx.canvas.open({ signal: request.signal });
+      if (!request.signal.aborted) {
+        return canvas;
+      }
+    } catch (reason) {
+      if (!request.signal.aborted) {
+        throw reason;
+      }
+    } finally {
+      if (opening === request) {
+        opening = undefined;
+      }
+      clearTimeout(timer);
+      progress?.dispose();
+    }
+  }
+
   async function open(selected?: string, createNow = false) {
     if (drawing) {
       drawing.focus();
       return;
     }
     const ticket = ++generation;
-    const canvas = ctx.canvas.current() ?? (await ctx.canvas.open());
-    if (ticket !== generation || ctx.signal.aborted) {
+    opening?.abort();
+    const current = ctx.canvas.current();
+    if (!current && createNow) {
+      // Decompress the approved local bundle alongside the native mode change.
+      // Only a mounted editor may execute it or take focus.
+      void editorScript(ctx);
+    }
+    const canvas = current ?? (await openCanvas());
+    if (!canvas || ticket !== generation || ctx.signal.aborted) {
       return;
     }
     const doc = await ctx.docs.current();

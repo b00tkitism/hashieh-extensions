@@ -87,8 +87,20 @@ const start: StartEditor = async (scene, dark) => {
   }
   fit();
   const listeners = new Set<() => void>();
+  const finished = new Set<() => void>();
   let version = hashElementsVersion(api.getSceneElementsIncludingDeleted());
   let previous = api.getAppState();
+  // Excalidraw deliberately ignores incoming versions of these elements.
+  // Retry them after the gesture or text composition has actually finished.
+  function activeElement(state: typeof previous) {
+    return (
+      state.editingTextElement?.id ??
+      state.resizingElement?.id ??
+      state.newElement?.id
+    );
+  }
+  let active = activeElement(previous);
+  let down = previous.cursorButton === "down";
   const stop = api.onChange((elements, state) => {
     const next = hashElementsVersion(elements);
     if (
@@ -104,10 +116,41 @@ const start: StartEditor = async (scene, dark) => {
         changed();
       }
     }
+    const current = activeElement(state);
+    const pressed = state.cursorButton === "down";
+    const ended = (down && !pressed) || (active && active !== current);
+    active = current;
+    down = pressed;
+    if (ended) {
+      for (const done of finished) {
+        done();
+      }
+    }
   });
   return {
     setTheme: render,
     fit,
+    settings() {
+      const state = api.getAppState();
+      return JSON.stringify([
+        state.viewBackgroundColor,
+        state.gridModeEnabled,
+        state.gridSize,
+        state.gridStep,
+      ]);
+    },
+    isEditingElement(id) {
+      const state = api.getAppState();
+      return (
+        state.editingTextElement?.id === id ||
+        state.resizingElement?.id === id ||
+        state.newElement?.id === id
+      );
+    },
+    onEditEnd(done) {
+      finished.add(done);
+      return () => finished.delete(done);
+    },
     isEditing() {
       const state = api.getAppState();
       return !!(
@@ -122,6 +165,7 @@ const start: StartEditor = async (scene, dark) => {
     dispose() {
       stop();
       listeners.clear();
+      finished.clear();
       root.unmount();
     },
     elements: () => api.getSceneElementsIncludingDeleted(),

@@ -180,6 +180,9 @@ export interface BoardEditor {
   setTheme(dark: boolean): void;
   fit(): void;
   isEditing(): boolean;
+  settings(): string;
+  isEditingElement(id: string): boolean;
+  onEditEnd(finished: () => void): () => void;
   render(): Promise<Drawing>;
   download(): string;
   snapshot(): string;

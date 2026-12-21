@@ -129,7 +129,8 @@ export function collaborate(
 ) {
   const { check } = guardWrite(ctx, doc, canvas, alive, board);
   const shared = sharedDrawing(doc, board.id, editor);
-  const { records, session, sent, knownFiles, observed, waiting } = shared;
+  const { records, session, sent, knownFiles, observed, waiting, deferred } =
+    shared;
   // Load pending strokes before enabling input or announcing presence.
   // The initial scene is already shared; opening it must never echo it.
   shared.read();
@@ -304,6 +305,25 @@ export function collaborate(
     }
   });
   const stop = editor.onEdit(schedule);
+  const end = editor.onEditEnd(() => {
+    if (paused || disposed) {
+      return;
+    }
+    // Deliver the final point without waiting out the drag throttle.
+    if (flushTimer !== undefined) {
+      try {
+        flush(true);
+      } catch (reason) {
+        error(reason);
+      }
+    }
+    if (deferred.size) {
+      for (const key of deferred) {
+        pending.add(key);
+      }
+      queue();
+    }
+  });
   return {
     flush,
     alone,
@@ -311,6 +331,14 @@ export function collaborate(
     async pause() {
       await reading;
       flush();
+      if (deferred.size) {
+        shared.read([...deferred]);
+        if (deferred.size) {
+          throw Error(
+            "Finish editing this shape to apply the other editor’s changes.",
+          );
+        }
+      }
       paused = true;
       clearTimeout(flushTimer);
       flushTimer = undefined;
@@ -345,6 +373,7 @@ export function collaborate(
       changes.dispose();
       off.dispose();
       stop();
+      end();
       disconnect();
     },
   };
@@ -368,9 +397,11 @@ function sharedDrawing(doc: DocHandle, id: string, editor: BoardEditor) {
   }
   const observed = new Map<string, string>();
   const waiting = new Map<string, string>();
+  const deferred = new Set<string>();
   function read(dirty?: string[]) {
     if (!dirty) {
       waiting.clear();
+      deferred.clear();
     }
     const changes: LiveElement[] = [];
     const files: Record<string, LiveFile> = Object.create(null);
@@ -383,6 +414,7 @@ function sharedDrawing(doc: DocHandle, id: string, editor: BoardEditor) {
         continue;
       }
       waiting.delete(key);
+      deferred.delete(key);
       const shape = records.get(key) as LiveElement;
       if (shape === undefined) {
         observed.delete(key);
@@ -398,6 +430,10 @@ function sharedDrawing(doc: DocHandle, id: string, editor: BoardEditor) {
         throw Error("Invalid live shape.");
       }
       if (observed.get(key) === stamp(shape)) {
+        continue;
+      }
+      if (editor.isEditingElement(shape.id)) {
+        deferred.add(key);
         continue;
       }
       // An offline peer may send a shape before its image. Keep unrelated
@@ -468,6 +504,7 @@ function sharedDrawing(doc: DocHandle, id: string, editor: BoardEditor) {
     sent,
     knownFiles,
     waiting,
+    deferred,
     observed,
     read,
     finish() {

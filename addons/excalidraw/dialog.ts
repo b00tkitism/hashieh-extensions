@@ -21,7 +21,7 @@ import { collaborate, hasLiveChanges, hasLivePeers } from "./live";
 
 const scripts = new WeakMap<PluginContext, Promise<string>>();
 
-function editorScript(ctx: PluginContext) {
+export function editorScript(ctx: PluginContext) {
   let pending = scripts.get(ctx);
   if (!pending) {
     pending = unpack(ctx, ctx.signal);
@@ -232,6 +232,7 @@ export function editBoard(
   let basis: Basis | undefined;
   let live: ReturnType<typeof collaborate> | undefined;
   let reviewPreview = false;
+  let savedSettings: string;
   let dirty = !!file || !!recovery;
   let edits = 0;
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
@@ -392,6 +393,7 @@ export function editBoard(
       }
       if (alive() && edits === version) {
         dirty = false;
+        savedSettings = source.settings();
         draft?.saved({
           id: board.id,
           caption: board.caption,
@@ -506,12 +508,32 @@ export function editBoard(
             if (creating) {
               reveal(canvas, saved.bounds);
             }
+          } else if (
+            board &&
+            live &&
+            !live.alone() &&
+            (name.value !== basis?.name || editor.settings() !== savedSettings)
+          ) {
+            // Live records carry shapes and images only. The last editor
+            // cannot recover another participant's name or background edits.
+            throw Error(
+              "The board name and canvas settings are still local. Save a copy or wait for the other editors to leave.",
+            );
           } else if (creating && board) {
             reveal(canvas, board.bounds);
           }
         } catch (reason) {
           live?.resume();
           error(reason);
+          if (!alive()) {
+            return;
+          }
+          if (!(await draft?.checkpoint())) {
+            error(
+              "Could not save your board or a recovery draft. Export the drawing before leaving.",
+            );
+            return;
+          }
           if (
             alive() &&
             (await ctx.ui.confirm(
@@ -668,6 +690,7 @@ export function editBoard(
       return;
     }
     editor = loaded;
+    savedSettings = loaded.settings();
     if (dark !== (dialog.dataset.theme === "dark")) {
       loaded.setTheme(applyTheme(frame, dialog));
     }
@@ -703,12 +726,18 @@ export function editBoard(
     const changed = () => {
       edits++;
       dirty = true;
+      if (draft && !draftStatus.classList.contains("ba-error")) {
+        report("Saving draft…");
+      }
       draft?.changed();
       queuePreview();
     };
     const stop = loaded.onEdit(changed);
     signal.addEventListener("abort", stop, { once: true });
+    const end = loaded.onEditEnd(() => draft?.flush());
+    signal.addEventListener("abort", end, { once: true });
     name.addEventListener("input", changed, { signal });
+    name.addEventListener("change", () => draft?.flush(), { signal });
     try {
       draft = autosave(
         ctx,
@@ -736,6 +765,8 @@ export function editBoard(
     const saveShortcut = (event: KeyboardEvent) => {
       if (
         (event.ctrlKey || event.metaKey) &&
+        !event.isComposing &&
+        !event.repeat &&
         !event.altKey &&
         !event.shiftKey &&
         event.key.toLowerCase() === "s"

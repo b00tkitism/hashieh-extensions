@@ -141,6 +141,11 @@ function fixture(t, legacyOnly = false) {
   const editor = {
     fit: () => {},
     isEditing: () => false,
+    isEditingElement: () => false,
+    onEditEnd(cb) {
+      events.on("end", cb);
+      return () => events.off("end", cb);
+    },
     elements: () => [...shapes.values()],
     files: () => files,
     participants: (people) => presence.push(people),
@@ -266,6 +271,52 @@ test("the first visible point gets the first write; drag updates coalesce and Le
   await live.pause();
   assert.equal(records.get(key).version, 4);
   assert.equal(records.size, 1);
+});
+
+test("the final point bypasses the drag timer and leaves no duplicate write", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { join, events, shapes, records } = fixture(t);
+  const live = join();
+  let writes = 0;
+  records.observe(() => writes++);
+  shapes.set("box", shape("box"));
+  live.flush();
+  for (const version of [2, 3, 4]) {
+    shapes.set("box", shape("box", version));
+    events.emit("edit");
+  }
+  assert.equal(writes, 1);
+  events.emit("end");
+  assert.equal(writes, 2);
+  assert.equal([...records.values()][0].version, 4);
+  t.mock.timers.tick(100);
+  assert.equal(writes, 2);
+});
+
+test("remote changes to an actively edited shape survive release, pause and deferred deletion", async (t) => {
+  const { join, editor, records, shapes, events, received, errors } =
+    fixture(t);
+  shapes.set("a", shape("a"));
+  const live = join();
+  editor.isEditingElement = (id) => id === "a";
+  records.set(key("a"), shape("a", 3));
+  records.set(key("b"), shape("b", 2));
+  await tick();
+  assert.deepEqual(received, [["b"]]);
+  assert.equal(shapes.get("a").version, 1);
+  await assert.rejects(live.pause(), /Finish editing/);
+  assert.throws(() => live.finish(), /arrived during save/);
+  records.set(key("a"), { ...shape("a", 5), isDeleted: true });
+  await tick();
+  editor.isEditingElement = () => false;
+  events.emit("end");
+  await tick();
+  assert.deepEqual(received, [["b"], ["a"]]);
+  assert.equal(shapes.get("a").isDeleted, true);
+  await live.pause();
+  assert.equal(records.size, 2);
+  assert.equal(typeof live.finish(), "function");
+  assert.deepEqual(errors, []);
 });
 
 test("only other editors of this board should defer a preview", (t) => {

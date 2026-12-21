@@ -94,7 +94,9 @@ export function drawingControls() {
     }
   };
   dialog.onkeydown = (event) => {
-    if (event.key === "Escape" && menu.open) {
+    if (event.key === "Escape" && (event.isComposing || event.repeat)) {
+      event.preventDefault();
+    } else if (event.key === "Escape" && menu.open) {
       event.preventDefault();
       menu.open = false;
       menu.querySelector("summary")!.focus();
