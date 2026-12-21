@@ -34,6 +34,32 @@ const source = (doc) => doc.getMap("ext:ir.abnoos.excalidraw:board");
 const data = async (records, heads = history(records).heads) =>
   JSON.parse(await replay(records, heads));
 
+test("blank, drawn and cleared versions remain independently recoverable", async () => {
+  const records = source(new Y.Doc());
+  const blank = scene([]);
+  const first = await prepareRevision(blank);
+  first.write(records, "empty", "Ideas");
+  const drawn = scene([shape("box")]);
+  const added = await prepareRevision(drawn, {
+    heads: [first.id],
+    scene: blank,
+    source: "empty",
+    name: "Ideas",
+  });
+  added.write(records, "drawing", "Ideas");
+  const cleared = await prepareRevision(blank, {
+    heads: [added.id],
+    scene: drawn,
+    source: "drawing",
+    name: "Ideas",
+  });
+  cleared.write(records, "empty", "Ideas");
+  assert.deepEqual((await data(records)).elements, []);
+  assert.deepEqual((await data(records, [added.id])).elements, [shape("box")]);
+  assert.deepEqual((await data(records, [first.id])).elements, []);
+  assert.deepEqual(history(records).heads, [cleared.id]);
+});
+
 test("two offline saves merge disjoint edits, deletion and additions, preserving both original revisions", async () => {
   const initial = scene([shape("a"), shape("b"), shape("c")]);
   const base = {

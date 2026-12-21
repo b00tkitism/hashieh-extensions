@@ -15,15 +15,6 @@ import {
 const field = "ir.abnoos.excalidraw";
 const stamp = (shape: LiveElement) => `${shape.version}:${shape.versionNonce}`;
 
-// Capture the original versions before the first private edit, not when
-// joining. Never retain references to mutable Excalidraw elements here.
-export function liveBaseline(editor: BoardEditor) {
-  return {
-    shapes: new Map(editor.elements().map((shape) => [shape.id, stamp(shape)])),
-    files: new Set(Object.keys(editor.files())),
-  };
-}
-
 export function hasLiveChanges(doc: DocHandle, id: string) {
   const records = journal(doc, id);
   return (records.keys?.() ?? Object.keys(records.entries())).some((key) =>
@@ -123,7 +114,7 @@ function presence(
       ? `Live · ${peers.map((p) => p.username).join(", ")}`
       : interrupted
         ? "Live · waiting to reconnect"
-        : "Live · waiting for others";
+        : "Live";
     if (label !== lastLabel) {
       lastLabel = label;
       report(label);
@@ -165,20 +156,29 @@ export function collaborate(
   alive: () => boolean,
   report: (message: string) => void,
   error: (reason: unknown) => void,
-  baseline: ReturnType<typeof liveBaseline>,
 ) {
   const { check } = guardWrite(ctx, doc, canvas, alive, board);
-  const shared = sharedDrawing(doc, board.id, editor, baseline);
+  const shared = sharedDrawing(doc, board.id, editor);
   const { records, session, sent, knownFiles, observed, waiting } = shared;
+  // Load pending strokes before enabling input or announcing presence.
+  // The initial scene is already shared; opening it must never echo it.
+  shared.read();
+  if (observed.size) {
+    editor.fit();
+  }
+  for (const shape of editor.elements()) {
+    sent.set(shape.id, stamp(shape));
+  }
   let writing = false;
   let paused = false;
   let disposed = false;
   const pending = new Set<string>();
   let reading: Promise<void> | undefined;
-  let rescan = true;
+  let rescan = false;
+  let lastWrite = -Infinity;
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
   const active = () => !disposed && alive();
-  function flush() {
+  function flush(duringEdit = false) {
     clearTimeout(flushTimer);
     flushTimer = undefined;
     if (!active()) {
@@ -191,9 +191,23 @@ export function collaborate(
       if (!shape.isDeleted) {
         count++;
       }
-      if (sent.get(shape.id) !== stamp(shape)) {
-        changes.push(shape);
+      const previous = sent.get(shape.id);
+      if (previous === stamp(shape)) {
+        continue;
       }
+      // Excalidraw creates a zero-sized element on pointer down. Sending
+      // that placeholder would delay the first visible point by a full batch.
+      if (
+        duringEdit &&
+        previous === undefined &&
+        !shape.isDeleted &&
+        shape.width === 0 &&
+        shape.height === 0 &&
+        editor.isEditing()
+      ) {
+        continue;
+      }
+      changes.push(shape);
     }
     if (!changes.length) {
       return;
@@ -234,19 +248,22 @@ export function collaborate(
         sent.set(shape.id, stamp(shape));
         observed.set(`live:shape:${session}:${shape.id}`, stamp(shape));
       }
+      lastWrite = performance.now();
     } finally {
       writing = false;
     }
   }
   function schedule() {
     if (!paused && !disposed && !flushTimer) {
+      // Send the first visible change promptly, then coalesce drag events.
+      const delay = Math.max(0, 45 - (performance.now() - lastWrite));
       flushTimer = setTimeout(() => {
         try {
-          flush();
+          flush(true);
         } catch (reason) {
           error(reason);
         }
-      }, 65);
+      }, delay);
     }
   }
   function receive() {
@@ -271,8 +288,6 @@ export function collaborate(
         });
     }
   };
-  // Publish existing private changes before applying any queued remote ones.
-  flush();
   const { alone, disconnect } = presence(canvas, board, editor, active, report);
   // The host's change notification only names the block. Use the existing
   // Y.Map as a key hint; all data access still goes through DocHandle.
@@ -315,10 +330,10 @@ export function collaborate(
     }
   });
   const stop = editor.onEdit(schedule);
-  queue();
   return {
     flush,
     alone,
+    waitingForImage: () => waiting.size > 0,
     async pause() {
       await reading;
       flush();
@@ -362,23 +377,22 @@ export function collaborate(
   };
 }
 
-// A normal open takes one snapshot of shared edits. It does not subscribe,
-// broadcast the pointer or publish private edits. Use the same validation,
-// conflict resolution and stale-save check as a participant.
-export function sharedDrawing(
-  doc: DocHandle,
-  id: string,
-  editor: BoardEditor,
-  baseline = liveBaseline(editor),
-) {
+// Initial loading and incremental updates share validation, reconciliation
+// and the observed versions used to guard preview replacement.
+function sharedDrawing(doc: DocHandle, id: string, editor: BoardEditor) {
   const records = journal(doc, id);
   const session = crypto.randomUUID();
   const keys = () =>
     (records.keys?.() ?? Object.keys(records.entries())).filter((key) =>
       key.startsWith("live:"),
     );
-  const sent = new Map(baseline.shapes);
-  const knownFiles = new Set(baseline.files);
+  const sent = new Map<string, string>();
+  const knownFiles = new Set<string>();
+  for (const shape of editor.elements()) {
+    if (!shape.isDeleted && shape.fileId) {
+      knownFiles.add(shape.fileId);
+    }
+  }
   const observed = new Map<string, string>();
   const waiting = new Map<string, string>();
   function read(dirty?: string[]) {

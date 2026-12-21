@@ -10,7 +10,7 @@ const { outputFiles } = await build({
   bundle: true,
   write: false,
 });
-const { collaborate, hasLivePeers, liveBaseline, sharedDrawing } = await import(
+const { collaborate, hasLivePeers } = await import(
   "data:text/javascript;base64," +
     Buffer.from(outputFiles[0].contents).toString("base64")
 );
@@ -99,6 +99,8 @@ function fixture(t, legacyOnly = false) {
   const shapes = new Map();
   const files = {};
   const editor = {
+    fit: () => {},
+    isEditing: () => false,
     elements: () => [...shapes.values()],
     files: () => files,
     participants: (people) => presence.push(people),
@@ -120,7 +122,6 @@ function fixture(t, legacyOnly = false) {
       }
     },
   };
-  const baseline = liveBaseline(editor);
   function join() {
     const live = collaborate(
       ctx,
@@ -131,7 +132,6 @@ function fixture(t, legacyOnly = false) {
       () => true,
       (label) => labels.push(label),
       (e) => errors.push(e),
-      baseline,
     );
     t.after(() => live.dispose());
     return live;
@@ -161,25 +161,71 @@ function fixture(t, legacyOnly = false) {
   };
 }
 
-test("opening older shared drawings loads changes without joining or writing", (t) => {
+test("opening a board shares presence, fits pending changes and never republishes the opening scene", async (t) => {
   for (const legacyOnly of [false, true]) {
-    const { doc, records, legacy, editor, shapes, self, events, field } =
+    const { join, records, legacy, editor, shapes, self, events, field } =
       fixture(t, legacyOnly);
+    let fits = 0;
+    editor.fit = () => fits++;
+    shapes.set("existing", shape("existing"));
     const data = legacyOnly ? legacy : records;
     data.set(key("box"), shape("box"));
     data.set(key("gone"), { ...shape("gone", 2), isDeleted: true });
-    const view = sharedDrawing(doc, "board", editor);
-    view.read();
+    const view = join();
+    assert.equal(fits, 1);
     assert.equal(shapes.get("box").x, 1);
     assert.equal(shapes.get("gone").isDeleted, true);
-    assert.equal(self[field], undefined);
-    assert.deepEqual(events.eventNames(), []);
+    assert.equal(self[field].board, "board");
+    view.flush();
     assert.equal(data.size, 2);
+    await view.pause();
     data.set(key("box"), shape("box", 3));
     assert.equal(shapes.get("box").x, 1);
     assert.throws(() => view.finish(), /arrived during save/);
     assert.equal(data.size, 2);
+    view.resume();
+    await tick();
+    assert.equal(shapes.get("box").x, 3);
+    assert.equal(fits, 1);
+    view.dispose();
+    assert.equal(self[field], null);
+    assert.deepEqual(events.eventNames(), []);
   }
+});
+
+test("invalid opening records cannot publish presence or start a partial session", (t) => {
+  const { join, records, self, field, events, awareness } = fixture(t);
+  records.set(key("bad"), { ...shape("bad"), height: null });
+  assert.throws(join, /Invalid drawing element/);
+  assert.equal(self[field], undefined);
+  assert.deepEqual(events.eventNames(), []);
+  assert.deepEqual(awareness.eventNames(), []);
+  assert.equal(records.size, 1);
+});
+
+test("the first visible point gets the first write; drag updates coalesce and Leave flushes", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { join, editor, records, events, shapes } = fixture(t);
+  editor.isEditing = () => true;
+  const live = join();
+  const move = (version, width, height) => {
+    shapes.set("box", { ...shape("box", version), width, height });
+    events.emit("edit");
+  };
+  move(1, 0, 0);
+  t.mock.timers.tick(1);
+  assert.equal(records.size, 0);
+  move(2, 0, 10);
+  t.mock.timers.tick(1);
+  const [key] = records.keys();
+  assert.equal(records.get(key).version, 2);
+  move(3, 10, 10);
+  move(4, 20, 10);
+  t.mock.timers.tick(1);
+  assert.equal(records.get(key).version, 2);
+  await live.pause();
+  assert.equal(records.get(key).version, 4);
+  assert.equal(records.size, 1);
 });
 
 test("only other editors of this board should defer a preview", (t) => {
@@ -221,11 +267,11 @@ test("losing a peer connection never authorizes competing autosaves", (t) => {
 
 test("after a checkpoint, undoing an image deletion resends the image", async (t) => {
   const { join, records, shapes, files, doc } = fixture(t);
+  const live = join();
   const photo = { ...shape("photo"), type: "image", fileId: "img" };
   files.img = { id: "img", dataURL: "data:image/png;base64,AAAA" };
   shapes.set(photo.id, photo);
-  const live = join();
-  await tick();
+  live.flush();
   assert.deepEqual(records.get("live:image:img"), files.img);
   for (const deleted of [true, false]) {
     shapes.set(photo.id, {
@@ -419,10 +465,11 @@ test("presence is board-scoped, deduplicated and removed on teardown", async (t)
     received,
     reads,
   } = fixture(t);
-  shapes.set("private", shape("private"));
   const live = join();
-  await tick();
-  assert.equal([...records.values()][0].id, "private");
+  assert.deepEqual(labels, ["Live"]);
+  shapes.set("new", shape("new"));
+  live.flush();
+  assert.equal([...records.values()][0].id, "new");
   const cursor = { board: "board", pointer: { x: 5, y: 7 } };
   peers.set(2, { [field]: cursor, user: { name: "Riley" } });
   peers.set(3, { [field]: { board: "other" } });

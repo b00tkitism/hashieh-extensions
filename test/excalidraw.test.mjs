@@ -196,10 +196,11 @@ function fixture(id = "doc") {
 test("same names and block IDs on different documents are independent; saves preserve native geometry", async () => {
   const a = fixture("a");
   const b = fixture("b");
-  await a.save("first");
+  const initial = await a.save("first");
   await a.save("second");
   await b.save("third");
   const [first, second] = a.list();
+  assert.deepEqual(initial, first);
   const [third] = b.list();
   assert.equal(first.id, third.id);
   assert.equal(first.caption, third.caption);

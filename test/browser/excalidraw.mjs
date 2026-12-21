@@ -4,9 +4,10 @@ import { test } from "node:test";
 import { inflateSync } from "node:zlib";
 import { chromium } from "playwright-core";
 import { editorAssets } from "../../addons/excalidraw/assets.ts";
+import { readScene } from "../../addons/excalidraw/scene.ts";
 
 test(
-  "a wide board fits saved and pending live shapes on a phone without a private edit",
+  "the packaged phone editor saves blank boards and fits wide boards with pending live shapes",
   {
     timeout: 30000,
   },
@@ -44,6 +45,30 @@ test(
       }
     });
     await page.goto("https://editor.test/");
+    const blank = await page.evaluate(async () => {
+      const editor = await window.startBoardEditor(undefined, false);
+      const { png, width, height } = await editor.render();
+      const image = await createImageBitmap(png);
+      if (width !== image.width || height !== image.height) {
+        throw Error("The blank board PNG has inconsistent dimensions");
+      }
+      image.close();
+      return {
+        width,
+        height,
+        bytes: [...new Uint8Array(await png.arrayBuffer())],
+      };
+    });
+    assert.deepEqual([blank.width, blank.height], [960, 640]);
+    const empty = await readScene(new Blob([Uint8Array.from(blank.bytes)]));
+    assert.deepEqual(JSON.parse(empty).elements, []);
+    await page.reload();
+    const reopened = await page.evaluate(async (scene) => {
+      const editor = await window.startBoardEditor(scene, false);
+      return JSON.parse(editor.download()).elements;
+    }, empty);
+    assert.deepEqual(reopened, []);
+    await page.reload();
     const opened = await page.evaluate(async () => {
       const shape = {
         type: "rectangle",
@@ -66,7 +91,7 @@ test(
         false,
       );
       // The PNG predates the distant green shape. Apply the opening live
-      // snapshot before listening for private edits, as the dialog does.
+      // snapshot before listening for new edits, as the dialog does.
       editor.receive(
         [
           {

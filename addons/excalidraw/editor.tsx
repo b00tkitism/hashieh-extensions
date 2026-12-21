@@ -158,8 +158,7 @@ const start: StartEditor = async (scene, dark) => {
         ),
         captureUpdate: CaptureUpdateAction.NEVER,
       });
-      // Initial shared records are part of the opening scene. They must
-      // not create a private draft or trigger a discard prompt on Cancel.
+      // Opening pending shared records should not create a recovery draft.
       if (!listeners.size) {
         version = hashElementsVersion(api.getSceneElementsIncludingDeleted());
       }
@@ -196,9 +195,6 @@ const start: StartEditor = async (scene, dark) => {
       ),
     async render() {
       const elements = api.getSceneElements();
-      if (!elements.length) {
-        throw Error("Draw something before saving the whiteboard.");
-      }
       await document.fonts.ready;
       const png = await exportToBlob({
         elements,
@@ -211,7 +207,11 @@ const start: StartEditor = async (scene, dark) => {
         },
         exportPadding: 24,
         mimeType: "image/png",
-        maxWidthOrHeight: 1600,
+        // A blank scene has no content bounds. Give its native preview a
+        // useful click target while embedding the real, empty element list.
+        ...(elements.length
+          ? { maxWidthOrHeight: 1600 }
+          : { getDimensions: () => ({ width: 960, height: 640 }) }),
       });
       const header = new DataView(await png.slice(16, 24).arrayBuffer());
       return { png, width: header.getUint32(0), height: header.getUint32(4) };

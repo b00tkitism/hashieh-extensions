@@ -382,8 +382,8 @@ export async function saveBoard(
     width: bounds[2],
     height: bounds[3],
   };
+  let id: string;
   doc.transact(() => {
-    let id: string;
     if (current) {
       id = current.id;
       store.updateBlock(id, props);
@@ -404,5 +404,7 @@ export async function saveBoard(
     );
     clearLive?.();
   });
-  return { bounds, sourceId, caption: props.caption };
+  // DocHandle transactions run synchronously. Keep the assigned block ID
+  // so the first autosave can start sharing without reopening the editor.
+  return { id: id!, bounds, sourceId, caption: props.caption };
 }

@@ -133,6 +133,11 @@
   object-fit: contain;
   background: white;
 }
+/* Keep the edge of a blank whiteboard visible on a white canvas. */
+affine-edgeless-image img[alt^="Excalidraw: "] {
+  outline: 1px solid var(--affine-v2-layer-insideBorder-border, #8884);
+  outline-offset: -1px;
+}
 .ba-board-row small,
 .ba-board-history summary {
   font-size: 12px;
@@ -315,7 +320,6 @@ dialog.ba-drawing[data-platform="android"]:modal {
       .ba-back span,
       .ba-expand,
       .ba-primary span,
-      .ba-join svg,
       small:not(.ba-error)
     ) {
     display: none;
@@ -351,9 +355,6 @@ dialog.ba-drawing[data-platform="android"]:modal {
   .ba-board-actions button {
     font-size: 13px;
     padding-inline: 6px;
-  }
-  .ba-board-row .ba-join svg {
-    display: none;
   }
   .ba-board-row button:first-child:not([hidden]) {
     gap: 6px;

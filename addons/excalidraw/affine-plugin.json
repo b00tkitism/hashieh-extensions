@@ -1,9 +1,9 @@
 {
   "id": "ir.abnoos.excalidraw",
   "name": "Excalidraw whiteboards",
-  "description": "Draw or import independent whiteboards on each document’s Edgeless canvas. Click a board to edit it again.",
-  "version": "1.3.0",
-  "changelog": "Open a board to see saved live edits, including drawings made with earlier versions. The last live editor automatically updates the canvas preview after a pause or on Leave. Private edits stay on this device until you save or join live.",
+  "description": "Draw together on your document’s Edgeless canvas. Whiteboards open live and save automatically.",
+  "version": "1.4.0",
+  "changelog": "Whiteboards open live and autosave. Other editors on the same board can see your pointer and edits as you draw. New drawings appear on the canvas automatically. Use Save board to place a blank board. Imports, recovered drafts and history copies still wait for approval.",
   "icon": "M3 4h18v13H3zM12 17v4m-5 0h10M6 13l3-5 3 4 3-6 3 5",
   "tier": "internals",
   "engines": { "affine": "~0.27.5" },

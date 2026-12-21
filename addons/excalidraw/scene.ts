@@ -168,6 +168,8 @@ export type Pointer = {
 export type Participant = Partial<Pointer> & { id: string; username: string };
 export type LiveElement = {
   id: string;
+  width: number;
+  height: number;
   version: number;
   versionNonce: number;
   fileId?: string | null;

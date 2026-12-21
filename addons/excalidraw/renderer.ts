@@ -72,7 +72,6 @@ export function activate(ctx: InternalsContext) {
       file?: File,
       recovery?: Recovery,
       restoredName?: string,
-      live = false,
     ) => {
       if (
         drawing ||
@@ -113,7 +112,6 @@ export function activate(ctx: InternalsContext) {
         board,
         file,
         recovery,
-        live,
       );
     };
     if (createNow && writable) {
@@ -164,8 +162,8 @@ export function activate(ctx: InternalsContext) {
             ? "For older boards, choose Repair sync on the device where you last saved the drawing."
             : boards.length
               ? mobile
-                ? "Tap a preview to edit it."
-                : "Click a preview to edit. Shift-click on the canvas to resize."
+                ? "Tap a preview to draw live. Edits save automatically."
+                : "Click a preview to draw live. Shift-click on the canvas to resize."
               : "Start a board on this canvas or import an editable PNG or .excalidraw file.";
         const previews = thumbnails(ctx, el);
         const tools: Disposable[] = [previews];
@@ -192,7 +190,7 @@ export function activate(ctx: InternalsContext) {
           label.className = "ba-board-name";
           previews.add(label, board);
           label.disabled = !writable || isLocked;
-          const reopen = (live: boolean) => {
+          label.onclick = () => {
             // A repair or a remote edit can replace the source while the
             // list is open. Never start a new editor with the previous PNG.
             const current = boardAt(doc, board.id);
@@ -200,13 +198,12 @@ export function activate(ctx: InternalsContext) {
               current &&
               canvas.store.getParent(board.id)?.id === canvas.gfx.surface?.id
             ) {
-              edit(current, undefined, undefined, undefined, live);
+              edit(current);
             } else {
               status.textContent =
                 "This board moved or was removed. Reopen Whiteboards.";
             }
           };
-          label.onclick = () => reopen(false);
           const show = document.createElement("button");
           show.innerHTML = icon("locate");
           show.title = "Locate on canvas";
@@ -221,14 +218,6 @@ export function activate(ctx: InternalsContext) {
             }
           };
           row.append(label);
-          if (writable && !isLocked && !needsRepair(board)) {
-            const join = document.createElement("button");
-            join.className = "ba-join";
-            join.innerHTML = `${icon("people")}Join live`;
-            join.setAttribute("aria-label", `Join live · ${title(board)}`);
-            join.onclick = () => reopen(true);
-            row.append(join);
-          }
           let controls: ReturnType<typeof boardTools> | undefined;
           if (writable && needsRepair(board)) {
             const repair = document.createElement("button");

@@ -7,8 +7,6 @@ const paths = {
   download: "M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
   upload: "M12 15V3m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
   copy: "M9 9h11v12H9zM5 15H3V3h11v2",
-  people:
-    "M12 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM2 20v-1a6.5 5 0 0 1 13 0v1M16 5a3.5 3.5 0 0 1 0 7m1 2a6 5 0 0 1 5 5v1",
   more: "M5 12h.1M12 12h.1M19 12h.1",
   expand: "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5",
   locate:
@@ -46,7 +44,6 @@ export function drawingControls() {
       <input disabled aria-label="Board name" dir="auto" maxlength="100" placeholder="Whiteboard">
       <small aria-live="polite"></small>
       <aside hidden aria-live="polite"></aside>
-      <button disabled class="ba-join">${icon("people")}Join live</button>
       <button class="ba-expand" aria-label="Expand board" title="Expand board">${icon("expand")}</button>
       <details>
         <summary aria-label="Board options" title="Board options">${icon("more")}</summary>
@@ -110,7 +107,6 @@ export function drawingControls() {
     frame,
     name,
     cancel: button(".ba-back"),
-    join: button(".ba-join"),
     download: button(".ba-export"),
     save: button(".ba-primary"),
     copy: button(".ba-copy"),
