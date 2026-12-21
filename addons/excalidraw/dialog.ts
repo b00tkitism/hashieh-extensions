@@ -146,6 +146,7 @@ function prepare(ctx: PluginContext, canvas: Canvas) {
     !!viewport &&
     ctx.env.platform !== "mobile" &&
     ctx.env.platform !== "android";
+  dialog.dataset.platform = ctx.env.platform;
   dialog.className = "ba-prepared";
   (inline ? viewport : document.body).append(dialog);
   const ready = loadEditor(ctx, frame, lifetime.signal);

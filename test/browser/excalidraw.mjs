@@ -167,5 +167,37 @@ test(
     assert.deepEqual(Object.keys(draft.files), ["photo"]);
     assert.equal(draft.appState.viewBackgroundColor, "#fff3bf");
     assert(snapshot.length < download.length);
+
+    await page.setContent(`<!doctype html><dialog class="ba-drawing">
+      <header><button class="ba-primary">Save</button><small class="ba-error">Draft unavailable</small></header>
+      <iframe></iframe></dialog>`);
+    await page.addStyleTag({
+      content: (await asset("dist/style.css")).toString(),
+    });
+    const margins = await page.evaluate(() => {
+      const modal = document.querySelector("dialog");
+      modal.showModal();
+      const gaps = () => {
+        const header = modal.querySelector("header").getBoundingClientRect();
+        const warning = modal.querySelector("small").getBoundingClientRect();
+        const frame = modal.querySelector("iframe").getBoundingClientRect();
+        if (warning.top < header.bottom - 1) {
+          throw Error("Draft warning overlaps Save");
+        }
+        return [header.top, innerHeight - frame.bottom];
+      };
+      modal.dataset.platform = "mobile";
+      const mobile = gaps();
+      modal.dataset.platform = "android";
+      const android = gaps();
+      modal.style.setProperty("--safe-area-inset-top", "39px");
+      modal.style.setProperty("--safe-area-inset-bottom", "48px");
+      return [mobile, android, gaps()];
+    });
+    assert.deepEqual(margins, [
+      [0, 0],
+      [24, 24],
+      [39, 48],
+    ]);
   },
 );

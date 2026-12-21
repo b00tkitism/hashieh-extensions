@@ -190,6 +190,19 @@ dialog.ba-drawing:modal {
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+/* Edge-to-edge Android WebViews can report zero under both system bars. */
+dialog.ba-drawing[data-platform="android"]:modal {
+  padding-top: max(
+    24px,
+    env(safe-area-inset-top),
+    var(--safe-area-inset-top, 0px)
+  );
+  padding-bottom: max(
+    24px,
+    env(safe-area-inset-bottom),
+    var(--safe-area-inset-bottom, 0px)
+  );
+}
 .ba-drawing[open] {
   display: flex;
   flex-direction: column;
@@ -291,6 +304,7 @@ dialog.ba-drawing:modal {
 }
 @container (max-width: 760px) {
   .ba-drawing header {
+    position: relative;
     padding: 5px 6px;
     gap: 2px;
   }
@@ -315,7 +329,7 @@ dialog.ba-drawing:modal {
   }
   .ba-drawing header .ba-error {
     position: absolute;
-    top: 54px;
+    top: 100%;
     inset-inline: 4px;
     max-width: none;
     background: var(--ba-surface);
