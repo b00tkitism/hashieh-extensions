@@ -7,6 +7,7 @@ import {
   exportToBlob,
   hashElementsVersion,
   loadFromBlob,
+  mutateElement,
   reconcileElements,
   restoreElements,
   serializeAsJSON,
@@ -102,6 +103,24 @@ const start: StartEditor = async (scene, dark) => {
   let active = activeElement(previous);
   let down = previous.cursorButton === "down";
   const stop = api.onChange((elements, state) => {
+    // Two pens appending to the same scene otherwise choose the same layer
+    // key. Each peer then repairs it with a different version nonce. Extend
+    // only a new topmost stroke, once, before publishing its first point.
+    const last = elements.at(-1);
+    if (
+      last?.type === "freedraw" &&
+      last === state.newElement &&
+      last.id !== active &&
+      last.index
+    ) {
+      // Fractional keys use base-62 digits and cannot end in zero.
+      const suffix = (last.seed >>> 0).toString(36) + "V";
+      mutateElement(
+        last,
+        { index: (last.index + suffix) as typeof last.index },
+        false,
+      );
+    }
     const next = hashElementsVersion(elements);
     if (
       next !== version ||
@@ -189,8 +208,20 @@ const start: StartEditor = async (scene, dark) => {
         api.addFiles(files as BinaryFileData[]);
       }
       const local = api.getSceneElementsIncludingDeleted();
+      // Record changes follow transaction order. restoreElements treats
+      // array order as authoritative and would otherwise rewrite valid
+      // indexes and versions before reconciliation. Keep unindexed legacy
+      // batches in their original order.
+      const ordered = elements.every((el) => typeof el.index === "string")
+        ? [...elements].sort((a, b) => {
+            if (a.index !== b.index) {
+              return a.index! < b.index! ? -1 : 1;
+            }
+            return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+          })
+        : elements;
       const remote = restoreElements(
-        elements as unknown as Parameters<typeof restoreElements>[0],
+        ordered as unknown as Parameters<typeof restoreElements>[0],
         null,
         { refreshDimensions: false },
       );

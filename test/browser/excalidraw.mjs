@@ -132,6 +132,65 @@ test(
     }, empty);
     assert.deepEqual(reopened, []);
     await page.reload();
+    const layers = await page.evaluate(async () => {
+      const editor = await window.startBoardEditor(undefined, false);
+      const shapes = ["base", "middle", "top"].map((id, i) => ({
+        id,
+        type: "rectangle",
+        x: 5,
+        y: 5,
+        width: 20,
+        height: 20,
+        index: "a" + i,
+        version: 5,
+        versionNonce: 30 + i,
+      }));
+      // Record enumeration follows the order of writes, even after the
+      // author has rearranged the layers.
+      editor.receive([...shapes].reverse(), []);
+      return editor
+        .elements()
+        .map(({ id, index, version, versionNonce }) => [
+          id,
+          index,
+          version,
+          versionNonce,
+        ]);
+    });
+    assert.deepEqual(layers, [
+      ["base", "a0", 5, 30],
+      ["middle", "a1", 5, 31],
+      ["top", "a2", 5, 32],
+    ]);
+    await page.reload();
+    await page.evaluate(async () => {
+      window.board = await window.startBoardEditor(undefined, false);
+    });
+    await page
+      .locator('label:has([data-testid="toolbar-freedraw"])')
+      .first()
+      .click();
+    await page.mouse.move(110, 255);
+    await page.mouse.down();
+    await page.mouse.move(220, 320, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForFunction(() => !window.board.isEditing());
+    const [stroke] = await page.evaluate(() => window.board.elements());
+    assert.equal(stroke.type, "freedraw");
+    assert.match(stroke.index, /^a0[0-9a-z]+V$/);
+    const concurrent = await page.evaluate(() => {
+      const [local] = window.board.elements();
+      const peer = { ...local, id: "peer", index: "a0" };
+      window.board.receive([peer], []);
+      return window.board
+        .elements()
+        .map(({ id, version, versionNonce }) => [id, version, versionNonce]);
+    });
+    assert.deepEqual(concurrent, [
+      ["peer", stroke.version, stroke.versionNonce],
+      [stroke.id, stroke.version, stroke.versionNonce],
+    ]);
+    await page.reload();
     const preview = await page.evaluate(async () => {
       const scene = {
         type: "excalidraw",
