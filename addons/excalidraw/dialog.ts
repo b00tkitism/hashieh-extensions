@@ -617,12 +617,7 @@ export function editBoard(
   }
   download.onclick = () => exportDrawing(false).catch(error);
   share.onclick = () => exportDrawing(true).catch(error);
-  if (inline) {
-    dialog.show();
-  } else {
-    dialog.querySelector<HTMLButtonElement>(".ba-expand")!.hidden = true;
-    dialog.showModal();
-  }
+  controls.open(inline, signal);
   const inputLock = canvas.suspendInput();
   // Handle failures even if the scene read exits before awaiting the frame.
   void ready.catch(error);

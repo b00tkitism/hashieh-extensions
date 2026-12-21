@@ -66,18 +66,52 @@ export function drawingControls() {
   const frame = dialog.querySelector("iframe")!;
   const name = dialog.querySelector("input")!;
   const expand = button(".ba-expand");
-  expand.onclick = () => {
-    const expanded = dialog.matches(":modal");
-    dialog.close();
-    if (expanded) {
-      dialog.show();
-    } else {
-      dialog.showModal();
+  function show(expanded: boolean) {
+    if (dialog.open) {
+      dialog.close();
     }
-    expand.title = expanded ? "Expand board" : "Return to document";
+    if (expanded) {
+      dialog.showModal();
+    } else {
+      dialog.show();
+    }
+    expand.title = expanded ? "Return to document" : "Expand board";
     expand.setAttribute("aria-label", expand.title);
+  }
+  expand.onclick = () => {
+    show(!dialog.matches(":modal"));
     frame.focus();
   };
+  function open(inline: boolean, signal: AbortSignal) {
+    if (!inline) {
+      expand.hidden = true;
+      show(true);
+      return;
+    }
+    // The sidebar and split panes can leave a much narrower space than
+    // the window. Keep the same editor and allow a manual return later.
+    const pane = dialog.parentElement!;
+    const narrow = () => pane.clientWidth > 0 && pane.clientWidth < 360;
+    expand.hidden = narrow();
+    show(expand.hidden);
+    const observer = new ResizeObserver(() => {
+      if (signal.aborted || !dialog.open) {
+        return;
+      }
+      expand.hidden = narrow();
+      if (expand.hidden && !dialog.matches(":modal")) {
+        const active = document.activeElement;
+        show(true);
+        if (active instanceof HTMLElement && dialog.contains(active)) {
+          active.focus({ preventScroll: true });
+        }
+      }
+    });
+    observer.observe(pane);
+    signal.addEventListener("abort", () => observer.disconnect(), {
+      once: true,
+    });
+  }
   dialog.onpointerdown = (event) => {
     if (!menu.contains(event.target as Node)) {
       menu.open = false;
@@ -109,6 +143,7 @@ export function drawingControls() {
     }
   };
   return {
+    open,
     dialog,
     frame,
     name,

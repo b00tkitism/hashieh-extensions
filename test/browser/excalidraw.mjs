@@ -1,10 +1,72 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { stripTypeScriptTypes } from "node:module";
 import { test } from "node:test";
 import { inflateSync } from "node:zlib";
 import { chromium } from "playwright-core";
 import { editorAssets } from "../../addons/excalidraw/assets.ts";
 import { readScene } from "../../addons/excalidraw/scene.ts";
+
+test("narrow canvas panes expand without replacing the editor", async (t) => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME_BIN,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(
+    '<main style="position:relative;width:900px;height:600px"></main>',
+  );
+  await page.addStyleTag({
+    path: "marketplace/catalog/ir.abnoos.excalidraw/dist/style.css",
+  });
+  const source = await readFile("addons/excalidraw/controls.ts", "utf8");
+  await page.evaluate(async (script) => {
+    const url = URL.createObjectURL(
+      new Blob([script], { type: "text/javascript" }),
+    );
+    const { drawingControls } = await import(url);
+    URL.revokeObjectURL(url);
+    const { dialog, frame, name, open } = drawingControls();
+    window.session = new AbortController();
+    document.querySelector("main").append(dialog);
+    open(true, window.session.signal);
+    name.disabled = false;
+    name.value = "طرح";
+    name.focus();
+    window.original = frame.contentDocument;
+  }, stripTypeScriptTypes(source));
+  const pane = page.locator("main");
+  const resize = (width) =>
+    pane.evaluate((el, width) => {
+      el.style.width = `${width}px`;
+    }, width);
+  const modal = page.locator("dialog:modal");
+  const back = page.getByRole("button", { name: "Return to document" });
+  assert.equal(await modal.count(), 0);
+  await resize(112);
+  await modal.waitFor({ timeout: 5000 });
+  assert.equal(await back.isVisible(), false);
+  assert(
+    await page.evaluate(
+      () =>
+        document.activeElement === document.querySelector("input") &&
+        document.activeElement.value === "طرح" &&
+        document.querySelector("iframe").contentDocument === window.original,
+    ),
+  );
+  await resize(900);
+  await back.click({ timeout: 5000 });
+  assert.equal(await modal.count(), 0);
+  await page.evaluate(() => window.session.abort());
+  await resize(112);
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  assert.equal(await modal.count(), 0);
+});
 
 test(
   "the packaged phone editor saves blank boards and fits wide boards with pending live shapes",
