@@ -46,6 +46,23 @@ test("narrow canvas panes expand without replacing the editor", async (t) => {
   await resize(112);
   await modal.waitFor({ timeout: 5000 });
   assert.equal(await back.isVisible(), false);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const notice = modal.locator(".ba-file-notice");
+  await notice.evaluate((node) => {
+    node.textContent =
+      "Sharing isn’t available here. Choose Export to save the drawing, then share the file.";
+  });
+  assert(await notice.isVisible());
+  assert(
+    await notice.evaluate(
+      (node) =>
+        node.scrollWidth <= node.clientWidth &&
+        node.scrollHeight <= node.clientHeight &&
+        node.getBoundingClientRect().bottom <=
+          document.querySelector("iframe").getBoundingClientRect().top + 1,
+    ),
+  );
+  await page.setViewportSize({ width: 1280, height: 720 });
   assert(
     await page.evaluate(
       () =>

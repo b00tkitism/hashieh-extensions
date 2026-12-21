@@ -59,6 +59,7 @@ export function drawingControls() {
       <button disabled class="ba-primary" aria-label="Save board" title="Save board (Ctrl / ⌘ + S)">Save<span> board</span></button>
     </header>
     <div role="status">Opening whiteboard…</div>
+    <div class="ba-file-notice" aria-live="polite"></div>
     <iframe title="Excalidraw drawing area"></iframe>`;
   const button = (selector: string) =>
     dialog.querySelector<HTMLButtonElement>(selector)!;
@@ -154,6 +155,7 @@ export function drawingControls() {
     copy: button(".ba-copy"),
     presence: dialog.querySelector("aside")!,
     status: dialog.querySelector<HTMLElement>("[role=status]")!,
+    fileNotice: dialog.querySelector<HTMLElement>(".ba-file-notice")!,
     draftStatus: dialog.querySelector("small")!,
   };
 }

@@ -211,6 +211,7 @@ export function editBoard(
     save,
     presence,
     status,
+    fileNotice,
     draftStatus,
   } = controls;
   dialog.className = "ba-drawing";
@@ -642,16 +643,17 @@ export function editBoard(
     if (!editor) {
       return;
     }
+    fileNotice.textContent = "";
     const data = new Blob([editor.download()], { type: "application/json" });
     const filename = `${name.value.trim() || "Whiteboard"}.excalidraw`;
     if (sharing) {
       const result = await ctx.files.share(filename, data);
       if (result === "unsupported" && alive()) {
-        draftStatus.textContent =
-          "Sharing isn’t available on this device. Choose Export to download the drawing.";
+        fileNotice.textContent =
+          "Sharing isn’t available here. Choose Export to save the drawing, then share the file.";
       }
     } else {
-      ctx.files.save(filename, data);
+      await ctx.files.save(filename, data);
     }
   }
   download.onclick = () => exportDrawing(false).catch(error);

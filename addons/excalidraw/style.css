@@ -288,7 +288,7 @@ dialog.ba-drawing[data-platform="android"]:modal {
   justify-content: flex-start;
   gap: 10px;
 }
-.ba-drawing [role="status"]:not(:empty) {
+.ba-drawing :is([role="status"], .ba-file-notice):not(:empty) {
   font-size: 13px;
   padding: 7px 16px;
   background: var(--ba-hover);
