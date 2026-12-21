@@ -64,6 +64,7 @@ const schema = z.object({
   id: z.string().refine(validId, "Invalid or reserved plugin ID"),
   name,
   description: z.string().max(400).optional(),
+  changelog: z.string().max(2000).optional(),
   icon: icon.optional(),
   version: z
     .string()

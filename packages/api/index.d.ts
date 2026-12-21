@@ -41,6 +41,7 @@ export interface Manifest {
   id: string;
   name: string;
   description?: string;
+  changelog?: string;
   icon?: string;
   version: string;
   apiVersion: string;
@@ -117,6 +118,16 @@ export interface ObservableStorage extends StorageMap {
   entries(): Record<string, Json>;
   onDidChange(fn: (keys: string[]) => void): Disposable;
 }
+export interface BlobState {
+  confirmed?: boolean;
+  needUpload: boolean;
+  needDownload: boolean;
+  downloading: boolean;
+  uploading: boolean;
+  overSize: boolean;
+  errorMessage?: string | null;
+  retryAt?: number;
+}
 export interface DocHandle {
   id: string;
   readonly canWrite: boolean;
@@ -139,6 +150,8 @@ export interface DocHandle {
   moveBlock(id: string, parent: string, before?: string): void;
   deleteBlock(id: string, options?: { recursive?: boolean }): void;
   ext(id: string): StorageMap & { entries(): Record<string, Json> };
+  /** Independent keys even for concurrent first writes. Available since host V10. */
+  records?(id: string): StorageMap & { keys(): string[]; entries(): Record<string, Json> };
   onDidChange(fn: (event: Change) => void): Disposable;
 }
 export type Mount<Props = Record<string, unknown>> = (
@@ -207,6 +220,9 @@ export interface PluginContext<
     device: ObservableStorage;
     workspace: ObservableStorage;
     blobs: {
+      watch?(key: string, callback: (state: BlobState) => void): Disposable;
+      retry?(key: string): Promise<void>;
+      listLocal?(): Promise<{ key: string; size: number; mime: string }[]>;
       get(key: string): Promise<Blob | undefined>;
       put(value: Blob): Promise<string>;
     };

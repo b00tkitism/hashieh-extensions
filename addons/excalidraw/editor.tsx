@@ -3,15 +3,24 @@
 import { createRoot } from "react-dom/client";
 import {
   Excalidraw,
+  CaptureUpdateAction,
   exportToBlob,
+  hashElementsVersion,
   loadFromBlob,
+  reconcileElements,
+  restoreElements,
   serializeAsJSON,
 } from "@excalidraw/excalidraw";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type {
+  BinaryFileData,
+  ExcalidrawImperativeAPI,
+  SocketId,
+} from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
-import type { StartEditor } from "./scene";
+import type { Pointer, StartEditor } from "./scene";
 
 const start: StartEditor = async (scene, dark) => {
+  let sendPointer: ((event: Pointer) => void) | undefined;
   const data = scene
     ? await loadFromBlob(
         new Blob([scene], { type: "application/json" }),
@@ -33,6 +42,9 @@ const start: StartEditor = async (scene, dark) => {
           });
         }}
         initialData={data}
+        onPointerUpdate={({ pointer, button }) =>
+          sendPointer?.({ pointer, button })
+        }
         theme={dark ? "dark" : "light"}
         autoFocus
         handleKeyboardGlobally
@@ -62,6 +74,53 @@ const start: StartEditor = async (scene, dark) => {
   }
   return {
     dispose: () => root.unmount(),
+    elements: () => api.getSceneElementsIncludingDeleted(),
+    files: () => api.getFiles(),
+    onPointer(send) {
+      sendPointer = send;
+      return () => {
+        sendPointer = undefined;
+      };
+    },
+    participants(people) {
+      api.updateScene({
+        collaborators: new Map(
+          people.map((person) => [person.id as SocketId, person]),
+        ),
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    },
+    receive(elements, files) {
+      if (files.length) {
+        api.addFiles(files as BinaryFileData[]);
+      }
+      const local = api.getSceneElementsIncludingDeleted();
+      const remote = restoreElements(
+        elements as unknown as Parameters<typeof restoreElements>[0],
+        null,
+        { refreshDimensions: false },
+      );
+      api.updateScene({
+        elements: reconcileElements(
+          local,
+          remote as unknown as Parameters<typeof reconcileElements>[1],
+          api.getAppState(),
+        ),
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    },
+    onEdit(changed) {
+      let version = hashElementsVersion(api.getSceneElementsIncludingDeleted());
+      let color = api.getAppState().viewBackgroundColor;
+      return api.onChange((elements, state) => {
+        const next = hashElementsVersion(elements);
+        if (next !== version || color !== state.viewBackgroundColor) {
+          version = next;
+          color = state.viewBackgroundColor;
+          changed();
+        }
+      });
+    },
     download: () =>
       serializeAsJSON(
         api.getSceneElements(),

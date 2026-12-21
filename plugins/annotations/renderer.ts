@@ -1,4 +1,11 @@
-import type { PluginContext, Json, Disposable } from "@affine-ext/api";
+import type { PluginContext, Disposable } from "@affine-ext/api";
+import {
+  colors,
+  highlights,
+  saveHighlight,
+  type Highlight,
+  type Mark,
+} from "./marks";
 import { active } from "../../shared/ui";
 import { action, actionsCSS } from "../../shared/actions";
 type Page = {
@@ -7,14 +14,6 @@ type Page = {
   width: number;
   height: number;
   transform: number[];
-};
-type Mark = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  note: string;
-  id: string;
 };
 function bounds(rect: DOMRect, start: PointerEvent, end: PointerEvent) {
   function axis(a: number, b: number, length: number) {
@@ -57,7 +56,10 @@ export function activate(ctx: PluginContext) {
       background:var(--affine-v2-layer-background-primary,Canvas); box-shadow:var(--affine-menu-shadow,0 1px 5px #0002) }
     button.hsh-highlight[aria-pressed=true] { background:#ffe183; color:#473719 }
     .hsh-annotation p { user-select:text; white-space:pre-wrap; border-inline-start:3px solid #ffd35a; padding-inline-start:12px; margin:2px 0 16px }
-    .hsh-annotation .hsh-controls { justify-content:space-between }
+    .hsh-annotation .hsh-controls { justify-content:space-between; flex-wrap:wrap }
+    .hsh-colors { display:flex; gap:8px; margin:12px 0 }
+    .hsh-colors button { width:28px; height:28px; border-radius:50%; border:none }
+    .hsh-colors [aria-pressed=true] { outline:2px solid currentColor; outline-offset:2px }
   `,
   );
   // The host mounts plugin dialogs under body. A press there would otherwise
@@ -84,12 +86,15 @@ export function activate(ctx: PluginContext) {
   }
   function editNote(
     initial: string,
-    accept: (note: string) => string | undefined,
+    accept: (note: string, color: keyof typeof colors) => string | undefined,
+    color: keyof typeof colors = "Yellow",
   ) {
     panel("Annotation", (body) => {
       const dialog = body.closest("dialog")!;
       const form = document.createElement("form");
-      const field = document.createElement("input");
+      const field = document.createElement("textarea");
+      field.rows = 4;
+      field.dir = "auto";
       field.className = "ext-field";
       field.value = initial;
       field.autofocus = true;
@@ -106,11 +111,31 @@ export function activate(ctx: PluginContext) {
       );
       const error = document.createElement("span");
       error.setAttribute("role", "alert");
-      form.append(field, error, footer);
+      const palette = document.createElement("div");
+      palette.className = "hsh-colors";
+      const choices = (Object.keys(colors) as (keyof typeof colors)[]).map(
+        (key) => {
+          const choice = document.createElement("button");
+          choice.type = "button";
+          choice.title = key;
+          choice.style.backgroundColor = colors[key];
+          choice.setAttribute("aria-label", key);
+          choice.setAttribute("aria-pressed", String(key === color));
+          choice.onclick = () => {
+            color = key;
+            for (const item of choices) {
+              item.setAttribute("aria-pressed", String(item === choice));
+            }
+          };
+          return choice;
+        },
+      );
+      palette.append(...choices);
+      form.append(field, palette, error, footer);
       form.onsubmit = (event) => {
         event.preventDefault();
         try {
-          const reason = accept(field.value);
+          const reason = accept(field.value, color);
           if (reason) {
             error.textContent = `${reason} Copy your draft before closing.`;
             return;
@@ -154,10 +179,7 @@ export function activate(ctx: PluginContext) {
           .blocks()
           .find((b) => b.props.sourceId === page.blobId);
         if (!block) return;
-        const key = "page:" + page.page,
-          ext = doc.ext(block.id);
-        const marks = () => (ext.get(key) ?? []) as unknown as Mark[];
-        const save = (change: (current: Mark[]) => Mark[] | undefined) => {
+        const save = (mark: Mark | null, original?: Highlight) => {
           if (
             disposed ||
             ctx.signal.aborted ||
@@ -168,29 +190,7 @@ export function activate(ctx: PluginContext) {
           ) {
             return "The PDF is no longer available for editing.";
           }
-          const next = change(marks());
-          if (!next) {
-            return "Highlight changed. Reopen it to see the latest version.";
-          }
-          doc.transact(() => ext.set(key, next as unknown as Json));
-        };
-        // Merge with other annotations on the page, but never overwrite an
-        // edit or deletion of the highlight that opened this dialog.
-        const revise = (original: Mark, note?: string) => {
-          return save((current) => {
-            const matches = current.filter((mark) => mark.id === original.id);
-            if (
-              matches.length !== 1 ||
-              JSON.stringify(matches[0]) !== JSON.stringify(original)
-            ) {
-              return;
-            }
-            return note === undefined
-              ? current.filter((mark) => mark.id !== original.id)
-              : current.map((mark) =>
-                  mark.id === original.id ? { ...mark, note } : mark,
-                );
-          });
+          return saveHighlight(doc, block.id, page.page, mark, original);
         };
         const draw = () => {
           reset();
@@ -211,19 +211,40 @@ export function activate(ctx: PluginContext) {
           if (doc.canWrite) {
             layer.append(toggle);
           }
-          for (const m of marks()) {
+          for (const highlight of highlights(doc, block.id, page.page)) {
+            const m = highlight.mark;
+            const conflict = highlight.heads.length > 1;
             const rect = document.createElement("button");
-            rect.title = m.note;
+            rect.title = conflict ? "Review conflicting changes" : m.note;
             rect.setAttribute("aria-label", m.note || "View highlight");
             rect.style.cssText =
-              "position:absolute;background:#ffdc005c;pointer-events:auto;min-width:0;padding:0;border:0";
+              "position:absolute;pointer-events:auto;min-width:0;padding:0;border:0";
+            rect.style.backgroundColor = `${colors[m.color ?? "Yellow"] ?? colors.Yellow}5c`;
+            if (conflict) {
+              rect.style.outline = "2px dashed #d86711";
+            }
             position(rect, m);
             rect.onclick = () =>
               panel(`Annotation · Page ${page.page + 1}`, (body) => {
                 body.className += " hsh-annotation";
                 const close = () => body.closest("dialog")?.close();
                 const note = document.createElement("p");
-                note.textContent = m.note || "Highlighted area";
+                note.dir = "auto";
+                note.textContent = conflict
+                  ? "Conflicting changes. Review all versions before saving."
+                  : m.note || "Highlighted area";
+                body.append(note);
+                if (conflict) {
+                  for (const version of highlight.versions) {
+                    const item = document.createElement("p");
+                    item.dir = "auto";
+                    item.textContent = version
+                      ? version.note || "Highlighted area"
+                      : "Deleted on another device";
+                    item.style.borderColor = colors[version?.color ?? "Yellow"];
+                    body.append(item);
+                  }
+                }
                 const controls = document.createElement("div");
                 controls.className = "hsh-controls";
                 controls.append(
@@ -241,17 +262,24 @@ export function activate(ctx: PluginContext) {
                 );
                 if (doc.canWrite) {
                   controls.append(
-                    action("Edit note", () => {
-                      editNote(m.note, (note) => {
-                        const reason = revise(m, note);
-                        if (!reason) {
-                          close();
-                        }
-                        return reason;
-                      });
+                    action(conflict ? "Resolve changes" : "Edit note", () => {
+                      const notes = highlight.versions.flatMap((v) =>
+                        v ? [v.note] : [],
+                      );
+                      editNote(
+                        [...new Set(notes)].join("\n\n"),
+                        (note, color) => {
+                          const reason = save({ ...m, note, color }, highlight);
+                          if (!reason) {
+                            close();
+                          }
+                          return reason;
+                        },
+                        m.color,
+                      );
                     }),
                     action("Delete", () => {
-                      const reason = revise(m);
+                      const reason = save(null, highlight);
                       close();
                       if (reason) {
                         ctx.ui.notify(reason);
@@ -259,7 +287,7 @@ export function activate(ctx: PluginContext) {
                     }),
                   );
                 }
-                body.append(note, controls);
+                body.append(controls);
               });
             layer.append(rect);
           }
@@ -280,11 +308,13 @@ export function activate(ctx: PluginContext) {
           layer.onpointerup = (end) => {
             if (end.pointerId !== e.pointerId) return;
             reset();
-            editNote("", (note) =>
-              save((current) => [
-                ...current,
-                { id: crypto.randomUUID(), note, ...bounds(r, e, end) },
-              ]),
+            editNote("", (note, color) =>
+              save({
+                id: crypto.randomUUID(),
+                note,
+                color,
+                ...bounds(r, e, end),
+              }),
             );
           };
         };
@@ -309,11 +339,10 @@ export function activate(ctx: PluginContext) {
       const ws = ctx.workspaces.current;
       if (!ws) return;
       const doc = await ctx.docs.get(ws, docId);
-      for (const [key, value] of Object.entries(doc.ext(block).entries())) {
-        if (!key.startsWith("page:") || !Array.isArray(value)) continue;
-        const mark = (value as unknown as Mark[]).find((m) => m.id === anchor);
-        if (mark)
-          return `${doc.block(block)?.props.name ?? "PDF"} · p. ${Number(key.slice(5)) + 1} · ${mark.note}`;
+      const found = highlights(doc, block).find((h) => h.mark.id === anchor);
+      if (found) {
+        const notes = found.versions.flatMap((v) => (v ? [v.note] : []));
+        return `${doc.block(block)?.props.name ?? "PDF"} · p. ${found.page + 1} · ${notes.join(" / ")}`;
       }
     },
   };

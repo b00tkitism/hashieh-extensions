@@ -1,6 +1,7 @@
 // A board is a normal Excalidraw PNG. Read only the scene, without allocating
 // a canvas for the imported image or inflating unbounded metadata.
-const maxBytes = 12 * 1024 * 1024;
+export const maxBytes = 24 * 1024 * 1024;
+export const maxElements = 20000;
 const keyword = "application/vnd.excalidraw+json\0";
 const elements = new Set([
   "rectangle",
@@ -31,7 +32,7 @@ async function decode(bytes: Uint8Array<ArrayBuffer>) {
     length += value.length;
     if (length > maxBytes) {
       await reader.cancel();
-      throw Error("The uncompressed drawing exceeds 12 MiB.");
+      throw Error("The uncompressed drawing exceeds 24 MiB.");
     }
     chunks.push(value);
   }
@@ -46,7 +47,7 @@ async function pngScene(bytes: Uint8Array<ArrayBuffer>) {
   ) {
     throw Error("Invalid PNG header.");
   }
-  for (let i = 8; i + 12 <= bytes.length;) {
+  for (let i = 8; i + 12 <= bytes.length; ) {
     const size = view.getUint32(i);
     if (size > bytes.length - i - 12) {
       break;
@@ -83,7 +84,7 @@ async function pngScene(bytes: Uint8Array<ArrayBuffer>) {
 
 export async function readScene(file: Blob) {
   if (!file.size || file.size > maxBytes) {
-    throw Error("Choose a non-empty drawing up to 12 MiB.");
+    throw Error("Choose a non-empty drawing up to 24 MiB.");
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const json =
@@ -97,8 +98,8 @@ export async function readScene(file: Blob) {
   if (data?.type !== "excalidraw" || !Array.isArray(data.elements)) {
     throw Error("Choose an Excalidraw scene or a PNG with an embedded scene.");
   }
-  if (data.elements.length > 10000) {
-    throw Error("A drawing can contain up to 10,000 elements.");
+  if (data.elements.length > maxElements) {
+    throw Error("A drawing can contain up to 20,000 elements.");
   }
   if (
     data.files != null &&
@@ -128,6 +129,12 @@ export async function readScene(file: Blob) {
       throw Error("The drawing is missing an image.");
     }
   }
+  const ids = data.elements
+    .map((element: { id?: string }) => element.id)
+    .filter(Boolean);
+  if (new Set(ids).size !== ids.length) {
+    throw Error("The drawing contains duplicate element IDs.");
+  }
   for (const file of Object.values(data.files ?? {}) as {
     dataURL?: string;
   }[]) {
@@ -144,9 +151,28 @@ export async function readScene(file: Blob) {
 }
 
 export type Drawing = { png: Blob; width: number; height: number };
+export type Pointer = {
+  pointer: { x: number; y: number; tool: "pointer" | "laser" };
+  button: "down" | "up";
+};
+export type Participant = Partial<Pointer> & { id: string; username: string };
+export type LiveElement = {
+  id: string;
+  version: number;
+  versionNonce: number;
+  fileId?: string | null;
+  isDeleted?: boolean;
+};
+export type LiveFile = { id: string; dataURL: string };
 export interface BoardEditor {
   render(): Promise<Drawing>;
   download(): string;
+  onEdit(changed: () => void): () => void;
+  onPointer(send: (event: Pointer) => void): () => void;
+  participants(people: Participant[]): void;
+  elements(): readonly LiveElement[];
+  files(): Record<string, LiveFile>;
+  receive(elements: LiveElement[], files: LiveFile[]): void;
   dispose(): void;
 }
 export type StartEditor = (

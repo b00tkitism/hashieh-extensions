@@ -1,4 +1,4 @@
-import { fsrs, createEmptyCard, Rating, type CardInput } from "ts-fsrs";
+import { fsrs, createEmptyCard, Rating } from "ts-fsrs";
 import type {
   DocHandle,
   Json,
@@ -9,8 +9,13 @@ import { active } from "../../shared/ui";
 import { action, actionsCSS } from "../../shared/actions";
 import { locate, source, target } from "../../shared/blocks";
 import { content, mask } from "./content";
+import {
+  readDeck,
+  scheduleChanged,
+  writeSchedule,
+  type Card,
+} from "./schedules";
 
-type Card = { doc: string; block: string; state: CardInput };
 type Deck = Record<string, Card>;
 const due = (card: Card) => +new Date(card.state.due);
 function interval(ms: number) {
@@ -48,10 +53,8 @@ export function activate(ctx: PluginContext) {
   `,
   );
   const scheduler = fsrs();
-  const deck = () =>
-    (ctx.workspaces.current
-      ? (ctx.storage.workspace.get("deck") ?? {})
-      : {}) as unknown as Deck;
+  const deck = (): Deck =>
+    ctx.workspaces.current ? readDeck(ctx.storage.workspace) : {};
   const badges = new Set<HTMLElement>();
   const markers = ctx.ui.registerBlockMarkers("flashcards.edit");
   ctx.commands.present("flashcards.add", (at, surface) => {
@@ -143,18 +146,12 @@ export function activate(ctx: PluginContext) {
   ctx.workspaces.onDidClose(update);
   ctx.docs.onDidChangeActive(update);
   ctx.storage.workspace.onDidChange((keys) => {
-    if (keys.includes("deck")) {
+    if (scheduleChanged(keys)) {
       update();
     }
   });
   if (ctx.workspaces.current) {
     watch(ctx.workspaces.current);
-  }
-  function save(cards: Deck) {
-    ctx.storage.workspace.set(
-      "deck",
-      JSON.parse(JSON.stringify(cards)) as Json,
-    );
   }
   // A cloze or outline can render the same prompt after its stored fallback
   // changes. Keep both the source metadata and the displayed text for comparison.
@@ -200,9 +197,10 @@ export function activate(ctx: PluginContext) {
         if (gap) ext.set("cloze", gap);
         if (children) ext.set("children", true);
       });
-      save({
-        ...deck(),
-        [key]: { doc: doc.id, block: block.id, state: createEmptyCard() },
+      writeSchedule(ctx.storage.workspace, key, {
+        doc: doc.id,
+        block: block.id,
+        state: createEmptyCard(),
       });
       const current = ctx.selection.get();
       if (
@@ -383,7 +381,10 @@ export function activate(ctx: PluginContext) {
             if (!cards) {
               return;
             }
-            save({ ...cards, [key]: { ...entry, state: createEmptyCard() } });
+            writeSchedule(ctx.storage.workspace, key, {
+              ...entry,
+              state: createEmptyCard(),
+            });
             close();
             ctx.ui.notify("Card due now");
           }),
@@ -413,8 +414,7 @@ export function activate(ctx: PluginContext) {
                 for (const field of ["question", "cloze", "children", "prompt"])
                   ext.delete(field);
               });
-            delete cards[key];
-            save(cards);
+            writeSchedule(ctx.storage.workspace, key, null);
             close();
             ctx.ui.notify("Card removed");
           },
@@ -596,7 +596,10 @@ export function activate(ctx: PluginContext) {
                       const state = scheduler.repeat(entry.state, new Date())[
                         grade
                       ].card;
-                      save({ ...cards, [key]: { ...entry, state } });
+                      writeSchedule(ctx.storage.workspace, key, {
+                        ...entry,
+                        state,
+                      });
                       body.replaceChildren();
                       return next(i + 1);
                     },

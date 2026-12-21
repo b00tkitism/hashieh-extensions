@@ -5,6 +5,7 @@ import type {
   GfxBlockElementModel,
 } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index";
 import { readScene, type Drawing } from "./scene";
+import { history, journal, type prepareRevision } from "./history";
 
 type Point = [number, number];
 type Occupied = { x: number; y: number; w: number; h: number };
@@ -237,7 +238,7 @@ export function reveal(canvas: Canvas, [x, y, w, h]: Bounds) {
   view.setViewport(zoom, [x + w / 2, y + h / 2]);
 }
 
-function guardWrite(
+export function guardWrite(
   ctx: PluginContext,
   doc: DocHandle,
   canvas: Canvas,
@@ -305,7 +306,19 @@ export async function repairBoard(
   if (!needsRepair(board)) {
     throw Error("This board already uses native sync.");
   }
-  const png = await ctx.storage.blobs.get(board.sourceId);
+  const png = await originalDrawing(ctx, board.sourceId);
+  check();
+  const sourceId = await canvas.store.blobSync.set(png);
+  check();
+  doc.transact(() => {
+    canvas.store.updateBlock(board.id, { sourceId });
+    doc.ext(board.id).set("source", sourceId);
+  });
+  return sourceId;
+}
+
+export async function originalDrawing(ctx: PluginContext, key: string) {
+  const png = await ctx.storage.blobs.get(key);
   if (!png) {
     throw Error("Choose Repair sync on the device where you saved this board.");
   }
@@ -317,16 +330,10 @@ export async function repairBoard(
   const hex = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
-  if (hex !== board.sourceId) {
+  if (hex !== key) {
     throw Error("The stored PNG does not match the original drawing.");
   }
-  check();
-  const sourceId = await canvas.store.blobSync.set(png);
-  check();
-  doc.transact(() => {
-    canvas.store.updateBlock(board.id, { sourceId });
-    doc.ext(board.id).set("source", sourceId);
-  });
+  return png;
 }
 
 export async function saveBoard(
@@ -337,6 +344,8 @@ export async function saveBoard(
   name: string,
   alive: () => boolean,
   original?: Board,
+  revision?: Awaited<ReturnType<typeof prepareRevision>>,
+  finishLive?: () => () => void,
 ) {
   const { check, surface } = guardWrite(ctx, doc, canvas, alive, original);
   const { gfx, store } = canvas;
@@ -345,6 +354,17 @@ export async function saveBoard(
   // Blob storage is asynchronous. Recheck the original document, board and
   // permissions in the same turn as the synchronous BlockSuite transaction.
   const current = check();
+  const clearLive = finishLive?.();
+  if (
+    current &&
+    revision?.heads &&
+    JSON.stringify(history(journal(doc, current.id)).heads) !==
+      JSON.stringify(revision.heads)
+  ) {
+    throw Error(
+      "This board has new revisions. Save a copy to keep your edits.",
+    );
+  }
   const { x, y } = gfx.viewport.center;
   // BlockSuite computes the outer bounds including rotation, for notes,
   // other images and vector shapes as well as our own boards.
@@ -377,6 +397,12 @@ export async function saveBoard(
     // A native caption edit can remove the prefix. Duplicates and imports
     // can still be recognized by caption even without this optional marker.
     doc.ext(id).set("source", sourceId);
+    revision?.write(
+      journal(doc, id),
+      sourceId,
+      props.caption.slice(prefix.length),
+    );
+    clearLive?.();
   });
   return bounds;
 }

@@ -33,8 +33,27 @@
   color: var(--ext-muted);
 }
 .ba-board-row {
+  flex-wrap: wrap;
   border-top: 1px solid var(--ext-line);
   padding: 6px 0;
+}
+.ba-board-row small {
+  flex-basis: 100%;
+  color: var(--ext-muted);
+  overflow-wrap: anywhere;
+}
+.ba-board-history {
+  width: 100%;
+  padding: 4px 0;
+}
+.ba-board-history button {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+}
+.ba-drawing small {
+  font-size: 11px;
+  color: inherit;
 }
 .ba-board-row button:first-child {
   flex: 1;
@@ -104,6 +123,13 @@ dialog.ba-drawing {
 .ba-drawing [role="status"]:not(:empty) {
   padding: 8px 16px;
   background: #f5ac1e24;
+}
+.ba-drawing aside {
+  padding: 4px 16px;
+  background: #27ae6022;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ba-drawing iframe {
   width: 100%;

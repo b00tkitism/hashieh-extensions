@@ -62,19 +62,33 @@ test("Excalidraw imports JSON and compressed and uncompressed PNG scenes lossles
 });
 
 test("rejects empty, flattened, truncated, oversized and over-expanded drawings", async () => {
-  const size = 12 * 1024 * 1024;
-  await assert.rejects(readScene(new Blob([])), /12 MiB/);
+  const size = 24 * 1024 * 1024;
+  await assert.rejects(readScene(new Blob([])), /24 MiB/);
   await assert.rejects(
     readScene(new Blob([new Uint8Array(size + 1)])),
-    /12 MiB/,
+    /24 MiB/,
   );
   await assert.rejects(readScene(packed(" ".repeat(size + 1))), /uncompressed/);
   await assert.rejects(readScene(packed("{}").slice(0, -1)), /no embedded/);
   await assert.rejects(readScene(packed("{}").slice(0, 8)), /no embedded/);
   await assert.rejects(
-    readScene(json({ ...scene, elements: Array(10001).fill(rectangle) })),
-    /10,000/,
+    readScene(json({ ...scene, elements: Array(20001).fill(rectangle) })),
+    /20,000/,
   );
+});
+
+test("valid scenes above the former byte and shape limits remain editable", async () => {
+  const file = json({
+    ...scene,
+    elements: Array.from({ length: 12000 }, (_, i) => ({
+      ...rectangle,
+      id: `text-${i}`,
+      type: "text",
+      text: "a".repeat(1024),
+    })),
+  });
+  assert.ok(file.size > 12 * 1024 * 1024);
+  assert.equal(JSON.parse(await readScene(file)).elements.length, 12000);
 });
 
 test("rejects malformed or unavailable content before opening the editor", async () => {

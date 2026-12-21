@@ -335,7 +335,9 @@ test("an open card cannot reset a later review or edit or remove a changed sourc
   const other = { ...card, block: "other" };
   workspace.get("deck")["d:other"] = other;
   await click("Remove card");
-  assert.deepEqual(workspace.get("deck"), { "d:other": other });
+  assert.deepEqual(workspace.get("deck"), { "d:b": card, "d:other": other });
+  assert.equal(workspace.get("schedule:d:b"), null);
+  assert.equal(workspace.has("schedule:d:other"), false);
   assert.equal(block.text, "Updated answer");
 });
 
@@ -361,7 +363,7 @@ test("a PDF dialog protects the selected highlight and merges unrelated edits", 
     root.find((el) => el.title === "Original").onclick();
   };
   const submit = () => {
-    find((el) => el.tag === "input").value = "Draft";
+    find((el) => el.tag === "textarea").value = "Draft";
     find((el) => el.tag === "form").requestSubmit();
   };
   metadata.set("page:0", [original]);
@@ -383,7 +385,7 @@ test("a PDF dialog protects the selected highlight and merges unrelated edits", 
   metadata.set("page:0", [changed]);
   submit();
   assert.deepEqual(metadata.get("page:0"), [changed]);
-  assert.equal(find((el) => el.tag === "input").value, "Draft");
+  assert.equal(find((el) => el.tag === "textarea").value, "Draft");
   assert.match(find((el) => el.role === "alert").textContent, /changed/);
   assert.equal(find((el) => el.tag === "dialog").closed, undefined);
   metadata.set("page:0", [original]);
@@ -395,11 +397,16 @@ test("a PDF dialog protects the selected highlight and merges unrelated edits", 
   await mount();
   await click("Edit note");
   metadata.set("page:0", [other, original]);
+  find((el) => el.title === "Green").onclick();
   submit();
-  assert.deepEqual(metadata.get("page:0"), [
-    other,
-    { ...original, note: "Draft" },
-  ]);
+  assert.deepEqual(metadata.get("page:0"), [other, original]);
+  const key = [...metadata.keys()].find((key) => key.startsWith("highlight:"));
+  assert.deepEqual(metadata.get(key).mark, {
+    ...original,
+    note: "Draft",
+    color: "Green",
+  });
+  metadata.delete(key);
   metadata.set("page:0", [original]);
   await mount();
   block.props.sourceId = "replacement";

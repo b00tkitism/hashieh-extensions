@@ -13,6 +13,8 @@ import {
   type Board,
 } from "./canvas";
 import { editBoard } from "./dialog";
+import type { Recovery } from "./drafts";
+import { boardTools, legacyQueue, showDrafts } from "./recovery";
 
 export function activate(ctx: InternalsContext) {
   let panel: Disposable | undefined;
@@ -57,7 +59,12 @@ export function activate(ctx: InternalsContext) {
     }
     const boards = selected ? [] : listBoards(doc, canvas);
     const writable = doc.canWrite && !canvas.store.readonly;
-    const edit = (board?: Board, file?: File) => {
+    const edit = (
+      board?: Board,
+      file?: File,
+      recovery?: Recovery,
+      restoredName?: string,
+    ) => {
       if (
         drawing ||
         ticket !== generation ||
@@ -84,12 +91,13 @@ export function activate(ctx: InternalsContext) {
         ctx,
         doc,
         canvas,
-        name,
+        restoredName ?? name,
         () => {
           drawing = undefined;
         },
         board,
         file,
+        recovery,
       );
     };
     if (target) {
@@ -134,6 +142,18 @@ export function activate(ctx: InternalsContext) {
               ? "Tap a board to edit it."
               : "Click a board to edit it. Shift-click to select it for resizing."
             : "No whiteboards on this canvas yet. Start drawing or import an .excalidraw file or an editable PNG.";
+      const tools: Disposable[] = [];
+      const repairs = new Map<string, () => Promise<boolean>>();
+      const alive = () => ticket === generation && el.isConnected && !drawing;
+      if (writable) {
+        const draftList = document.createElement("section");
+        el.append(draftList);
+        void showDrafts(ctx, doc, canvas, draftList, status, edit).catch(() => {
+          if (alive()) {
+            status.textContent = "Local draft storage is unavailable.";
+          }
+        });
+      }
       for (const board of boards) {
         const row = document.createElement("div");
         row.className = "ba-board-row";
@@ -169,33 +189,89 @@ export function activate(ctx: InternalsContext) {
           }
         };
         row.append(label);
+        let controls: ReturnType<typeof boardTools> | undefined;
         if (writable && needsRepair(board)) {
           const repair = document.createElement("button");
           repair.textContent = "Repair sync";
           repair.disabled = isLocked;
-          repair.onclick = async () => {
-            const alive = () =>
-              ticket === generation && el.isConnected && !drawing;
+          const run = async () => {
+            if (repair.disabled || !alive()) {
+              return false;
+            }
             repair.disabled = true;
             status.textContent = "Checking the original drawing…";
             try {
-              await repairBoard(ctx, doc, canvas, board, alive);
+              const key = await repairBoard(ctx, doc, canvas, board, alive);
+              repairs.delete(board.id);
               repair.remove();
+              if (alive()) {
+                controls?.watch(key);
+              }
               status.textContent =
                 "Original drawing preserved. Keep this device online while AFFiNE syncs.";
+              return true;
             } catch (reason) {
               if (alive()) {
                 status.textContent = String(reason).replace(/^Error: /, "");
                 repair.disabled = false;
               }
+              return false;
             }
           };
+          repair.onclick = run;
+          if (!isLocked) {
+            repairs.set(board.id, run);
+          }
           row.append(repair);
         }
         row.append(show);
+        try {
+          controls = boardTools(
+            ctx,
+            doc,
+            board,
+            row,
+            status,
+            edit,
+            writable && !isLocked,
+          );
+          tools.push(controls);
+        } catch (reason) {
+          status.textContent = String(reason);
+        }
         el.append(row);
       }
-      return { dispose: () => el.replaceChildren() };
+      if (repairs.size > 1) {
+        const all = document.createElement("button");
+        all.textContent = "Repair all";
+        all.onclick = async () => {
+          all.disabled = true;
+          let repaired = 0;
+          for (const run of [...repairs.values()]) {
+            if (!alive()) {
+              return;
+            }
+            if (await run()) {
+              repaired++;
+            }
+          }
+          all.hidden = repairs.size === 0;
+          all.disabled = false;
+          status.textContent = `Queued ${repaired} drawings. ${repairs.size} still need repair on the original device.`;
+        };
+        el.querySelector(".ba-board-actions")!.append(all);
+      }
+      if (writable) {
+        legacyQueue(ctx, el, status, boards, edit);
+      }
+      return {
+        dispose() {
+          for (const control of tools) {
+            control.dispose();
+          }
+          el.replaceChildren();
+        },
+      };
     });
   }
   function show(selected?: string) {

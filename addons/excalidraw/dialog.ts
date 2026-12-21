@@ -8,6 +8,15 @@ import {
 } from "./canvas";
 import { readScene, type BoardEditor, type StartEditor } from "./scene";
 import { editorAssets } from "./assets";
+import { autosave, type Recovery } from "./drafts";
+import {
+  history,
+  journal,
+  prepareRevision,
+  replay,
+  type Basis,
+} from "./history";
+import { collaborate, hasLiveChanges, liveBaseline } from "./live";
 
 async function editorScript(ctx: PluginContext, signal: AbortSignal) {
   const parts = await Promise.all(
@@ -93,6 +102,7 @@ export function editBoard(
   onClose: () => void,
   board?: Board,
   file?: File,
+  recovery?: Recovery,
 ) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
@@ -102,28 +112,41 @@ export function editBoard(
   dialog.innerHTML = `
     <header>
       <input aria-label="Board name" dir="auto" maxlength="100" placeholder="Whiteboard">
+      <small aria-live="polite"></small>
       <button disabled title="Download .excalidraw">Export</button>
       <button>Cancel</button>
       <button disabled>Save a copy</button>
       <button disabled class="ba-primary">Save board</button>
+      <button disabled title="Share edits and pointers with others who join this board">Join live</button>
     </header>
+    <aside hidden></aside>
     <div role="status">Opening Excalidraw…</div>
     <iframe title="Excalidraw drawing area"></iframe>`;
   const name = dialog.querySelector("input")!;
   name.value = initialName.slice(0, 100);
-  const [download, cancel, copy, save] = dialog.querySelectorAll("button");
+  const [download, cancel, copy, save, join] =
+    dialog.querySelectorAll("button");
+  const presence = dialog.querySelector("aside")!;
+  join.hidden = !board || !!recovery || needsRepair(board);
   copy.hidden = !board;
   const status = dialog.querySelector("div")!;
   const frame = dialog.querySelector("iframe")!;
   frame.inert = true;
   let editor: BoardEditor | undefined;
+  let draft: ReturnType<typeof autosave> | undefined;
+  let basis: Basis | undefined;
+  let live: ReturnType<typeof collaborate> | undefined;
+  let baseline: ReturnType<typeof liveBaseline> | undefined;
+  const draftStatus = dialog.querySelector("small")!;
   let saving = false;
   let confirming = false;
   const alive = () => dialog.open && !signal.aborted && !ctx.signal.aborted;
-  function dispose() {
+  function dispose(discard = false) {
     if (signal.aborted) {
       return;
     }
+    draft?.close(discard);
+    live?.dispose();
     lifetime.abort();
     dialog.close();
     try {
@@ -141,6 +164,7 @@ export function editBoard(
   }
   function busy(value: boolean) {
     saving = value;
+    join.disabled = value || !!live;
     frame.inert = value;
     name.disabled =
       save.disabled =
@@ -156,9 +180,16 @@ export function editBoard(
     busy(true);
     status.textContent = "Saving…";
     try {
+      if (!asCopy) {
+        await live?.pause();
+      }
+      if (!live && board && !asCopy && hasLiveChanges(doc, board.id)) {
+        throw Error("Join live to include shared changes, or Save a copy.");
+      }
       const drawing = await editor.render();
       // Never replace a good board with a flattened or unreadable image.
-      await readScene(drawing.png);
+      const scene = await readScene(drawing.png);
+      const revision = await prepareRevision(scene, asCopy ? undefined : basis);
       const bounds = await saveBoard(
         ctx,
         doc,
@@ -167,10 +198,25 @@ export function editBoard(
         asCopy ? `${name.value.slice(0, 93)} (copy)` : name.value,
         alive,
         asCopy ? undefined : board,
+        revision,
+        asCopy
+          ? undefined
+          : () => {
+              if (live) {
+                return live.finish();
+              }
+              if (board && hasLiveChanges(doc, board.id)) {
+                throw Error(
+                  "Shared changes arrived during save. Join live or Save a copy.",
+                );
+              }
+              return () => {};
+            },
       );
-      dispose();
+      dispose(true);
       reveal(canvas, bounds);
     } catch (reason) {
+      live?.resume();
       error(reason);
     } finally {
       busy(false);
@@ -182,12 +228,31 @@ export function editBoard(
     }
     confirming = true;
     try {
+      if (live) {
+        try {
+          live.flush();
+        } catch (reason) {
+          error(reason);
+          if (
+            await ctx.ui.confirm(
+              "Sharing stopped. Leave and keep a local recovery draft?",
+            )
+          ) {
+            dispose();
+          }
+          return;
+        }
+        dispose(true);
+        return;
+      }
       if (
         !editor ||
         (await ctx.ui.confirm("Discard your unsaved whiteboard changes?"))
       ) {
-        dispose();
+        dispose(true);
       }
+    } catch (reason) {
+      error(reason);
     } finally {
       confirming = false;
     }
@@ -207,6 +272,46 @@ export function editBoard(
     { signal },
   );
   cancel.onclick = close;
+  join.onclick = () => {
+    if (!board || !editor || !baseline || live || saving || !alive()) {
+      return;
+    }
+    try {
+      live = collaborate(
+        ctx,
+        doc,
+        canvas,
+        board,
+        editor,
+        alive,
+        (message) => {
+          presence.textContent = message;
+        },
+        error,
+        baseline,
+      );
+      presence.hidden = false;
+      join.hidden = true;
+      cancel.textContent = "Leave";
+      status.textContent =
+        "Drawing changes are shared as you edit. Save board to refresh the preview.";
+      document.addEventListener(
+        "visibilitychange",
+        () => {
+          if (document.hidden && !saving) {
+            try {
+              live?.flush();
+            } catch (reason) {
+              error(reason);
+            }
+          }
+        },
+        { signal },
+      );
+    } catch (reason) {
+      error(reason);
+    }
+  };
   save.onclick = () => commit(false);
   copy.onclick = () => commit(true);
   download.onclick = () => {
@@ -225,16 +330,55 @@ export function editBoard(
   document.body.append(dialog);
   dialog.showModal();
   async function open() {
-    const input = board ? await ctx.storage.blobs.get(board.sourceId) : file;
-    if (board && !input) {
-      if (needsRepair(board)) {
+    let scene: string | undefined;
+    let notice = "";
+    if (board) {
+      const records = journal(doc, board.id);
+      const { heads, revisions } = history(records);
+      const tracked = heads.some(
+        (id) => revisions.get(id)?.source === board.sourceId,
+      );
+      if (tracked && heads.length > 1) {
+        scene = await replay(records, heads);
+        notice = `Combined ${heads.length} offline versions. Review before saving. Each version remains in History.`;
+      } else {
+        const input = await ctx.storage.blobs.get(board.sourceId);
+        if (input) {
+          scene = await readScene(input);
+        } else if (tracked) {
+          scene = await replay(records, heads);
+          notice =
+            "Recovered from history. Save to refresh the missing preview.";
+        } else if (needsRepair(board)) {
+          throw Error(
+            "On the device where you last saved this board, open Whiteboards and choose Repair sync.",
+          );
+        } else {
+          throw Error(
+            "The drawing has not synced yet. Try again after syncing.",
+          );
+        }
+      }
+      if (!tracked && heads.length) {
         throw Error(
-          "On the device where you last saved this board, open Whiteboards and choose Repair sync.",
+          "The preview changed outside this history. Open History to recover a copy.",
         );
       }
-      throw Error("The drawing has not synced yet. Try again after syncing.");
+      basis = { heads, scene, source: board.sourceId, name: initialName };
+      if (hasLiveChanges(doc, board.id)) {
+        notice = "This drawing has shared changes. Join live to load them.";
+      }
+    } else if (file) {
+      scene = await readScene(file);
     }
-    const scene = input && (await readScene(input));
+    if (recovery) {
+      scene = await readScene(new Blob([recovery.scene]));
+      notice = recovery.draft
+        ? board
+          ? "Recovered local draft. Review before saving."
+          : "Recovered local draft. Save as a new board."
+        : "Viewing a previous version. Save to create a separate board.";
+    }
     if (!alive()) {
       return;
     }
@@ -244,6 +388,43 @@ export function editBoard(
       return;
     }
     editor = loaded;
+    if (!join.hidden) {
+      baseline = liveBaseline(loaded);
+      join.title =
+        "Share this board’s changes, including current edits, and your pointer";
+    }
+    const report = (message: string) => {
+      if (alive()) {
+        draftStatus.textContent = message;
+      }
+    };
+    try {
+      draft = autosave(
+        ctx,
+        doc.id,
+        () => ({ name: name.value, scene: loaded.download() }),
+        report,
+        board &&
+          basis && {
+            id: board.id,
+            sourceId: board.sourceId,
+            caption: board.caption,
+            heads: basis.heads,
+          },
+        recovery?.draft,
+      );
+      const stop = loaded.onEdit(draft.changed);
+      signal.addEventListener("abort", stop, { once: true });
+      name.addEventListener("input", draft.changed, { signal });
+      window.addEventListener("pagehide", draft.flush, { signal });
+      document.addEventListener("visibilitychange", draft.flush, { signal });
+      if (file || recovery || notice) {
+        draft.changed();
+        draft.flush();
+      }
+    } catch {
+      report("Draft unavailable. Export before leaving.");
+    }
     const saveShortcut = (event: KeyboardEvent) => {
       if (
         (event.ctrlKey || event.metaKey) &&
@@ -261,7 +442,7 @@ export function editBoard(
     const options = { capture: true, signal };
     frame.contentWindow?.addEventListener("keydown", saveShortcut, options);
     dialog.addEventListener("keydown", saveShortcut, options);
-    status.textContent = "";
+    status.textContent = notice;
     busy(false);
   }
   void open().catch(error);
