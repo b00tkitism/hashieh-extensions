@@ -2,7 +2,7 @@
   "id": "ir.abnoos.excalidraw",
   "name": "Excalidraw whiteboards",
   "description": "Draw or import independent whiteboards on each document’s Edgeless canvas. Click a board to edit it again.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "icon": "M3 4h18v13H3zM12 17v4m-5 0h10M6 13l3-5 3 4 3-6 3 5",
   "tier": "internals",
   "engines": { "affine": "~0.27.5" },

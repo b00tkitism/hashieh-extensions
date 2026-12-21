@@ -23,8 +23,16 @@ const start: StartEditor = async (scene, dark) => {
   const api = await new Promise<ExcalidrawImperativeAPI>((ready) => {
     root.render(
       <Excalidraw
-        excalidrawAPI={ready}
-        initialData={data && { ...data, scrollToContent: true }}
+        excalidrawAPI={(instance) => {
+          // The API is created before the initial scene has been restored.
+          const off = instance.onChange((_, state) => {
+            if (!state.isLoading) {
+              off();
+              ready(instance);
+            }
+          });
+        }}
+        initialData={data}
         theme={dark ? "dark" : "light"}
         autoFocus
         handleKeyboardGlobally
@@ -41,6 +49,17 @@ const start: StartEditor = async (scene, dark) => {
       />,
     );
   });
+  // Default centering can put every shape but the nearest one offscreen
+  // when a desktop drawing opens on a phone. Fit once, before editing.
+  const initial = api.getSceneElements();
+  if (initial.length) {
+    api.scrollToContent(initial, {
+      fitToViewport: true,
+      viewportZoomFactor: 0.8,
+      maxZoom: 1,
+      animate: false,
+    });
+  }
   return {
     dispose: () => root.unmount(),
     download: () =>

@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { inflateSync } from "node:zlib";
+import { chromium } from "playwright-core";
+import { editorAssets } from "../../addons/excalidraw/assets.ts";
+
+test(
+  "a wide board opens with both shapes visible and editable on a phone",
+  {
+    timeout: 30000,
+  },
+  async (t) => {
+    const asset = (name) =>
+      readFile(`marketplace/catalog/ir.abnoos.excalidraw/${name}`);
+    const parts = await Promise.all(editorAssets.map(asset));
+    const script = inflateSync(Buffer.concat(parts));
+    const css = await asset("assets/editor.css");
+    const browser = await chromium.launch({
+      executablePath: process.env.CHROME_BIN,
+    });
+    t.after(() => browser.close());
+    const page = await browser.newPage({
+      viewport: { width: 393, height: 700 },
+    });
+    await page.route("**/*", (route) => {
+      switch (route.request().url()) {
+        case "https://editor.test/":
+          return route.fulfill({
+            contentType: "text/html",
+            body: `<!doctype html><link rel="stylesheet" href="/editor.css">
+            <body style="margin:0"><div id="drawing" style="height:100dvh"></div>
+            <script type="module" src="/editor.js"></script></body>`,
+          });
+        case "https://editor.test/editor.js":
+          return route.fulfill({
+            contentType: "text/javascript",
+            body: script,
+          });
+        case "https://editor.test/editor.css":
+          return route.fulfill({ contentType: "text/css", body: css });
+        default:
+          return route.abort();
+      }
+    });
+    await page.goto("https://editor.test/");
+    const ids = await page.evaluate(async () => {
+      const shape = {
+        type: "rectangle",
+        y: 100,
+        width: 170,
+        height: 130,
+        fillStyle: "solid",
+        roughness: 0,
+      };
+      const scene = {
+        type: "excalidraw",
+        version: 2,
+        elements: [
+          { ...shape, id: "red", x: 10, backgroundColor: "#ff0000" },
+          { ...shape, id: "blue", x: 940, backgroundColor: "#0000ff" },
+        ],
+      };
+      const editor = await window.startBoardEditor(
+        JSON.stringify(scene),
+        false,
+      );
+      return JSON.parse(editor.download()).elements.map((e) => e.id);
+    });
+    assert.deepEqual(ids, ["red", "blue"]);
+
+    // A complete export alone doesn't prove the user can see both shapes.
+    await page.waitForFunction(
+      () => {
+        for (const canvas of document.querySelectorAll("canvas")) {
+          const { width, height } = canvas;
+          if (!width || !height) {
+            continue;
+          }
+          const pixels = canvas
+            .getContext("2d")
+            .getImageData(0, 0, width, height).data;
+          let red = 0;
+          let blue = 0;
+          for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i + 3] !== 255 || pixels[i + 1] !== 0) {
+              continue;
+            }
+            if (pixels[i] === 255 && pixels[i + 2] === 0) {
+              red++;
+            } else if (pixels[i + 2] === 255 && pixels[i] === 0) {
+              blue++;
+            }
+          }
+          if (red > 80 && blue > 80) {
+            return true;
+          }
+        }
+        return false;
+      },
+      null,
+      { timeout: 5000 },
+    );
+  },
+);

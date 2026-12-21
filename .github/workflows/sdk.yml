@@ -16,6 +16,8 @@ jobs:
       - run: npm test
       - run: npm run market:build
       - run: node --test marketplace/test/*.test.mjs
+      - name: Check the packaged Excalidraw editor at phone width
+        run: CHROME_BIN="$(command -v google-chrome)" node --test test/browser/excalidraw.mjs
       - uses: actions/upload-artifact@v6
         with:
           name: plugin-catalog

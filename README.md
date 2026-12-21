@@ -22,7 +22,7 @@ BetterAFFiNE V9 ships with no plugins. On desktop, web, mobile web or Android, o
 
 1. Switch a document to **Edgeless**. On mobile, turn on **Settings → Experimental features → Enable Edgeless Editing** and leave read-only mode.
 2. Choose **Whiteboards** in the sidebar or the mobile **Plugins** sheet, or press `Alt+Shift+E`. Each document has its own list. Use **New whiteboard** or **Import drawing**, give the board a name, draw in Excalidraw and choose **Save board**.
-3. Click or tap a preview with the selection tool to edit that board. Drag to move it. Shift-click to select it and drag a corner to resize it. **Locate** centers the canvas on a board. **Save a copy** creates another independent board. Use the normal Edgeless delete action to remove a board.
+3. Click or tap a preview with the selection tool to edit that board. The editor fits the drawing to the available space when it opens, including on phones. Drag the preview to move it. Shift-click to select it and drag a corner to resize it. **Locate** centers the canvas on a board. **Save a copy** creates another independent board. Use the normal Edgeless delete action to remove a board.
 
 Each board is a native image on the document's surface. Its PNG contains the editable Excalidraw scene, including embedded images. Disabling or uninstalling the plugin leaves the previews in place. Reinstalling restores editing. Avoid replacing a board with a flattened screenshot or an optimized PNG that strips metadata.
 
@@ -31,6 +31,8 @@ Each board is a native image on the document's surface. Its PNG contains the edi
 **Export** downloads an `.excalidraw` file in browsers that support downloads. Import accepts Excalidraw JSON or a PNG with an embedded scene. The file and the expanded scene must each fit in 12 MiB, with up to 10,000 elements. External embeds are unsupported. Saving requires a nonempty drawing and write access. A board changed elsewhere while open must be reopened or saved as a copy. Edits are saved as whole drawings; simultaneous offline changes to the same board do not merge shape by shape.
 
 The plugin uses the official `@excalidraw/excalidraw` editor, packaged fonts and local workspace blobs. There is no remote editor service. The editor runs in a same-origin document so its styles, keyboard handlers and React portals stay together. It has the same trust requirements as other renderer plugins. The plugin uses the 0.27.5 editor internals and requires `storage` and `workspace.write`. Its staged marketplace build compresses the editor into individually verified assets for mobile downloads. Use `npm run market:build` to include those assets.
+
+After building the marketplace, run `CHROME_BIN=/path/to/chrome node --test test/browser/excalidraw.mjs` to check the packaged editor at phone width. Omit `CHROME_BIN` if the matching Playwright Chromium browser is already installed.
 
 ### Knowledge graph
 
