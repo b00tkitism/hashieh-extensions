@@ -191,18 +191,10 @@ export function activate(ctx: PluginContext) {
             onClick: importDrawing,
           },
         ];
-        const toolbar = ctx.ui.controls.toolbar?.("Whiteboards", actions);
-        const bar = toolbar ?? document.createElement("div");
+        const bar = ctx.ui.controls.toolbar("Whiteboards", actions);
         bar.classList.add("ba-board-actions");
         for (const [index, action] of actions.entries()) {
-          const button = toolbar
-            ? toolbar.querySelectorAll("button")[index]
-            : document.createElement("button");
-          if (!toolbar) {
-            button.disabled = action.disabled;
-            button.onclick = action.onClick;
-            bar.append(button);
-          }
+          const button = bar.querySelectorAll("button")[index];
           button.innerHTML = icon(index ? "upload" : "add") + action.label;
         }
         bar.firstElementChild!.classList.add("ba-primary");

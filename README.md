@@ -1,6 +1,8 @@
-# AFFiNE extension SDK 1.5
+# AFFiNE extension SDK 1.0.0
 
-The new APIs require BetterAFFiNE V12. Existing plugins with exact or tilde pins through 1.4 keep their matching API versions. Plugins that support V11 can feature-detect the new APIs, as [Excalidraw](addons/excalidraw/renderer.ts) does. Rebuild the client when upgrading the host. Published plugin updates require a new approval on each device.
+The first supported plugin contract is `"sdkVersion": "1.0.0"`. Use the same exact version of `@affine-ext/api`, `create-affine-plugin` and `@affine-ext/test-kit`. The host checks this field before loading code. The plugin's own `version` changes with each release. Version ranges apply to dependencies and `engines.affine` only.
+
+BetterAFFiNE V12 loads renderer plugins and browser workers. Rebuild the client when changing the host. A plugin update needs a catalog publication and fresh approval on each device. Prototype packages must be rebuilt from source. Save open work and export local drafts before changing clients.
 
 Requires Node 22.24 or newer. Start with `npm ci`, `npm run typecheck`, `npm test` and `npm run build`. The catalog contains the plugin folders, individual ZIPs and an `index.json` with SHA-256 values for each ZIP, renderer and packaged file. Install dependencies before dependent plugins on desktop.
 
@@ -8,7 +10,7 @@ Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Inc
 
 The CLI stages packages and checks existing ZIPs against their expanded files before replacing them. `pack` refuses to overwrite an indexed plugin. Rebuild that catalog with `npm run build` or use a separate output directory. Keep development feeds separate from production catalogs and keep all outputs outside the plugin's `dist/` and `assets/`.
 
-The CLI validates the manifest before compiling. It builds the renderer, worker, styles and optional Node declarations together, then replaces the plugin's generated `dist/` directory. A failed compile preserves the previous `dist/`. Before replacing a catalog, the CLI checks each staged manifest, file and ZIP against the index, including packages copied from a separate build.
+The CLI validates the manifest before compiling. It builds the renderer, worker and styles together, then replaces the plugin's generated `dist/` directory. A failed compile preserves the previous `dist/`. Before replacing a catalog, the CLI checks each staged manifest, file and ZIP against the index, including packages copied from a separate build.
 
 Each plugin source and each output directory allow one build at a time. If a build is interrupted and `.dist-lock/` in the plugin source or `.build-lock/` in the output remains, stop other builds and move the lock directory aside. Check `previous/` for backups before rebuilding into an empty output directory. Keep the backups until you have verified the replacement.
 
@@ -18,7 +20,7 @@ Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can co
 
 Run `npm run market:build` to build all seven plugins for the [self-hosted marketplace](marketplace/README.md). `catalog/` contains the five plugins from `plugins/`. `marketplace/catalog/` also includes **Excalidraw whiteboards** and **Knowledge graph** from `addons/`. The ZIPs are publication artifacts.
 
-BetterAFFiNE V11 and V12 ship with no plugins. On desktop, web, mobile web or Android, open **Settings → Plugins → Add plugin**. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then return to Plugins. Under **Available from server**, choose **Install** and review the permission prompt for each plugin. Install dependencies first. Earlier desktop folders and bundled plugins are ignored. Document data survives the upgrade.
+BetterAFFiNE V12 ships with no plugins. On desktop, web, mobile web or Android, open **Settings → Plugins → Add plugin**. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then return to Plugins. Under **Available from server**, choose **Install** and review the permission prompt for each plugin. Install dependencies first. Earlier desktop folders and bundled plugins are ignored. Document data survives the upgrade.
 
 Already installed? Save open work before reloading. When the client detects a changed package on startup, the plugin waits for approval. Open **Settings → Plugins**, review the changelog and changes to permissions and dependencies, choose **Update** and confirm the server and checksum. Canceling leaves the update disabled. After updating, use **Roll back** to return to the previous verified version on this device while that update is still listed. Rollback changes the code only. Export unsaved drawings before downgrading or removing a plugin: earlier versions may not read newer local drafts.
 
@@ -42,7 +44,7 @@ Each board is a native image on the document's surface. Its PNG contains the edi
 
 **… → Export** downloads an `.excalidraw` file in clients that support downloads. Import accepts Excalidraw JSON or a PNG with an embedded scene. The file and expanded scene must each fit in 24 MiB, with up to 20,000 elements. External embeds are unsupported. Saving requires write access. Empty drawings are supported, including clearing a board and restoring its earlier contents through History. If the combined revision exceeds 28 MiB, save a copy.
 
-Whiteboards 1.5 uses the stable canvas, presence and local storage APIs and requires `storage` and `workspace.write`. It reads older local drafts during recovery. The official `@excalidraw/excalidraw` editor runs in a same-origin document with packaged fonts and local workspace blobs. It has the same trust requirements as other renderer plugins. Use `npm run market:build` to include the compressed, individually verified editor assets for mobile downloads.
+Whiteboards 1.6 uses the stable canvas, presence and local storage APIs and requires `storage` and `workspace.write`. It reads older local drafts during recovery. The official `@excalidraw/excalidraw` editor runs in a same-origin document with packaged fonts and local workspace blobs. It has the same trust requirements as other renderer plugins. Use `npm run market:build` to include the compressed, individually verified editor assets for mobile downloads.
 
 After building the marketplace, run `CHROME_BIN=/path/to/chrome node --test test/browser/excalidraw.mjs` to check the packaged editor at phone width. Omit `CHROME_BIN` if the matching Playwright Chromium browser is already installed.
 
@@ -54,9 +56,9 @@ Choose **List view** to browse the same results by title, with each note’s tot
 
 Search by title or `#tag` and combine words. **Around this note** includes incoming and outgoing links. **Linked only** and **Unlinked only** use connections in the full workspace. Arrows show link direction. Repeated links between the same two documents count once per direction.
 
-BetterAFFiNE V8 and later exclude notes in Trash from plugin document lists, reads and search results. Restoring a note brings its graph connections back. Graph 1.0.2 also discards stale scan results when the list changes. Earlier hosts include trashed notes without exposing the trash flag, so update the client as well as the plugin.
+BetterAFFiNE excludes notes in Trash from plugin document lists, reads and search results. Restoring a note brings its graph connections back. Graph 1.0.2 also discards stale scan results when the list changes. Earlier hosts include trashed notes without exposing the trash flag, so update the client as well as the plugin.
 
-The graph reads native AFFiNE mentions and embeds, workspace document URLs, unique `[[titles]]`, block and annotation references and synced copies. It ignores code blocks, missing targets and ambiguous titles or block IDs. It uses stable API 1.4 with no write, storage, network or native capabilities. No scan runs at startup. The first open streams rich local snapshots four at a time without opening closed documents. A worker computes positions. Closing the panel cancels the scan and terminates the worker. The plugin tracks changed notes until workspace close. A note that keeps changing during three reads appears unavailable. Use **Refresh** after syncing.
+The graph reads native AFFiNE mentions and embeds, workspace document URLs, unique `[[titles]]`, block and annotation references and synced copies. It ignores code blocks, missing targets and ambiguous titles or block IDs. It uses the stable SDK with no write, storage, network or native capabilities. No scan runs at startup. The first open streams rich local snapshots four at a time without opening closed documents. A worker computes positions. Closing the panel cancels the scan and terminates the worker. The plugin tracks changed notes until workspace close. A note that keeps changing during three reads appears unavailable. Use **Refresh** after syncing.
 
 ## Create and install a command
 
@@ -66,7 +68,7 @@ From the SDK checkout after `npm ci`, use a fresh directory for this example. Th
 mkdir -p hello-example/plugins
 cd hello-example
 node ../packages/cli/create.mjs org.example.hello plugins/hello
-node ../packages/cli/build.mjs doctor plugins/hello --platform web --api 1.5.0
+node ../packages/cli/build.mjs doctor plugins/hello --platform web
 ../node_modules/.bin/tsc -p plugins/hello
 node ../packages/cli/build.mjs all
 ```
@@ -83,14 +85,14 @@ Review the source URL, ID, permissions and fingerprint. Web and mobile web check
 
 ## Contracts
 
-[`packages/api/index.d.ts`](packages/api/index.d.ts) is the stable contract. Additive changes are minor; deprecate for at least one minor before removing in a major. Keep a compatibility adapter for the preceding released major. The SDK provides React and Lit slot mounts. Declare every command, slot, platform, dependency and requested capability. Return a disposable from every mount. Use `DocHandle.transact` for writes. Uninstall clears plugin device preferences and SDK local collections. Synced block, workspace and blob data remain.
+[`packages/api/index.d.ts`](packages/api/index.d.ts) is the stable contract. The SDK provides React and Lit slot mounts. Declare every command, slot, platform, dependency and requested capability. Return a disposable from every mount. Use `DocHandle.transact` for writes. Uninstall clears plugin device preferences and SDK local collections. Synced block, workspace and blob data remain.
 
-### New in 1.5
+### Building a collaborative editor
 
 - **Controls.** [Quick diagram](examples/diagram/renderer.ts) uses `ctx.ui.controls` to build a searchable list, a keyboard toolbar, a menu and an adaptive grid. Use the menu trigger inside the owning panel. The host dismisses the menu on outside interaction or teardown. Give each control a short accessible label. Return a disposable from the panel mount.
 - **Edgeless.** The same example inserts two shapes and attaches a connector in one Undo step. `canvas.element(id)` returns detached values for supported native shapes, shape-to-shape connectors and frames. Pass `doc` from the same plugin and document to mutations inside `doc.transact`. Check `canvas.active`, permissions and locks again after awaiting user input. Validate the entire selection before editing: throwing inside a Yjs transaction does not undo earlier operations.
-- **Collaboration.** Join presence while the board is open and dispose the session on Leave. Host 1.5 renews idle sessions, retains the latest pointer and exposes `session.active`. `doc.watchDelivery` counts nonempty local writes by this plugin since subscription. `lastBatchMs` measures the time from the first edit in a batch through the AFFiNE persistence and sync barrier, including retries. It cannot confirm another device rendered the edit. Dispose listeners when the view closes.
-- **Block upgrades.** Declare `storage.defaults` with the original field names and types. Use pure, synchronous `decode` and `encode` functions to translate complete records. Both directions must preserve all values, including defaults. Opening the document leaves existing records untouched. Pass `doc.customBlock(id)` as the third argument to `updateCustomBlock` to reject a stale snapshot. [The counter test](test/integration/kit.mjs) changes a number to a string, rejects `"0043"` as lossy, and checks edits by an older reader before rollback.
+- **Collaboration.** Join presence while the board is open and dispose the session on Leave. The host renews idle sessions, retains the latest pointer and exposes `session.active`. `doc.watchDelivery` counts nonempty local writes by this plugin since subscription. `lastBatchMs` measures the time from the first edit in a batch through the AFFiNE persistence and sync barrier, including retries. It cannot confirm another device rendered the edit. Dispose listeners when the view closes.
+- **Block upgrades.** Declare `storage.defaults` with the original field names and types. Use pure, synchronous `decode` and `encode` functions to translate complete records. Both directions must preserve all values, including defaults. Opening the document leaves existing records untouched. Pass `doc.customBlock(id)` as the third argument to `updateCustomBlock` to reject a stale snapshot. [The counter test](test/integration/kit.mjs) changes a number to a string, rejects `"0043"` as lossy, and checks edits by another plugin revision before rollback.
 - **Author tests.** The [test kit](packages/test-kit/README.md) runs isolated profiles and revision factories against the checkout. The [browser consumer](test/integration/native.mjs) installs tarballs outside both repositories. The diagram and test kit stay out of the marketplace.
 
 ### Rehearse an AFFiNE upgrade
@@ -115,7 +117,7 @@ node --test marketplace/test/*.test.mjs test/browser/excalidraw.mjs
 
 After building `@affine/web` with `PUBLIC_PATH=/` in the candidate checkout and installing its Playwright browsers, run `npm run test:native -- ../affine` and `npm run test:native -- ../affine --webkit`. These tests use an isolated npm installation. A local run expects a populated npm cache; CI may fetch missing dependencies.
 
-`doctor` checks source manifests, API ranges, platforms, required dependencies and cycles offline without executing renderers or changing `dist`. Missing optional providers produce warnings. The upgrade check imports host version and limit definitions, checks the shared module table, checks both source directories and compares generated declarations **without writing**. Review any upstream differences before adding `--write` to regenerate the declarations. `--bump` also changes the engine ranges for internals plugins. Review the diff and rerun the read-only check.
+`doctor` checks source manifests, the exact SDK version, platforms, required dependencies and cycles offline without executing renderers or changing `dist`. Missing optional providers produce warnings. The upgrade check imports host version and limit definitions, checks the shared module table, checks both source directories and compares generated declarations **without writing**. Review any upstream differences before adding `--write` to regenerate the declarations. `--bump` also changes the engine ranges for internals plugins. Review the diff and rerun the read-only check.
 
 The contract check compares SDK methods with actual runtime objects. The [consumer fixture](test/integration/host.mjs) uses the fork’s own host and Yjs instance with disposable workspaces and IndexedDB. Internals plugins must declare `engines.affine`. For new editor contributions use the stable adapters below. The compiler rewrites shared imports to the host table so editor services and data types keep their identity.
 
@@ -124,20 +126,20 @@ The contract check compares SDK methods with actual runtime objects. The [consum
 | What the plugin does | Manifest `capabilities` |
 |---|---|
 | Read local block snapshots, inspect selections or present commands | None |
-| Edit a note or `doc.ext(blockId)` inside `doc.transact` | `workspace.write` |
+| Edit a note or `doc.records(blockId)` inside `doc.transact` | `workspace.write` |
 | Read or write `storage.device` or `storage.local`, read workspace values or fetch a stored blob | `storage` |
 | Write a synced workspace value or store a blob | `storage` and `workspace.write` |
 | Call `ctx.net.fetch` | `net` |
 
 Capabilities guard calls through the SDK. Only install trusted plugins: renderer code runs in the app with access to the page. `ctx.ui.createSandbox()` is an optional helper for displaying untrusted HTML inside a plugin. Dispose it when the panel closes.
 
-### Legacy desktop compatibility
+### Synced block records
 
-All seven plugins work without Node. V11 and V12 run renderer plugins and browser workers only. `ctx.node` is always undefined. The SDK retains the optional API and build support for older hosts.
+Use `doc.records(blockId)` for JSON fields. Each key merges independently, including simultaneous first writes on disconnected devices. Group changes in `doc.transact`. Concurrent writes to the same key resolve to one value. Use distinct revision keys when you need to retain both versions, as [PDF highlights](plugins/annotations/marks.ts) do. `doc.watchRecords` reports changed keys and whether the transaction was local. On `reset`, reread the block. Dispose the subscription when the view closes.
 
-### A contextual command in API 1.4
+### A contextual command
 
-Use `"apiVersion": "^1.5.0"` for commands requiring V12. Use `"^1.4.0"` when all required methods are available on V11. To add a word count to the selection menu, use this declaration in `contributes.commands` and register its handler in `activate`. Add `"onCommand:example.count"` to `activation` to activate on first use.
+To add a word count to the selection menu, use this declaration in `contributes.commands` and register its handler in `activate`. Add `"onCommand:example.count"` to `activation` to activate on first use.
 
 ```json
 {
@@ -202,12 +204,12 @@ Open **Settings → Plugins** to search by command, filter by status or expand a
 - **Remember part of a sentence.** In `The capital of France is Paris.`, select `Paris` and click the card icon in the selection toolbar. Review shows `The capital of France is […].` and leaves the original paragraph intact. Click the card marker in the margin to edit, reset or remove the card.
 - **Make a question and answer.** Type `/flash` in a paragraph, or press `Alt+Shift+C`. An existing paragraph supplies the answer. In an empty paragraph the form accepts both fields and writes the answer into the note. For an outline, put the question in the parent and indent the answers below it. Creating a card on that parent uses the current child text at review time.
 - **Study.** Open **Flashcards** in the sidebar. Switch between **Workspace** and **This document**. Use **Space** to reveal, then **1–4** to grade Again, Hard, Good or Easy and advance. Each choice shows its next interval. **Go to block** opens the note. **Manage** searches the deck and handles missing sources or changed cloze text.
-- **Trash and Restore.** Flashcards 1.4.2 on BetterAFFiNE V8 or later hides cards from trashed notes in the due count, reviews and **Manage**. Restore the note to bring back its cards with their original schedules. You can still remove a card whose block was deleted from a visible note.
+- **Trash and Restore.** Flashcards hides cards from trashed notes in the due count, reviews and **Manage**. Restore the note to bring back its cards with their original schedules. You can still remove a card whose block was deleted from a visible note.
 - **Connect notes.** Type `/ref` for an inline link or `/embed` for a live copy immediately below a block. Search by text or paste a copied reference. Press Enter for the first result, or use the arrow keys. Click a link or synced copy to jump to the source. Use `/prop` or selection toolbar **More → Properties and backlinks** to see incoming links and add text, numeric or JSON values.
 - **Follow a topic.** Click `#research` or type `/tags` and choose a tag. **Pin to dashboard** keeps a device-local shortcut with four previews. **Embed** inserts a live list of up to twelve matching blocks in an editable note. Click a result to go to its source.
 - **On mobile**, tap a paragraph or select text, then open **Plugins**. The first actions apply to that block. Tap **Hide answer** for a selection or **Make flashcard** for the whole paragraph. The command palette and the mobile **Plugin commands** disclosure provide additional entry points.
 
-All seven plugins use the stable SDK 1.4 contract. Editor actions come from the manifest and disappear when their plugin is disabled.
+All seven plugins use the stable SDK 1.0.0 contract. Editor actions come from the manifest and disappear when their plugin is disabled.
 
 | Plugin | Available operations |
 |---|---|

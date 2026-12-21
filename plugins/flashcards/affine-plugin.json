@@ -6,7 +6,7 @@
   "version": "1.7.0",
   "changelog": "Use native form controls for questions and answers. Review shortcuts follow the open panel, and right-to-left text uses automatic direction.",
   "tier": "stable",
-  "apiVersion": "^1.4.0",
+  "sdkVersion": "1.0.0",
   "main": "dist/renderer.js",
   "platforms": ["web", "desktop", "mobile"],
   "activation": ["onDoc"],

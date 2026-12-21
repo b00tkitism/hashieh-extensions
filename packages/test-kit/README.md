@@ -19,7 +19,7 @@ test("offline changes arrive after reconnect", async (t) => {
     manifest: {
       id: "org.example.notes",
       version: "1.0.0",
-      apiVersion: "^1.5.0",
+      sdkVersion: "1.0.0",
       name: "Notes",
       main: "dist/renderer.js",
       tier: "stable",

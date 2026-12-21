@@ -27,7 +27,11 @@ import {
 } from "../packages/cli/catalog.mjs";
 import { publishOutput } from "../packages/cli/output.mjs";
 import { validateManifest } from "../packages/cli/manifest.mjs";
-import { diagnose, inspectSource, releases } from "../packages/cli/doctor.mjs";
+import {
+  diagnose,
+  inspectSource,
+  sdkVersion,
+} from "../packages/cli/doctor.mjs";
 import { unzipSync } from "fflate";
 
 async function create(t) {
@@ -74,11 +78,11 @@ test("create, build and package a command-only plugin without AFFiNE sources", a
   handler();
   assert.equal(notice, "Hello from org.example.template");
 });
-test("doctor matches API pins, Android mobile support, engines and dependency order without a build", async (t) => {
+test("doctor checks the exact SDK, Android support, engines and dependency order without a build", async (t) => {
   const dir = await create(t);
   const { manifest } = inspectSource(dir);
   const sdk = JSON.parse(await readFile("packages/api/package.json"));
-  assert.equal(releases[0], sdk.version);
+  assert.equal(sdkVersion, sdk.version);
   const cli = (args) =>
     execFileSync(
       process.execPath,
@@ -88,20 +92,23 @@ test("doctor matches API pins, Android mobile support, engines and dependency or
         stdio: "pipe",
       },
     );
-  assert.match(cli(["--platform", "android"]), /stable · API 1\.5\.0/);
-  assert.throws(() => cli(["--api", "1.4.0"]), /requires API/);
-  for (const apiVersion of ["~1.4.0", "1.4.0"]) {
-    const pinned = diagnose([{ ...manifest, apiVersion }]);
-    assert.deepEqual(pinned.errors, []);
-    assert.match(pinned.report[0], /stable · API 1\.4\.0/);
+  assert.match(cli(["--platform", "android"]), /stable · SDK 1\.0\.0/);
+  for (const version of ["~1.0.0", "1.4.0", "^1", "1.5.0", undefined]) {
+    assert.throws(
+      () => diagnose([{ ...manifest, sdkVersion: version }]),
+      /sdkVersion/,
+    );
   }
-  assert.throws(() => cli(["--api", "1.3.0"]), /requires API/);
+  assert.throws(
+    () => diagnose([{ ...manifest, apiVersion: "1.0.0" }]),
+    /Invalid manifest/,
+  );
   assert.throws(() => cli(["--platform", "other"]), /Unknown platform/);
   assert(!(await readdir(dir)).includes("dist"));
   const provider = {
     ...manifest,
     id: "org.example.provider",
-    apiVersion: "~1.1.0",
+    version: "1.1.0",
   };
   const required = { ...manifest, dependencies: { [provider.id]: "^1" } };
   const valid = diagnose([required, provider]);
@@ -129,11 +136,11 @@ test("the stable starter pins a compatible SDK and validates passive dependencie
   const manifest = JSON.parse(await readFile(join(dir, "affine-plugin.json")));
   const pkg = JSON.parse(await readFile(join(dir, "package.json")));
   const sdk = JSON.parse(await readFile("packages/api/package.json"));
-  assert.equal(manifest.apiVersion, `^${sdk.version}`);
-  assert.equal(pkg.devDependencies["@affine-ext/api"], manifest.apiVersion);
+  assert.equal(manifest.sdkVersion, sdk.version);
+  assert.equal(pkg.devDependencies["@affine-ext/api"], manifest.sdkVersion);
   assert.equal(
     pkg.devDependencies["create-affine-plugin"],
-    manifest.apiVersion,
+    manifest.sdkVersion,
   );
   const optionalDependencies = { "org.example.provider": "^2" };
   validateManifest({ ...manifest, optionalDependencies });
@@ -434,6 +441,21 @@ test("a failed compatibility check preserves the working declarations", async (t
   );
   const modules = join(generated, "modules.d.ts");
   await writeFile(modules, "// working declarations\n");
+  await writeFile(
+    join(host, "limits.ts"),
+    `export const limits = ${JSON.stringify(limits)};`,
+  );
+  const check = () =>
+    execFileSync(
+      process.execPath,
+      [resolve("scripts/check-upgrade.mjs"), dir, "--write"],
+      { cwd: dir, stdio: "pipe" },
+    );
+  assert.throws(check, /Missing plugin SDK contract/);
+  const contract = join(host, "sdk-version.ts");
+  await writeFile(contract, 'export const sdkVersion = "2.0.0";');
+  assert.throws(check, /Plugin SDK mismatch/);
+  await writeFile(contract, `export const sdkVersion = "${sdkVersion}";`);
   assert.throws(
     () =>
       execFileSync(
@@ -626,7 +648,7 @@ test("host-incompatible manifests cannot replace a working plugin", async (t) =>
     assert.deepEqual(await readFile(zip), previous);
   }
 });
-test("Node declarations ship with the staged bundle and disappear when removed", async (t) => {
+test("renderer packages reject Node entries and omit unused Node sources", async (t) => {
   const dir = await create(t);
   const out = join(dir, "catalog");
   const file = join(dir, "affine-plugin.json");
@@ -643,15 +665,7 @@ test("Node declarations ship with the staged bundle and disappear when removed",
     join(dir, "node.ts"),
     "export function double(n: number) { return n * 2; }",
   );
-  const entry = await packagePlugin(dir, out);
-  const zip = unzipSync(await readFile(join(out, entry.id + ".zip")));
-  for (const name of ["dist/node.js", "dist/node.d.ts", "dist/rpc.d.ts"]) {
-    assert.deepEqual(Buffer.from(zip[name]), await readFile(join(dir, name)));
-  }
-  assert.match(
-    new TextDecoder().decode(zip["dist/node.d.ts"]),
-    /double\(n: number\)/,
-  );
+  await assert.rejects(packagePlugin(dir, out), /Invalid manifest/);
   await writeFile(file, JSON.stringify(manifest));
   const next = await packagePlugin(dir, out);
   assert.deepEqual(Object.keys(next.files), [
@@ -664,7 +678,7 @@ test("validates contextual actions before bundling", async (t) => {
   const dir = await create(t);
   const file = join(dir, "affine-plugin.json");
   const manifest = JSON.parse(await readFile(file));
-  assert.equal(manifest.apiVersion, "^1.5.0");
+  assert.equal(manifest.sdkVersion, "1.0.0");
   const [cmd] = manifest.contributes.commands;
   assert.ok(cmd.editor.surfaces.includes("slash"));
   for (const changes of [

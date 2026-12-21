@@ -31,10 +31,7 @@ export type Highlight = {
 // Keep the anchor independent of the edit ID. Unrelated highlights, and
 // concurrent edits of one highlight, never share a mutable page array.
 export function highlights(doc: DocHandle, block: string, page?: number) {
-  const entries = {
-    ...doc.ext(block).entries(),
-    ...doc.records?.(block).entries(),
-  };
+  const entries = doc.records(block).entries();
   const pages = new Map<number, Map<string, Map<string, Mark | null>>>();
   const replaced = new Set<string>();
   const add = (n: number, id: string, key: string, mark: Mark | null) => {
@@ -108,7 +105,7 @@ export function saveHighlight(
   }
   const edit: Edit = { id, page, mark, replaces: original?.heads ?? [] };
   doc.transact(() => {
-    const records = doc.records?.(block) ?? doc.ext(block);
+    const records = doc.records(block);
     records.set(`highlight:${crypto.randomUUID()}`, edit);
   });
 }

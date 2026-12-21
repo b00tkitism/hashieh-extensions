@@ -15,7 +15,6 @@ import {
 import { watch } from "node:fs";
 import { dirname, resolve, join, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import ts from "typescript";
 import {
   encodeCatalog,
   limits,
@@ -91,26 +90,6 @@ export function rewrite(tier, renderer = true) {
     },
   };
 }
-async function nodeTypes(file, dir, outDir) {
-  const program = ts.createProgram([file], {
-    target: ts.ScriptTarget.ESNext,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    declaration: true,
-    emitDeclarationOnly: true,
-    skipLibCheck: true,
-    rootDir: dir,
-    outDir,
-  });
-  const result = program.emit();
-  if (result.emitSkipped) {
-    throw Error("Could not generate Node declarations");
-  }
-  await writeFile(
-    join(outDir, "rpc.d.ts"),
-    `export type RPC = import('@affine-ext/api').NodeAPI<typeof import('./node.js')>;\n`,
-  );
-}
 async function compileTo(dir, dist) {
   const m = JSON.parse(
     readBounded(join(dir, "affine-plugin.json"), limits.manifest),
@@ -131,25 +110,18 @@ async function compileTo(dir, dist) {
     jsx: "automatic",
     logLevel: "silent",
   };
-  for (const name of ["renderer", "worker", "node"]) {
+  for (const name of ["renderer", "worker"]) {
     const file = join(dir, name === "renderer" ? renderer : name + ".ts");
-    if (
-      (name === "worker" && !(await exists(file))) ||
-      (name === "node" && !m.node)
-    ) {
+    if (name === "worker" && !(await exists(file))) {
       continue;
     }
-    const node = name === "node";
     await build({
       ...opts,
       entryPoints: [file],
       outfile: join(dist, name + ".js"),
-      platform: node ? "node" : "browser",
+      platform: "browser",
       plugins: [rewrite(m.tier, name === "renderer")],
     });
-    if (node) {
-      await nodeTypes(file, dir, dist);
-    }
   }
   if (await exists(join(dir, "style.css"))) {
     await cp(join(dir, "style.css"), join(dist, "style.css"));

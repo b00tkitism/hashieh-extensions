@@ -3,10 +3,10 @@
   "name": "Excalidraw whiteboards",
   "description": "Draw together on your document’s Edgeless canvas. Whiteboards open live and save automatically.",
   "version": "1.6.0",
-  "changelog": "See pending drawing changes and sync retries. Use the arrow keys to move between New whiteboard and Import drawing. On API 1.5 the host keeps idle editors visible. Older 1.4 clients retain automatic presence renewal and the original controls.",
+  "changelog": "See pending drawing changes and sync retries. Use the arrow keys to move between New whiteboard and Import drawing. Idle editors stay visible to collaborators.",
   "icon": "M3 4h18v13H3zM12 17v4m-5 0h10M6 13l3-5 3 4 3-6 3 5",
   "tier": "stable",
-  "apiVersion": "^1.4.0",
+  "sdkVersion": "1.0.0",
   "main": "dist/renderer.js",
   "platforms": ["web", "desktop", "mobile"],
   "activation": [

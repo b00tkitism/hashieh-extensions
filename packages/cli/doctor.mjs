@@ -2,9 +2,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import semver from "semver";
 import { limits, readBounded } from "./catalog.mjs";
-import { releases, validateManifest } from "./manifest.mjs";
+import { validateManifest } from "./manifest.mjs";
 
-export { releases };
+export { sdkVersion } from "./manifest.mjs";
 
 export function inspectSource(dir) {
   const file = join(dir, "affine-plugin.json");
@@ -20,22 +20,15 @@ export function inspectSource(dir) {
 }
 
 // Inspect manifests without executing plugins, fetching packages or changing dist.
-export function diagnose(
-  manifests,
-  { api = releases[0], affine, platform } = {},
-) {
-  if (!semver.valid(api) || (affine !== undefined && !semver.valid(affine))) {
-    throw Error("Use exact versions for --api and --affine");
+export function diagnose(manifests, { affine, platform } = {}) {
+  if (affine !== undefined && !semver.valid(affine)) {
+    throw Error("Use an exact version for --affine");
   }
   if (
     platform &&
     !["web", "desktop", "mobile", "ios", "android"].includes(platform)
   ) {
     throw Error(`Unknown platform: ${platform}`);
-  }
-  const available = releases.filter((v) => semver.lte(v, api));
-  if (!releases.includes(api)) {
-    throw Error(`Unknown host API ${api}. Expected ${releases.join(", ")}`);
   }
   const packages = new Map();
   const errors = [],
@@ -58,10 +51,6 @@ export function diagnose(
       return;
     }
     visited.add(m.id);
-    const version = available.find((v) => semver.satisfies(v, m.apiVersion));
-    if (!version) {
-      errors.push(`${m.id} requires API ${m.apiVersion}; host provides ${api}`);
-    }
     if (m.engines && affine && !semver.satisfies(affine, m.engines.affine)) {
       errors.push(
         `${m.id} requires AFFiNE ${m.engines.affine}; found ${affine}`,
@@ -90,7 +79,7 @@ export function diagnose(
       }
     }
     report.push(
-      `${m.id}@${m.version} · ${m.tier} · API ${version ?? "unavailable"} · ${m.platforms.join(", ")} · capabilities: ${m.capabilities?.join(", ") || "none"}`,
+      `${m.id}@${m.version} · ${m.tier} · SDK ${m.sdkVersion} · ${m.platforms.join(", ")} · capabilities: ${m.capabilities?.join(", ") || "none"}`,
     );
   }
   for (const m of packages.values()) {
@@ -104,7 +93,7 @@ export function doctor(args) {
   const dirs = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (["--api", "--platform", "--affine"].includes(arg)) {
+    if (["--platform", "--affine"].includes(arg)) {
       const value = args[++i];
       if (!value || value.startsWith("-")) {
         throw Error(`Missing value for ${arg}`);

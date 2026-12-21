@@ -27,7 +27,7 @@ const shape = (id, version = 1) => ({
   versionNonce: 30 + version,
 });
 
-function fixture(t, legacyOnly = false) {
+function fixture(t) {
   const spaceDoc = new Y.Doc();
   t.after(() => spaceDoc.destroy());
   const field = "ir.abnoos.excalidraw";
@@ -61,10 +61,10 @@ function fixture(t, legacyOnly = false) {
     canWrite: true,
     image: () => ({ ...board, bounds: [0, 0, 10, 10] }),
     presence: {
-      peers(boardId, { scopeKey }) {
+      peers(boardId) {
         return [...peers]
           .filter(
-            ([key, user]) => key !== 1 && user[field]?.[scopeKey] === boardId,
+            ([key, user]) => key !== 1 && user[field]?.blockId === boardId,
           )
           .map(([key, user]) => ({
             id: String(key),
@@ -72,16 +72,19 @@ function fixture(t, legacyOnly = false) {
             data: user[field],
           }));
       },
-      join(boardId, fn, options) {
+      join(boardId, fn) {
         const known = new Set();
         const notify = () => {
-          const current = this.peers(boardId, options);
+          const current = this.peers(boardId);
           for (const { id } of current) {
             known.add(id);
           }
           for (const id of known) {
             const state = peers.get(Number(id))?.[field];
-            if (state === null || (state?.board && state.board !== boardId)) {
+            if (
+              state === null ||
+              (state?.blockId && state.blockId !== boardId)
+            ) {
               known.delete(id);
             }
           }
@@ -93,13 +96,14 @@ function fixture(t, legacyOnly = false) {
           });
         };
         const update = (data) => {
-          self[field] = { [options.scopeKey]: boardId, ...data };
+          self[field] = { blockId: boardId, ...data };
         };
         awareness.on("change", notify);
         update({});
         notify();
         return {
           update,
+          active: true,
           dispose() {
             self[field] = null;
             awareness.off("change", notify);
@@ -109,8 +113,8 @@ function fixture(t, legacyOnly = false) {
     },
     watchRecords(_, fn) {
       const collect = (event) =>
-        fn({ keys: [...event.keysChanged], legacy: false });
-      const refresh = () => fn({ keys: [], legacy: true });
+        fn({ keys: [...event.keysChanged], reset: false });
+      const refresh = () => fn({ keys: [], reset: true });
       records.observe(collect);
       legacy.observe(refresh);
       return {
@@ -120,8 +124,11 @@ function fixture(t, legacyOnly = false) {
         },
       };
     },
-    ext: () => map(legacy),
-    records: legacyOnly ? undefined : () => map(records),
+    records: () => ({
+      ...map(records),
+      keys: () => [...new Set([...records.keys(), ...legacy.keys()])],
+      get: (k) => map(records.has(k) ? records : legacy).get(k),
+    }),
     transact: (cb) => spaceDoc.transact(cb),
     onDidChange(cb) {
       events.on("change", cb);
@@ -207,20 +214,20 @@ function fixture(t, legacyOnly = false) {
 }
 
 test("opening a board shares presence, fits pending changes and never republishes the opening scene", async (t) => {
-  for (const legacyOnly of [false, true]) {
+  for (const restored of [false, true]) {
     const { join, records, legacy, editor, shapes, self, events, field } =
-      fixture(t, legacyOnly);
+      fixture(t);
     let fits = 0;
     editor.fit = () => fits++;
     shapes.set("existing", shape("existing"));
-    const data = legacyOnly ? legacy : records;
+    const data = restored ? legacy : records;
     data.set(key("box"), shape("box"));
     data.set(key("gone"), { ...shape("gone", 2), isDeleted: true });
     const view = join();
     assert.equal(fits, 1);
     assert.equal(shapes.get("box").x, 1);
     assert.equal(shapes.get("gone").isDeleted, true);
-    assert.equal(self[field].board, "board");
+    assert.equal(self[field].blockId, "board");
     view.flush();
     assert.equal(data.size, 2);
     await view.pause();
@@ -326,24 +333,24 @@ test("the next stroke never waits out the preceding gesture's throttle", (t) => 
   assert.deepEqual(writes.slice(3), [["b", 3]]);
 });
 
-test("idle editors renew unchanged presence, keep the cursor and stop on Leave", (t) => {
+test("the host owns idle renewal and the plugin cancels pointer delivery on Leave", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { join, events, self, field, records, errors } = fixture(t);
   const live = join();
   const initial = structuredClone(self[field]);
   t.mock.timers.tick(1000);
-  assert.notDeepEqual(self[field], initial);
-  assert.equal(self[field].board, "board");
+  assert.deepEqual(self[field], initial);
+  assert.equal(self[field].blockId, "board");
   const pointer = { x: 5, y: 7, tool: "pointer" };
   events.emit("pointer", { pointer, button: "up" });
   t.mock.timers.tick(33);
   for (let i = 0; i < 4; i++) {
     const previous = structuredClone(self[field]);
     t.mock.timers.tick(10000);
-    assert.notDeepEqual(self[field], previous);
+    assert.deepEqual(self[field], previous);
     assert.deepEqual(self[field].pointer, pointer);
     assert.equal(self[field].button, "up");
-    assert.equal(self[field].board, "board");
+    assert.equal(self[field].blockId, "board");
   }
   assert.equal(records.size, 0);
   events.emit("pointer", { pointer, button: "down" });
@@ -390,7 +397,8 @@ test("a revoked presence session cannot keep announcing itself", (t) => {
     return session;
   };
   const live = join();
-  t.mock.timers.tick(1000);
+  events.emit("pointer", { pointer: { x: 2, y: 1 }, button: "down" });
+  t.mock.timers.tick(33);
   assert.equal(live.alone(), false);
   events.emit("pointer", { pointer: { x: 5, y: 7 }, button: "down" });
   t.mock.timers.tick(10000);
@@ -428,9 +436,9 @@ test("remote changes to an actively edited shape survive release, pause and defe
 test("only other editors of this board should defer a preview", (t) => {
   const { join, doc, peers, field } = fixture(t);
   const live = join();
-  peers.set(2, { [field]: { board: "another" } });
+  peers.set(2, { [field]: { blockId: "another" } });
   assert.equal(hasLivePeers(doc, "board"), false);
-  peers.set(3, { [field]: { board: "board" } });
+  peers.set(3, { [field]: { blockId: "board" } });
   assert.equal(hasLivePeers(doc, "board"), true);
   peers.get(3)[field] = null;
   assert.equal(hasLivePeers(doc, "board"), false);
@@ -448,7 +456,7 @@ test("losing a peer connection never authorizes competing autosaves", (t) => {
     });
   };
   assert(live.alone());
-  peers.set(2, { [field]: { board: "board" } });
+  peers.set(2, { [field]: { blockId: "board" } });
   update();
   assert(!live.alone());
   peers.delete(2);
@@ -622,29 +630,21 @@ test("a rejected batch is retried and an incomplete image can be deleted", async
   assert.equal(errors.length, 1);
 });
 
-test("legacy notifications and nested legacy records remain visible on both hosts", async (t) => {
-  for (const legacyOnly of [true, false]) {
-    const { join, legacy, shapes, notify, doc, received, errors } = fixture(
-      t,
-      legacyOnly,
-    );
-    const live = join();
-    await tick();
-    legacy.set(key("old"), shape("old"));
-    if (legacyOnly) {
-      notify();
-    }
-    await tick();
-    assert.equal(shapes.get("old").id, "old");
-    doc.canWrite = false;
-    assert.throws(() => live.flush(), /no longer editable/);
-    live.dispose();
-    legacy.set(key("later"), shape("later"));
-    notify();
-    await tick();
-    assert.deepEqual(received, [["old"]]);
-    assert.deepEqual(errors, []);
-  }
+test("snapshot resets refresh restored records and respect teardown", async (t) => {
+  const { join, legacy, shapes, notify, doc, received, errors } = fixture(t);
+  const live = join();
+  await tick();
+  legacy.set(key("old"), shape("old"));
+  await tick();
+  assert.equal(shapes.get("old").id, "old");
+  doc.canWrite = false;
+  assert.throws(() => live.flush(), /no longer editable/);
+  live.dispose();
+  legacy.set(key("later"), shape("later"));
+  notify();
+  await tick();
+  assert.deepEqual(received, [["old"]]);
+  assert.deepEqual(errors, []);
 });
 
 test("presence is board-scoped, deduplicated and removed on teardown", async (t) => {
@@ -667,9 +667,9 @@ test("presence is board-scoped, deduplicated and removed on teardown", async (t)
   shapes.set("new", shape("new"));
   live.flush();
   assert.equal([...records.values()][0].id, "new");
-  const cursor = { board: "board", pointer: { x: 5, y: 7 } };
+  const cursor = { blockId: "board", pointer: { x: 5, y: 7 } };
   peers.set(2, { [field]: cursor, user: { name: "Riley" } });
-  peers.set(3, { [field]: { board: "other" } });
+  peers.set(3, { [field]: { blockId: "other" } });
   const change = () =>
     awareness.emit("change", { added: [], updated: [2, 3], removed: [] });
   change();
@@ -681,7 +681,7 @@ test("presence is board-scoped, deduplicated and removed on teardown", async (t)
   change();
   assert.equal(presence.length, 3);
   assert.equal(labels.length, 2);
-  assert.equal(self[field].board, "board");
+  assert.equal(self[field].blockId, "board");
   live.dispose();
   assert.equal(self[field], null);
   assert.equal(awareness.listenerCount("change"), 0);

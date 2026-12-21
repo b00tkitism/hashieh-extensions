@@ -37,7 +37,9 @@ test("card follows child edits and never follows a circular child list indefinit
   const b = { id: "b", text: "Blue", children: ["p"] };
   const doc = {
     block: (id) => ({ a, b, p: parent })[id],
-    ext: () => ({ get: (name) => (name === "children" ? true : undefined) }),
+    records: () => ({
+      get: (name) => (name === "children" ? true : undefined),
+    }),
   };
   assert.deepEqual(content(doc, parent), {
     question: "Which colours?",

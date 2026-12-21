@@ -87,7 +87,7 @@ async function fixture(t, plugin) {
     canWrite: true,
     block: () => block,
     blocks: () => [block],
-    ext: () => storage(metadata),
+    records: () => storage(metadata),
     onDidChange() {},
     transact(fn) {
       assert.ok(doc.canWrite);
@@ -178,7 +178,7 @@ async function fixture(t, plugin) {
       } else {
         visible.delete(id);
       }
-      for (const fn of [...listeners]) {
+      for (const fn of listeners) {
         fn({ docId: id, added: [], changed: [], removed: [] });
       }
     },

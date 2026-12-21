@@ -9,7 +9,7 @@ const manifest = {
   id,
   name: "Counter",
   version: "1.0.0",
-  apiVersion: "^1.4",
+  sdkVersion: "1.0.0",
   tier: "stable",
   main: "dist/renderer.js",
   platforms: ["web"],
@@ -159,6 +159,24 @@ test("two editors merge independent offline writes; presence, permissions and de
   await assert.rejects(lab.sync(), /disposed/);
 });
 
+test("multiple releases keep the correct alternate after cancellation, rollback and restart", async (t) => {
+  const lab = await setup(t);
+  const a = await lab.editor("A");
+  for (let version = 1; version <= 5; version++) {
+    await a.install(release(version));
+    assert.equal(a.context.plugin.version, `${version}.0.0`);
+  }
+  await assert.rejects(a.install(release(6), { corrupt: true }), /integrity/);
+  a.setOnline(false);
+  await a.rollback();
+  await a.restart();
+  assert.equal(a.context.plugin.version, "4.0.0");
+  a.setOnline(true);
+  await a.install(release(7));
+  await a.rollback();
+  assert.equal(a.context.plugin.version, "4.0.0");
+});
+
 test("a missing rollback leaves the running plugin and its subscriptions intact", async (t) => {
   const lab = await setup(t);
   const a = await lab.editor("A");
@@ -240,7 +258,6 @@ test("approved block upgrade, concurrent legacy edit, stale write rejection and 
   const block = (version) => ({
     manifest: {
       ...release(version).manifest,
-      apiVersion: version === 1 ? "~1.4.0" : "^1.5.0",
       contributes: { blockFlavours: [flavour] },
     },
     create: () => ({

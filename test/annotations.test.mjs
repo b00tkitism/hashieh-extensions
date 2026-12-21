@@ -13,12 +13,11 @@ const original = {
 };
 const handle = (doc) => ({
   transact: (fn) => doc.transact(fn),
-  ext: () => ({ entries: () => ({ "page:4": [original] }) }),
   records: (id) => {
     const records = doc.getMap(`ext:ir.abnoos.annotations:${id}`);
     return {
       set: (k, v) => records.set(k, v),
-      entries: () => records.toJSON(),
+      entries: () => ({ "page:4": [original], ...records.toJSON() }),
     };
   },
 });

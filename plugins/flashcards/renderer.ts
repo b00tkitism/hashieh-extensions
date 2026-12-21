@@ -182,7 +182,7 @@ export function activate(ctx: PluginContext) {
   // A cloze or outline can render the same prompt after its stored fallback
   // changes. Keep both the source metadata and the displayed text for comparison.
   const metadata = (doc: DocHandle, id: string) =>
-    JSON.stringify(doc.ext(id).entries());
+    JSON.stringify(doc.records(id).entries());
   async function compose(arg?: Json, edit = false) {
     const at = target(ctx, arg);
     const doc = await active(ctx);
@@ -197,7 +197,7 @@ export function activate(ctx: PluginContext) {
     if (edit) {
       return ctx.ui.notify("This block has no flashcard");
     }
-    const ext = doc.ext(block.id);
+    const ext = doc.records(block.id);
     const original = metadata(doc, block.id);
     const selected =
       at?.selected?.trim() === block.text.trim() ? "" : at?.selected?.trim();
@@ -308,7 +308,7 @@ export function activate(ctx: PluginContext) {
   }
   function sourceCard(doc: DocHandle, id: string) {
     const block = doc.block(id);
-    if (!block || !doc.ext(id).get("question")) {
+    if (!block || !doc.records(id).get("question")) {
       return;
     }
     return { doc, block, metadata: metadata(doc, id), ...content(doc, block) };
@@ -379,7 +379,7 @@ export function activate(ctx: PluginContext) {
       };
       if (card) {
         const { doc, block, question, answer } = card;
-        const ext = doc.ext(block.id);
+        const ext = doc.records(block.id);
         el.append(
           element("h4", question),
           element("p", answer, "hsh-source"),
@@ -462,7 +462,7 @@ export function activate(ctx: PluginContext) {
             }
             if (card) {
               card.doc.transact(() => {
-                const ext = card.doc.ext(entry.block);
+                const ext = card.doc.records(entry.block);
                 for (const field of [
                   "question",
                   "cloze",

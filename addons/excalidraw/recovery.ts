@@ -13,7 +13,7 @@ import {
   type Canvas,
 } from "./canvas";
 import { drafts, type Draft, type Recovery } from "./drafts";
-import { history, journal, replay } from "./history";
+import { history, replay } from "./history";
 import { hasLiveChanges } from "./live";
 
 type Edit = (
@@ -49,7 +49,7 @@ export function boardTools(
   edit: Edit,
   writable: boolean,
 ) {
-  const records = journal(doc, board.id);
+  const records = doc.records(board.id);
   const { revisions, heads } = history(records);
   const label = document.createElement("small");
   const retry = document.createElement("button");
@@ -74,19 +74,18 @@ export function boardTools(
         if (boardAt(doc, board.id)?.sourceId !== key || !doc.canWrite) {
           throw Error("The board changed. Reopen Whiteboards.");
         }
-        await ctx.storage.blobs.retry?.(key);
+        await ctx.storage.blobs.retry(key);
       } catch (reason) {
         status.textContent = message(reason);
       } finally {
         retry.disabled = false;
       }
     };
-    subscription = ctx.storage.blobs.watch?.(key, (state) => {
+    subscription = ctx.storage.blobs.watch(key, (state) => {
       show(`${legacy ? "Needs repair · " : ""}${uploadLabel(state)}`);
       retry.hidden =
         !writable ||
         legacy ||
-        !ctx.storage.blobs.retry ||
         state.uploading ||
         !(state.errorMessage || state.needUpload);
     });
@@ -147,7 +146,7 @@ export function draftBoard(doc: DocHandle, canvas: Canvas, draft: Draft) {
     canvas.contains(old.id) &&
     old.sourceId === current.sourceId &&
     current.caption === old.caption &&
-    JSON.stringify(history(journal(doc, current.id)).heads) ===
+    JSON.stringify(history(doc.records(current.id)).heads) ===
       JSON.stringify(old.heads)
   ) {
     return current;
@@ -217,9 +216,6 @@ export function legacyQueue(
   edit: Edit,
 ) {
   const { blobs } = ctx.storage;
-  if (!blobs.listLocal) {
-    return;
-  }
   const scan = document.createElement("button");
   scan.textContent = "Find older local drawings";
   el.append(scan);
@@ -227,7 +223,7 @@ export function legacyQueue(
     scan.disabled = true;
     const known = new Set(boards.map((b) => b.sourceId));
     try {
-      const files = await blobs.listLocal!();
+      const files = await blobs.listLocal();
       const keys = new Set(files.map((item) => item.key));
       let found = 0;
       for (const { key, mime } of files) {

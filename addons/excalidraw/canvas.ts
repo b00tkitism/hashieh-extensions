@@ -6,7 +6,7 @@ import type {
   PluginContext,
 } from "@affine-ext/api";
 import { readScene, type Drawing } from "./scene";
-import { history, journal, type prepareRevision } from "./history";
+import { history, type prepareRevision } from "./history";
 
 export type { Canvas };
 type Occupied = { x: number; y: number; w: number; h: number };
@@ -27,7 +27,7 @@ export function boardAt(doc: DocHandle, id: string): Board | undefined {
   if (
     image &&
     (image.caption.startsWith(prefix) ||
-      doc.ext(id).get("source") === image.sourceId)
+      doc.records(id).get("source") === image.sourceId)
   ) {
     return { id, ...image };
   }
@@ -152,7 +152,7 @@ export async function repairBoard(
   check();
   doc.transact(() => {
     canvas.replaceImageSource(doc, board.id, sourceId);
-    doc.ext(board.id).set("source", sourceId);
+    doc.records(board.id).set("source", sourceId);
   });
   return sourceId;
 }
@@ -196,7 +196,7 @@ export async function saveBoard(
   if (
     current &&
     revision?.heads &&
-    JSON.stringify(history(journal(doc, current.id)).heads) !==
+    JSON.stringify(history(doc.records(current.id)).heads) !==
       JSON.stringify(revision.heads)
   ) {
     throw Error(
@@ -221,8 +221,8 @@ export async function saveBoard(
     }
     // A native caption edit can remove the prefix. Duplicates and imports
     // can still be recognized by caption even without this optional marker.
-    doc.ext(id).set("source", sourceId);
-    revision?.write(journal(doc, id), sourceId, caption.slice(prefix.length));
+    doc.records(id).set("source", sourceId);
+    revision?.write(doc.records(id), sourceId, caption.slice(prefix.length));
     clearLive?.();
   });
   return { id: id!, bounds, sourceId, caption };

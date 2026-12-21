@@ -1,6 +1,5 @@
 import type { DocHandle, PluginContext, PresenceUpdate } from "@affine-ext/api";
 import { guardWrite, type Board, type Canvas } from "./canvas";
-import { journal } from "./history";
 import {
   maxBytes,
   maxElements,
@@ -12,22 +11,18 @@ import {
   type Pointer,
 } from "./scene";
 
-// Retain the presence format used by earlier whiteboard clients.
-const channel = { scopeKey: "board" };
 const stamp = (shape: LiveElement) => `${shape.version}:${shape.versionNonce}`;
 
 export function hasLiveChanges(doc: DocHandle, id: string) {
-  const records = journal(doc, id);
-  return (records.keys?.() ?? Object.keys(records.entries())).some((key) =>
-    key.startsWith("live:shape:"),
-  );
+  const records = doc.records(id);
+  return records.keys().some((key) => key.startsWith("live:shape:"));
 }
 
 // Replacing the PNG changes the base revision for anyone still drawing.
 // While collaborating, persist the individual records and let the last
 // editor refresh the PNG. Never publish presence just to read a drawing.
 export function hasLivePeers(doc: DocHandle, id: string) {
-  return doc.presence.peers(id, channel).length > 0;
+  return doc.presence.peers(id).length > 0;
 }
 
 // Awareness carries only presence. All drawing edits go through the document
@@ -48,28 +43,20 @@ function presence(
   let lastPeers = "";
   let lastLabel = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let renewal: ReturnType<typeof setTimeout> | undefined;
-  let pulse = 0;
   let closed = false;
-  const publish = (renew = false) => {
+  const publish = () => {
     clearTimeout(timer);
     timer = undefined;
     if (closed || !active()) {
       return;
     }
     try {
-      if (renew) {
-        // The sync worker forwards changed awareness data. An identical
-        // cursor alone expires on the other editors after 30 seconds.
-        session.update({ ...latest, pulse: ++pulse });
-        renewal = setTimeout(publish, 10_000, true);
-      } else if (latest) {
+      if (latest) {
         session.update(latest);
       }
     } catch (reason) {
       closed = true;
       alone = false;
-      clearTimeout(renewal);
       error(reason);
     }
   };
@@ -117,7 +104,7 @@ function presence(
       report(label);
     }
   };
-  const session = doc.presence.join(board.id, update, channel);
+  const session = doc.presence.join(board.id, update);
   const unsubscribe = editor.onPointer((event) => {
     if (closed) {
       return;
@@ -125,16 +112,11 @@ function presence(
     latest = event;
     timer ??= setTimeout(publish, 33);
   });
-  // Older hosts lack the managed presence session and need their own pulse.
-  if (!("active" in session)) {
-    renewal = setTimeout(publish, 1000, true);
-  }
   return {
-    alone: () => alone && !closed && session.active !== false,
+    alone: () => alone && !closed && session.active,
     disconnect() {
       closed = true;
       clearTimeout(timer);
-      clearTimeout(renewal);
       unsubscribe();
       session.dispose();
     },
@@ -297,11 +279,11 @@ export function collaborate(
       queue();
     }
   };
-  const changes = doc.watchRecords(board.id, ({ keys, legacy }) => {
+  const changes = doc.watchRecords(board.id, ({ keys, reset }) => {
     if (writing) {
       return;
     }
-    if (legacy) {
+    if (reset) {
       refresh();
       return;
     }
@@ -409,12 +391,9 @@ export function collaborate(
 // Initial loading and incremental updates share validation, reconciliation
 // and the observed versions used to guard preview replacement.
 function sharedDrawing(doc: DocHandle, id: string, editor: BoardEditor) {
-  const records = journal(doc, id);
+  const records = doc.records(id);
   const session = crypto.randomUUID();
-  const keys = () =>
-    (records.keys?.() ?? Object.keys(records.entries())).filter((key) =>
-      key.startsWith("live:"),
-    );
+  const keys = () => records.keys().filter((key) => key.startsWith("live:"));
   const sent = new Map<string, string>();
   const knownFiles = new Set<string>();
   for (const shape of editor.elements()) {

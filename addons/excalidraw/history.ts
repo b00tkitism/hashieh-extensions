@@ -1,4 +1,4 @@
-import type { DocHandle, Json, StorageMap } from "@affine-ext/api";
+import type { DocHandle, Json } from "@affine-ext/api";
 import { maxBytes, maxElements, readScene } from "./scene";
 
 type Shape = {
@@ -27,42 +27,12 @@ export type Revision = {
   name: string;
   time: number;
 };
-type Records = StorageMap & {
-  keys?(): string[];
-  entries(): Record<string, Json>;
-};
-
-// Older clients can still write through ext(). A V10 client also reads that
-// namespace when a document was edited before its host was upgraded.
-export function journal(doc: DocHandle, id: string): Records {
-  const legacy: Records = doc.ext(id);
-  const records = doc.records?.(id);
-  if (!records) {
-    return legacy;
-  }
-  return {
-    keys: () => [
-      ...new Set([
-        ...records.keys(),
-        ...(legacy.keys?.() ?? Object.keys(legacy.entries())),
-      ]),
-    ],
-    get: (key) => records.get(key) ?? legacy.get(key),
-    set: (key, value) => records.set(key, value),
-    delete: (key) => {
-      records.delete(key);
-      if (legacy.get(key) !== undefined) {
-        legacy.delete(key);
-      }
-    },
-    entries: () => ({ ...legacy.entries(), ...records.entries() }),
-  };
-}
+type Records = ReturnType<DocHandle["records"]>;
 
 export function history(records: Records) {
   const revisions = new Map<string, Revision>();
   const parents = new Set<string>();
-  for (const key of records.keys?.() ?? Object.keys(records.entries())) {
+  for (const key of records.keys()) {
     if (!key.startsWith("revision:")) {
       continue;
     }

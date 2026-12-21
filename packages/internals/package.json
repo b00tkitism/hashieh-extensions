@@ -4,7 +4,7 @@
   "type": "module",
   "types": "index.d.ts",
   "dependencies": {
-    "@affine-ext/api": "^1",
+    "@affine-ext/api": "1.0.0",
     "@atlaskit/pragmatic-drag-and-drop": "1.4.0",
     "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.0.0",
     "@atlaskit/pragmatic-drag-and-drop-hitbox": "2.0.0",

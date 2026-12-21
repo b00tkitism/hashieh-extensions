@@ -15,11 +15,12 @@ import {
   readBounded,
   readIndexedPackage,
 } from "create-affine-plugin/catalog.mjs";
-import { releases } from "create-affine-plugin/manifest.mjs";
 import semver from "semver";
 
 const here = import.meta.dirname;
-const bundled = new Set([
+const publishedByDefault = new Set([
+  "ir.abnoos.graph",
+  "ir.abnoos.excalidraw",
   "ir.abnoos.annotations",
   "ir.abnoos.block-index",
   "ir.abnoos.flashcards",
@@ -35,16 +36,8 @@ const mime = {
   ".zip": "application/zip",
   ".wasm": "application/wasm",
 };
-// Preserve existing URLs and selection.json keys. "web" is the shared
-// catalog; "android" is the original add-on feed for bundled clients.
-const clients = {
-  web: ["web", "desktop", "mobile", "android"],
-  android: ["android"],
-};
-const targets = Object.keys(clients);
-const builtIn = (id, target) => target === "android" && bundled.has(id);
-function platforms(manifest, target) {
-  return clients[target].filter(
+function platforms(manifest) {
+  return ["web", "desktop", "mobile", "android"].filter(
     (platform) =>
       manifest.platforms.includes(platform) ||
       (platform === "android" && manifest.platforms.includes("mobile")),
@@ -68,19 +61,17 @@ export function loadCatalog(roots) {
   encodeCatalog(catalogs.flatMap(({ entries }) => entries));
   for (const { root, entries } of catalogs) {
     for (const entry of entries) {
-      const { id } = entry;
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        throw Error("Invalid catalog descriptor");
+      }
+      const { id, enabled } = entry;
       if (packages.has(id) || Object.hasOwn(entry, "variants")) {
         throw Error(`Invalid or duplicate plugin: ${id}`);
       }
-      const plugin = readIndexedPackage(root, entry);
-      const { manifest } = plugin;
-      if (
-        !releases.some((v) => semver.satisfies(v, manifest.apiVersion)) ||
-        (manifest.engines?.affine &&
-          !semver.satisfies("0.27.5", manifest.engines.affine))
-      ) {
-        throw Error(`Manifest incompatible with this release: ${id}`);
+      if (enabled !== undefined && enabled !== true) {
+        throw Error(`Use the marketplace selection to disable ${id}`);
       }
+      const plugin = readIndexedPackage(root, entry);
       packages.set(id, plugin);
     }
   }
@@ -88,123 +79,67 @@ export function loadCatalog(roots) {
 }
 
 function validate(packages, state) {
-  for (const target of targets) {
-    const selection = state?.[target];
-    if (
-      !selection ||
-      typeof selection !== "object" ||
-      Array.isArray(selection)
-    ) {
-      throw Error(
-        `Invalid ${target} selection: expected a table of plugin IDs.`,
-      );
+  const selection = state?.web;
+  if (!selection || typeof selection !== "object" || Array.isArray(selection)) {
+    throw Error(`Invalid web selection: expected a table of plugin IDs.`);
+  }
+  // A package and its entire dependency tree must work on the same client.
+  const compatible = new Map(),
+    visiting = new Set();
+  function check(id) {
+    if (compatible.has(id)) {
+      return compatible.get(id);
     }
-    // A package and its entire dependency tree must work on the same client.
-    const compatible = new Map(),
-      visiting = new Set();
-    function check(id) {
-      if (compatible.has(id)) {
-        return compatible.get(id);
-      }
-      if (visiting.has(id)) {
-        throw Error("Dependency cycle: " + id);
-      }
-      visiting.add(id);
-      const { manifest: m } = packages.get(id);
-      let available = platforms(m, target);
-      for (const [dep, range] of Object.entries(m.dependencies ?? {})) {
-        const p = packages.get(dep);
-        if (
-          !p ||
-          (!builtIn(dep, target) && selection[dep] !== "enabled") ||
-          !semver.satisfies(p.entry.version, range)
-        ) {
-          throw Error(`${m.name} requires ${dep} ${range} in this catalog.`);
-        }
-        const supported = check(dep);
-        available = available.filter((platform) =>
-          supported.includes(platform),
-        );
-        if (!available.length) {
-          throw Error(
-            `${m.name} and its dependencies have no common platform.`,
-          );
-        }
-      }
-      visiting.delete(id);
-      compatible.set(id, available);
-      return available;
+    if (visiting.has(id)) {
+      throw Error("Dependency cycle: " + id);
     }
-    for (const [id, status] of Object.entries(selection)) {
-      const p = packages.get(id);
+    visiting.add(id);
+    const { manifest: m } = packages.get(id);
+    let available = platforms(m);
+    for (const [dep, range] of Object.entries(m.dependencies ?? {})) {
+      const p = packages.get(dep);
       if (
         !p ||
-        !["enabled", "disabled"].includes(status) ||
-        builtIn(id, target) ||
-        !platforms(p.manifest, target).length
+        selection[dep] !== "enabled" ||
+        !semver.satisfies(p.entry.version, range)
       ) {
-        throw Error(
-          `Invalid ${target} selection: ${id}. Uninstall before deleting a package.`,
-        );
+        throw Error(`${m.name} requires ${dep} ${range} in this catalog.`);
       }
-      if (status === "enabled") {
-        check(id);
+      const supported = check(dep);
+      available = available.filter((platform) => supported.includes(platform));
+      if (!available.length) {
+        throw Error(`${m.name} and its dependencies have no common platform.`);
       }
     }
+    visiting.delete(id);
+    compatible.set(id, available);
+    return available;
   }
-}
-
-// A release can keep serving the last compatible build to older hosts.
-// Both revisions are fully verified at startup. Clients that understand
-// variants already request every file by its SHA-256 digest.
-function catalogVariants(packages, previousRoots) {
-  const previous = loadCatalog(previousRoots);
-  const baseline = new Map(packages);
-  const entries = [];
-  for (const [id, current] of packages) {
-    const old = previous.get(id);
-    if (!old || old.entry.zipSha256 === current.entry.zipSha256) {
-      entries.push(current.entry);
-      continue;
-    }
+  for (const [id, status] of Object.entries(selection)) {
+    const p = packages.get(id);
     if (
-      !releases.some(
-        (version) =>
-          semver.lte(version, "1.3.0") &&
-          semver.satisfies(version, old.manifest.apiVersion),
-      )
+      !p ||
+      !["enabled", "disabled"].includes(status) ||
+      !platforms(p.manifest).length
     ) {
-      throw Error(`Previous package requires a newer host: ${id}`);
+      throw Error(
+        `Invalid web selection: ${id}. Uninstall before deleting a package.`,
+      );
     }
-    baseline.set(id, old);
-    entries.push({
-      ...old.entry,
-      variants: [{ ...current.entry, apiVersion: current.manifest.apiVersion }],
-    });
+    if (status === "enabled") {
+      check(id);
+    }
   }
-  encodeCatalog(entries);
-  return { entries, baseline };
 }
 
-export function marketplace({
-  token,
-  data,
-  roots = [join(here, "catalog")],
-  previousRoots = [],
-}) {
+export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
   if (typeof token !== "string" || token.length < 32 || /\s/.test(token)) {
     throw Error(
       "Set MARKET_ADMIN_TOKEN to a random secret of at least 32 characters.",
     );
   }
   const packages = loadCatalog(roots);
-  const { entries, baseline } = catalogVariants(packages, previousRoots);
-  const validateSelection = (value) => {
-    validate(packages, value);
-    if (previousRoots.length) {
-      validate(baseline, value);
-    }
-  };
+  const entries = [...packages.values()].map(({ entry }) => entry);
   const site = new Map(
     ["index.html", "store.css", "store.js"].map((file) => [
       "/" + file,
@@ -213,23 +148,10 @@ export function marketplace({
   );
   const file = join(data, "selection.json");
   mkdirSync(data, { recursive: true, mode: 0o700 });
-  const initial = { web: {}, android: {} };
-  for (const {
-    entry: { id },
-    manifest,
-  } of packages.values()) {
-    for (const target of targets) {
-      const publish =
-        bundled.has(id) ||
-        id === "ir.abnoos.graph" ||
-        (target === "web" && id === "ir.abnoos.excalidraw");
-      if (
-        publish &&
-        !builtIn(id, target) &&
-        platforms(manifest, target).length
-      ) {
-        initial[target][id] = "enabled";
-      }
+  const initial = { web: {} };
+  for (const { manifest } of packages.values()) {
+    if (publishedByDefault.has(manifest.id) && platforms(manifest).length) {
+      initial.web[manifest.id] = "enabled";
     }
   }
   function save(next) {
@@ -242,7 +164,7 @@ export function marketplace({
   let state = existsSync(file)
     ? JSON.parse(readFileSync(file, "utf8"))
     : initial;
-  validateSelection(state);
+  validate(packages, state);
   if (state === initial) {
     save(state);
   }
@@ -250,20 +172,15 @@ export function marketplace({
     id: m.id,
     name: m.name,
     version: m.version,
-    previousVersion:
-      baseline.get(m.id).entry.zipSha256 === entry.zipSha256
-        ? undefined
-        : baseline.get(m.id).manifest.version,
     description: m.description,
     platforms: m.platforms,
-    feeds: targets.filter((target) => platforms(m, target).length),
     capabilities: m.capabilities ?? [],
     dependencies: m.dependencies ?? {},
     optionalDependencies: m.optionalDependencies ?? {},
-    apiVersion: m.apiVersion,
+    sdkVersion: m.sdkVersion,
+    affine: m.engines?.affine,
     changelog: m.changelog,
     tier: m.tier,
-    bundled: bundled.has(m.id),
     zipSha256: entry.zipSha256,
   }));
   const revision = () => sha(JSON.stringify([state, listing]));
@@ -325,21 +242,20 @@ export function marketplace({
         const item = packages.get(id);
         if (
           !item ||
-          !targets.includes(target) ||
-          !platforms(item.manifest, target).length ||
-          builtIn(id, target) ||
+          target !== "web" ||
+          !platforms(item.manifest).length ||
           !["enabled", "disabled", "removed"].includes(status)
         ) {
           return fail(400, "Unsupported selection.");
         }
         const next = structuredClone(state);
         if (status === "removed") {
-          delete next[target][id];
+          delete next.web[id];
         } else {
-          next[target][id] = status;
+          next.web[id] = status;
         }
         try {
-          validateSelection(next);
+          validate(packages, next);
         } catch (e) {
           return fail(409, e.message);
         }
@@ -364,28 +280,23 @@ export function marketplace({
         );
         return send(200, packages.get(download[1]).zip, mime[".zip"]);
       }
-      const route = /^\/(web\/)?plugins\/(.+)$/.exec(path);
+      const route = /^\/(?:web\/)?plugins\/(.+)$/.exec(path);
       if (route) {
-        // All clients can request either public catalog without credentials.
-        const enabled = state[route[1] ? "web" : "android"];
+        const enabled = state.web;
         res.setHeader("Access-Control-Allow-Origin", "*");
-        if (route[2] === "index.json") {
+        if (route[1] === "index.json") {
           return send(
             200,
             entries.filter((entry) => enabled[entry.id] === "enabled"),
           );
         }
-        const [id, ...parts] = route[2].split("/");
+        const [id, ...parts] = route[1].split("/");
         const name = parts.join("/");
         const digest = new URLSearchParams(req.url.split("?")[1]).get("sha256");
-        const current = packages.get(id);
-        const selected =
-          digest && current?.entry.files[name] === digest
-            ? current
-            : baseline.get(id);
+        const selected = packages.get(id);
         const bytes =
           enabled[id] === "enabled" &&
-          (!digest || selected?.entry.files[name] === digest) &&
+          (digest === null || selected?.entry.files[name] === digest) &&
           selected?.bytes.get(name);
         if (bytes) {
           return send(
@@ -419,9 +330,6 @@ if (
   const server = marketplace({
     token,
     roots,
-    previousRoots: process.env.MARKET_PREVIOUS_CATALOG
-      ? [resolve(process.env.MARKET_PREVIOUS_CATALOG)]
-      : [],
     data: process.env.MARKET_DATA ?? join(here, "data"),
   });
   server.listen(

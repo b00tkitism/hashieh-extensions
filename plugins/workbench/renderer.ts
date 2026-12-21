@@ -107,7 +107,7 @@ export function activate(ctx: PluginContext) {
         form.append(label);
         return input;
       };
-      const ext = doc.ext(id);
+      const ext = doc.records(id);
       const key = field("Property name", "e.g. Priority");
       key.value = property ?? "";
       key.readOnly = !!property;
@@ -245,7 +245,7 @@ export function activate(ctx: PluginContext) {
             out.replaceChildren();
             return;
           }
-          const ext = doc.ext(id);
+          const ext = doc.records(id);
           ref.textContent = label(doc.block(id)!);
           details.replaceChildren();
           for (const [name, value] of Object.entries(ext.entries())) {

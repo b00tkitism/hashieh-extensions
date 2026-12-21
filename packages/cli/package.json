@@ -1,6 +1,6 @@
 {
   "name": "create-affine-plugin",
-  "version": "1.5.0",
+  "version": "1.0.0",
   "bin": {
     "affine-plugin": "./build.mjs",
     "create-affine-plugin": "./create.mjs"
@@ -10,7 +10,6 @@
     "esbuild": "^0.28.1",
     "fflate": "^0.8.3",
     "semver": "^7.8.6",
-    "typescript": "^5.9.3",
     "zod": "3.25.76"
   }
 }

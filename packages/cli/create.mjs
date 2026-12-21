@@ -27,8 +27,8 @@ await write("package.json", {
     pack: "affine-plugin pack",
   },
   devDependencies: {
-    "@affine-ext/api": "^1.5.0",
-    "create-affine-plugin": "^1.5.0",
+    "@affine-ext/api": "1.0.0",
+    "create-affine-plugin": "1.0.0",
     typescript: "^5.9.3",
   },
 });
@@ -47,7 +47,7 @@ await write("affine-plugin.json", {
   id,
   name: id,
   version: "1.0.0",
-  apiVersion: "^1.5.0",
+  sdkVersion: "1.0.0",
   tier: "stable",
   platforms: ["web", "desktop", "mobile"],
   main: "dist/renderer.js",

@@ -5,7 +5,11 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { shared } from "../packages/cli/build.mjs";
 import { limits } from "../packages/cli/catalog.mjs";
-import { diagnose, inspectSource, releases } from "../packages/cli/doctor.mjs";
+import {
+  diagnose,
+  inspectSource,
+  sdkVersion,
+} from "../packages/cli/doctor.mjs";
 import { publishOutput } from "../packages/cli/output.mjs";
 const args = process.argv.slice(2);
 const bump = args.includes("--bump");
@@ -23,8 +27,7 @@ const pkg = JSON.parse(
 );
 const host = join(affine, "packages/frontend/plugin-host/src");
 const limitsFile = join(host, "limits.ts");
-// Older host revisions predate the shared limits module.
-if (existsSync(limitsFile)) {
+{
   const { limits: client } = await import(pathToFileURL(limitsFile).href);
   for (const key of Object.keys({ ...client, ...limits })) {
     if (client[key] !== limits[key]) {
@@ -93,17 +96,13 @@ for (const root of ["plugins", "addons"]) {
     }
   }
 }
-const versionFile = join(host, "api-version.ts");
-if (existsSync(versionFile)) {
-  const { apiVersion, resolveAPI } = await import(
-    pathToFileURL(versionFile).href
-  );
-  if (
-    apiVersion !== releases[0] ||
-    releases.some((version) => !resolveAPI(version))
-  ) {
-    throw Error(`Plugin API mismatch: host ${apiVersion}, CLI ${releases[0]}`);
-  }
+const versionFile = join(host, "sdk-version.ts");
+if (!existsSync(versionFile)) {
+  throw Error(`Missing plugin SDK contract: ${versionFile}`);
+}
+const { sdkVersion: provided } = await import(pathToFileURL(versionFile).href);
+if (provided !== sdkVersion) {
+  throw Error(`Plugin SDK mismatch: host ${provided}, CLI ${sdkVersion}`);
 }
 const manifests = sources.filter(
   ({ manifest }) => manifest.tier === "internals",

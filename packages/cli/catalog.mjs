@@ -98,7 +98,6 @@ export function readIndexedPackage(root, entry) {
     manifest.version !== version ||
     !bytes.has(manifest.main) ||
     entry.sha256 !== files[manifest.main] ||
-    (manifest.node && !bytes.has(manifest.node)) ||
     (settings && !bytes.has(settings.replace(/^\.\//, "")))
   ) {
     throw Error(`Manifest disagrees with catalog: ${id}`);
@@ -111,7 +110,7 @@ export function readIndexedPackage(root, entry) {
   return { entry, manifest, bytes, zip };
 }
 
-// Desktop receives the ZIP, while web and Android load individual files.
+// The marketplace offers a ZIP download of the files served to every client.
 // Check each entry's size against the verified package before decompression.
 export function verifyArchive(id, zip, files) {
   const seen = new Set();

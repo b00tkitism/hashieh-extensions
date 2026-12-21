@@ -7,7 +7,6 @@ const search = $("#search"),
   scope = $("#scope"),
   list = $("#items");
 let secret = "",
-  target = "web",
   model,
   busy = false;
 const icons = {
@@ -21,32 +20,18 @@ const icons = {
 };
 
 function render() {
-  const android = target === "android";
-  const feed = android ? "Android add-ons" : "the shared catalog";
-  const path = android ? "/plugins/" : "/web/plugins/";
+  const path = "/web/plugins/";
   const secure = location.protocol === "https:";
-  $("#description").textContent = android
-    ? "This separate feed supports older Android clients. Manage bundled plugins on the device."
-    : "Publishing makes a plugin available. In Settings → Plugins → Add plugin, enter the HTTPS catalog URL and choose Save and reload. Return to Plugins and choose Install for each plugin you want.";
   $("#catalog-url").textContent = secure
     ? location.origin + path
     : `Use your public HTTPS hostname with the path ${path}`;
-  for (const tab of document.querySelectorAll("nav button")) {
-    tab.setAttribute("aria-pressed", String(tab.dataset.target === target));
-  }
   list.replaceChildren();
   for (const item of [...model.items].sort(
     (a, b) =>
       Number(b.id === "ir.abnoos.graph") - Number(a.id === "ir.abnoos.graph") ||
       a.name.localeCompare(b.name),
   )) {
-    if (!item.feeds.includes(target)) {
-      continue;
-    }
-    const status =
-      android && item.bundled
-        ? "bundled"
-        : (model.state[target][item.id] ?? "removed");
+    const status = model.state.web[item.id] ?? "removed";
     if (scope.value !== "all" && status !== scope.value) {
       continue;
     }
@@ -74,7 +59,7 @@ function render() {
         if (
           next === "removed" &&
           !confirm(
-            `Uninstall ${item.name} from ${feed}? Settings and synced notes will be preserved.`,
+            `Uninstall ${item.name} from the shared catalog? Settings and synced notes will be preserved.`,
           )
         ) {
           return;
@@ -82,22 +67,25 @@ function render() {
         if (
           status === "removed" &&
           !confirm(
-            `Install ${item.name} ${item.version} in ${feed}? This code can read documents. Only install reviewed extensions.`,
+            `Install ${item.name} ${item.version} in the shared catalog? This code can read documents. Only install reviewed extensions.`,
           )
         ) {
           return;
         }
         request(
-          { target, id: item.id, status: next, revision: model.revision },
-          `${item.name}: ${next}. Reload clients using ${feed} online.`,
+          {
+            target: "web",
+            id: item.id,
+            status: next,
+            revision: model.revision,
+          },
+          `${item.name}: ${next}. Reload clients using the shared catalog online.`,
         );
       };
       actions.append(button);
       return button;
     };
-    if (status === "bundled") {
-      actions.textContent = "Included in APK";
-    } else if (status === "removed") {
+    if (status === "removed") {
       change("Install", "enabled", true);
     } else {
       const toggle = change(
@@ -113,8 +101,8 @@ function render() {
     const details = card.querySelector("dl");
     for (const [label, text] of [
       ["Package", `${item.id} · ${item.version} · ${item.tier}`],
-      ["Host API", item.apiVersion],
-      ["Older clients", item.previousVersion],
+      ["Plugin SDK", item.sdkVersion],
+      ["AFFiNE", item.affine],
       ["Changes", item.changelog],
       ["Platforms", item.platforms.join(", ")],
       ["Permissions", ["Document read", ...item.capabilities].join(", ")],
@@ -219,12 +207,4 @@ login.onsubmit = (e) => {
 };
 $("#lock").onclick = lock;
 $("#refresh").onclick = () => request();
-for (const tab of document.querySelectorAll("nav button")) {
-  tab.onclick = () => {
-    target = tab.dataset.target;
-    scope.value = "all";
-    message.textContent = "";
-    render();
-  };
-}
 scope.onchange = search.oninput = render;

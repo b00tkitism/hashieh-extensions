@@ -142,7 +142,7 @@ function fixture(id = "doc") {
         return;
       }
     },
-    ext: (key) => metadata.get(key),
+    records: (key) => metadata.get(key),
     transact(fn) {
       writing = true;
       try {
@@ -390,7 +390,7 @@ test("repair reuses the original PNG and only changes the native source and mark
   const expected = { ...props, sourceId: f.key };
   await f.repair();
   assert.deepEqual(props, expected);
-  assert.equal(f.doc.ext(f.board.id).get("source"), f.key);
+  assert.equal(f.doc.records(f.board.id).get("source"), f.key);
   assert.equal(f.list().length, 1);
   await assert.rejects(f.repair(), /changed/);
 });
@@ -442,7 +442,7 @@ test("repair rechecks the document, lock and original after reading and after wr
       }
       await assert.rejects(f.repair(), /editable|changed/);
       assert.notEqual(f.list()[0].sourceId, f.key);
-      assert.equal(f.doc.ext(f.board.id).get("source"), f.board.sourceId);
+      assert.equal(f.doc.records(f.board.id).get("source"), f.board.sourceId);
     }
   }
 });

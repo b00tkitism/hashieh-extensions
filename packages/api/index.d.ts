@@ -61,7 +61,7 @@ export interface Command {
     write?: boolean;
   };
 }
-export type Capability = "workspace.write" | "storage" | "node" | "net";
+export type Capability = "workspace.write" | "storage" | "net";
 export interface Manifest {
   id: string;
   name: string;
@@ -69,11 +69,10 @@ export interface Manifest {
   changelog?: string;
   icon?: string;
   version: string;
-  apiVersion: string;
+  sdkVersion: "1.0.0";
   engines?: { affine: string };
   tier: "stable" | "internals";
   main: "dist/renderer.js";
-  node?: "dist/node.js";
   platforms: Platform[];
   capabilities?: Capability[];
   activation?: (
@@ -215,10 +214,6 @@ export interface PresenceUpdate {
   /** Previous peers absent without an explicit leave. */
   disconnected: string[];
 }
-export interface PresenceOptions {
-  /** Field for routing older clients. Defaults to blockId. */
-  scopeKey?: string;
-}
 export type CustomProperties = Record<string, string | number | boolean>;
 export interface CustomBlock {
   flavour: string;
@@ -233,7 +228,7 @@ export interface ConfigureHost {
     version: number;
     /** Flat scalar schema. The text fallback is supplied by the host. */
     defaults: CustomProperties;
-    /** Since 1.5. Keep original stored names/types across a rename or type
+    /** Keep original stored names/types across a rename or type
      * change. Both transforms must be pure, synchronous and lossless. The
      * host checks both directions before writing. No writes on view mount. */
     storage?: {
@@ -285,7 +280,7 @@ export interface DocHandle {
   /** Current logical fields of a registered, plugin-owned block. */
   customBlock(id: string): CustomBlock | undefined;
   /** Preserve an independently edited fallback paragraph. Pass the snapshot
-   * from customBlock() to reject a stale edit on API 1.5+. */
+   * from customBlock() to reject a stale edit. */
   updateCustomBlock(
     id: string,
     block: CustomBlock,
@@ -300,33 +295,31 @@ export interface DocHandle {
   updateBlock(id: string, patch: NonNullable<NewBlock["props"]>): void;
   moveBlock(id: string, parent: string, before?: string): void;
   deleteBlock(id: string, options?: { recursive?: boolean }): void;
-  ext(id: string): StorageMap & { entries(): Record<string, Json> };
-  /** Independent keys even for concurrent first writes. Available since host V10. */
-  records?(
+  /** Independent keys even for concurrent first writes. */
+  records(
     id: string,
   ): StorageMap & { keys(): string[]; entries(): Record<string, Json> };
-  /** Legacy updates invalidate the whole block's ext() map. */
+  /** A reset invalidates all keys, for example after restoring a snapshot. */
   watchRecords(
     id: string,
     callback: (event: {
       keys: string[];
       local: boolean;
-      legacy: boolean;
+      reset: boolean;
     }) => void,
   ): Disposable;
-  /** Since 1.5. Counts nonempty writes, coalesces waits and retries sync failures. */
+  /** Counts nonempty writes, coalesces waits and retries sync failures. */
   watchDelivery(callback: (state: Delivery) => void): Disposable;
   watchSync(callback: (state: DocumentSync) => void): Disposable;
   presence: {
-    peers(blockId: string, options?: PresenceOptions): Peer[];
-    /** One publishing session per plugin in the active document. Host 1.5
-     * renews idle presence. session and __affinePulse are reserved. */
+    peers(blockId: string): Peer[];
+    /** One publishing session per plugin in the active document. The host
+     * renews idle presence. blockId, session and __affinePulse are reserved. */
     join(
       blockId: string,
       callback: (event: PresenceUpdate) => void,
-      options?: PresenceOptions,
     ): Disposable & {
-      /** Since 1.5. False when the publisher has lost ownership or closed. */
+      /** False when the publisher has lost ownership or closed. */
       readonly active: boolean;
       update(data: Record<string, Json>): void;
     };
@@ -341,14 +334,6 @@ export function mountReact<Props extends object>(
   component: ComponentType<Props>,
 ): Mount<Props>;
 export function mountLit<Props extends object>(tag: string): Mount<Props>;
-export type NodeAPI<T> = {
-  call<K extends keyof T>(
-    name: K,
-    ...args: T[K] extends (...args: infer A) => unknown ? A : never
-  ): Promise<T[K] extends (...args: never[]) => infer R ? Awaited<R> : never>;
-  onEvent(name: string, fn: (...args: Json[]) => void): Disposable;
-  emit(name: string, ...args: Json[]): Promise<void>;
-};
 export interface ProviderStatus {
   status: "missing" | "inactive" | "incompatible" | "available";
   version?: string;
@@ -420,7 +405,7 @@ export interface Canvas {
   suspendInput(): Disposable;
   blocks(flavour?: string): string[];
   contains(id: string): boolean;
-  /** Since 1.5. Native shapes, shape-to-shape connectors and frames. */
+  /** Native shapes, shape-to-shape connectors and frames. */
   elements(kind?: CanvasElement["kind"]): string[];
   element(id: string): CanvasElement | undefined;
   /** Requires doc.transact. Omitted labels and fill stay unchanged on update. */
@@ -439,15 +424,13 @@ export interface Canvas {
   replaceImageSource(doc: DocHandle, id: string, sourceId: string): void;
   removeImage(doc: DocHandle, id: string): void;
 }
-export interface PluginContext<
-  Node = Record<string, (...args: Json[]) => Json>,
-> {
+export interface PluginContext {
   plugin: { id: string; version: string };
   readonly signal: AbortSignal;
   readonly env: Readonly<{
     platform: Platform;
     affineVersion: string;
-    apiVersion: string;
+    sdkVersion: "1.0.0";
   }>;
   log: Console;
   canvas: {
@@ -565,9 +548,9 @@ export interface PluginContext<
     device: ObservableStorage;
     workspace: ObservableStorage;
     blobs: {
-      watch?(key: string, callback: (state: BlobState) => void): Disposable;
-      retry?(key: string): Promise<void>;
-      listLocal?(): Promise<{ key: string; size: number; mime: string }[]>;
+      watch(key: string, callback: (state: BlobState) => void): Disposable;
+      retry(key: string): Promise<void>;
+      listLocal(): Promise<{ key: string; size: number; mime: string }[]>;
       get(key: string): Promise<Blob | undefined>;
       put(value: Blob): Promise<string>;
     };
@@ -597,7 +580,7 @@ export interface PluginContext<
     ): AsyncIterable<ScanResult>;
     /** Detached, local snapshots without opening a closed document. Missing or
      * incomplete local data returns undefined. Empty Change lists invalidate
-     * all snapshots for that document. Older hosts ignore textRuns. */
+     * all snapshots for that document. */
     readBlocks(
       ws: Workspace,
       id: string,
@@ -702,7 +685,6 @@ export interface PluginContext<
     };
   };
   net: { fetch(url: string, init?: RequestInit): Promise<Response> };
-  node?: NodeAPI<Node>;
   plugins: {
     exports<T>(id: string): T;
     status(id: string): ProviderStatus;

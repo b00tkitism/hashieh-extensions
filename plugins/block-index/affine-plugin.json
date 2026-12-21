@@ -6,7 +6,7 @@
   "version": "2.2.0",
   "changelog": "Share bounded local scans between tag and backlink searches. Keep paragraph updates incremental.",
   "tier": "stable",
-  "apiVersion": "^1.4.0",
+  "sdkVersion": "1.0.0",
   "platforms": ["desktop", "web", "mobile"],
   "main": "dist/renderer.js",
   "activation": ["onWorkspace"]

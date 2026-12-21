@@ -6,7 +6,7 @@
   "version": "1.7.0",
   "changelog": "Use native property fields and tag search with automatic text direction and keyboard focus restoration.",
   "tier": "stable",
-  "apiVersion": "^1.4.0",
+  "sdkVersion": "1.0.0",
   "main": "dist/renderer.js",
   "platforms": ["web", "desktop", "mobile"],
   "activation": ["onDoc"],

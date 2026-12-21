@@ -57,6 +57,10 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
   let installed;
   function close() {
     installed = undefined;
+    if (peer.closed) {
+      factories.clear();
+      catalog = undefined;
+    }
     if (runtime) {
       for (const entry of runtime.entries.values()) {
         entry.lifetime.dispose();
@@ -194,7 +198,7 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
         }
         const key = savedApproval(server, entry);
         factories.set(key, create);
-        catalog = { entry, files };
+        catalog = { entry, files, approval: key };
         try {
           await boot("install");
         } catch (reason) {
@@ -203,7 +207,10 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
           // the real catalog cache before an offline restart. If activation
           // failed *after* approval, leave the bad release available for an
           // explicit rollback, just like Settings.
-          if (storage.getItem(`enabled:${manifest.id}`) !== key) {
+          if (
+            !peer.closed &&
+            storage.getItem(`enabled:${manifest.id}`) !== key
+          ) {
             catalog = previous;
             factories.delete(key);
             if (previous && peer.online && !peer.closed) {
@@ -211,6 +218,15 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
             }
           }
           throw reason;
+        } finally {
+          // Settings can only switch between the catalog and its last
+          // approved alternate. Release closures for superseded fixtures.
+          const previousKey = storage.getItem(`rollback:${manifest.id}`);
+          for (const approval of factories.keys()) {
+            if (approval !== previousKey && approval !== catalog?.approval) {
+              factories.delete(approval);
+            }
+          }
         }
       });
     },
@@ -458,7 +474,15 @@ export async function createWorkspace({
         broadcast(peer);
       },
     });
-    const client = await profile({ ...catalog, loadModule }, peer);
+    let client;
+    try {
+      client = await profile({ ...catalog, loadModule }, peer);
+      peer.check();
+    } catch (error) {
+      doc.destroy();
+      root.destroy();
+      throw error;
+    }
     function dispose() {
       if (peer.closed) {
         return;
@@ -471,7 +495,6 @@ export async function createWorkspace({
       doc.destroy();
       root.destroy();
     }
-    peer.check();
     peers.add(peer);
     broadcast(peer, true);
     return {

@@ -10,13 +10,7 @@ import { readScene, type BoardEditor, type StartEditor } from "./scene";
 import { editorAssets } from "./assets";
 import { drawingControls, followTheme, icon } from "./controls";
 import { autosave, type Recovery } from "./drafts";
-import {
-  history,
-  journal,
-  prepareRevision,
-  replay,
-  type Basis,
-} from "./history";
+import { history, prepareRevision, replay, type Basis } from "./history";
 import { collaborate, hasLiveChanges, hasLivePeers } from "./live";
 
 const scripts = new WeakMap<PluginContext, Promise<string>>();
@@ -328,42 +322,40 @@ export function editBoard(
       },
       error,
     );
-    if (typeof doc.watchDelivery === "function") {
-      // Avoid flashing a status on every point of a healthy drag.
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let pending = 0;
-      const showPending = () => {
-        delivery = ` · ${pending} pending`;
-        renderPresence();
-      };
-      const subscription = doc.watchDelivery((state) => {
-        pending = state.pending;
-        if (pending && !state.error) {
-          timer ??= setTimeout(showPending, 750);
-          if (delivery) {
-            showPending();
-          }
-          return;
+    // Avoid flashing a status on every point of a healthy drag.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let pending = 0;
+    const showPending = () => {
+      delivery = ` · ${pending} pending`;
+      renderPresence();
+    };
+    const subscription = doc.watchDelivery((state) => {
+      pending = state.pending;
+      if (pending && !state.error) {
+        timer ??= setTimeout(showPending, 750);
+        if (delivery) {
+          showPending();
         }
+        return;
+      }
+      clearTimeout(timer);
+      timer = undefined;
+      delivery = state.error ? " · Sync retrying" : "";
+      timing = state.error
+        ? ` ${state.error}`
+        : state.lastBatchMs === null
+          ? ""
+          : ` Last document sync: ${Math.round(state.lastBatchMs)} ms.`;
+      renderPresence();
+    });
+    signal.addEventListener(
+      "abort",
+      () => {
         clearTimeout(timer);
-        timer = undefined;
-        delivery = state.error ? " · Sync retrying" : "";
-        timing = state.error
-          ? ` ${state.error}`
-          : state.lastBatchMs === null
-            ? ""
-            : ` Last document sync: ${Math.round(state.lastBatchMs)} ms.`;
-        renderPresence();
-      });
-      signal.addEventListener(
-        "abort",
-        () => {
-          clearTimeout(timer);
-          subscription.dispose();
-        },
-        { once: true },
-      );
-    }
+        subscription.dispose();
+      },
+      { once: true },
+    );
     document.addEventListener(
       "visibilitychange",
       () => {
@@ -673,7 +665,7 @@ export function editBoard(
     let notice = "";
     if (board) {
       const { sourceId } = board;
-      const records = journal(doc, board.id);
+      const records = doc.records(board.id);
       const { heads, revisions } = history(records);
       const tracked = heads.some(
         (id) => revisions.get(id)?.source === sourceId,

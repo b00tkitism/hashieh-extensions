@@ -15,7 +15,7 @@ export function mask(text: string, gap: Cloze) {
 }
 
 export function content(doc: DocHandle, block: Block) {
-  const ext = doc.ext(block.id);
+  const ext = doc.records(block.id);
   const question = String(ext.get("question") ?? "");
   const gap = ext.get("cloze") as Cloze | undefined;
   if (gap) {

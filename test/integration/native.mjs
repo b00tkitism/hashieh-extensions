@@ -50,7 +50,7 @@ try {
         root,
       ),
     );
-    assert.equal(archive.version, "1.5.0");
+    assert.equal(archive.version, "1.0.0");
     console.log("Packed", archive.id, archive.integrity);
     return "./" + archive.filename;
   });
@@ -71,6 +71,17 @@ try {
   );
   await cp(join(sdk, "test/integration/kit.mjs"), join(root, "kit.mjs"));
   console.log(run(root, process.execPath, "kit.mjs", checkout));
+  const guide = await readFile(
+    join(root, "node_modules/@affine-ext/test-kit/README.md"),
+    "utf8",
+  );
+  const example = guide.match(/```js\n([\s\S]*?)\n```/)?.[1];
+  assert(example?.includes('checkout: "../affine"'));
+  await writeFile(
+    join(root, "example.mjs"),
+    example.replace('"../affine"', () => JSON.stringify(checkout)),
+  );
+  console.log(run(root, process.execPath, "--test", "example.mjs"));
   await mkdir(join(root, "plugins"));
   await cp(join(sdk, "examples/diagram"), join(root, "plugins/diagram"), {
     recursive: true,
@@ -87,7 +98,7 @@ try {
   manifest.contributes.commands[0].editor.write = true;
   const builds = [];
   for (const version of [1, 2]) {
-    manifest.apiVersion = version === 1 ? "~1.4.0" : "^1.5.0";
+    assert.equal(manifest.sdkVersion, "1.0.0");
     manifest.version = version + ".0.0";
     await writeFile(file, JSON.stringify(manifest));
     const fields =

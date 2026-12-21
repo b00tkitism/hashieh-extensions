@@ -2,7 +2,7 @@
   "id": "org.example.diagram",
   "name": "Quick diagram",
   "version": "1.0.0",
-  "apiVersion": "^1.5.0",
+  "sdkVersion": "1.0.0",
   "tier": "stable",
   "main": "dist/renderer.js",
   "platforms": ["web", "desktop", "mobile"],

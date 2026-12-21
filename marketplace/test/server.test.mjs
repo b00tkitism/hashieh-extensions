@@ -18,11 +18,11 @@ const headers = {
   Authorization: "Bearer " + token,
   "Content-Type": "application/json",
 };
-async function setup(t, catalogs = roots, previousRoots = []) {
+async function setup(t, catalogs = roots) {
   const data = await mkdtemp(join(tmpdir(), "market-"));
   t.after(() => rm(data, { recursive: true, force: true }));
   async function start() {
-    const app = marketplace({ token, data, roots: catalogs, previousRoots });
+    const app = marketplace({ token, data, roots: catalogs });
     await new Promise((resolve) => app.listen(0, "127.0.0.1", resolve));
     t.after(() => app.close());
     const get = (path, options) =>
@@ -62,7 +62,7 @@ async function extraCatalog(t, manifests) {
       JSON.stringify({
         name: manifest.id,
         version: "1.0.0",
-        apiVersion: "^1.2.0",
+        sdkVersion: "1.0.0",
         tier: "stable",
         main: "dist/renderer.js",
         ...manifest,
@@ -74,48 +74,54 @@ async function extraCatalog(t, manifests) {
   return [...roots, catalog];
 }
 
-test("older clients keep the original descriptor and bytes as new clients opt into a verified variant", async (t) => {
-  const id = "org.example.variant";
-  const base = { id, platforms: ["web"] };
-  const old = await extraCatalog(t, [base]);
-  const current = await extraCatalog(t, [
-    { ...base, apiVersion: "^1.4", version: "2.0.0" },
+test("operator catalogs reject conflicting availability and ambiguous descriptors", async (t) => {
+  const [, dir] = await extraCatalog(t, [
+    { id: "org.example.notes", platforms: ["web"] },
   ]);
-  const { get, change, selection } = await setup(t, current, old.slice(-1));
-  const item = (await selection()).items.find((entry) => entry.id === id);
-  assert.equal(item.version, "2.0.0");
-  assert.equal(item.previousVersion, "1.0.0");
-  assert.equal(item.apiVersion, "^1.4");
-  assert.equal((await change(id, "enabled")).status, 200);
-  const list = await (await get("/web/plugins/index.json")).json();
-  const descriptor = list.find((item) => item.id === id);
-  assert.equal(descriptor.version, "1.0.0");
-  assert.equal(descriptor.variants.length, 1);
-  const [variant] = descriptor.variants;
-  assert.equal(variant.version, "2.0.0");
-  const file = "affine-plugin.json";
-  const path = `/web/plugins/${id}/${file}`;
-  assert.equal((await (await get(path)).json()).version, "1.0.0");
-  for (const entry of [descriptor, variant]) {
-    const asset = await get(`${path}?sha256=${entry.files[file]}`);
-    const bytes = await asset.text();
-    assert.equal(
-      createHash("sha256").update(bytes).digest("hex"),
-      entry.files[file],
-    );
-    assert.equal(JSON.parse(bytes).version, entry.version);
-  }
-  assert.equal((await get(`${path}?sha256=unknown`)).status, 404);
-  assert.equal((await change(id, "disabled")).status, 200);
-  for (const entry of [descriptor, variant]) {
-    assert.equal(
-      (await get(`${path}?sha256=${entry.files[file]}`)).status,
-      404,
-    );
+  const index = join(dir, "index.json");
+  const [entry] = JSON.parse(await readFile(index));
+  for (const data of [
+    [null],
+    [entry, entry],
+    [{ ...entry, variants: [] }],
+    [{ ...entry, enabled: false }],
+    [{ ...entry, enabled: "yes" }],
+  ]) {
+    await writeFile(index, JSON.stringify(data));
+    assert.throws(() => loadCatalog([dir]), /Invalid|selection/);
   }
 });
 
-test("one catalog publishes desktop, mobile, Android and web renderers without changing the add-on feed", async (t) => {
+test("one verified descriptor serves the same revision on every route", async (t) => {
+  const { get, change, selection } = await setup(t);
+  const item = (await selection()).items.find((entry) => entry.id === graph);
+  assert.equal(item.sdkVersion, "1.0.0");
+  assert(!("previousVersion" in item));
+  const list = await (await get("/web/plugins/index.json")).json();
+  const descriptor = list.find((entry) => entry.id === graph);
+  assert.equal(descriptor.version, item.version);
+  assert(!("variants" in descriptor));
+  const file = "affine-plugin.json";
+  const digest = descriptor.files[file];
+  for (const prefix of ["/web/plugins/", "/plugins/"]) {
+    const path = `${prefix}${graph}/${file}`;
+    for (const suffix of ["", `?sha256=${digest}`]) {
+      const bytes = await (await get(path + suffix)).text();
+      assert.equal(createHash("sha256").update(bytes).digest("hex"), digest);
+      assert.equal(JSON.parse(bytes).sdkVersion, item.sdkVersion);
+    }
+    for (const hash of ["", "unknown"]) {
+      assert.equal((await get(`${path}?sha256=${hash}`)).status, 404);
+    }
+  }
+  assert.equal((await change(graph, "disabled")).status, 200);
+  assert.equal(
+    (await get(`/plugins/${graph}/${file}?sha256=${digest}`)).status,
+    404,
+  );
+});
+
+test("one catalog publishes desktop, mobile, Android and web renderers", async (t) => {
   const plugins = ["desktop", "mobile", "android", "web"].map((platform) => ({
     id: `org.example.${platform}`,
     platforms: [platform],
@@ -129,12 +135,8 @@ test("one catalog publishes desktop, mobile, Android and web renderers without c
     const result = await change(id, "enabled");
     assert.equal(result.status, 200, id);
     const item = items.find((item) => item.id === id);
-    const mobile = ["android", "mobile"].includes(platforms[0]);
-    assert.deepEqual(item.feeds, mobile ? ["web", "android"] : ["web"]);
     assert.deepEqual(item.platforms, platforms);
-    if (!mobile) {
-      assert.equal((await change(id, "enabled", "android")).status, 400);
-    }
+    assert.equal((await change(id, "enabled", "android")).status, 400);
     const asset = await get(`/web/plugins/${id}/dist/renderer.js`);
     assert.equal(asset.status, 200);
     assert.equal(asset.headers.get("access-control-allow-origin"), "*");
@@ -147,8 +149,8 @@ test("one catalog publishes desktop, mobile, Android and web renderers without c
     plugins.map((p) => p.id),
   );
   assert.deepEqual(
-    (await (await next.get("/plugins/index.json")).json()).map((p) => p.id),
-    [graph],
+    await (await next.get("/plugins/index.json")).json(),
+    shared,
   );
   const { id } = plugins[0];
   assert.equal((await next.change(id, "removed")).status, 200);
@@ -221,15 +223,12 @@ test("selection requests enforce the 2 KiB limit in bytes before saving", async 
   assert.equal((await selection()).state.web[graph], "disabled");
 });
 
-test("public feeds contain verified files, unique IDs and a separate Android add-on", async (t) => {
+test("all clients receive the same verified files and unique IDs", async (t) => {
   const { get } = await setup(t);
   const response = await get("/plugins/index.json");
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
-  assert.deepEqual(
-    (await response.json()).map((p) => p.id),
-    [graph],
-  );
   const web = await (await get("/web/plugins/index.json")).json();
+  assert.deepEqual(await response.json(), web);
   assert.equal(web.length, 7);
   assert.equal(new Set(web.map((p) => p.id)).size, web.length);
   for (const entry of web) {
@@ -256,7 +255,7 @@ test("Excalidraw ships offline in the shared catalog and respects existing selec
   const { get, close, data, start, selection } = await setup(t);
   const { state } = await selection();
   assert.equal(state.web[boards], "enabled");
-  assert(!Object.hasOwn(state.android, boards));
+  assert.deepEqual(Object.keys(state), ["web"]);
   const zip = await get(`/download/${boards}.zip`);
   const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
   const parts = editorAssets.map((name) => files[name]);
@@ -271,7 +270,7 @@ test("Excalidraw ships offline in the shared catalog and respects existing selec
   const css = await get(`/web/plugins/${boards}/assets/editor.css`);
   assert.match(css.headers.get("content-type"), /^text\/css/);
   const path = `/plugins/${boards}/${editorAssets[0]}`;
-  assert.equal((await get(path)).status, 404);
+  assert.equal((await get(path)).status, 200);
   await close();
   delete state.web[boards];
   await writeFile(join(data, "selection.json"), JSON.stringify(state));
@@ -281,7 +280,7 @@ test("Excalidraw ships offline in the shared catalog and respects existing selec
   assert.equal((await next.change(boards, "enabled")).status, 200);
   assert.equal((await next.get(`/web${path}`)).status, 200);
 });
-test("admin authorization, protected dependencies and Android duplicates", async (t) => {
+test("admin authorization, protected dependencies and unknown targets", async (t) => {
   const { get, change, selection } = await setup(t);
   const initial = await selection();
   for (const method of ["GET", "PUT"]) {
@@ -297,7 +296,7 @@ test("admin authorization, protected dependencies and Android duplicates", async
   assert.equal((await change("unknown.package", "enabled")).status, 400);
   assert.deepEqual(await selection(), initial);
 });
-test("disable, uninstall, stale revision, restart and reinstall are independent across feeds", async (t) => {
+test("disable, uninstall, stale revision, restart and reinstall agree across routes", async (t) => {
   const { get, change, selection, close, start } = await setup(t);
   const initial = await selection();
   assert.equal((await change(graph, "disabled")).status, 200);
@@ -305,19 +304,22 @@ test("disable, uninstall, stale revision, restart and reinstall are independent 
     (await get(`/web/plugins/${graph}/dist/renderer.js`)).status,
     404,
   );
-  assert.equal((await get(`/plugins/${graph}/dist/renderer.js`)).status, 200);
+  assert.equal((await get(`/plugins/${graph}/dist/renderer.js`)).status, 404);
   assert.equal(
     (await change(graph, "removed", "web", initial.revision)).status,
     409,
   );
-  assert.equal((await change(graph, "removed", "android")).status, 200);
-  assert.deepEqual(await (await get("/plugins/index.json")).json(), []);
+  assert.equal((await change(graph, "removed")).status, 200);
+  assert(
+    !(await (await get("/plugins/index.json")).json()).some(
+      (item) => item.id === graph,
+    ),
+  );
   await close();
   const next = await start();
   const saved = await next.selection();
-  assert.equal(saved.state.web[graph], "disabled");
-  assert(!Object.hasOwn(saved.state.android, graph));
-  assert.equal((await next.change(graph, "enabled", "android")).status, 200);
+  assert(!Object.hasOwn(saved.state.web, graph));
+  assert.equal((await next.change(graph, "enabled")).status, 200);
   assert.equal(
     (await next.get(`/plugins/${graph}/dist/worker.js`)).status,
     200,
