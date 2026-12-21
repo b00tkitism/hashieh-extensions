@@ -48,18 +48,33 @@ function presence(
   let lastPeers = "";
   let lastLabel = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const publish = () => {
+  let renewal: ReturnType<typeof setTimeout>;
+  let pulse = 0;
+  let closed = false;
+  const publish = (renew = false) => {
+    clearTimeout(timer);
     timer = undefined;
-    if (active() && latest) {
-      try {
+    if (closed || !active()) {
+      return;
+    }
+    try {
+      if (renew) {
+        // The sync worker forwards changed awareness data. An identical
+        // cursor alone expires on the other editors after 30 seconds.
+        session.update({ ...latest, pulse: ++pulse });
+        renewal = setTimeout(publish, 10_000, true);
+      } else if (latest) {
         session.update(latest);
-      } catch (reason) {
-        error(reason);
       }
+    } catch (reason) {
+      closed = true;
+      alone = false;
+      clearTimeout(renewal);
+      error(reason);
     }
   };
   const update = (event: PresenceUpdate) => {
-    if (!active()) {
+    if (closed || !active()) {
       return;
     }
     alone = !event.peers.length && !event.disconnected.length;
@@ -104,13 +119,20 @@ function presence(
   };
   const session = doc.presence.join(board.id, update, channel);
   const unsubscribe = editor.onPointer((event) => {
+    if (closed) {
+      return;
+    }
     latest = event;
     timer ??= setTimeout(publish, 33);
   });
+  // Repeat the initial announcement once in case the peer was still joining.
+  renewal = setTimeout(publish, 1000, true);
   return {
     alone: () => alone,
     disconnect() {
+      closed = true;
       clearTimeout(timer);
+      clearTimeout(renewal);
       unsubscribe();
       session.dispose();
     },
@@ -317,6 +339,9 @@ export function collaborate(
         error(reason);
       }
     }
+    // The throttle belongs to this drag. A quick second stroke gets its
+    // first visible point immediately, even after a release-time write.
+    lastWrite = -Infinity;
     if (deferred.size) {
       for (const key of deferred) {
         pending.add(key);

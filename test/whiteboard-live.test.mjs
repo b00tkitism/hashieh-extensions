@@ -293,6 +293,89 @@ test("the final point bypasses the drag timer and leaves no duplicate write", (t
   assert.equal(writes, 2);
 });
 
+test("the next stroke never waits out the preceding gesture's throttle", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { join, events, shapes, records, editor } = fixture(t);
+  editor.isEditing = () => true;
+  join();
+  const writes = [];
+  records.observe((event) => {
+    for (const key of event.keysChanged) {
+      const { id, version } = records.get(key);
+      writes.push([id, version]);
+    }
+  });
+  const move = (id, version) => {
+    shapes.set(id, shape(id, version));
+    events.emit("edit");
+    t.mock.timers.tick(1);
+  };
+  move("a", 1);
+  move("a", 2);
+  events.emit("end");
+  move("b", 1);
+  move("b", 2);
+  move("b", 3);
+  assert.deepEqual(writes, [
+    ["a", 1],
+    ["a", 2],
+    ["b", 1],
+  ]);
+  events.emit("end");
+  t.mock.timers.tick(100);
+  assert.deepEqual(writes.slice(3), [["b", 3]]);
+});
+
+test("idle editors renew unchanged presence, keep the cursor and stop on Leave", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { join, events, self, field, records, errors } = fixture(t);
+  const live = join();
+  const initial = structuredClone(self[field]);
+  t.mock.timers.tick(1000);
+  assert.notDeepEqual(self[field], initial);
+  assert.equal(self[field].board, "board");
+  const pointer = { x: 5, y: 7, tool: "pointer" };
+  events.emit("pointer", { pointer, button: "up" });
+  t.mock.timers.tick(33);
+  for (let i = 0; i < 4; i++) {
+    const previous = structuredClone(self[field]);
+    t.mock.timers.tick(10000);
+    assert.notDeepEqual(self[field], previous);
+    assert.deepEqual(self[field].pointer, pointer);
+    assert.equal(self[field].button, "up");
+    assert.equal(self[field].board, "board");
+  }
+  assert.equal(records.size, 0);
+  events.emit("pointer", { pointer, button: "down" });
+  live.dispose();
+  t.mock.timers.tick(60000);
+  assert.equal(self[field], null);
+  assert.deepEqual(errors, []);
+});
+
+test("a revoked presence session cannot keep announcing itself", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { join, doc, errors, events } = fixture(t);
+  const original = doc.presence.join;
+  let attempts = 0;
+  doc.presence.join = function (...args) {
+    const session = original.apply(this, args);
+    session.update = () => {
+      attempts++;
+      throw Error("Presence session closed");
+    };
+    return session;
+  };
+  const live = join();
+  t.mock.timers.tick(1000);
+  assert.equal(live.alone(), false);
+  events.emit("pointer", { pointer: { x: 5, y: 7 }, button: "down" });
+  t.mock.timers.tick(10000);
+  assert.equal(attempts, 1);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].message, /session closed/);
+});
+
 test("remote changes to an actively edited shape survive release, pause and deferred deletion", async (t) => {
   const { join, editor, records, shapes, events, received, errors } =
     fixture(t);
