@@ -38,29 +38,12 @@ function fixture(t, legacyOnly = false) {
   const awareness = new EventEmitter();
   const self = {};
   const peers = new Map([[1, self]]);
-  Object.assign(awareness, {
-    clientID: 1,
-    getLocalState: () => self,
-    setLocalStateField: (key, value) => (self[key] = value),
-    getStates: () => peers,
-  });
-  const surface = { id: "canvas" };
-  const store = {
-    id: "doc",
-    workspace: { id: "workspace" },
-    getParent: () => surface,
-    spaceDoc,
-    awarenessStore: { awareness },
-  };
   const canvas = {
-    root: { isConnected: true },
-    host: { isConnected: true, store },
-    store,
-    gfx: {
-      doc: store,
-      surface,
-      getElementById: () => ({ isLocked: () => false }),
-    },
+    docId: "doc",
+    workspaceId: "workspace",
+    active: true,
+    contains: () => true,
+    locked: () => false,
   };
   const board = { id: "board", caption: "Excalidraw: Test", sourceId: "png" };
   const reads = [];
@@ -74,12 +57,69 @@ function fixture(t, legacyOnly = false) {
     keys: () => [...source.keys()],
   });
   const doc = {
-    id: store.id,
+    id: canvas.docId,
     canWrite: true,
-    block: () => ({
-      flavour: "affine:image",
-      props: { ...board, xywh: "[0,0,10,10]" },
-    }),
+    image: () => ({ ...board, bounds: [0, 0, 10, 10] }),
+    presence: {
+      peers(boardId, { scopeKey }) {
+        return [...peers]
+          .filter(
+            ([key, user]) => key !== 1 && user[field]?.[scopeKey] === boardId,
+          )
+          .map(([key, user]) => ({
+            id: String(key),
+            name: user.user?.name ?? `Editor ${key}`,
+            data: user[field],
+          }));
+      },
+      join(boardId, fn, options) {
+        const known = new Set();
+        const notify = () => {
+          const current = this.peers(boardId, options);
+          for (const { id } of current) {
+            known.add(id);
+          }
+          for (const id of known) {
+            const state = peers.get(Number(id))?.[field];
+            if (state === null || (state?.board && state.board !== boardId)) {
+              known.delete(id);
+            }
+          }
+          fn({
+            peers: current,
+            disconnected: [...known].filter(
+              (id) => !peers.has(Number(id)) || !peers.get(Number(id))[field],
+            ),
+          });
+        };
+        const update = (data) => {
+          self[field] = { [options.scopeKey]: boardId, ...data };
+        };
+        awareness.on("change", notify);
+        update({});
+        notify();
+        return {
+          update,
+          dispose() {
+            self[field] = null;
+            awareness.off("change", notify);
+          },
+        };
+      },
+    },
+    watchRecords(_, fn) {
+      const collect = (event) =>
+        fn({ keys: [...event.keysChanged], legacy: false });
+      const refresh = () => fn({ keys: [], legacy: true });
+      records.observe(collect);
+      legacy.observe(refresh);
+      return {
+        dispose() {
+          records.unobserve(collect);
+          legacy.unobserve(refresh);
+        },
+      };
+    },
     ext: () => map(legacy),
     records: legacyOnly ? undefined : () => map(records),
     transact: (cb) => spaceDoc.transact(cb),
@@ -229,14 +269,14 @@ test("the first visible point gets the first write; drag updates coalesce and Le
 });
 
 test("only other editors of this board should defer a preview", (t) => {
-  const { join, canvas, peers, field } = fixture(t);
+  const { join, doc, peers, field } = fixture(t);
   const live = join();
   peers.set(2, { [field]: { board: "another" } });
-  assert.equal(hasLivePeers(canvas, "board"), false);
+  assert.equal(hasLivePeers(doc, "board"), false);
   peers.set(3, { [field]: { board: "board" } });
-  assert.equal(hasLivePeers(canvas, "board"), true);
+  assert.equal(hasLivePeers(doc, "board"), true);
   peers.get(3)[field] = null;
-  assert.equal(hasLivePeers(canvas, "board"), false);
+  assert.equal(hasLivePeers(doc, "board"), false);
   live.dispose();
 });
 

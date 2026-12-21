@@ -1,206 +1,50 @@
-import type { DocHandle, PluginContext } from "@affine-ext/api";
-import type { EditorHost } from "@blocksuite/affine/std";
 import type {
-  GfxController,
-  GfxBlockElementModel,
-} from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index";
+  Canvas,
+  CanvasBounds,
+  CanvasPoint,
+  DocHandle,
+  PluginContext,
+} from "@affine-ext/api";
 import { readScene, type Drawing } from "./scene";
 import { history, journal, type prepareRevision } from "./history";
 
-type Point = [number, number];
+export type { Canvas };
 type Occupied = { x: number; y: number; w: number; h: number };
-type Bounds = [number, number, number, number];
 export type Board = {
   id: string;
   caption: string;
   sourceId: string;
-  bounds: Bounds;
+  bounds: CanvasBounds;
 };
-export type Canvas = {
-  root: HTMLElement;
-  gfx: GfxController;
-  host: EditorHost;
-  store: EditorHost["store"];
-};
-const prefix = "Excalidraw: ";
+export const prefix = "Excalidraw: ";
 
 export function title(board: Board) {
   return board.caption.replace(/^Excalidraw: /, "") || "Whiteboard";
 }
 
-export function activeCanvas(ctx: PluginContext) {
-  const ws = ctx.workspaces.current;
-  for (const root of document.querySelectorAll<
-    HTMLElement & { gfx: GfxController }
-  >("affine-edgeless-root")) {
-    const host = root.closest("editor-host");
-    if (
-      ws &&
-      host &&
-      host.store.workspace.id === ws.id &&
-      host.store.id === ws.activeDocId &&
-      root.getClientRects().length &&
-      root.gfx?.surface &&
-      host.store === root.gfx.doc
-    ) {
-      return { root, gfx: root.gfx, host, store: host.store };
-    }
-  }
-}
-
 export function boardAt(doc: DocHandle, id: string): Board | undefined {
-  const block = doc.block(id);
-  if (block?.flavour !== "affine:image") {
-    return;
-  }
-  const { caption, sourceId, xywh } = block.props;
+  const image = doc.image(id);
   if (
-    typeof caption !== "string" ||
-    typeof sourceId !== "string" ||
-    typeof xywh !== "string" ||
-    (!caption.startsWith(prefix) && doc.ext(id).get("source") !== sourceId)
+    image &&
+    (image.caption.startsWith(prefix) ||
+      doc.ext(id).get("source") === image.sourceId)
   ) {
-    return;
-  }
-  try {
-    const bounds = JSON.parse(xywh);
-    if (
-      Array.isArray(bounds) &&
-      bounds.length === 4 &&
-      bounds.every(Number.isFinite) &&
-      bounds[2] > 0 &&
-      bounds[3] > 0
-    ) {
-      return { id, caption, sourceId, bounds: bounds as Bounds };
-    }
-  } catch {
-    // Ignore a malformed native image without hiding the other boards.
+    return { id, ...image };
   }
 }
 
 export function listBoards(doc: DocHandle, canvas: Canvas) {
-  const surface = canvas.gfx.surface;
-  if (!surface) {
-    return [];
-  }
-  return surface.children
-    .filter((block) => block.flavour === "affine:image")
-    .flatMap(({ id }) => boardAt(doc, id) ?? []);
-}
-
-export function locked(canvas: Canvas, id: string) {
-  return (
-    canvas.gfx.getElementById<GfxBlockElementModel>(id)?.isLocked() !== false
-  );
-}
-
-export function watchClicks(ctx: PluginContext, show: (id: string) => void) {
-  const options = { capture: true, signal: ctx.signal, passive: true };
-  let down:
-    | {
-        x: number;
-        y: number;
-        pointer: number;
-        root: HTMLElement;
-        id: string;
-        time: number;
-      }
-    | undefined;
-  const clear = () => {
-    down = undefined;
-  };
-  document.addEventListener(
-    "pointerdown",
-    (event) => {
-      clear();
-      if (
-        !event.isPrimary ||
-        event.button ||
-        event.shiftKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        !(event.target instanceof Element) ||
-        !event.target.closest("affine-edgeless-root") ||
-        event.target.closest(
-          "button, input, textarea, [role=button], [contenteditable=true], .handle",
-        )
-      ) {
-        return;
-      }
-      const canvas = activeCanvas(ctx);
-      if (
-        !canvas ||
-        !event.composedPath().includes(canvas.root) ||
-        canvas.host.store.readonly
-      ) {
-        return;
-      }
-      const { gfx, root } = canvas;
-      if (
-        gfx.tool.currentToolName$.peek() !== "default" ||
-        gfx.keyboard.spaceKey$.peek()
-      ) {
-        return;
-      }
-      const { clientX: x, clientY: y } = event;
-      const point = gfx.viewport.toModelCoordFromClientCoord([x, y]);
-      const hit = gfx.getElementByPoint(...point);
-      if (
-        hit &&
-        "flavour" in hit &&
-        hit.flavour === "affine:image" &&
-        !hit.isLocked()
-      ) {
-        down = {
-          x,
-          y,
-          pointer: event.pointerId,
-          root,
-          id: hit.id,
-          time: event.timeStamp,
-        };
-      }
-    },
-    options,
-  );
-  const moved = (event: PointerEvent) => {
-    if (
-      down &&
-      (event.pointerId !== down.pointer ||
-        Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5)
-    ) {
-      clear();
-    }
-  };
-  document.addEventListener("pointermove", moved, options);
-  document.addEventListener("pointercancel", clear, options);
-  document.addEventListener(
-    "pointerup",
-    (event) => {
-      moved(event);
-      const press = down;
-      clear();
-      if (
-        press &&
-        event.timeStamp - press.time < 500 &&
-        press.root === activeCanvas(ctx)?.root
-      ) {
-        show(press.id);
-      }
-    },
-    options,
-  );
+  return canvas.blocks("affine:image").flatMap((id) => boardAt(doc, id) ?? []);
 }
 
 // Keep the current position and user-applied scale on edit. New boards
 // occupy separate spaces even if the viewport hasn't moved.
 export function place(
-  center: Point,
+  center: CanvasPoint,
   aspect: number,
   others: Occupied[],
   old?: Board,
-): Bounds {
+): CanvasBounds {
   if (!Number.isFinite(aspect) || aspect <= 0) {
     throw Error("The drawing has no visible area.");
   }
@@ -228,14 +72,16 @@ export function place(
   return [x, y, width, height];
 }
 
-export function reveal(canvas: Canvas, [x, y, w, h]: Bounds) {
-  const view = canvas.gfx.viewport;
+export function reveal(canvas: Canvas, [x, y, w, h]: CanvasBounds) {
+  const view = canvas.viewport();
   const zoom = Math.min(
     view.zoom,
     (view.width * 0.8) / w,
     (view.height * 0.75) / h,
   );
-  view.setViewport(zoom, [x + w / 2, y + h / 2]);
+  if (zoom > 0) {
+    canvas.setViewport([x + w / 2, y + h / 2], zoom);
+  }
 }
 
 export function guardWrite(
@@ -245,25 +91,16 @@ export function guardWrite(
   alive: () => boolean,
   original?: Board,
 ) {
-  const { host, gfx, root, store } = canvas;
-  const surface = gfx.surface;
-  if (!surface) {
-    throw Error("The original canvas is no longer editable.");
-  }
   const check = () => {
     const ws = ctx.workspaces.current;
     if (
       !alive() ||
       ctx.signal.aborted ||
-      gfx.surface !== surface ||
-      gfx.doc !== store ||
-      !root.isConnected ||
-      !host.isConnected ||
-      host.store !== store ||
-      ws?.id !== store.workspace.id ||
+      !canvas.active ||
+      ws?.id !== canvas.workspaceId ||
       ws?.activeDocId !== doc.id ||
-      store.id !== doc.id ||
-      store.readonly ||
+      canvas.docId !== doc.id ||
+      canvas.readonly ||
       !doc.canWrite
     ) {
       throw Error("The original canvas is no longer editable.");
@@ -276,8 +113,8 @@ export function guardWrite(
       !current ||
       current.sourceId !== original.sourceId ||
       current.caption !== original.caption ||
-      store.getParent(current.id)?.id !== surface.id ||
-      locked(canvas, current.id)
+      !canvas.contains(current.id) ||
+      canvas.locked(current.id)
     ) {
       throw Error(
         "This board changed, moved or was locked. Save a copy to keep your edits.",
@@ -286,15 +123,15 @@ export function guardWrite(
     return current;
   };
   check();
-  return { check, surface };
+  return { check };
 }
 
 export function needsRepair(board: Board) {
   return /^[a-f0-9]{64}$/.test(board.sourceId);
 }
 
-// V9's original plugin blob writer used a hex digest. AFFiNE accepts only
-// its native image key. The only copy of the PNG may be on this device.
+// The original plugin writer used a hex digest. The only copy of the
+// editable PNG may be on this device. Preserve its bytes and geometry.
 export async function repairBoard(
   ctx: PluginContext,
   doc: DocHandle,
@@ -308,10 +145,13 @@ export async function repairBoard(
   }
   const png = await originalDrawing(ctx, board.sourceId);
   check();
-  const sourceId = await canvas.store.blobSync.set(png);
+  const sourceId = await canvas.storeImage(
+    doc,
+    png.slice(0, png.size, "image/png"),
+  );
   check();
   doc.transact(() => {
-    canvas.store.updateBlock(board.id, { sourceId });
+    canvas.replaceImageSource(doc, board.id, sourceId);
     doc.ext(board.id).set("source", sourceId);
   });
   return sourceId;
@@ -347,12 +187,10 @@ export async function saveBoard(
   revision?: Awaited<ReturnType<typeof prepareRevision>>,
   finishLive?: () => () => void,
 ) {
-  const { check, surface } = guardWrite(ctx, doc, canvas, alive, original);
-  const { gfx, store } = canvas;
-  // Use the native image writer even on V9 hosts with the original blob API.
-  const sourceId = await store.blobSync.set(drawing.png);
-  // Blob storage is asynchronous. Recheck the original document, board and
-  // permissions in the same turn as the synchronous BlockSuite transaction.
+  const { check } = guardWrite(ctx, doc, canvas, alive, original);
+  const sourceId = await canvas.storeImage(doc, drawing.png);
+  // Blob storage is asynchronous. Recheck the board and permissions in
+  // the same turn as the synchronous document transaction.
   const current = check();
   const clearLive = finishLive?.();
   if (
@@ -365,46 +203,27 @@ export async function saveBoard(
       "This board has new revisions. Save a copy to keep your edits.",
     );
   }
-  const { x, y } = gfx.viewport.center;
-  // BlockSuite computes the outer bounds including rotation, for notes,
-  // other images and vector shapes as well as our own boards.
   const bounds = place(
-    [x, y],
+    canvas.viewport().center,
     drawing.width / drawing.height,
-    current ? [] : gfx.gfxElements.map((element) => element.elementBound),
+    current ? [] : canvas.bounds(),
     current,
   );
-  const props = {
-    caption: prefix + (name.trim().slice(0, 100) || "Whiteboard"),
-    sourceId,
-    size: drawing.png.size,
-    xywh: JSON.stringify(bounds),
-    width: bounds[2],
-    height: bounds[3],
-  };
+  const caption = prefix + (name.trim().slice(0, 100) || "Whiteboard");
+  const image = { caption, sourceId, size: drawing.png.size, bounds };
   let id: string;
   doc.transact(() => {
     if (current) {
       id = current.id;
-      store.updateBlock(id, props);
+      canvas.updateImage(doc, id, image);
     } else {
-      id = store.addBlock(
-        "affine:image",
-        { ...props, index: gfx.layer.generateIndex() },
-        surface.id,
-      );
+      id = canvas.insertImage(doc, image);
     }
     // A native caption edit can remove the prefix. Duplicates and imports
     // can still be recognized by caption even without this optional marker.
     doc.ext(id).set("source", sourceId);
-    revision?.write(
-      journal(doc, id),
-      sourceId,
-      props.caption.slice(prefix.length),
-    );
+    revision?.write(journal(doc, id), sourceId, caption.slice(prefix.length));
     clearLive?.();
   });
-  // DocHandle transactions run synchronously. Keep the assigned block ID
-  // so the first autosave can start sharing without reopening the editor.
-  return { id: id!, bounds, sourceId, caption: props.caption };
+  return { id: id!, bounds, sourceId, caption };
 }

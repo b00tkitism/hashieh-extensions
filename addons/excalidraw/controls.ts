@@ -1,3 +1,5 @@
+import type { Appearance, PluginContext } from "@affine-ext/api";
+
 const paths = {
   board:
     "M4 4h16a1 1 0 0 1 1 1v11H3V5a1 1 0 0 1 1-1ZM12 16v4m-5 0h10M6 12l3-4 3 3 3-4 3 4",
@@ -19,18 +21,19 @@ export function icon(name: keyof typeof paths) {
 
 // Edgeless can have its own theme. Follow the app's toolbar theme even
 // when the underlying document is pinned to a different canvas color.
-export function followTheme(el: HTMLElement, changed?: () => void) {
-  const root = document.documentElement;
-  const sync = () => {
-    el.dataset.theme =
-      root.dataset.theme ??
-      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+export function followTheme(
+  ctx: PluginContext,
+  el: HTMLElement,
+  changed?: () => void,
+) {
+  const sync = ({ theme, direction, locale }: Appearance) => {
+    el.dataset.theme = theme;
+    el.dir = direction;
+    el.lang = locale;
     changed?.();
   };
-  const observer = new MutationObserver(sync);
-  observer.observe(root, { attributeFilter: ["data-theme"] });
-  sync();
-  return () => observer.disconnect();
+  sync(ctx.ui.appearance());
+  return ctx.ui.onAppearanceChange(sync).dispose;
 }
 
 export function drawingControls() {
@@ -49,6 +52,7 @@ export function drawingControls() {
         <summary aria-label="Board options" title="Board options">${icon("more")}</summary>
         <nav aria-label="Board options">
           <button disabled class="ba-export" title="Download .excalidraw">${icon("download")}Export</button>
+          <button disabled class="ba-share" title="Share .excalidraw">${icon("upload")}Share drawing</button>
           <button disabled class="ba-copy">${icon("copy")}Save a copy</button>
         </nav>
       </details>
@@ -108,6 +112,7 @@ export function drawingControls() {
     name,
     cancel: button(".ba-back"),
     download: button(".ba-export"),
+    share: button(".ba-share"),
     save: button(".ba-primary"),
     copy: button(".ba-copy"),
     presence: dialog.querySelector("aside")!,

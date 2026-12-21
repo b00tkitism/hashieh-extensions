@@ -26,6 +26,8 @@ import {
   readPackage,
 } from "../packages/cli/catalog.mjs";
 import { publishOutput } from "../packages/cli/output.mjs";
+import { validateManifest } from "../packages/cli/manifest.mjs";
+import { diagnose, inspectSource, releases } from "../packages/cli/doctor.mjs";
 import { unzipSync } from "fflate";
 
 async function create(t) {
@@ -61,6 +63,7 @@ test("create, build and package a command-only plugin without AFFiNE sources", a
   const plugin = await import(join(dir, "dist/renderer.js"));
   let handler, notice;
   plugin.activate({
+    selection: { getAll: () => [] },
     commands: {
       register: (id, fn) => {
         handler = fn;
@@ -71,6 +74,75 @@ test("create, build and package a command-only plugin without AFFiNE sources", a
   handler();
   assert.equal(notice, "Hello from org.example.template");
 });
+test("doctor matches API pins, Android mobile support, engines and dependency order without a build", async (t) => {
+  const dir = await create(t);
+  const { manifest } = inspectSource(dir);
+  const sdk = JSON.parse(await readFile("packages/api/package.json"));
+  assert.equal(releases[0], sdk.version);
+  const cli = (args) =>
+    execFileSync(
+      process.execPath,
+      ["packages/cli/build.mjs", "doctor", dir, ...args],
+      {
+        encoding: "utf8",
+        stdio: "pipe",
+      },
+    );
+  assert.match(cli(["--platform", "android"]), /stable · API 1\.4\.0/);
+  assert.throws(() => cli(["--api", "1.3.0"]), /requires API/);
+  assert.throws(() => cli(["--platform", "other"]), /Unknown platform/);
+  assert(!(await readdir(dir)).includes("dist"));
+  const provider = {
+    ...manifest,
+    id: "org.example.provider",
+    apiVersion: "~1.1.0",
+  };
+  const required = { ...manifest, dependencies: { [provider.id]: "^1" } };
+  const valid = diagnose([required, provider]);
+  assert.deepEqual(valid.errors, []);
+  assert.match(valid.report[0], /provider.*1\.1\.0/);
+  assert.match(diagnose([required]).errors[0], /missing/);
+  assert.match(
+    diagnose([required, { ...provider, dependencies: { [manifest.id]: "*" } }])
+      .errors[0],
+    /cycle/,
+  );
+  const optional = diagnose([
+    { ...manifest, optionalDependencies: required.dependencies },
+  ]);
+  assert.equal(optional.errors.length, 0);
+  assert.match(optional.warnings[0], /optional/);
+  const incompatible = diagnose(
+    [{ ...manifest, engines: { affine: "~0.27.5" }, platforms: ["desktop"] }],
+    { affine: "0.28.0", platform: "android" },
+  );
+  assert.equal(incompatible.errors.length, 2);
+});
+test("the stable starter pins a compatible SDK and validates passive dependencies", async (t) => {
+  const dir = await create(t);
+  const manifest = JSON.parse(await readFile(join(dir, "affine-plugin.json")));
+  const pkg = JSON.parse(await readFile(join(dir, "package.json")));
+  const sdk = JSON.parse(await readFile("packages/api/package.json"));
+  assert.equal(manifest.apiVersion, `^${sdk.version}`);
+  assert.equal(pkg.devDependencies["@affine-ext/api"], manifest.apiVersion);
+  assert.equal(
+    pkg.devDependencies["create-affine-plugin"],
+    manifest.apiVersion,
+  );
+  const optionalDependencies = { "org.example.provider": "^2" };
+  validateManifest({ ...manifest, optionalDependencies });
+  for (const invalid of [
+    { optionalDependencies: { [manifest.id]: "*" } },
+    { optionalDependencies: { "org.example.provider": "bad" } },
+    { optionalDependencies, dependencies: optionalDependencies },
+  ]) {
+    assert.throws(
+      () => validateManifest({ ...manifest, ...invalid }),
+      /Invalid/,
+    );
+  }
+});
+
 test("rejects oversized manifests before replacing a working package", async (t) => {
   const dir = await create(t);
   const out = join(dir, "catalog");
@@ -523,7 +595,16 @@ test("host-incompatible manifests cannot replace a working plugin", async (t) =>
     { dependencies: { "org.example.lib": "???" } },
     { contributes: { slots: [slot, slot] } },
     { contributes: { settings: {} } },
-    { contributes: { blockFlavours: [manifest.id + ":card"] } },
+    {
+      apiVersion: "^1.3.0",
+      contributes: { blockFlavours: [manifest.id + ":card"] },
+    },
+    { contributes: { inlineAttributes: ["bold"] } },
+    {
+      contributes: {
+        inlineAttributes: [manifest.id + ".ref", manifest.id + ".ref"],
+      },
+    },
     {
       tier: "internals",
       engines: { affine: "~0.27.5" },
@@ -577,7 +658,7 @@ test("validates contextual actions before bundling", async (t) => {
   const dir = await create(t);
   const file = join(dir, "affine-plugin.json");
   const manifest = JSON.parse(await readFile(file));
-  assert.equal(manifest.apiVersion, "^1.2.0");
+  assert.equal(manifest.apiVersion, "^1.4.0");
   const [cmd] = manifest.contributes.commands;
   assert.ok(cmd.editor.surfaces.includes("slash"));
   for (const changes of [

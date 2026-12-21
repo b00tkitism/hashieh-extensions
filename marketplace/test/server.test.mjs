@@ -18,11 +18,11 @@ const headers = {
   Authorization: "Bearer " + token,
   "Content-Type": "application/json",
 };
-async function setup(t, catalogs = roots) {
+async function setup(t, catalogs = roots, previousRoots = []) {
   const data = await mkdtemp(join(tmpdir(), "market-"));
   t.after(() => rm(data, { recursive: true, force: true }));
   async function start() {
-    const app = marketplace({ token, data, roots: catalogs });
+    const app = marketplace({ token, data, roots: catalogs, previousRoots });
     await new Promise((resolve) => app.listen(0, "127.0.0.1", resolve));
     t.after(() => app.close());
     const get = (path, options) =>
@@ -73,6 +73,47 @@ async function extraCatalog(t, manifests) {
   await writeFile(join(catalog, "index.json"), JSON.stringify(entries));
   return [...roots, catalog];
 }
+
+test("older clients keep the original descriptor and bytes as new clients opt into a verified variant", async (t) => {
+  const id = "org.example.variant";
+  const base = { id, platforms: ["web"] };
+  const old = await extraCatalog(t, [base]);
+  const current = await extraCatalog(t, [
+    { ...base, apiVersion: "^1.4", version: "2.0.0" },
+  ]);
+  const { get, change, selection } = await setup(t, current, old.slice(-1));
+  const item = (await selection()).items.find((entry) => entry.id === id);
+  assert.equal(item.version, "2.0.0");
+  assert.equal(item.previousVersion, "1.0.0");
+  assert.equal(item.apiVersion, "^1.4");
+  assert.equal((await change(id, "enabled")).status, 200);
+  const list = await (await get("/web/plugins/index.json")).json();
+  const descriptor = list.find((item) => item.id === id);
+  assert.equal(descriptor.version, "1.0.0");
+  assert.equal(descriptor.variants.length, 1);
+  const [variant] = descriptor.variants;
+  assert.equal(variant.version, "2.0.0");
+  const file = "affine-plugin.json";
+  const path = `/web/plugins/${id}/${file}`;
+  assert.equal((await (await get(path)).json()).version, "1.0.0");
+  for (const entry of [descriptor, variant]) {
+    const asset = await get(`${path}?sha256=${entry.files[file]}`);
+    const bytes = await asset.text();
+    assert.equal(
+      createHash("sha256").update(bytes).digest("hex"),
+      entry.files[file],
+    );
+    assert.equal(JSON.parse(bytes).version, entry.version);
+  }
+  assert.equal((await get(`${path}?sha256=unknown`)).status, 404);
+  assert.equal((await change(id, "disabled")).status, 200);
+  for (const entry of [descriptor, variant]) {
+    assert.equal(
+      (await get(`${path}?sha256=${entry.files[file]}`)).status,
+      404,
+    );
+  }
+});
 
 test("one catalog publishes desktop, mobile, Android and web renderers without changing the add-on feed", async (t) => {
   const plugins = ["desktop", "mobile", "android", "web"].map((platform) => ({

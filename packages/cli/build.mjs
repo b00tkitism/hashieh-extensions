@@ -442,6 +442,9 @@ if (import.meta.main) {
   const [mode = "build", folder = "."] = process.argv.slice(2);
   if (mode === "all") {
     await buildCatalog(resolve("catalog"), buildPlugins);
+  } else if (mode === "doctor") {
+    const { doctor } = await import("./doctor.mjs");
+    doctor(process.argv.slice(3));
   } else if (mode === "pack") {
     console.log(await packagePlugin(resolve(folder), resolve("catalog")));
   } else {
@@ -475,7 +478,7 @@ if (import.meta.main) {
     } else if (mode === "build") {
       await compile(folder);
     } else {
-      throw Error("Expected build, dev, pack or all");
+      throw Error("Expected build, dev, pack, doctor or all");
     }
   }
 }

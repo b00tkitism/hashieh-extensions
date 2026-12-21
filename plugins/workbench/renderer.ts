@@ -8,7 +8,7 @@ import {
   navigateResults,
   result,
 } from "../../shared/actions";
-import { tagMatches } from "../block-index/tags";
+import { tagMatches } from "../../shared/tags";
 
 export function activate(ctx: PluginContext) {
   ctx.commands.present("blocks.inspect", (_, surface) =>
@@ -101,8 +101,7 @@ export function activate(ctx: PluginContext) {
       form.className = "hsh-properties";
       const field = (name: string, placeholder: string) => {
         const label = document.createElement("label");
-        const input = document.createElement("input");
-        input.className = "ext-field";
+        const input = ctx.ui.controls.field(name);
         input.placeholder = placeholder;
         label.append(name, input);
         form.append(label);
@@ -128,7 +127,7 @@ export function activate(ctx: PluginContext) {
       const footer = document.createElement("div");
       footer.className = "ext-footer";
       footer.append(
-        button("Cancel", () => el.closest("dialog")?.close()),
+        button("Cancel", () => ctx.ui.dismiss(el)),
         save,
       );
       form.append(error, footer);
@@ -182,7 +181,7 @@ export function activate(ctx: PluginContext) {
             }
           }
           doc.transact(() => ext.set(name, data));
-          el.closest("dialog")?.close();
+          ctx.ui.dismiss(el);
         } catch (e) {
           error.textContent = String(e);
         }
@@ -222,7 +221,7 @@ export function activate(ctx: PluginContext) {
         const copy = button(
           "",
           async () => {
-            await navigator.clipboard.writeText(`((${id}))`);
+            await ctx.clipboard.writeText(`((${id}))`);
             ctx.ui.notify("Block reference copied");
           },
           "copy",
@@ -303,7 +302,7 @@ export function activate(ctx: PluginContext) {
                     .trim() || "Block reference";
             out.append(
               result(caption, documentTitle(row.doc), "link", () => {
-                el.closest("dialog")?.close();
+                ctx.ui.dismiss(el);
                 locate(ctx, String(row.doc), String(row.id));
               }),
             );
@@ -319,9 +318,7 @@ export function activate(ctx: PluginContext) {
         };
         const update = () => void draw().catch(ctx.log.error);
         const change = index.onDidChange(update);
-        const close = ctx.workspaces.onDidClose(() =>
-          el.closest("dialog")?.close(),
-        );
+        const close = ctx.workspaces.onDidClose(() => ctx.ui.dismiss(el));
         update();
         return {
           dispose() {
@@ -337,12 +334,9 @@ export function activate(ctx: PluginContext) {
   };
   function browseTags(initial?: Json) {
     ctx.ui.openPanel("Browse tags", (el) => {
-      const filter = document.createElement("input");
-      filter.className = "ext-field";
+      const filter = ctx.ui.controls.field("Find a tag", { type: "search" });
       filter.autofocus = true;
-      filter.type = "search";
       filter.placeholder = "Find a tag…";
-      filter.setAttribute("aria-label", "Find a tag");
       const list = document.createElement("div");
       list.className = "hsh-tag-list";
       list.textContent = "Finding tags…";
@@ -391,7 +385,7 @@ export function activate(ctx: PluginContext) {
                         null,
                         tag,
                       );
-                      el.closest("dialog")?.close();
+                      ctx.ui.dismiss(el);
                     },
                     "embed",
                   ),
@@ -428,7 +422,7 @@ export function activate(ctx: PluginContext) {
             p.tabIndex = 0;
             p.setAttribute("role", "link");
             p.onclick = () => {
-              el.closest("dialog")?.close();
+              ctx.ui.dismiss(el);
               locate(ctx, String(row.doc), String(row.id));
             };
             p.onkeydown = (e) => {
@@ -519,9 +513,7 @@ export function activate(ctx: PluginContext) {
       };
       navigateResults(list, filter);
       const change = index.onDidChange(refresh);
-      const close = ctx.workspaces.onDidClose(() =>
-        el.closest("dialog")?.close(),
-      );
+      const close = ctx.workspaces.onDidClose(() => ctx.ui.dismiss(el));
       el.append(filter, list, actions);
       if (typeof initial === "string" && initial) {
         select(initial);
@@ -543,7 +535,7 @@ export function activate(ctx: PluginContext) {
     const sections = document.createElement("div");
     sections.className = "hsh-sections";
     const browse = (tag?: string) => {
-      el.closest("dialog")?.close();
+      ctx.ui.dismiss(el);
       browseTags(tag);
     };
     tools.append(
@@ -585,7 +577,7 @@ export function activate(ctx: PluginContext) {
                 documentTitle(row.doc),
                 "link",
                 () => {
-                  el.closest("dialog")?.close();
+                  ctx.ui.dismiss(el);
                   locate(ctx, row.doc, row.id);
                 },
               ),
@@ -603,9 +595,7 @@ export function activate(ctx: PluginContext) {
     const redraw = () => void draw().catch(ctx.log.error);
     dashboards.add(redraw);
     const change = index.onDidChange(redraw);
-    const close = ctx.workspaces.onDidClose(() =>
-      el.closest("dialog")?.close(),
-    );
+    const close = ctx.workspaces.onDidClose(() => ctx.ui.dismiss(el));
     redraw();
     return {
       dispose() {
@@ -627,7 +617,7 @@ export function activate(ctx: PluginContext) {
     const open = button(
       "Dashboard",
       () => {
-        el.closest("dialog")?.close();
+        ctx.ui.dismiss(el);
         return ctx.commands.execute("blocks.dashboard");
       },
       "dashboard",

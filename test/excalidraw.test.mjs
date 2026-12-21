@@ -130,6 +130,18 @@ function fixture(id = "doc") {
     id,
     canWrite: true,
     block: (key) => blocks.get(key),
+    image(key) {
+      const block = blocks.get(key);
+      if (block?.flavour !== "affine:image") {
+        return;
+      }
+      const { sourceId, caption, xywh } = block.props;
+      try {
+        return { sourceId, caption, bounds: JSON.parse(xywh) };
+      } catch {
+        return;
+      }
+    },
     ext: (key) => metadata.get(key),
     transact(fn) {
       writing = true;
@@ -174,7 +186,46 @@ function fixture(id = "doc") {
     },
     getElementById: () => ({ isLocked: () => false }),
   };
+  const properties = ({ bounds, ...props }) => ({
+    ...props,
+    xywh: JSON.stringify(bounds),
+    width: bounds[2],
+    height: bounds[3],
+  });
   const canvas = {
+    docId: id,
+    workspaceId: workspace.id,
+    get active() {
+      return (
+        this.root.isConnected &&
+        this.host.store === store &&
+        gfx.surface === surface
+      );
+    },
+    get readonly() {
+      return store.readonly;
+    },
+    contains: (key) => store.getParent(key) === surface,
+    locked: (key) => gfx.getElementById(key).isLocked(),
+    viewport: () => ({ center: [200, 200] }),
+    blocks: (flavour) =>
+      surface.children
+        .filter((block) => block.flavour === flavour)
+        .map((block) => block.id),
+    bounds: () => gfx.gfxElements.map((element) => element.elementBound),
+    storeImage: (_, blob) => store.blobSync.set(blob),
+    insertImage: (_, image) =>
+      store.addBlock(
+        "affine:image",
+        {
+          ...properties(image),
+          index: gfx.layer.generateIndex(),
+        },
+        surface.id,
+      ),
+    updateImage: (_, key, image) => store.updateBlock(key, properties(image)),
+    replaceImageSource: (_, key, sourceId) =>
+      store.updateBlock(key, { sourceId }),
     gfx,
     store,
     host: { store, isConnected: true },

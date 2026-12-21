@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
+import { diagnostics, scan } from "./scan-fixture.mjs";
 
 const { outputFiles } = await build({
   entryPoints: ["addons/knowledge-graph/model.ts"],
@@ -8,10 +9,17 @@ const { outputFiles } = await build({
   format: "esm",
   write: false,
 });
-const { summarize, connect, filter, watchGraph } = await import(
+const {
+  summarize,
+  connect,
+  filter,
+  watchGraph: watch,
+} = await import(
   "data:text/javascript;base64," +
     Buffer.from(outputFiles[0].contents).toString("base64")
 );
+const watchGraph = (ctx, ws) =>
+  watch({ ...ctx, diagnostics, docs: { scan, ...ctx.docs } }, ws);
 const block = (id, text = "", props = {}, flavour = "affine:paragraph") => ({
   id,
   text,
@@ -217,7 +225,9 @@ test("lazy scan, bounded concurrency, rename, delete, storage update, close and 
           peak = Math.max(peak, ++inflight);
           await new Promise((resolve) => setImmediate(resolve));
           inflight--;
-          if (id === "13") return;
+          if (id === "13") {
+            return;
+          }
           return [block("b" + id, id === "1" ? "[[Doc 2]]" : "")];
         },
         get: async () => {
@@ -233,7 +243,9 @@ test("lazy scan, bounded concurrency, rename, delete, storage update, close and 
   const next = () =>
     new Promise((resolve) => {
       const hide = cache.show((graph, left) => {
-        if (left || count === reads) return;
+        if (left || count === reads) {
+          return;
+        }
         count = reads;
         resolve({ graph, hide: () => hide() });
       });
@@ -242,7 +254,7 @@ test("lazy scan, bounded concurrency, rename, delete, storage update, close and 
   first.hide();
   assert.equal(peak, 4);
   assert.equal(reads, 15);
-  assert.equal(opens, 1);
+  assert.equal(opens, 0);
   assert.equal(first.graph.edges.length, 1);
   assert(first.graph.notes.find((n) => n.id === "13").missing);
   docs.delete("12");
@@ -307,6 +319,121 @@ test("a note trashed while reading a batch cannot return through a late snapshot
   change({ docId: "to", added: [], changed: [], removed: [] });
   assert.deepEqual((await settled.promise).edges, [{ from: "from", to: "to" }]);
 });
+
+test("reopening during cancellation never publishes the old graph; repeated changes settle and refresh recovers", async (t) => {
+  const gate = Promise.withResolvers();
+  let calls = 0;
+  const cache = watchGraph(
+    {
+      signal: new AbortController().signal,
+      log: console,
+      docs: {
+        list: () => ["note"],
+        title: () => "Note",
+        onDidChange: () => ({ dispose() {} }),
+        async *scan() {
+          calls++;
+          if (calls === 1) {
+            await gate.promise;
+            yield {
+              id: "note",
+              status: "ready",
+              blocks: [block("old", "#old")],
+            };
+          } else if (calls < 5) {
+            yield { id: "note", status: "changed" };
+          } else {
+            yield {
+              id: "note",
+              status: "ready",
+              blocks: [block("new", "#new")],
+            };
+          }
+        },
+      },
+    },
+    { id: "ws" },
+  );
+  t.after(() => cache.dispose());
+  const hide = cache.show(() => {});
+  hide();
+  const seen = [];
+  let settled = Promise.withResolvers();
+  cache.show((graph, remaining) => {
+    seen.push(...graph.notes.flatMap((n) => [...n.tags]));
+    if (!remaining) {
+      settled.resolve(graph);
+    }
+  });
+  gate.resolve();
+  assert((await settled.promise).notes[0].missing);
+  assert.equal(calls, 4);
+  settled = Promise.withResolvers();
+  cache.refresh();
+  assert((await settled.promise).notes[0].tags.has("new"));
+  assert(!seen.includes("old"));
+});
+
+test(
+  "page titles survive unrelated invalidations without rereads; omitted notes retry and recover",
+  { timeout: 4000 },
+  async (t) => {
+    const reads = [];
+    let change;
+    let title;
+    let omit = true;
+    const cache = watchGraph(
+      {
+        signal: new AbortController().signal,
+        log: console,
+        docs: {
+          list: () => ["page", "other"],
+          title: (_, id) => (id === "page" ? title : "Other"),
+          onDidChange(_, callback) {
+            change = callback;
+            return { dispose() {} };
+          },
+          async *scan(_, { ids }) {
+            for (const id of ids) {
+              reads.push(id);
+              if (id === "other" && omit) {
+                continue;
+              }
+              const item =
+                id === "page"
+                  ? block(id, "Page title", {}, "affine:page")
+                  : block(id, "[[Page title]]");
+              yield { id, status: "ready", blocks: [item] };
+            }
+          },
+        },
+      },
+      { id: "ws" },
+    );
+    t.after(() => cache.dispose());
+    let done = Promise.withResolvers();
+    cache.show((graph, left) => {
+      if (!left) {
+        done.resolve(graph);
+      }
+    });
+    const initial = await done.promise;
+    assert(initial.notes.find((note) => note.id === "other").missing);
+    assert.deepEqual(reads, ["page", "other", "other", "other"]);
+    omit = false;
+    done = Promise.withResolvers();
+    change({ docId: "other" });
+    assert.deepEqual((await done.promise).edges, [
+      { from: "other", to: "page" },
+    ]);
+    assert.equal(reads.filter((id) => id === "page").length, 1);
+    title = "Renamed";
+    done = Promise.withResolvers();
+    change({ docId: "other" });
+    assert.deepEqual((await done.promise).edges, []);
+    assert.equal(reads.filter((id) => id === "page").length, 2);
+  },
+);
 
 test("closing mid-scan prevents more reads; stale workspace results are discarded", async () => {
   let finish,

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import * as Y from "yjs";
 import "fake-indexeddb/auto";
 import { build } from "esbuild";
-import { autosave, draftScope, drafts } from "../addons/excalidraw/drafts.ts";
+import { autosave, drafts } from "../addons/excalidraw/drafts.ts";
 
 async function load(file) {
   const { outputFiles } = await build({
@@ -171,13 +171,64 @@ test("revisions store only changed shapes and deduplicate image bytes even acros
   assert.deepEqual((await data(records)).files, files);
 });
 
-test("draft writes are atomic across document closure, account changes, recovery, cancellation and pending saves", async () => {
-  const device = new Map();
-  const ctx = {
-    workspaces: { current: { id: "w", activeDocId: "d" } },
-    storage: { device },
+function draftFixture() {
+  const collections = new Map();
+  const current = { id: "w", activeDocId: "d" };
+  function open(name) {
+    const key = JSON.stringify([current.id, name]);
+    if (!collections.has(key)) {
+      const items = new Map();
+      collections.set(key, {
+        async keys() {
+          return [...items.keys()];
+        },
+        async get(key) {
+          return structuredClone(items.get(key));
+        },
+        async commit(changes) {
+          for (const { key, expected } of changes) {
+            if (
+              expected !== undefined &&
+              (items.get(key)?.revision ?? null) !== expected
+            ) {
+              throw Error("Revision conflict");
+            }
+          }
+          for (const { key, value } of changes) {
+            if (value === undefined) {
+              items.delete(key);
+            } else {
+              items.set(key, {
+                value: structuredClone(value),
+                revision: crypto.randomUUID(),
+              });
+            }
+          }
+        },
+      });
+    }
+    return collections.get(key);
+  }
+  const local = {
+    open,
+    writer(name, last) {
+      const db = open(name);
+      return {
+        commit: (changes) => db.commit(changes),
+        dispose() {
+          const batch = last();
+          if (batch) {
+            void db.commit(batch);
+          }
+        },
+      };
+    },
   };
-  const scope = draftScope(ctx, "d");
+  return { workspaces: { current }, storage: { device: new Map(), local } };
+}
+
+test("draft writes are atomic across document closure, account changes, recovery, cancellation and pending saves", async () => {
+  const ctx = draftFixture();
   const value = { name: "نقشه", scene: scene([shape("a")]) };
   const written = Promise.withResolvers();
   const a = autosave(ctx, "d", () => value, written.resolve);
@@ -186,20 +237,19 @@ test("draft writes are atomic across document closure, account changes, recovery
   value.scene = scene([shape("a", 22)]);
   a.changed();
   a.close();
-  const db = await drafts(scope);
+  const db = await drafts(ctx, "d");
   const [entry] = await db.list();
   assert.equal(entry.name, value.name);
-  assert.equal(await db.get(entry.id), value.scene);
-  for (const key of [
-    [scope[0], "w", "other"],
-    [scope[0], "other", "d"],
-    ["other", "w", "d"],
-  ]) {
-    const other = await drafts(key);
-    assert.equal(await other.get(entry.id), undefined);
-    assert.deepEqual(await other.list(), []);
-    other.close();
-  }
+  assert.equal(await db.get(entry), value.scene);
+  const current = ctx.workspaces.current;
+  assert.deepEqual(await (await drafts(draftFixture(), "d")).list(), []);
+  current.activeDocId = "other";
+  await assert.rejects(drafts(ctx, "d"), /active/);
+  assert.deepEqual(await (await drafts(ctx, "other")).list(), []);
+  current.activeDocId = "d";
+  current.id = "other";
+  assert.deepEqual(await (await drafts(ctx, "d")).list(), []);
+  current.id = "w";
   const b = autosave(
     ctx,
     "d",
@@ -211,11 +261,165 @@ test("draft writes are atomic across document closure, account changes, recovery
   b.changed();
   b.flush();
   b.close(true);
-  // Open the next connection after the queued write and removal.
-  const after = await drafts(scope);
+  const after = await drafts(ctx, "d");
   assert.deepEqual(await after.list(), []);
-  after.close();
-  db.close();
+  assert.deepEqual(await ctx.storage.local.open("drafts:d").keys(), []);
+});
+
+test("stale recovery and discard cannot replace a draft edited in another window", async () => {
+  const ctx = draftFixture();
+  let value = "original";
+  const session = autosave(
+    ctx,
+    "d",
+    () => ({ name: "Test", scene: value }),
+    () => {},
+  );
+  session.changed();
+  session.flush();
+  const db = await drafts(ctx, "d");
+  const [old] = await db.list();
+  value = "newer";
+  session.changed();
+  session.close();
+  await assert.rejects(db.get(old), /changed/);
+  await assert.rejects(db.remove(old), /conflict/);
+  const [latest] = await db.list();
+  assert.equal(await db.get(latest), value);
+});
+
+test("recovering in two editors keeps both copies, even after the first retires the original", async () => {
+  const ctx = draftFixture();
+  const db = await drafts(ctx, "d");
+  const create = (scene, report, recovered) =>
+    autosave(
+      ctx,
+      "d",
+      () => ({ name: scene, scene }),
+      report,
+      undefined,
+      recovered,
+    );
+  const initial = create("original", assert.fail);
+  initial.changed();
+  initial.close();
+  const [entry] = await db.list();
+  const copies = ["first", "second"].map((scene) => {
+    const saved = Promise.withResolvers();
+    const editor = create(scene, saved.resolve, entry);
+    return { editor, saved };
+  });
+  for (const { editor, saved } of copies) {
+    editor.changed();
+    editor.flush();
+    assert.equal(await saved.promise, "Draft saved locally");
+  }
+  const scenes = async () => Promise.all((await db.list()).map(db.get));
+  assert.deepEqual(await scenes(), ["first", "second"]);
+  copies[0].editor.close(true);
+  copies[1].editor.close();
+  assert.deepEqual(await scenes(), ["second"]);
+});
+
+test("an interrupted cleanup preserves the acknowledged successor and retries retirement on save", async () => {
+  const ctx = draftFixture();
+  const db = await drafts(ctx, "d");
+  const initial = autosave(
+    ctx,
+    "d",
+    () => ({ name: "Original", scene: "old" }),
+    assert.fail,
+  );
+  initial.changed();
+  initial.close();
+  const [entry] = await db.list();
+  const collection = ctx.storage.local.open("drafts:d");
+  const commit = collection.commit;
+  const message = Promise.withResolvers();
+  collection.commit = async (changes) => {
+    if (changes.some((item) => item.expected === entry.revision)) {
+      throw Error("Cleanup interrupted");
+    }
+    return commit(changes);
+  };
+  const recovered = autosave(
+    ctx,
+    "d",
+    () => ({ name: "Copy", scene: "new" }),
+    message.resolve,
+    undefined,
+    entry,
+  );
+  recovered.changed();
+  recovered.flush();
+  assert.match(await message.promise, /older draft/);
+  assert.deepEqual(await Promise.all((await db.list()).map(db.get)), [
+    "old",
+    "new",
+  ]);
+  collection.commit = commit;
+  recovered.saved(undefined);
+  recovered.close();
+  assert.deepEqual(await db.list(), []);
+});
+
+test("legacy scenes survive quota failure and are retired only after the new copy is acknowledged", async () => {
+  const ctx = draftFixture();
+  const account = crypto.randomUUID();
+  ctx.storage.device.set("draftScope", account);
+  const meta = { id: crypto.randomUUID(), name: "Previous", updated: 100 };
+  const key = [account, "w", "d", meta.id];
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open("ir.abnoos.excalidraw.drafts", 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("drafts");
+      request.result.createObjectStore("scenes");
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction(["drafts", "scenes"], "readwrite");
+      tx.objectStore("drafts").put(meta, key);
+      tx.objectStore("scenes").put("old", key);
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+      db.close();
+    };
+  });
+  const db = await drafts(ctx, "d");
+  const [entry] = await db.list();
+  assert.equal(await db.get(entry), "old");
+  const other = draftFixture();
+  other.storage.device.set("draftScope", crypto.randomUUID());
+  assert.deepEqual(await (await drafts(other, "d")).list(), []);
+  const storage = ctx.storage.local.open("drafts:d");
+  const commit = storage.commit;
+  storage.commit = async () => {
+    throw new DOMException("Full", "QuotaExceededError");
+  };
+  const failure = Promise.withResolvers(),
+    success = Promise.withResolvers();
+  const session = autosave(
+    ctx,
+    "d",
+    () => ({ name: "New", scene: "new" }),
+    (message) =>
+      message.includes("unavailable") ? failure.resolve() : success.resolve(),
+    undefined,
+    entry,
+  );
+  session.changed();
+  session.flush();
+  await failure.promise;
+  assert.equal(await db.get(entry), "old");
+  storage.commit = commit;
+  session.flush();
+  await success.promise;
+  session.close();
+  const list = await db.list();
+  assert.equal(list.length, 1);
+  assert(list[0].revision);
+  assert.equal(await db.get(list[0]), "new");
 });
 
 test("the sync badge needs a receipt and gives failures and pending transfers precedence", () => {
@@ -233,11 +437,7 @@ test("the sync badge needs a receipt and gives failures and pending transfers pr
 });
 
 test("a live checkpoint removes its queued draft and rebases subsequent edits", async () => {
-  const ctx = {
-    workspaces: { current: { id: "w", activeDocId: "d" } },
-    storage: { device: new Map() },
-  };
-  const scope = draftScope(ctx, "d");
+  const ctx = draftFixture();
   const base = { id: "a", caption: "Test", sourceId: "old", heads: ["one"] };
   const next = { ...base, sourceId: "new", heads: ["two"] };
   const snapshot = () => ({ name: "Test", scene: scene([shape("a")]) });
@@ -245,16 +445,12 @@ test("a live checkpoint removes its queued draft and rebases subsequent edits", 
   local.changed();
   local.flush();
   local.saved(next);
-  const db = await drafts(scope);
-  try {
-    assert.deepEqual(await db.list(), []);
-    local.changed();
-    local.close();
-    await new Promise(setImmediate);
-    const [recovered] = await db.list();
-    assert.deepEqual(recovered.original, next);
-    assert.equal(await db.get(recovered.id), snapshot().scene);
-  } finally {
-    db.close();
-  }
+  const db = await drafts(ctx, "d");
+  assert.deepEqual(await db.list(), []);
+  local.changed();
+  local.close();
+  await new Promise(setImmediate);
+  const [recovered] = await db.list();
+  assert.deepEqual(recovered.original, next);
+  assert.equal(await db.get(recovered), snapshot().scene);
 });

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { diagnostics, scan } from "./scan-fixture.mjs";
 import { test } from "node:test";
 import { build } from "esbuild";
 
@@ -49,6 +50,7 @@ function fixture() {
   let change, dispose, close, open;
   const ctx = {
     log: console,
+    diagnostics,
     workspaces: {
       current: { id: "w", activeDocId: "active" },
       onDidOpen(fn) {
@@ -59,6 +61,7 @@ function fixture() {
       },
     },
     docs: {
+      scan,
       list: () => [...docs.keys()],
       onDidChange(_, fn) {
         change = fn;
@@ -284,6 +287,62 @@ test("scoped snapshots avoid opening candidate notes and page across batches", a
     reads.map(([, ids]) => ids?.length),
     [undefined, undefined, 64, 6],
   );
+});
+
+test("continuous invalidations have a finite retry budget and recover on the next query", async () => {
+  const { ctx, index, edit, docs } = fixture();
+  let attempts = 0;
+  ctx.docs.scan = async function* (_, { ids }) {
+    attempts++;
+    assert(attempts <= 3);
+    for (const id of ids) {
+      if (id === "active") {
+        edit(id, ["one"]);
+        yield { id, status: "ready", blocks: [block("one", "#stale")] };
+      } else {
+        yield { id, status: "ready", blocks: docs.get(id) };
+      }
+    }
+  };
+  const tags = await index.tags();
+  assert.equal(attempts, 3);
+  assert(!tags.some((item) => item.tag === "stale"));
+  ctx.docs.scan = scan;
+  assert((await index.tags()).some((item) => item.tag === "پژوهش"));
+  docs.get("active")[0] = block("one", "#new");
+  edit("active");
+  ctx.docs.scan = async function* () {
+    throw Error("interrupted");
+  };
+  await assert.rejects(index.tags(), /interrupted/);
+  ctx.docs.scan = scan;
+  assert.deepEqual(
+    (await index.tagged("new")).map((item) => item.id),
+    ["one"],
+  );
+});
+
+test("omitted notes lose stale entries, retry only while present and recover on the next query", async () => {
+  const { ctx, index, docs, edit } = fixture();
+  const tags = async () => (await index.tags()).map((item) => item.tag);
+  assert((await tags()).includes("work/design"));
+  const reads = [];
+  ctx.docs.scan = async function* (_, { ids }) {
+    reads.push(...ids);
+  };
+  edit("other");
+  assert(!(await tags()).includes("work/design"));
+  assert.deepEqual(reads, ["other", "other", "other"]);
+  ctx.docs.scan = scan;
+  assert((await tags()).includes("work/design"));
+  ctx.docs.scan = async function* (_, { ids }) {
+    reads.push(...ids);
+    docs.delete("other");
+  };
+  edit("other");
+  assert(!(await tags()).includes("work/design"));
+  await tags();
+  assert.equal(reads.length, 4);
 });
 
 test("closing the workspace during a rich backlink read discards the result", async () => {

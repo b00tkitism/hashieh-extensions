@@ -1,8 +1,27 @@
 import type { ComponentType } from "react";
 export type Json =
-  null | boolean | number | string | Json[] | { [key: string]: Json };
+  | null
+  | boolean
+  | number
+  | string
+  | Json[]
+  | { [key: string]: Json };
 export interface Disposable {
   dispose(): void;
+}
+export interface Panel extends Disposable {
+  readonly signal: AbortSignal;
+  close(): void;
+  focus(): void;
+  setTitle(title: string): void;
+  onKeyDown(callback: (event: KeyboardEvent) => void): Disposable;
+}
+export interface Appearance {
+  theme: "light" | "dark";
+  locale: string;
+  direction: "rtl" | "ltr";
+  reducedMotion: boolean;
+  coarsePointer: boolean;
 }
 export interface Workspace {
   id: string;
@@ -58,11 +77,15 @@ export interface Manifest {
     | `on${"Block" | "Slot" | "Command"}:${string}`
   )[];
   dependencies?: Record<string, string>;
+  /** Observed only while active. Does not install or activate the provider. */
+  optionalDependencies?: Record<string, string>;
   contributes?: {
     commands?: Command[];
     slots?: { id: string; slot: string; title: string }[];
     settings?: { $ref: string };
     blockFlavours?: string[];
+    /** Use plugin.id.field names for new attributes. */
+    inlineAttributes?: string[];
   };
 }
 export type TextStyle = {
@@ -118,6 +141,27 @@ export interface ObservableStorage extends StorageMap {
   entries(): Record<string, Json>;
   onDidChange(fn: (keys: string[]) => void): Disposable;
 }
+export type LocalValue = Json | ArrayBuffer;
+export interface LocalSnapshot {
+  revision: string;
+  value: LocalValue;
+}
+export type LocalChange = {
+  key: string;
+  /** null requires absence, a revision requires a match, omitted means unconditional. */
+  expected?: string | null;
+} & ({ value: LocalValue } | { delete: true });
+export interface LocalCollection {
+  keys(): Promise<string[]>;
+  get(key: string): Promise<LocalSnapshot | undefined>;
+  history(key: string): Promise<LocalSnapshot[]>;
+  /** All changes commit together. Returns one new revision per put and null per deletion. */
+  commit(changes: LocalChange[]): Promise<(string | null)[]>;
+}
+export interface LocalWriter extends Disposable {
+  /** Accepted batches finish in their original scope, including during teardown. */
+  commit(changes: LocalChange[]): Promise<void>;
+}
 export interface BlobState {
   confirmed?: boolean;
   needUpload: boolean;
@@ -128,7 +172,73 @@ export interface BlobState {
   errorMessage?: string | null;
   retryAt?: number;
 }
+export interface DocumentSync {
+  ready: boolean;
+  loaded: boolean;
+  updating: boolean;
+  synced: boolean;
+  syncing: boolean;
+  syncRetrying: boolean;
+  syncErrorMessage: string | null;
+}
+export type ScanResult =
+  | { id: string; status: "ready"; blocks: Block[] }
+  | { id: string; status: "missing" | "changed" }
+  | { id: string; status: "error"; message: string };
+export interface TextEdit {
+  id: string;
+  start: number;
+  expected: string;
+  replacement: string;
+}
+export interface Peer {
+  id: string;
+  name: string;
+  data: Record<string, Json>;
+}
+export interface PresenceUpdate {
+  peers: Peer[];
+  /** Previous peers absent without an explicit leave. */
+  disconnected: string[];
+}
+export interface PresenceOptions {
+  /** Field for routing older clients. Defaults to blockId. */
+  scopeKey?: string;
+}
+export type CustomProperties = Record<string, string | number | boolean>;
+export interface CustomBlock {
+  flavour: string;
+  /** Plain text for stock AFFiNE, export and disabled views. */
+  text: string;
+  props: CustomProperties;
+}
+/** Only available inside synchronous configure(). Views may mount before activation. */
+export interface ConfigureHost {
+  registerBlock(spec: {
+    flavour: string;
+    version: number;
+    /** Flat scalar schema. The text fallback is supplied by the host. */
+    defaults: CustomProperties;
+    mount: Mount<
+      CustomBlock & { id: string; docId: string; readonly: boolean }
+    >;
+  }): void;
+  registerInline(
+    spec: { name: string } & (
+      | { mark: string }
+      | {
+          fields?: string[];
+          /** Only complete tokens, prefix + value + suffix, become interactive. */
+          prefix: string;
+          suffix: string;
+          mount: Mount<Record<string, string>>;
+        }
+    ),
+  ): void;
+}
 export interface DocHandle {
+  /** Detached native image metadata. Undefined for missing or invalid geometry. */
+  image(id: string): Omit<CanvasImage, "size"> | undefined;
   id: string;
   readonly canWrite: boolean;
   blocks(): Block[];
@@ -137,6 +247,8 @@ export interface DocHandle {
   setText(block: string, text: string): void;
   textRuns(block: string): TextRun[];
   replaceText(block: string, start: number, length: number, text: string): void;
+  /** Inside transact. All offsets refer to the original text. */
+  applyTextEdits(edits: TextEdit[]): void;
   formatText(
     block: string,
     start: number,
@@ -146,12 +258,43 @@ export interface DocHandle {
   parent(id: string): string | undefined;
   /** Structural edits use the active document's native editor. Call inside transact. */
   insertBlock(parent: string, block: NewBlock, before?: string): string;
+  /** Inserts a readable paragraph and its custom child in one transaction. */
+  insertCustomBlock(block: CustomBlock, after?: string): string;
+  /** Preserve an independently edited fallback paragraph. */
+  updateCustomBlock(id: string, block: CustomBlock): void;
+  insertInline(
+    id: string,
+    offset: number,
+    text: string,
+    attributes: Record<string, string>,
+  ): void;
   updateBlock(id: string, patch: NonNullable<NewBlock["props"]>): void;
   moveBlock(id: string, parent: string, before?: string): void;
   deleteBlock(id: string, options?: { recursive?: boolean }): void;
   ext(id: string): StorageMap & { entries(): Record<string, Json> };
   /** Independent keys even for concurrent first writes. Available since host V10. */
-  records?(id: string): StorageMap & { keys(): string[]; entries(): Record<string, Json> };
+  records?(
+    id: string,
+  ): StorageMap & { keys(): string[]; entries(): Record<string, Json> };
+  /** Legacy updates invalidate the whole block's ext() map. */
+  watchRecords(
+    id: string,
+    callback: (event: {
+      keys: string[];
+      local: boolean;
+      legacy: boolean;
+    }) => void,
+  ): Disposable;
+  watchSync(callback: (state: DocumentSync) => void): Disposable;
+  presence: {
+    peers(blockId: string, options?: PresenceOptions): Peer[];
+    /** One publishing session per plugin in the active document. */
+    join(
+      blockId: string,
+      callback: (event: PresenceUpdate) => void,
+      options?: PresenceOptions,
+    ): Disposable & { update(data: Record<string, Json>): void };
+  };
   onDidChange(fn: (event: Change) => void): Disposable;
 }
 export type Mount<Props = Record<string, unknown>> = (
@@ -170,6 +313,68 @@ export type NodeAPI<T> = {
   onEvent(name: string, fn: (...args: Json[]) => void): Disposable;
   emit(name: string, ...args: Json[]): Promise<void>;
 };
+export interface ProviderStatus {
+  status: "missing" | "inactive" | "incompatible" | "available";
+  version?: string;
+}
+export interface Timing {
+  name: string;
+  count: number;
+  errors: number;
+  medianMs: number;
+  p95Ms: number;
+}
+export type CanvasPoint = [x: number, y: number];
+export type CanvasBounds = [
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+];
+export interface CanvasImage {
+  caption: string;
+  sourceId: string;
+  size: number;
+  bounds: CanvasBounds;
+}
+export interface CanvasViewport {
+  center: CanvasPoint;
+  zoom: number;
+  width: number;
+  height: number;
+}
+/** Bound to one mounted Edgeless view. Navigation disposes its resources. */
+export interface Canvas {
+  readonly docId: string;
+  readonly workspaceId: string;
+  readonly active: boolean;
+  readonly readonly: boolean;
+  readonly suspended: boolean;
+  viewport(): CanvasViewport;
+  setViewport(center: CanvasPoint, zoom: number): void;
+  onViewportChange(fn: (view: CanvasViewport) => void): Disposable;
+  selection(): string[];
+  select(ids: string[]): void;
+  onSelectionChange(fn: (ids: string[]) => void): Disposable;
+  /** Unmodified click or tap on an unlocked element with the selection tool. */
+  onActivate(fn: (id: string) => void, flavour?: string): Disposable;
+  outlineImages(captionPrefix: string): Disposable;
+  /** Mount a sibling overlay. --affine-canvas-inset-top tracks the header. */
+  mount(element: HTMLElement): Disposable;
+  suspendInput(): Disposable;
+  blocks(flavour?: string): string[];
+  contains(id: string): boolean;
+  locked(id: string): boolean;
+  /** Axis-aligned outer bounds of elements, including rotated objects. */
+  bounds(): { id: string; x: number; y: number; w: number; h: number }[];
+  /** Store image bytes before starting a document transaction. */
+  storeImage(doc: DocHandle, image: Blob): Promise<string>;
+  /** Image mutations require doc.transact and share its Undo boundary. */
+  insertImage(doc: DocHandle, image: CanvasImage): string;
+  updateImage(doc: DocHandle, id: string, image: CanvasImage): void;
+  replaceImageSource(doc: DocHandle, id: string, sourceId: string): void;
+  removeImage(doc: DocHandle, id: string): void;
+}
 export interface PluginContext<
   Node = Record<string, (...args: Json[]) => Json>,
 > {
@@ -181,13 +386,58 @@ export interface PluginContext<
     apiVersion: string;
   }>;
   log: Console;
+  canvas: {
+    current(): Canvas | undefined;
+    /** Switch the active view and wait for its canvas. Rejects on navigation. */
+    open(options?: { signal?: AbortSignal }): Promise<Canvas>;
+    /** Fires when the canvas mounts, unmounts or changes writability. */
+    onDidChange(fn: (canvas?: Canvas) => void): Disposable;
+  };
+  tasks: {
+    /** Idle, cooperative tasks. Use createWorker for CPU-heavy computation. */
+    run<T>(
+      name: string,
+      fn: (signal: AbortSignal) => T | Promise<T>,
+      options?: { signal?: AbortSignal },
+    ): Promise<T>;
+  };
+  diagnostics: {
+    measure<T>(name: string, fn: () => T | Promise<T>): Promise<T>;
+    snapshot(): {
+      running: number;
+      queued: number;
+      subscriptions: number;
+      timings: Timing[];
+    };
+  };
   subscriptions: Disposable[];
   onDispose(fn: () => void): Disposable;
   assetUrl(path: string): string;
   createWorker(path: string): Worker;
+  clipboard: {
+    readText(): Promise<string>;
+    writeText(text: string): Promise<void>;
+  };
+  files: {
+    /** Invoke during a user gesture. Cancellation returns an empty list. */
+    pick(options?: {
+      accept?: string[];
+      multiple?: boolean;
+      signal?: AbortSignal;
+    }): Promise<File[]>;
+    /** Request a browser download. Completion is controlled by the device. */
+    save(name: string, data: Blob): void;
+    share(
+      name: string,
+      data: Blob,
+    ): Promise<"shared" | "cancelled" | "unsupported">;
+  };
   commands: {
     has(id: string): boolean;
     list(): Command[];
+    available(
+      surface: Surface,
+    ): { id: string; title: string; aliases: string[]; icon?: string }[];
     present(
       id: string,
       fn: (
@@ -200,8 +450,10 @@ export interface PluginContext<
   };
   selection: {
     get(): Selection | undefined;
-    /** One entry per block selection or the two endpoints of a multi-block text range. */
+    /** Includes the endpoints and intervening blocks of a multi-block range. */
     getAll(): Selection[];
+    isCurrent(expected: Selection[]): boolean;
+    onDidChangeAll(fn: (targets: Selection[]) => void): Disposable;
     set(
       at: Pick<Selection, "workspace" | "doc" | "id" | "offset" | "length">,
     ): void;
@@ -217,6 +469,35 @@ export interface PluginContext<
     ): Disposable;
   };
   storage: {
+    local: {
+      /** Total origin usage and quota, when reported by the browser. */
+      estimate(): Promise<{ usage?: number; quota?: number }>;
+      /**
+       * Write-only access to a version 1 collection without history. On dispose,
+       * workspace close or plugin shutdown, synchronously capture a final batch
+       * once. Return undefined when clean. Await commit for acknowledgement;
+       * browsers cannot guarantee async writes after process termination.
+       */
+      writer(
+        name: string,
+        onClose: () => LocalChange[] | undefined,
+      ): LocalWriter;
+      /** Device-local, scoped to this plugin, account and workspace. */
+      open(
+        name: string,
+        options?: {
+          version?: number;
+          /** Prior versions per key, 0 to 20. Deleting a key also removes its history. */
+          history?: number;
+          /** Synchronous, atomic upgrade. Prior-format history is discarded on success. */
+          migrate?: (
+            key: string,
+            value: LocalValue,
+            previousVersion: number,
+          ) => LocalValue;
+        },
+      ): Promise<LocalCollection>;
+    };
     device: ObservableStorage;
     workspace: ObservableStorage;
     blobs: {
@@ -241,6 +522,15 @@ export interface PluginContext<
     /** V8 hosts exclude Trash. Trash and restore invalidate the document
      * via onDidChange; reacquire handles after a restore. */
     list(ws: Workspace): string[];
+    scan(
+      ws: Workspace,
+      options?: {
+        ids?: string[];
+        textRuns?: boolean;
+        concurrency?: number;
+        signal?: AbortSignal;
+      },
+    ): AsyncIterable<ScanResult>;
     /** Detached, local snapshots without opening a closed document. Missing or
      * incomplete local data returns undefined. Empty Change lists invalidate
      * all snapshots for that document. Older hosts ignore textRuns. */
@@ -277,6 +567,34 @@ export interface PluginContext<
     ): Disposable;
   };
   ui: {
+    appearance(): Appearance;
+    onAppearanceChange(callback: (appearance: Appearance) => void): Disposable;
+    /** Close the host panel or mobile sheet containing a plugin mount. */
+    dismiss(element: HTMLElement): boolean;
+    controls: {
+      field(
+        label: string,
+        options?: {
+          value?: string;
+          type?: "text" | "search" | "number" | "url";
+        },
+      ): HTMLInputElement;
+      textarea(label: string, value?: string): HTMLTextAreaElement;
+      button(
+        label: string,
+        options?: {
+          kind?: "default" | "primary" | "danger";
+          submit?: boolean;
+          onClick?: () => unknown;
+        },
+      ): HTMLButtonElement;
+    };
+    /** Offsets in one logical line of rich text. No document or history writes. */
+    decorateText(options: {
+      ranges(text: string): Iterable<{ start: number; end: number }>;
+      tone?: "accent" | "warning" | "success";
+      click?(text: string): void;
+    }): Disposable;
     registerBlockMarkers(
       command: string,
     ): Disposable & { set(docId: string, blockIds: string[]): void };
@@ -292,13 +610,14 @@ export interface PluginContext<
     quickPick(options: string[]): Promise<string | undefined>;
     openPanel(
       title: string,
-      mount: (el: HTMLElement) => Disposable,
+      mount: (el: HTMLElement, panel: Panel) => Disposable,
       options?: {
         /** Anchor to an active block on desktop; fall back to a centered dialog. */
         blockId?: string;
         width?: number;
+        sheet?: boolean;
       },
-    ): Disposable;
+    ): Panel;
     injectStyle(css: string): Disposable;
     createSandbox(): Disposable & {
       frame: HTMLIFrameElement;
@@ -307,5 +626,14 @@ export interface PluginContext<
   };
   net: { fetch(url: string, init?: RequestInit): Promise<Response> };
   node?: NodeAPI<Node>;
-  plugins: { exports<T>(id: string): T };
+  plugins: {
+    exports<T>(id: string): T;
+    status(id: string): ProviderStatus;
+    onDidChange(id: string, fn: (provider: ProviderStatus) => void): Disposable;
+    call<T extends Json = Json>(
+      id: string,
+      method: string,
+      ...args: Json[]
+    ): Promise<T>;
+  };
 }

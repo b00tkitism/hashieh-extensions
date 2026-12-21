@@ -244,7 +244,7 @@ export function activate(ctx: PluginContext) {
     link.innerHTML = icon + "Graph";
     link.title = "Open knowledge graph";
     link.onclick = () => {
-      el.closest("dialog")?.close();
+      ctx.ui.dismiss(el);
       show();
     };
     el.append(link);

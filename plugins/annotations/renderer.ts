@@ -49,9 +49,6 @@ export function activate(ctx: PluginContext) {
   ctx.ui.injectStyle(
     actionsCSS +
       `
-    /* AFFiNE's file preview disables pointer events on body. The note
-       editor and actions are modal dialogs mounted directly under body. */
-    body > dialog.affine-ext-panel[open] { pointer-events:auto }
     button.hsh-action.hsh-highlight { position:absolute; top:10px; right:12px; pointer-events:auto;
       background:var(--affine-v2-layer-background-primary,Canvas); box-shadow:var(--affine-menu-shadow,0 1px 5px #0002) }
     button.hsh-action.hsh-highlight[aria-pressed=true] { background:var(--affine-v2-button-primary,#1e96eb); color:white }
@@ -74,24 +71,8 @@ export function activate(ctx: PluginContext) {
     }
   `,
   );
-  // The host mounts plugin dialogs under body. A press there would otherwise
-  // count as a click outside the PDF preview and unmount the annotation layer.
   function panel(title: string, render: (body: HTMLElement) => void) {
     ctx.ui.openPanel(title, (body) => {
-      const dialog = body.closest("dialog")!;
-      dialog.addEventListener("pointerdown", (event) =>
-        event.stopPropagation(),
-      );
-      dialog.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          // The preview prevents the native dialog's Escape default.
-          if (!event.isComposing && !event.repeat) {
-            event.preventDefault();
-            dialog.close();
-          }
-        }
-      });
       render(body);
       return { dispose: () => body.replaceChildren() };
     });
@@ -102,23 +83,18 @@ export function activate(ctx: PluginContext) {
     color: keyof typeof colors = "Yellow",
   ) {
     panel("Annotation", (body) => {
-      const dialog = body.closest("dialog")!;
       const form = document.createElement("form");
       form.className = "hsh-annotation-form";
-      const field = document.createElement("textarea");
+      const field = ctx.ui.controls.textarea("Annotation", initial);
       field.rows = 4;
-      field.dir = "auto";
-      field.className = "ext-field";
-      field.value = initial;
       field.autofocus = true;
       field.placeholder = "Add a note to this highlight…";
-      field.setAttribute("aria-label", "Annotation");
       const footer = document.createElement("div");
       footer.className = "ext-footer";
-      const submit = document.createElement("button");
-      submit.type = "submit";
-      submit.className = "ext-accept";
-      submit.textContent = "Save note";
+      const submit = ctx.ui.controls.button("Save note", {
+        kind: "primary",
+        submit: true,
+      });
       submit.title = "Save note (Ctrl / ⌘ + Enter)";
       field.onkeydown = (event) => {
         if (
@@ -157,7 +133,7 @@ export function activate(ctx: PluginContext) {
       palette.append(...choices);
       footer.append(
         palette,
-        action("Cancel", () => dialog.close()),
+        action("Cancel", () => ctx.ui.dismiss(body)),
         submit,
       );
       form.append(field, error, footer);
@@ -169,7 +145,7 @@ export function activate(ctx: PluginContext) {
             error.textContent = `${reason} Copy your draft before closing.`;
             return;
           }
-          dialog.close();
+          ctx.ui.dismiss(body);
         } catch (cause) {
           if (!ctx.signal.aborted) {
             ctx.log.warn("Could not save highlight", cause);
@@ -263,7 +239,7 @@ export function activate(ctx: PluginContext) {
             rect.onclick = () =>
               panel(`Annotation · Page ${page.page + 1}`, (body) => {
                 body.className += " hsh-annotation";
-                const close = () => body.closest("dialog")?.close();
+                const close = () => ctx.ui.dismiss(body);
                 const note = document.createElement("p");
                 note.dir = "auto";
                 note.style.borderColor = colors[m.color ?? "Yellow"];
@@ -288,9 +264,7 @@ export function activate(ctx: PluginContext) {
                   action(
                     "Copy reference",
                     async () => {
-                      await navigator.clipboard.writeText(
-                        `((${block.id}#${m.id}))`,
-                      );
+                      await ctx.clipboard.writeText(`((${block.id}#${m.id}))`);
                       close();
                       ctx.ui.notify("Annotation reference copied");
                     },

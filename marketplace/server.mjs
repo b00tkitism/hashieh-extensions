@@ -15,6 +15,7 @@ import {
   readBounded,
   readIndexedPackage,
 } from "create-affine-plugin/catalog.mjs";
+import { releases } from "create-affine-plugin/manifest.mjs";
 import semver from "semver";
 
 const here = import.meta.dirname;
@@ -68,15 +69,13 @@ export function loadCatalog(roots) {
   for (const { root, entries } of catalogs) {
     for (const entry of entries) {
       const { id } = entry;
-      if (packages.has(id)) {
+      if (packages.has(id) || Object.hasOwn(entry, "variants")) {
         throw Error(`Invalid or duplicate plugin: ${id}`);
       }
       const plugin = readIndexedPackage(root, entry);
       const { manifest } = plugin;
       if (
-        !["1.2.0", "1.1.0", "1.0.0"].some((v) =>
-          semver.satisfies(v, manifest.apiVersion),
-        ) ||
+        !releases.some((v) => semver.satisfies(v, manifest.apiVersion)) ||
         (manifest.engines?.affine &&
           !semver.satisfies("0.27.5", manifest.engines.affine))
       ) {
@@ -155,13 +154,57 @@ function validate(packages, state) {
   }
 }
 
-export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
+// A release can keep serving the last compatible build to older hosts.
+// Both revisions are fully verified at startup. Clients that understand
+// variants already request every file by its SHA-256 digest.
+function catalogVariants(packages, previousRoots) {
+  const previous = loadCatalog(previousRoots);
+  const baseline = new Map(packages);
+  const entries = [];
+  for (const [id, current] of packages) {
+    const old = previous.get(id);
+    if (!old || old.entry.zipSha256 === current.entry.zipSha256) {
+      entries.push(current.entry);
+      continue;
+    }
+    if (
+      !releases.some(
+        (version) =>
+          semver.lte(version, "1.3.0") &&
+          semver.satisfies(version, old.manifest.apiVersion),
+      )
+    ) {
+      throw Error(`Previous package requires a newer host: ${id}`);
+    }
+    baseline.set(id, old);
+    entries.push({
+      ...old.entry,
+      variants: [{ ...current.entry, apiVersion: current.manifest.apiVersion }],
+    });
+  }
+  encodeCatalog(entries);
+  return { entries, baseline };
+}
+
+export function marketplace({
+  token,
+  data,
+  roots = [join(here, "catalog")],
+  previousRoots = [],
+}) {
   if (typeof token !== "string" || token.length < 32 || /\s/.test(token)) {
     throw Error(
       "Set MARKET_ADMIN_TOKEN to a random secret of at least 32 characters.",
     );
   }
   const packages = loadCatalog(roots);
+  const { entries, baseline } = catalogVariants(packages, previousRoots);
+  const validateSelection = (value) => {
+    validate(packages, value);
+    if (previousRoots.length) {
+      validate(baseline, value);
+    }
+  };
   const site = new Map(
     ["index.html", "store.css", "store.js"].map((file) => [
       "/" + file,
@@ -199,7 +242,7 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
   let state = existsSync(file)
     ? JSON.parse(readFileSync(file, "utf8"))
     : initial;
-  validate(packages, state);
+  validateSelection(state);
   if (state === initial) {
     save(state);
   }
@@ -207,11 +250,18 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
     id: m.id,
     name: m.name,
     version: m.version,
+    previousVersion:
+      baseline.get(m.id).entry.zipSha256 === entry.zipSha256
+        ? undefined
+        : baseline.get(m.id).manifest.version,
     description: m.description,
     platforms: m.platforms,
     feeds: targets.filter((target) => platforms(m, target).length),
     capabilities: m.capabilities ?? [],
     dependencies: m.dependencies ?? {},
+    optionalDependencies: m.optionalDependencies ?? {},
+    apiVersion: m.apiVersion,
+    changelog: m.changelog,
     tier: m.tier,
     bundled: bundled.has(m.id),
     zipSha256: entry.zipSha256,
@@ -289,7 +339,7 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
           next[target][id] = status;
         }
         try {
-          validate(packages, next);
+          validateSelection(next);
         } catch (e) {
           return fail(409, e.message);
         }
@@ -322,15 +372,21 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
         if (route[2] === "index.json") {
           return send(
             200,
-            [...packages.values()]
-              .filter((p) => enabled[p.entry.id] === "enabled")
-              .map((p) => p.entry),
+            entries.filter((entry) => enabled[entry.id] === "enabled"),
           );
         }
         const [id, ...parts] = route[2].split("/");
         const name = parts.join("/");
+        const digest = new URLSearchParams(req.url.split("?")[1]).get("sha256");
+        const current = packages.get(id);
+        const selected =
+          digest && current?.entry.files[name] === digest
+            ? current
+            : baseline.get(id);
         const bytes =
-          enabled[id] === "enabled" && packages.get(id)?.bytes.get(name);
+          enabled[id] === "enabled" &&
+          (!digest || selected?.entry.files[name] === digest) &&
+          selected?.bytes.get(name);
         if (bytes) {
           return send(
             200,
@@ -363,6 +419,9 @@ if (
   const server = marketplace({
     token,
     roots,
+    previousRoots: process.env.MARKET_PREVIOUS_CATALOG
+      ? [resolve(process.env.MARKET_PREVIOUS_CATALOG)]
+      : [],
     data: process.env.MARKET_DATA ?? join(here, "data"),
   });
   server.listen(

@@ -12,6 +12,11 @@ jobs:
           node-version: 22.24.0
           cache: npm
       - run: npm ci
+      - name: Check manifests and dependencies for every supported client
+        run: |
+          for platform in web desktop mobile android; do
+            node packages/cli/build.mjs doctor plugins/* addons/* --platform "$platform" --affine 0.27.5
+          done
       - run: npm run typecheck
       - run: npm test
       - run: npm run market:build

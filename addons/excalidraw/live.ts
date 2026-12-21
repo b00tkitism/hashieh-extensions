@@ -1,4 +1,4 @@
-import type { DocHandle, PluginContext } from "@affine-ext/api";
+import type { DocHandle, PluginContext, PresenceUpdate } from "@affine-ext/api";
 import { guardWrite, type Board, type Canvas } from "./canvas";
 import { journal } from "./history";
 import {
@@ -12,7 +12,8 @@ import {
   type Pointer,
 } from "./scene";
 
-const field = "ir.abnoos.excalidraw";
+// Retain the presence format used by earlier whiteboard clients.
+const channel = { scopeKey: "board" };
 const stamp = (shape: LiveElement) => `${shape.version}:${shape.versionNonce}`;
 
 export function hasLiveChanges(doc: DocHandle, id: string) {
@@ -25,85 +26,66 @@ export function hasLiveChanges(doc: DocHandle, id: string) {
 // Replacing the PNG changes the base revision for anyone still drawing.
 // While collaborating, persist the individual records and let the last
 // editor refresh the PNG. Never publish presence just to read a drawing.
-export function hasLivePeers(canvas: Canvas, id: string) {
-  const awareness = canvas.store.awarenessStore.awareness;
-  for (const [client, state] of awareness.getStates()) {
-    if (client !== awareness.clientID && state[field]?.board === id) {
-      return true;
-    }
-  }
-  return false;
+export function hasLivePeers(doc: DocHandle, id: string) {
+  return doc.presence.peers(id, channel).length > 0;
 }
 
 // Awareness carries only presence. All drawing edits go through the document
 // transaction so the normal write checks, offline queue and sync ACL apply.
 function presence(
-  canvas: Canvas,
+  doc: DocHandle,
   board: Board,
   editor: BoardEditor,
   active: () => boolean,
   report: (message: string) => void,
+  error: (reason: unknown) => void,
 ) {
-  const awareness = canvas.store.awarenessStore.awareness;
-  const session = crypto.randomUUID();
   // A dropped connection removes awareness entries on both devices. Only
   // an explicit Leave or a switch to another board releases a known peer.
   // Otherwise two disconnected editors could each replace their shared base.
-  const participants = new Set<number>();
+  let alone = false;
   let latest: Pointer | undefined;
   let lastPeers = "";
   let lastLabel = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
   const publish = () => {
     timer = undefined;
-    if (active()) {
-      awareness.setLocalStateField(field, {
-        board: board.id,
-        session,
-        ...latest,
-      });
+    if (active() && latest) {
+      try {
+        session.update(latest);
+      } catch (reason) {
+        error(reason);
+      }
     }
   };
-  const unsubscribe = editor.onPointer((event) => {
-    latest = event;
-    timer ??= setTimeout(publish, 33);
-  });
-  const update = () => {
+  const update = (event: PresenceUpdate) => {
     if (!active()) {
       return;
     }
+    alone = !event.peers.length && !event.disconnected.length;
     const peers: Participant[] = [];
-    for (const [client, state] of awareness.getStates()) {
-      const peer = state[field];
-      if (client === awareness.clientID) {
-        continue;
-      }
-      if (peer?.board !== board.id) {
-        if (peer === null || peer?.board) {
-          participants.delete(client);
-        }
-        continue;
-      }
-      participants.add(client);
-      const username =
-        typeof state.user?.name === "string" && state.user.name.trim()
-          ? state.user.name.slice(0, 100)
-          : `Editor ${client}`;
-      const person: Participant = { id: String(client), username };
+    for (const { id, name, data } of event.peers) {
+      const person: Participant = { id, username: name };
+      const point = data.pointer;
       if (
-        Number.isFinite(peer.pointer?.x) &&
-        Number.isFinite(peer.pointer?.y)
+        point &&
+        typeof point === "object" &&
+        !Array.isArray(point) &&
+        typeof point.x === "number" &&
+        Number.isFinite(point.x) &&
+        typeof point.y === "number" &&
+        Number.isFinite(point.y)
       ) {
         person.pointer = {
-          x: peer.pointer.x,
-          y: peer.pointer.y,
-          tool: peer.pointer.tool === "laser" ? "laser" : "pointer",
+          x: point.x,
+          y: point.y,
+          tool: point.tool === "laser" ? "laser" : "pointer",
         };
-        person.button = peer.button === "down" ? "down" : "up";
+        person.button = data.button === "down" ? "down" : "up";
       }
       peers.push(person);
     }
-    const interrupted = !peers.length && participants.size > 0;
+    const interrupted = !peers.length && !alone;
     const signature = JSON.stringify([interrupted, peers]);
     if (signature === lastPeers) {
       return;
@@ -120,29 +102,17 @@ function presence(
       report(label);
     }
   };
-  const changed = ({
-    added,
-    updated,
-    removed,
-  }: Record<"added" | "updated" | "removed", number[]>) => {
-    if (
-      [...added, ...updated, ...removed].some((id) => id !== awareness.clientID)
-    ) {
-      update();
-    }
-  };
-  awareness.on("change", changed);
-  publish();
-  update();
+  const session = doc.presence.join(board.id, update, channel);
+  const unsubscribe = editor.onPointer((event) => {
+    latest = event;
+    timer ??= setTimeout(publish, 33);
+  });
   return {
-    alone: () => !participants.size,
+    alone: () => alone,
     disconnect() {
       clearTimeout(timer);
       unsubscribe();
-      awareness.off("change", changed);
-      if (awareness.getLocalState()?.[field]?.session === session) {
-        awareness.setLocalStateField(field, null);
-      }
+      session.dispose();
     },
   };
 }
@@ -288,45 +258,49 @@ export function collaborate(
         });
     }
   };
-  const { alone, disconnect } = presence(canvas, board, editor, active, report);
-  // The host's change notification only names the block. Use the existing
-  // Y.Map as a key hint; all data access still goes through DocHandle.
-  const space = canvas.store.spaceDoc;
-  const root = doc.records && space?.getMap(`ext:${field}:${board.id}`);
-  const legacy = root && space.getMap(`ext:${field}`);
-  const collect = ({ keysChanged }: { keysChanged: Set<string> }) => {
-    if (!writing) {
-      for (const key of keysChanged) {
-        if (key.startsWith("live:shape:")) {
-          pending.add(key);
-        }
-      }
-      for (const [shape, image] of waiting) {
-        if (keysChanged.has(image)) {
-          pending.add(shape);
-        }
-      }
-      queue();
-    }
-  };
+  const { alone, disconnect } = presence(
+    doc,
+    board,
+    editor,
+    active,
+    report,
+    error,
+  );
   const refresh = () => {
     if (!writing) {
       rescan = true;
       queue();
     }
   };
-  root?.observe(collect);
-  legacy?.observeDeep(refresh);
+  const changes = doc.watchRecords(board.id, ({ keys, legacy }) => {
+    if (writing) {
+      return;
+    }
+    if (legacy) {
+      refresh();
+      return;
+    }
+    for (const key of keys) {
+      if (key.startsWith("live:shape:")) {
+        pending.add(key);
+      }
+    }
+    if (waiting.size) {
+      const touched = new Set(keys);
+      for (const [shape, image] of waiting) {
+        if (touched.has(image)) {
+          pending.add(shape);
+        }
+      }
+    }
+    queue();
+  });
   const off = doc.onDidChange(({ changed, removed }) => {
     if (
       !writing &&
       (changed.includes(board.id) || removed.includes(board.id))
     ) {
-      if (root) {
-        queue();
-      } else {
-        refresh();
-      }
+      queue();
     }
   });
   const stop = editor.onEdit(schedule);
@@ -368,8 +342,7 @@ export function collaborate(
       }
       disposed = true;
       clearTimeout(flushTimer);
-      root?.unobserve(collect);
-      legacy?.unobserveDeep(refresh);
+      changes.dispose();
       off.dispose();
       stop();
       disconnect();

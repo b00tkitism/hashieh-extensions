@@ -3,14 +3,14 @@
   "name": "PDF annotations",
   "description": "Highlight a PDF, add a note and copy a link to the passage.",
   "icon": "m5 14 9-10 6 6-10 9H5v-5Zm4-4 6 6M3 21h18",
-  "version": "1.5.0",
-  "changelog": "Choose a highlight color beside the note controls, save with Ctrl or Command + Enter and see the original color when reading a note.",
+  "version": "1.6.0",
+  "changelog": "Resolve saved references before a PDF viewer opens. Use native dialogs to edit notes and copy references.",
   "tier": "stable",
-  "apiVersion": "^1.1.0",
+  "apiVersion": "^1.4.0",
   "platforms": ["web", "desktop", "mobile"],
   "main": "dist/renderer.js",
   "capabilities": ["workspace.write"],
-  "activation": ["onSlot:viewer.pdf.overlay"],
+  "activation": ["onWorkspace", "onSlot:viewer.pdf.overlay"],
   "contributes": {
     "slots": [
       {

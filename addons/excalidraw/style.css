@@ -69,7 +69,7 @@
 }
 .ba-canvas-tools {
   position: absolute;
-  top: calc(var(--ba-top, 0px) + 16px);
+  top: calc(var(--affine-canvas-inset-top, 0px) + 16px);
   inset-inline-start: 16px;
   z-index: 2;
   background: var(--ba-surface);
@@ -133,11 +133,6 @@
   object-fit: contain;
   background: white;
 }
-/* Keep the edge of a blank whiteboard visible on a white canvas. */
-affine-edgeless-image img[alt^="Excalidraw: "] {
-  outline: 1px solid var(--affine-v2-layer-insideBorder-border, #8884);
-  outline-offset: -1px;
-}
 .ba-board-row small,
 .ba-board-history summary {
   font-size: 12px;
@@ -173,9 +168,9 @@ affine-edgeless-image img[alt^="Excalidraw: "] {
 dialog.ba-drawing {
   position: absolute;
   z-index: 4;
-  inset: var(--ba-top, 0px) 0 0;
+  inset: var(--affine-canvas-inset-top, 0px) 0 0;
   width: 100%;
-  height: calc(100% - var(--ba-top, 0px));
+  height: calc(100% - var(--affine-canvas-inset-top, 0px));
   max-width: none;
   max-height: none;
   background: var(--ba-surface);
@@ -343,7 +338,7 @@ dialog.ba-drawing[data-platform="android"]:modal {
 }
 @media (max-width: 600px), (pointer: coarse) {
   .ba-canvas-tools {
-    top: calc(var(--ba-top, 0px) + 10px);
+    top: calc(var(--affine-canvas-inset-top, 0px) + 10px);
     inset-inline-start: 10px;
   }
   .ba-canvas-tools button,

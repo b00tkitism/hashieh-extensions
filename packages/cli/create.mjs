@@ -22,12 +22,13 @@ await write("package.json", {
   scripts: {
     build: "affine-plugin build",
     dev: "affine-plugin dev",
+    doctor: "affine-plugin doctor",
     typecheck: "tsc",
     pack: "affine-plugin pack",
   },
   devDependencies: {
-    "@affine-ext/api": "^1.2.0",
-    "create-affine-plugin": "^1.2.0",
+    "@affine-ext/api": "^1.4.0",
+    "create-affine-plugin": "^1.4.0",
     typescript: "^5.9.3",
   },
 });
@@ -46,7 +47,7 @@ await write("affine-plugin.json", {
   id,
   name: id,
   version: "1.0.0",
-  apiVersion: "^1.2.0",
+  apiVersion: "^1.4.0",
   tier: "stable",
   platforms: ["web", "desktop", "mobile"],
   main: "dist/renderer.js",
@@ -63,6 +64,38 @@ await write("affine-plugin.json", {
 });
 await write(
   "renderer.ts",
-  `import type {PluginContext} from '@affine-ext/api';\nexport function activate(ctx:PluginContext){\n  ctx.commands.register('${id}.hello',()=>ctx.ui.notify('Hello from ${id}'));\n}\n`,
+  `import type { PluginContext } from "@affine-ext/api";
+
+export function activate(ctx: PluginContext) {
+  ctx.commands.register("${id}.hello", () => {
+    const selection = ctx.selection.getAll();
+    const text = selection.map((item) => item.selected).join("\\n");
+    if (!text) {
+      ctx.ui.notify("Hello from ${id}");
+      return;
+    }
+    ctx.ui.openPanel("Selected text", (body, panel) => {
+      const preview = ctx.ui.controls.textarea("Selection", text);
+      preview.readOnly = true;
+      const copy = ctx.ui.controls.button("Copy", {
+        kind: "primary",
+        async onClick() {
+          try {
+            await ctx.clipboard.writeText(text);
+            panel.close();
+          } catch {
+            if (!panel.signal.aborted) {
+              preview.select();
+              ctx.ui.notify("Use the system Copy action");
+            }
+          }
+        },
+      });
+      body.append(preview, copy);
+      return { dispose: () => body.replaceChildren() };
+    });
+  });
+}
+`,
 );
 console.log(`Created ${dir}`);

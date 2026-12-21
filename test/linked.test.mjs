@@ -2,42 +2,27 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
 import * as Y from "yjs";
-import { z } from "zod";
 import { rewrite } from "../packages/cli/build.mjs";
 
-// Exercise the command handlers from the actual bundle. Stand in for the
-// editor view classes so this suite also runs without an AFFiNE checkout.
+// Load the stable bundle with only its public SDK and shared Lit runtime.
 async function fixture(t) {
   const { outputFiles } = await build({
     entryPoints: ["plugins/linked-blocks/renderer.ts"],
     bundle: true,
     format: "esm",
     write: false,
-    plugins: [rewrite("internals")],
+    plugins: [rewrite("stable")],
   });
-  const identity = (value) => value;
   const specs = new Map();
   const views = new Map();
-  globalThis.HTMLElement = class {};
-  globalThis.customElements = {
-    define: (name, view) => views.set(name, view),
-  };
   globalThis.__AFFINE_EXT__ = {
     modules: {
-      "@blocksuite/affine/std": {
-        BlockComponent: class {},
-        LifeCycleWatcher: class {},
-      },
-      "@blocksuite/affine/std/inline": {
-        InlineSpecExtension(spec) {
-          specs.set(spec.name, spec);
-          return spec;
+      lit: {
+        html: (strings, ...values) => ({ strings, values }),
+        render: (template, el) => {
+          el.template = template;
         },
-        InlineManagerExtension: identity,
       },
-      "@blocksuite/affine/store": { Text: Y.Text, defineBlockSchema: identity },
-      lit: { html: (strings, ...values) => ({ strings, values }) },
-      zod: { z },
     },
   };
   const plugin = await import(
@@ -60,16 +45,6 @@ async function fixture(t) {
     id: "doc",
     readonly: false,
     schema: { validate() {} },
-    getModelsByFlavour: () => [{ id: "note" }],
-    // BlockSuite Text takes the inserted string before its offset.
-    getBlock: () => ({
-      model: {
-        text: {
-          length: text.length,
-          insert: (value, at, attrs) => text.insert(at, value, attrs),
-        },
-      },
-    }),
     addBlock(flavour, props, parent) {
       const id = String(blocks.size);
       // BlockSuite starts its own nested transaction with a client origin.
@@ -88,6 +63,17 @@ async function fixture(t) {
   };
   const handle = {
     id: store.id,
+    get canWrite() {
+      return !store.readonly;
+    },
+    insertInline(_, at, value, attrs) {
+      text.insert(at, value, attrs);
+    },
+    insertCustomBlock({ flavour, props, text }) {
+      store.schema.validate();
+      const parent = store.addBlock("affine:paragraph", { text }, "note");
+      return store.addBlock(flavour, props, parent);
+    },
     blocks: () => [{ id: "source", text: text.toString() }],
     block: () => ({
       id: "source",
@@ -100,22 +86,37 @@ async function fixture(t) {
     },
   };
   const ui = {
+    controls: { field: () => document.createElement("input") },
     quickPick: async ([first]) => first,
     input: async () => "target",
     injectStyle() {},
+    decorateText(options) {
+      ui.decorations = options;
+    },
     notify: (message) => notices.push(message),
   };
   const index = {
     onDidChange: () => ({ dispose() {} }),
-    get: async () => ({ doc: "sourceDoc", text: "target text" }),
+    get: async () => ({
+      doc: "sourceDoc",
+      text: "target text",
+      props: {},
+      children: [],
+    }),
   };
   plugin.configure({
-    editor: {
-      onDidCreate: (fn) => fn({ isConnected: true, store }),
-      registerSchema() {},
-      registerView() {},
-    },
+    registerBlock: (spec) => views.set(spec.flavour, spec),
+    registerInline: (spec) => specs.set(spec.name, spec),
   });
+  let changed;
+  const plugins = {
+    exports: () => index,
+    status: () => ({ status: "missing" }),
+    onDidChange: (_, callback) => {
+      changed = callback;
+    },
+    call: assert.fail,
+  };
   plugin.activate({
     signal: new AbortController().signal,
     log: console,
@@ -138,7 +139,7 @@ async function fixture(t) {
       title: (_, id) => id,
       open: (_, doc, id) => opened.push([doc, id]),
     },
-    plugins: { exports: () => index },
+    plugins,
     commands: { present() {}, register: (id, fn) => commands.set(id, fn) },
     ui,
     onDispose: (fn) => t.after(fn),
@@ -146,13 +147,41 @@ async function fixture(t) {
   y.on("update", (_, origin) => updates.push({ origin, size: blocks.size }));
   t.after(() => {
     y.destroy();
-    delete globalThis.HTMLElement;
-    delete globalThis.customElements;
+    delete globalThis.document;
     delete globalThis.__AFFINE_EXT__;
   });
   return {
     specs,
-    views,
+    plugins,
+    providerChanged: () => changed(),
+    mount(flavour, expression, sourceDoc = "") {
+      const spec = views.get("ir.abnoos.linked:" + flavour);
+      const el = {};
+      const model = {
+        flavour: spec.flavour,
+        props: { expression, sourceDoc },
+        text: "fallback",
+      };
+      const view = spec.mount(el, model);
+      t.after(() => view.dispose());
+      return { el, model };
+    },
+    reference(linkedReference, linkedDoc) {
+      globalThis.document = {
+        createElement: () => ({ setAttribute() {}, remove() {} }),
+      };
+      let link;
+      const view = specs.get("linkedReference").mount(
+        {
+          append(el) {
+            link = el;
+          },
+        },
+        { linkedReference, linkedDoc },
+      );
+      t.after(() => view.dispose());
+      return link;
+    },
     index,
     opened,
     notices,
@@ -177,76 +206,77 @@ async function fixture(t) {
   };
 }
 
-test("inline references preserve model offsets and adjacent text when Yjs merges runs", async (t) => {
-  const { specs } = await fixture(t);
+test("stable registration preserves historical attributes and Unicode tag offsets", async (t) => {
+  const { specs, ui } = await fixture(t);
   const spec = specs.get("linkedReference");
-  const attributes = { linkedReference: "source#mark", linkedDoc: "doc" };
-  const token = "((source#mark))";
-  assert.equal(spec.match({ insert: "ordinary", attributes }), false);
-  assert.equal(spec.match({ insert: token }), false);
-  assert.equal(spec.match({ insert: token.slice(0, -1), attributes }), false);
-  for (const insert of [token, `${token} end`, `🌙${token}${token} after`]) {
-    const delta = { insert, attributes };
-    assert.ok(spec.match(delta));
-    const parts = [];
-    function collect(node) {
-      if (Array.isArray(node)) return node.forEach(collect);
-      if (!node?.strings) return;
-      const markup = node.strings.join("");
-      if (markup.includes("<linked-inline-reference")) {
-        assert.match(markup, /<v-text hidden/);
-        assert.deepEqual(node.values, ["source#mark", "doc", token]);
-        parts.push(token);
-      } else if (markup.includes("<affine-text")) {
-        parts.push(node.values[0].insert);
-      } else {
-        node.values.forEach(collect);
-      }
-    }
-    collect(spec.renderer({ delta }));
-    assert.equal(parts.join(""), insert);
-    assert.equal(
-      parts.filter((p) => p === token).length,
-      insert.split(token).length - 1,
-    );
-  }
+  assert.deepEqual(spec.fields, ["linkedDoc"]);
+  assert.equal(spec.prefix + "source#mark" + spec.suffix, "((source#mark))");
+  assert.equal(specs.get("linkedTag").mark, "hashieh-tag");
+  const text = "🌙 #one #دوم #deep/path invalid#tag";
+  assert.deepEqual(
+    [...ui.decorations.ranges(text)].map(({ start, end }) =>
+      text.slice(start, end),
+    ),
+    ["#one", "#دوم", "#deep/path"],
+  );
+});
+
+test("PDF labels fall back to the original token when the service is absent or withdrawn", async (t) => {
+  const { reference, plugins, providerChanged } = await fixture(t);
+  const link = reference("shared#highlight", "sourceDoc");
+  await new Promise(setImmediate);
+  assert.equal(link.textContent, "((shared#highlight))");
+  const pending = Promise.withResolvers();
+  plugins.status = () => ({ status: "available" });
+  plugins.call = async (...args) => {
+    assert.deepEqual(args, [
+      "ir.abnoos.annotations",
+      "resolve",
+      "sourceDoc",
+      "shared",
+      "highlight",
+    ]);
+    return "PDF · p. 3 · Notes";
+  };
+  providerChanged();
+  await new Promise(setImmediate);
+  assert.equal(link.textContent, "PDF · p. 3 · Notes");
+  plugins.call = () => pending.promise;
+  providerChanged();
+  await new Promise(setImmediate);
+  plugins.status = () => ({ status: "inactive" });
+  providerChanged();
+  pending.resolve("stale");
+  await new Promise(setImmediate);
+  assert.equal(link.textContent, "((shared#highlight))");
 });
 
 test("inline, PDF, synced and tag links navigate to the displayed note even when IDs coincide", async (t) => {
-  const { views, index, opened, notices } = await fixture(t);
-  const Reference = views.get("linked-inline-reference");
-  const Synced = views.get("linked-transclusion");
-  const Query = views.get("linked-live-query");
-  const reference = new Reference();
-  reference.dataset = { ref: "shared", doc: "sourceDoc" };
-  reference.getAttribute = () => reference.dataset.ref;
-  reference.setAttribute = () => {};
-  const synced = new Synced();
-  synced.model = {
-    props: { expression: "shared", sourceDoc: "sourceDoc", text: "fallback" },
+  const { mount, reference, index, opened, notices } = await fixture(t);
+  const row = {
+    id: "shared",
+    doc: "sourceDoc",
+    text: "original",
+    props: {},
+    children: [],
   };
-  const query = new Query();
-  query.model = {
-    flavour: "ir.abnoos.linked:query",
-    props: { expression: "#topic" },
-  };
-  const row = { id: "shared", doc: "sourceDoc", text: "original" };
   index.get = async (_, doc = "other") => ({ ...row, doc });
   index.tagged = async () => [row];
-  query.output = await query.compute();
-  reference.connectedCallback();
-  const click = () => reference.onclick({ stopPropagation() {} });
+  const synced = mount("transclusion", "shared", "sourceDoc");
+  const query = mount("query", "#topic");
+  let link = reference("shared", "sourceDoc");
+  const click = () => link.onclick({ stopPropagation() {} });
   click();
   await new Promise(setImmediate);
-  reference.dataset.ref = "shared#annotation";
+  link = reference("shared#annotation", "sourceDoc");
   click();
   await new Promise(setImmediate);
-  const [pointer, keyboard] = synced.renderBlock().values;
+  const [pointer, keyboard] = synced.el.template.values;
   pointer();
   await new Promise(setImmediate);
   keyboard({ key: "Enter", preventDefault() {} });
   await new Promise(setImmediate);
-  const [tagged] = query.renderBlock().values[1];
+  const [tagged] = query.el.template.values[1];
   tagged.values[0]();
   await new Promise(setImmediate);
   assert.deepEqual(opened, Array(5).fill(["sourceDoc", "shared"]));
@@ -256,22 +286,18 @@ test("inline, PDF, synced and tag links navigate to the displayed note even when
   await new Promise(setImmediate);
   assert.deepEqual(opened, []);
   assert.deepEqual(notices, ["Source no longer available"]);
-  delete reference.dataset.doc;
+  link = reference("shared#annotation");
   click();
   await new Promise(setImmediate);
   assert.deepEqual(opened, [["other", "shared"]]);
-  reference.disconnectedCallback();
 });
 
 test("nested copies distinguish equal IDs in separate notes and stop on a real cycle", async (t) => {
-  const { views, index } = await fixture(t);
-  const Synced = views.get("linked-transclusion");
-  const synced = new Synced();
+  const { mount, index } = await fixture(t);
   const embed = (sourceDoc) => ({
     flavour: "ir.abnoos.linked:transclusion",
     props: { expression: "shared", sourceDoc },
   });
-  synced.model = embed("sourceDoc");
   const calls = [];
   index.get = async (id, doc) => {
     calls.push([id, doc]);
@@ -279,7 +305,9 @@ test("nested copies distinguish equal IDs in separate notes and stop on a real c
       ? { ...embed("other"), doc }
       : { doc, text: "Nested", children: [], props: {} };
   };
-  assert.equal((await synced.compute()).trim(), "Nested");
+  const synced = mount("transclusion", "shared", "sourceDoc");
+  await new Promise(setImmediate);
+  assert.equal(synced.el.template.values[2].values[0].trim(), "Nested");
   assert.deepEqual(calls, [
     ["shared", "sourceDoc"],
     ["shared", "other"],
@@ -288,12 +316,14 @@ test("nested copies distinguish equal IDs in separate notes and stop on a real c
     ...embed(doc === "other" ? "sourceDoc" : "other"),
     doc,
   });
-  assert.equal(await synced.compute(), "");
+  const cycle = mount("transclusion", "shared", "sourceDoc");
+  await new Promise(setImmediate);
+  assert.equal(cycle.el.template.values[2].values[0], "fallback");
 });
 
 test("pending link lookups cannot override a later click, document switch or reopened workspace", async (t) => {
   const {
-    views,
+    mount,
     index,
     current,
     opened,
@@ -301,17 +331,13 @@ test("pending link lookups cannot override a later click, document switch or reo
     closeWorkspace,
     changeActive,
   } = await fixture(t);
-  const Synced = views.get("linked-transclusion");
-  const copy = new Synced();
-  copy.model = {
-    props: { expression: "shared", sourceDoc: "sourceDoc", text: "fallback" },
-  };
+  const copy = mount("transclusion", "shared", "sourceDoc");
   let resolve;
   index.get = () =>
     new Promise((done) => {
       resolve = done;
     });
-  const [click] = copy.renderBlock().values;
+  const [click] = copy.el.template.values;
   click();
   current.id = "different workspace";
   resolve({ doc: "sourceDoc", id: "shared" });

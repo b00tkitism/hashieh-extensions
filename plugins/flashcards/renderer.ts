@@ -268,15 +268,11 @@ export function activate(ctx: PluginContext) {
       "Make flashcard",
       (el) => {
         el.className += " hsh-study";
-        const question = document.createElement("input");
-        question.className = "ext-field";
+        const question = ctx.ui.controls.field("Question");
         question.placeholder = "What do you want to remember?";
         question.autofocus = true;
-        question.setAttribute("aria-label", "Question");
-        const answer = document.createElement("textarea");
-        answer.className = "ext-field";
+        const answer = ctx.ui.controls.textarea("Answer");
         answer.rows = 3;
-        answer.setAttribute("aria-label", "Answer");
         answer.placeholder = "Write the answer here to add it to this block";
         const submit = action(
           "Save card",
@@ -288,7 +284,7 @@ export function activate(ctx: PluginContext) {
               return answer.focus();
             }
             store(question.value.trim(), answer.value.trim() || undefined);
-            el.closest("dialog")?.close();
+            ctx.ui.dismiss(el);
           },
           "newCard",
           "hsh-primary",
@@ -353,7 +349,7 @@ export function activate(ctx: PluginContext) {
     }
     ctx.ui.openPanel("Flashcard", (el) => {
       el.className += " hsh-study";
-      const close = () => el.closest("dialog")?.close();
+      const close = () => ctx.ui.dismiss(el);
       let stale = false;
       const invalidate = () => {
         stale = true;
@@ -501,7 +497,7 @@ export function activate(ctx: PluginContext) {
     if (!ws || (documentOnly && !ws.activeDocId)) {
       return;
     }
-    ctx.ui.openPanel("Flashcards", (el) => {
+    ctx.ui.openPanel("Flashcards", (el, dialog) => {
       el.className += " hsh-study";
       const controls = element("div", "", "hsh-controls");
       const body = element("div", "", "hsh-study");
@@ -537,7 +533,6 @@ export function activate(ctx: PluginContext) {
       let revision = 0;
       let redraw: (() => void) | undefined;
       let searchTimer: ReturnType<typeof setTimeout> | undefined;
-      const dialog = el.closest("dialog")!;
       function scope(local: boolean) {
         clearTimeout(searchTimer);
         documentOnly = local;
@@ -550,11 +545,10 @@ export function activate(ctx: PluginContext) {
         body.replaceChildren();
         const ticket = ++revision;
         if (manage) {
-          const search = document.createElement("input");
-          search.className = "ext-field";
-          search.type = "search";
+          const search = ctx.ui.controls.field("Find a card", {
+            type: "search",
+          });
           search.placeholder = "Find a card…";
-          search.setAttribute("aria-label", "Find a card");
           const list = element("div", "", "ext-options hsh-results");
           body.append(search, list);
           let seq = 0;
@@ -756,7 +750,7 @@ export function activate(ctx: PluginContext) {
         };
         void next(0).catch(ctx.log.error);
       }
-      dialog.onkeydown = (e) => {
+      dialog.onKeyDown((e) => {
         if (
           manage ||
           e.isComposing ||
@@ -779,7 +773,7 @@ export function activate(ctx: PluginContext) {
           e.stopPropagation();
           btn.click();
         }
-      };
+      });
       scope(documentOnly);
       const stop = ctx.workspaces.onDidClose(() => dialog.close());
       const changes = watchCards(
@@ -813,7 +807,7 @@ export function activate(ctx: PluginContext) {
     const open = action(
       "Flashcards",
       () => {
-        el.closest("dialog")?.close();
+        ctx.ui.dismiss(el);
         study();
       },
       "cards",

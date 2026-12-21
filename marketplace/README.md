@@ -16,23 +16,23 @@ With the prebuilt `BetterAFFiNE-marketplace-linux-x64.tar.gz`, use `docker image
 
 ## Connect every client to one catalog
 
-On BetterAFFiNE V6 or later, use the same steps on desktop, web, mobile web and Android:
+The current packages require BetterAFFiNE V11 (SDK 1.4). See [Support both V10 and V11](#support-both-v10-and-v11) before upgrading a shared server. Use the same steps on desktop, web, mobile web and Android:
 
 1. Open **Settings → Plugins → Add plugin**. Enter the full HTTPS URL from **Shared catalog**, for example `https://extensions.example.org/web/plugins/`. A directory or its `index.json` URL works. An address with no path selects the separate `/plugins/` feed.
 2. Verify the address before choosing **Save and reload**. This setting is separate from the workspace sync server. Web and mobile web save it for the current account and require a working `/api/auth/session` endpoint. Desktop and Android save the server on the device.
-3. On V9, choose **Install** under **Available from server**. Earlier versions use **Enable**. Review the source URL, ID, permissions and fingerprint. Only approve code you trust with your documents. Install dependencies first. Changing the source URL or any listed file requires approval again, even at the same version.
+3. Choose **Install** under **Available from server**. Review the source URL, ID, permissions and fingerprint. Only approve code you trust with your documents. Install dependencies first. Changing the source URL or any listed file requires approval again, even at the same version.
 4. **Disable** keeps the plugin installed. **Remove** hides it until you choose **Add plugin → Reinstall** and approve it again. To disconnect the entire catalog, use **Disconnect and reload**.
 
-The shared catalog initially offers seven plugins. V9 starts with zero installed and accepts installations only from a selected HTTPS catalog. Publishing an entry makes it available for users to review. Each user chooses which plugins to install, including **Knowledge graph** and **[Excalidraw whiteboards](../README.md#excalidraw-whiteboards)**. The host checks platform support before running a plugin.
+The shared catalog initially offers seven plugins. V11 starts with zero installed and accepts installations only from a selected HTTPS catalog. Publishing an entry makes it available for users to review. Each user chooses which plugins to install, including **Knowledge graph** and **[Excalidraw whiteboards](../README.md#excalidraw-whiteboards)**. The host checks platform support before running a plugin.
 
 Upgrading preserves `selection.json`. To offer whiteboards on an existing service, publish the updated catalog and choose **Shared catalog → Excalidraw whiteboards → Install** in the admin UI. Clients can then review and enable the plugin without rebuilding BetterAFFiNE. The legacy Android selection is separate.
 
 ## Route the public catalogs
 
-Use your own TLS certificates and proxy. To provide a default catalog for browsers, optionally place this Nginx location **inside the existing AFFiNE HTTPS server**, ahead of any static asset rules. Replace an existing `/plugins/` location if present.
+Use your own TLS certificates and proxy. To publish the shared catalog at `/web/plugins/`, place this Nginx location **inside the existing AFFiNE HTTPS server**, ahead of any static asset rules. Clients only contact a catalog after the user selects it. Keep any existing legacy `/plugins/` routing intact.
 
 ```nginx
-location ^~ /plugins/ {
+location ^~ /web/plugins/ {
     proxy_pass http://127.0.0.1:8789/web/plugins/;
     proxy_set_header Cookie "";
     proxy_set_header Authorization "";
@@ -70,3 +70,23 @@ The SDK GitHub Actions workflow produces `plugin-catalog` for the five packages 
 - Back up the volume and prior catalog before upgrading. The index itself must come from a trusted source. The UI cannot upload arbitrary executable code. Keep the admin token out of Git and public URLs.
 
 Run `node --test marketplace/test/*.test.mjs` from the SDK root after `npm run market:build` to check the HTTP service and persistence with a disposable data folder.
+
+## Support both V10 and V11
+
+1. Before replacing the service, preserve the complete deployed V10 catalog from `/app/catalog` including `index.json`, expanded files and ZIPs. Verify its checksums against the deployed release. Rebuilding the same version can yield different approvals. Keep the existing `selection.json`, image and proxy configuration for rollback.
+2. Mount that directory read-only alongside the V11 catalog. For example, add this to `compose.override.yaml`, with `./catalog-v10` readable by the container's `node` user:
+
+   ```yaml
+   services:
+     marketplace:
+       environment:
+         MARKET_PREVIOUS_CATALOG: /previous
+       volumes:
+         - ./catalog-v10:/previous:ro
+   ```
+
+3. Test the new service on a copy of the selection volume. Startup verifies both package sets and validates enabled dependencies in each. For every changed ID in both catalogs, V10 reads the original descriptor and V11 selects the compatible entry from `variants`. Unqualified asset URLs deliver the base package. Requests with `?sha256=…` select the matching file from either package. Preserve the query string through the proxy and CDN. Disable shared caching of these paths or include the complete query in the cache key.
+4. Compare the public base descriptors with the V10 index. Fetch and verify the bytes for every hash in both versions. Check the legacy Android feed separately. Keep the catalog URL stable. `/download/<id>.zip` is the current administrative download; clients use the expanded files.
+5. In V11, review **Settings → Plugins → Updates**, open each plugin’s details and approve its exact checksum. Update Block index before Linked blocks and Block tools. PDF annotations is optional for the new Linked blocks. A previous client package stays available for local code rollback while its verified files are cached and the corresponding update is still listed. Users should save and export local work before downgrading.
+
+Keep the previous mount until all older clients have upgraded. For a server rollback, restore the previous image and matching selection backup together. Changing the published revision can require users to approve the older bytes again.

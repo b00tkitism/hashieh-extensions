@@ -1,24 +1,20 @@
-import type { Disposable } from "@affine-ext/api";
-import type { InternalsContext } from "@affine-ext/internals";
+import type { Disposable, PluginContext } from "@affine-ext/api";
 import {
-  activeCanvas,
   boardAt,
   listBoards,
-  locked,
   needsRepair,
   repairBoard,
   reveal,
   title,
-  watchClicks,
   type Board,
 } from "./canvas";
 import { editBoard, warmEditor } from "./dialog";
 import { icon } from "./controls";
-import { canvasActions, thumbnails, toCanvas } from "./launch";
+import { canvasActions, thumbnails } from "./launch";
 import type { Recovery } from "./drafts";
 import { boardTools, legacyQueue, showDrafts } from "./recovery";
 
-export function activate(ctx: InternalsContext) {
+export function activate(ctx: PluginContext) {
   let panel: Disposable | undefined;
   let drawing: ReturnType<typeof editBoard> | undefined;
   let generation = 0;
@@ -38,16 +34,8 @@ export function activate(ctx: InternalsContext) {
       return;
     }
     const ticket = ++generation;
-    const canvas =
-      activeCanvas(ctx) ??
-      (await toCanvas(ctx, () => ticket === generation && !ctx.signal.aborted));
+    const canvas = ctx.canvas.current() ?? (await ctx.canvas.open());
     if (ticket !== generation || ctx.signal.aborted) {
-      return;
-    }
-    if (!canvas) {
-      ctx.ui.notify(
-        "Switch this document to Edgeless to open its whiteboards.",
-      );
       return;
     }
     const doc = await ctx.docs.current();
@@ -55,35 +43,30 @@ export function activate(ctx: InternalsContext) {
       ticket !== generation ||
       ctx.signal.aborted ||
       !doc ||
-      activeCanvas(ctx)?.root !== canvas.root ||
-      doc.id !== canvas.store.id ||
-      canvas.host.store !== canvas.store
+      !canvas.active ||
+      doc.id !== canvas.docId
     ) {
       return;
     }
     const target = selected && boardAt(doc, selected);
-    if (selected && !target) {
+    if (selected && (!target || !canvas.contains(selected))) {
       return;
     }
     const boards = selected ? [] : listBoards(doc, canvas);
-    const writable = doc.canWrite && !canvas.store.readonly;
+    const writable = doc.canWrite && !canvas.readonly;
     const edit = (
       board?: Board,
       file?: File,
       recovery?: Recovery,
       restoredName?: string,
     ) => {
-      if (
-        drawing ||
-        ticket !== generation ||
-        activeCanvas(ctx)?.root !== canvas.root
-      ) {
+      if (drawing || ticket !== generation || !canvas.active) {
         return;
       }
       if (
         !doc.canWrite ||
-        canvas.store.readonly ||
-        (board && locked(canvas, board.id))
+        canvas.readonly ||
+        (board && canvas.locked(board.id))
       ) {
         ctx.ui.notify("This board is locked or the canvas is read-only.");
         return;
@@ -102,10 +85,7 @@ export function activate(ctx: InternalsContext) {
         restoredName ?? name,
         () => {
           drawing = undefined;
-          if (
-            ticket === generation &&
-            activeCanvas(ctx)?.root === canvas.root
-          ) {
+          if (ticket === generation && canvas.active) {
             warmEditor(ctx, canvas);
           }
         },
@@ -130,24 +110,30 @@ export function activate(ctx: InternalsContext) {
     }
     panel = ctx.ui.openPanel(
       "Whiteboards",
-      (el) => {
+      (el, surface) => {
         el.classList.add("ba-boards");
         el.innerHTML = `
         <div class="ba-board-actions">
           <button class="ba-primary">${icon("add")}New whiteboard</button>
           <button>${icon("upload")}Import drawing</button>
-          <input type="file" hidden accept=".excalidraw,.json,.png">
         </div>
         <p></p>`;
         const [create, attach] = el.querySelectorAll("button");
-        const input = el.querySelector("input")!;
         create.disabled = attach.disabled = !writable;
         create.onclick = () => edit();
-        attach.onclick = () => input.click();
-        input.onchange = () => {
-          const file = input.files?.[0];
-          if (file && el.isConnected) {
-            edit(undefined, file);
+        attach.onclick = async () => {
+          try {
+            const [file] = await ctx.files.pick({
+              accept: [".excalidraw", ".json", ".png"],
+              signal: surface.signal,
+            });
+            if (file && alive()) {
+              edit(undefined, file);
+            }
+          } catch (reason) {
+            if (alive()) {
+              status.textContent = `Could not import drawing: ${String(reason)}`;
+            }
           }
         };
         const mobile =
@@ -184,7 +170,7 @@ export function activate(ctx: InternalsContext) {
           const row = document.createElement("div");
           row.className = "ba-board-row";
           const label = document.createElement("button");
-          const isLocked = locked(canvas, board.id);
+          const isLocked = canvas.locked(board.id);
           label.dir = "auto";
           label.textContent = title(board) + (isLocked ? " (locked)" : "");
           label.className = "ba-board-name";
@@ -194,10 +180,7 @@ export function activate(ctx: InternalsContext) {
             // A repair or a remote edit can replace the source while the
             // list is open. Never start a new editor with the previous PNG.
             const current = boardAt(doc, board.id);
-            if (
-              current &&
-              canvas.store.getParent(board.id)?.id === canvas.gfx.surface?.id
-            ) {
+            if (current && canvas.contains(board.id)) {
               edit(current);
             } else {
               status.textContent =
@@ -210,7 +193,7 @@ export function activate(ctx: InternalsContext) {
           show.setAttribute("aria-label", `Locate ${title(board)}`);
           show.onclick = () => {
             panel?.dispose();
-            if (activeCanvas(ctx)?.root === canvas.root) {
+            if (canvas.active) {
               const current = boardAt(doc, board.id);
               if (current) {
                 reveal(canvas, current.bounds);
@@ -313,7 +296,7 @@ export function activate(ctx: InternalsContext) {
     });
   }
   const create = () => show(undefined, true);
-  canvasActions(ctx, create, () => show(), reset);
+  canvasActions(ctx, create, show, reset);
   ctx.commands.register("excalidraw.new", create);
   ctx.commands.register("excalidraw.open", () => show());
   ctx.ui.slots.register("excalidraw.sidebar", (el) => {
@@ -322,7 +305,7 @@ export function activate(ctx: InternalsContext) {
     button.innerHTML = `${icon("board")}Whiteboards`;
     button.title = "Whiteboards (Alt+Shift+E)";
     button.onclick = () => {
-      el.closest("dialog")?.close();
+      ctx.ui.dismiss(el);
       show();
     };
     const add = document.createElement("button");
@@ -330,7 +313,7 @@ export function activate(ctx: InternalsContext) {
     add.title = "New whiteboard (Alt+Shift+W)";
     add.setAttribute("aria-label", "Create whiteboard");
     add.onclick = () => {
-      el.closest("dialog")?.close();
+      ctx.ui.dismiss(el);
       create();
     };
     const row = document.createElement("div");
@@ -339,6 +322,4 @@ export function activate(ctx: InternalsContext) {
     el.append(row);
     return { dispose: () => row.remove() };
   });
-
-  watchClicks(ctx, show);
 }

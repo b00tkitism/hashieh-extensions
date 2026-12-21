@@ -4,12 +4,13 @@ import type {
   PluginContext,
   Workspace,
 } from "@affine-ext/api";
-import { tagMatches } from "../../plugins/block-index/tags";
+import { tagMatches } from "../../shared/tags";
 import { inlineReferences, textRuns } from "../../shared/references";
 
 export type Note = {
   id: string;
   title: string;
+  metadataTitle: string;
   tags: Set<string>;
   targets: Set<string>;
   wiki: Set<string>;
@@ -32,12 +33,15 @@ export function summarize(
   blocks?: Block[],
   handle?: Pick<DocHandle, "textRuns">,
 ): Note {
+  const metadataTitle = title?.trim() ?? "";
   const targets = new Set<string>(),
     wiki = new Set<string>(),
     refs = new Set<string>(),
     tags = new Set<string>();
   const add = (value: unknown) => {
-    if (typeof value === "string" && value && value !== id) targets.add(value);
+    if (typeof value === "string" && value && value !== id) {
+      targets.add(value);
+    }
   };
   const link = (url: string) => {
     try {
@@ -46,29 +50,44 @@ export function summarize(
         path[1] === "workspace" &&
         decodeURIComponent(path[2]) === ws &&
         path[3]
-      )
+      ) {
         add(decodeURIComponent(path[3]));
+      }
     } catch {
       /* malformed pasted URL */
     }
   };
   for (const { id: key, text, props, flavour, textRuns: snapshot } of blocks ??
     []) {
-    if (flavour === "affine:code") continue;
-    if (flavour === "affine:page" && !title?.trim()) title = text;
+    if (flavour === "affine:code") {
+      continue;
+    }
+    if (flavour === "affine:page" && !title?.trim()) {
+      title = text;
+    }
     if (flavour === "ir.abnoos.linked:transclusion") {
-      if (props.sourceDoc) add(props.sourceDoc);
-      else if (typeof props.expression === "string") refs.add(props.expression);
+      if (props.sourceDoc) {
+        add(props.sourceDoc);
+      } else if (typeof props.expression === "string") {
+        refs.add(props.expression);
+      }
       continue; // Its fallback text belongs to the source document.
     }
     if (flavour.startsWith("affine:embed-") || flavour === "affine:ref") {
       add(props.pageId ?? props.docId);
     }
-    if (typeof props.url === "string") link(props.url);
-    for (const m of tagMatches(text)) tags.add(fold(m[1]));
-    for (const m of text.matchAll(/\[\[([^\]\n|#]+)(?:[#|][^\]\n]*)?\]\]/gu))
+    if (typeof props.url === "string") {
+      link(props.url);
+    }
+    for (const m of tagMatches(text)) {
+      tags.add(fold(m[1]));
+    }
+    for (const m of text.matchAll(/\[\[([^\]\n|#]+)(?:[#|][^\]\n]*)?\]\]/gu)) {
       wiki.add(fold(m[1]));
-    for (const m of text.matchAll(/\/workspace\/[^/\s]+\/[\w%-]+/g)) link(m[0]);
+    }
+    for (const m of text.matchAll(/\/workspace\/[^/\s]+\/[\w%-]+/g)) {
+      link(m[0]);
+    }
     if (!text) {
       continue;
     }
@@ -94,6 +113,7 @@ export function summarize(
   return {
     id,
     title: title?.trim() || "Untitled",
+    metadataTitle,
     tags,
     targets,
     wiki,
@@ -113,17 +133,27 @@ export function connect(notes: Note[]): Graph {
   const wanted = new Set(notes.flatMap((n) => [...n.refs]));
   for (const n of notes) {
     remember(titles, fold(n.title), n.id);
-    if (wanted.size)
-      for (const key of n.blocks)
-        if (wanted.has(key)) remember(owners, key, n.id);
+    if (wanted.size) {
+      for (const key of n.blocks) {
+        if (wanted.has(key)) {
+          remember(owners, key, n.id);
+        }
+      }
+    }
   }
   const edges: Edge[] = [];
   for (const n of notes) {
     const targets = new Set(n.targets);
-    for (const title of n.wiki) targets.add(titles.get(title) ?? "");
-    for (const ref of n.refs) targets.add(owners.get(ref) ?? "");
+    for (const title of n.wiki) {
+      targets.add(titles.get(title) ?? "");
+    }
+    for (const ref of n.refs) {
+      targets.add(owners.get(ref) ?? "");
+    }
     for (const to of targets) {
-      if (!to || to === n.id || !neighbors.has(to)) continue;
+      if (!to || to === n.id || !neighbors.has(to)) {
+        continue;
+      }
       edges.push({ from: n.id, to });
       neighbors.get(n.id)!.add(to);
       neighbors.get(to)!.add(n.id);
@@ -141,10 +171,15 @@ export function filter(
   const terms = fold(search).split(/\s+/).filter(Boolean);
   const notes = graph.notes.filter((n) => {
     const neighbors = graph.neighbors.get(n.id)!;
-    if (mode === "local" && n.id !== current && !neighbors.has(current ?? ""))
+    if (mode === "local" && n.id !== current && !neighbors.has(current ?? "")) {
       return false;
-    if (mode === "linked" && !neighbors.size) return false;
-    if (mode === "isolated" && neighbors.size) return false;
+    }
+    if (mode === "linked" && !neighbors.size) {
+      return false;
+    }
+    if (mode === "isolated" && neighbors.size) {
+      return false;
+    }
     return terms.every((q) =>
       q.startsWith("#")
         ? [...n.tags].some((t) => t.includes(q.slice(1)))
@@ -161,21 +196,29 @@ export function filter(
 export function watchGraph(ctx: PluginContext, ws: Workspace) {
   const notes = new Map<string, Note>(),
     dirty = new Set<string>();
+  const invalidated = new Set<string>();
+  const retries = new Map<string, number>();
   type Listener = (data: Graph, remaining: number) => void;
   let listener: Listener | undefined,
     scanning = false,
     listChanged = false,
     disposed = false;
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let reading: AbortController | undefined;
   const active = () => listener && !disposed && !ctx.signal.aborted;
   const schedule = () => {
-    if (active() && !scanning) {
-      clearTimeout(timer);
-      timer = setTimeout(() => void scan().catch(ctx.log.error), 100);
+    if (active() && !scanning && !timer) {
+      timer = setTimeout(() => {
+        timer = undefined;
+        void scan().catch(ctx.log.error);
+      }, 100);
     }
   };
   const events = ctx.docs.onDidChange(ws, (event) => {
     dirty.add(event.docId);
+    if (scanning) {
+      invalidated.add(event.docId);
+    }
     // A whole-document invalidation may be a trash, restore or deletion.
     // Reconcile membership before publishing results from an older batch.
     if (
@@ -187,101 +230,117 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
     }
     schedule();
   });
+  function reconcile() {
+    listChanged = false;
+    const ids = new Set(ctx.docs.list(ws));
+    for (const key of notes.keys()) {
+      if (!ids.has(key)) {
+        notes.delete(key);
+      }
+    }
+    for (const id of dirty) {
+      if (!ids.has(id)) {
+        dirty.delete(id);
+        retries.delete(id);
+      }
+    }
+    for (const id of ids) {
+      const note = notes.get(id);
+      // The visible title can come from an affine:page block while the
+      // workspace metadata is empty. Compare like sources on invalidation.
+      if (
+        !note ||
+        note.metadataTitle !== (ctx.docs.title(ws, id)?.trim() ?? "")
+      ) {
+        dirty.add(id);
+      }
+    }
+  }
+  function retry(id: string) {
+    const count = (retries.get(id) ?? 0) + 1;
+    if (count < 3) {
+      retries.set(id, count);
+      return;
+    }
+    // Keep unstable documents visible as unavailable until the next
+    // invalidation, manual refresh or reopen.
+    notes.set(id, summarize(ws.id, id, ctx.docs.title(ws, id)));
+    retries.delete(id);
+    dirty.delete(id);
+  }
   async function scan() {
     if (scanning || !active()) {
       return;
     }
     scanning = true;
+    const request = new AbortController();
+    reading = request;
+    let failed = false;
+    invalidated.clear();
     try {
-      listChanged = false;
-      const ids = new Set(ctx.docs.list(ws));
-      for (const key of notes.keys()) {
-        if (!ids.has(key)) {
-          notes.delete(key);
-        }
-      }
-      for (const id of dirty) {
-        if (!ids.has(id)) {
-          dirty.delete(id);
-        }
-      }
-      for (const id of ids) {
-        const note = notes.get(id);
-        if (
-          !note ||
-          note.title !== (ctx.docs.title(ws, id)?.trim() || "Untitled")
-        ) {
-          dirty.add(id);
-        }
-      }
+      reconcile();
       const publish = () => {
-        if (!listChanged && active()) {
+        if (active() && !request.signal.aborted) {
+          // A storage update also sends a whole-document invalidation.
+          // Reconcile before publishing without abandoning unrelated reads.
+          if (listChanged) {
+            reconcile();
+          }
           listener?.(connect([...notes.values()]), dirty.size);
         }
       };
       publish();
-      let last = performance.now(),
-        slice = last;
-      while (active() && !listChanged && dirty.size) {
-        const batch = [];
-        for (const id of dirty) {
-          if (!ids.has(id)) {
+      if (!dirty.size || !active() || request.signal.aborted) {
+        return;
+      }
+      let last = performance.now();
+      await ctx.diagnostics.measure("graph.scan", async () => {
+        const remaining = new Set(dirty);
+        const snapshots = ctx.docs.scan(ws, {
+          ids: [...remaining],
+          textRuns: true,
+          signal: request.signal,
+        });
+        for await (const result of snapshots) {
+          if (!active() || request.signal.aborted) {
+            return;
+          }
+          const { id, status } = result;
+          if (!remaining.delete(id) || !dirty.has(id)) {
             continue;
           }
-          dirty.delete(id);
-          batch.push(id);
-          if (batch.length === 4) {
-            break;
+          if (status === "changed" || invalidated.has(id)) {
+            retry(id);
+          } else {
+            const blocks = status === "ready" ? result.blocks : undefined;
+            notes.set(id, summarize(ws.id, id, ctx.docs.title(ws, id), blocks));
+            retries.delete(id);
+            dirty.delete(id);
+          }
+          if (performance.now() - last > 450) {
+            publish();
+            last = performance.now();
           }
         }
-        if (!batch.length) {
-          break;
-        }
-        await Promise.all(
-          batch.map(async (id) => {
-            const title = ctx.docs.title(ws, id);
-            try {
-              const blocks = await ctx.docs.readBlocks(ws, id, undefined, {
-                textRuns: true,
-              });
-              if (disposed || dirty.has(id)) {
-                return;
-              }
-              if (!active()) {
-                dirty.add(id);
-                return;
-              }
-              const needsHandle = blocks?.some(
-                (b) =>
-                  !b.textRuns &&
-                  b.text &&
-                  "text" in b.props &&
-                  b.flavour !== "affine:code",
-              );
-              const doc = needsHandle ? await ctx.docs.get(ws, id) : undefined;
-              if (!disposed && !dirty.has(id)) {
-                notes.set(id, summarize(ws.id, id, title, blocks, doc));
-              }
-            } catch {
-              if (!disposed && !dirty.has(id)) {
-                notes.set(id, summarize(ws.id, id, title));
-              }
+        if (active() && !request.signal.aborted) {
+          for (const id of remaining) {
+            if (dirty.has(id)) {
+              retry(id);
             }
-          }),
-        );
-        if (performance.now() - last > 450 && active()) {
-          publish();
-          last = performance.now();
+          }
         }
-        if (performance.now() - slice > 10) {
-          await new Promise((resolve) => setTimeout(resolve, 0));
-          slice = performance.now();
-        }
-      }
+      });
       publish();
+    } catch (error) {
+      if (!request.signal.aborted && active()) {
+        failed = true;
+        throw error;
+      }
     } finally {
+      reading = undefined;
       scanning = false;
-      if (dirty.size || listChanged) {
+      invalidated.clear();
+      if (!failed && (dirty.size || listChanged || request.signal.aborted)) {
         schedule();
       }
     }
@@ -289,23 +348,39 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
   return {
     show(update: Listener) {
       listener = update;
-      for (const note of notes.values()) if (note.missing) dirty.add(note.id);
+      for (const note of notes.values()) {
+        if (note.missing) {
+          dirty.add(note.id);
+        }
+      }
       void scan().catch(ctx.log.error);
       return () => {
-        if (listener === update) listener = undefined;
+        if (listener === update) {
+          listener = undefined;
+          reading?.abort();
+          clearTimeout(timer);
+          timer = undefined;
+        }
       };
     },
     refresh() {
-      for (const id of ctx.docs.list(ws)) dirty.add(id);
+      reading?.abort();
+      retries.clear();
+      for (const id of ctx.docs.list(ws)) {
+        dirty.add(id);
+      }
       schedule();
     },
     dispose() {
       disposed = true;
+      reading?.abort();
       clearTimeout(timer);
       events.dispose();
       listener = undefined;
       notes.clear();
       dirty.clear();
+      retries.clear();
+      invalidated.clear();
     },
   };
 }

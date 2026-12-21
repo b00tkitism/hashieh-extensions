@@ -115,7 +115,7 @@ async function loadEditor(
   return start;
 }
 
-function applyTheme(frame: HTMLIFrameElement) {
+function applyTheme(frame: HTMLIFrameElement, dialog: HTMLDialogElement) {
   const doc = frame.contentDocument!;
   const theme = getComputedStyle(frame);
   for (const [key, token] of Object.entries({
@@ -130,7 +130,7 @@ function applyTheme(frame: HTMLIFrameElement) {
       theme.getPropertyValue(token),
     );
   }
-  const dark = frame.closest("dialog")?.dataset.theme === "dark";
+  const dark = dialog.dataset.theme === "dark";
   doc.documentElement.style.colorScheme = dark ? "dark" : "light";
   return dark;
 }
@@ -141,16 +141,20 @@ function prepare(ctx: PluginContext, canvas: Canvas) {
   const controls = drawingControls();
   const { dialog, frame } = controls;
   const lifetime = new AbortController();
-  const viewport = canvas.host.closest(".affine-edgeless-viewport");
   const inline =
-    !!viewport &&
-    ctx.env.platform !== "mobile" &&
-    ctx.env.platform !== "android";
+    ctx.env.platform !== "mobile" && ctx.env.platform !== "android";
   dialog.dataset.platform = ctx.env.platform;
   dialog.className = "ba-prepared";
-  (inline ? viewport : document.body).append(dialog);
+  if (inline) {
+    const overlay = canvas.mount(dialog);
+    lifetime.signal.addEventListener("abort", () => overlay.dispose(), {
+      once: true,
+    });
+  } else {
+    document.body.append(dialog);
+  }
   const ready = loadEditor(ctx, frame, lifetime.signal);
-  return { controls, lifetime, ready, inline, root: canvas.root };
+  return { controls, lifetime, ready, inline, canvas };
 }
 
 const prepared = new WeakMap<PluginContext, ReturnType<typeof prepare>>();
@@ -167,9 +171,9 @@ export function releaseEditor(ctx: PluginContext) {
 export function warmEditor(ctx: PluginContext, canvas: Canvas) {
   if (
     ctx.signal.aborted ||
-    !canvas.root.isConnected ||
-    canvas.host.inert ||
-    canvas.store.readonly ||
+    !canvas.active ||
+    canvas.suspended ||
+    canvas.readonly ||
     document.hidden ||
     prepared.has(ctx)
   ) {
@@ -195,10 +199,7 @@ export function editBoard(
   recovery?: Recovery,
 ) {
   const empty = prepared.get(ctx);
-  if (
-    empty &&
-    (empty.root !== canvas.root || !empty.controls.frame.isConnected)
-  ) {
+  if (empty && (empty.canvas !== canvas || !empty.controls.frame.isConnected)) {
     releaseEditor(ctx);
   }
   const { controls, lifetime, ready, inline } =
@@ -211,6 +212,7 @@ export function editBoard(
     name,
     cancel,
     download,
+    share,
     copy,
     save,
     presence,
@@ -238,13 +240,12 @@ export function editBoard(
   let confirming = false;
   const alive = () =>
     dialog.open && dialog.isConnected && !signal.aborted && !ctx.signal.aborted;
-  const stopTheme = followTheme(dialog, () => {
+  const stopTheme = followTheme(ctx, dialog, () => {
     if (editor && alive()) {
-      editor.setTheme(applyTheme(frame));
+      editor.setTheme(applyTheme(frame, dialog));
     }
   });
   signal.addEventListener("abort", stopTheme, { once: true });
-  const wasInert = canvas.host.inert;
   const tools = dialog.parentElement?.querySelector<HTMLElement>(
     ":scope > .ba-canvas-tools",
   );
@@ -258,15 +259,15 @@ export function editBoard(
     clearTimeout(previewTimer);
     draft?.close(discard);
     live?.dispose();
-    lifetime.abort();
     dialog.close();
-    canvas.host.inert = wasInert;
+    inputLock.dispose();
     if (tools) {
       tools.hidden = false;
     }
     try {
       editor?.dispose();
     } finally {
+      lifetime.abort();
       editor = undefined;
       dialog.remove();
       onClose();
@@ -289,6 +290,7 @@ export function editBoard(
       copy.disabled =
       cancel.disabled =
       download.disabled =
+      share.disabled =
         value;
   }
   function needsPreview() {
@@ -437,7 +439,7 @@ export function editBoard(
             }
             if (
               board &&
-              (hasLiveChanges(doc, board.id) || hasLivePeers(canvas, board.id))
+              (hasLiveChanges(doc, board.id) || hasLivePeers(doc, board.id))
             ) {
               throw Error(
                 "This board has shared edits. Save a copy to keep this version.",
@@ -575,26 +577,31 @@ export function editBoard(
   cancel.onclick = close;
   save.onclick = () => commit(false);
   copy.onclick = () => commit(true);
-  download.onclick = () => {
+  async function exportDrawing(sharing: boolean) {
     if (!editor) {
       return;
     }
-    const url = URL.createObjectURL(
-      new Blob([editor.download()], { type: "application/json" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${name.value.trim() || "Whiteboard"}.excalidraw`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  };
+    const data = new Blob([editor.download()], { type: "application/json" });
+    const filename = `${name.value.trim() || "Whiteboard"}.excalidraw`;
+    if (sharing) {
+      const result = await ctx.files.share(filename, data);
+      if (result === "unsupported" && alive()) {
+        draftStatus.textContent =
+          "Sharing isn’t available on this device. Choose Export to download the drawing.";
+      }
+    } else {
+      ctx.files.save(filename, data);
+    }
+  }
+  download.onclick = () => exportDrawing(false).catch(error);
+  share.onclick = () => exportDrawing(true).catch(error);
   if (inline) {
     dialog.show();
   } else {
     dialog.querySelector<HTMLButtonElement>(".ba-expand")!.hidden = true;
     dialog.showModal();
   }
-  canvas.host.inert = true;
+  const inputLock = canvas.suspendInput();
   // Handle failures even if the scene read exits before awaiting the frame.
   void ready.catch(error);
   async function open() {
@@ -654,7 +661,7 @@ export function editBoard(
     if (!alive()) {
       return;
     }
-    const dark = applyTheme(frame);
+    const dark = applyTheme(frame, dialog);
     const loaded = await start(scene, dark);
     if (!alive()) {
       loaded.dispose();
@@ -662,7 +669,7 @@ export function editBoard(
     }
     editor = loaded;
     if (dark !== (dialog.dataset.theme === "dark")) {
-      loaded.setTheme(applyTheme(frame));
+      loaded.setTheme(applyTheme(frame, dialog));
     }
     if (automatic) {
       if (board) {

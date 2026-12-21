@@ -1,91 +1,142 @@
-import type { PluginContext } from "@affine-ext/api";
+import type { LocalChange, PluginContext } from "@affine-ext/api";
 
-type Scope = [string, string, string];
-export type Draft = {
+type Metadata = {
   id: string;
   name: string;
   updated: number;
   original?: { id: string; caption: string; sourceId: string; heads: string[] };
 };
+export type Draft = Metadata & { revision: string | null };
+export type Recovery = { scene: string; draft?: Draft };
 
-// The host's small device store is account-scoped. Keep the actual scene
-// in IndexedDB so large drafts do not exhaust the localStorage quota.
-export function draftScope(ctx: PluginContext, docId: string): Scope {
+function collection(ctx: PluginContext, doc: string) {
   const workspace = ctx.workspaces.current;
-  if (!workspace || workspace.activeDocId !== docId) {
+  if (!workspace || workspace.activeDocId !== doc) {
     throw Error("The document is no longer active.");
   }
-  const device = ctx.storage.device;
-  let account = device.get("draftScope");
-  if (typeof account !== "string") {
-    account = crypto.randomUUID();
-    device.set("draftScope", account);
-  }
-  return [account, workspace.id, docId];
+  return `drafts:${doc}`;
 }
 
-function open() {
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("ir.abnoos.excalidraw.drafts", 1);
-    request.onerror = () => reject(request.error);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("drafts");
-      request.result.createObjectStore("scenes");
-    };
-    request.onsuccess = () => resolve(request.result);
-  });
-}
-
-export async function drafts(scope: Scope) {
-  const db = await open();
-  const key = (id: string) => [...scope, id];
-  function run<T>(
-    mode: IDBTransactionMode,
-    operation: (
-      drafts: IDBObjectStore,
-      scenes: IDBObjectStore,
-    ) => IDBRequest<T>,
-  ) {
-    return new Promise<T>((resolve, reject) => {
-      const tx = db.transaction(["drafts", "scenes"], mode);
-      tx.onabort = () => reject(tx.error ?? Error("Draft write aborted"));
-      try {
-        const request = operation(
-          tx.objectStore("drafts"),
-          tx.objectStore("scenes"),
-        );
-        tx.oncomplete = () => resolve(request.result);
-      } catch (error) {
-        tx.abort();
-        reject(error);
-      }
-    });
+// Pre-1.5 drafts have an opaque, account-scoped device key. Never generate
+// another key or write new scenes into the previous database. Retire a draft
+// only after saving its successor, saving the board or explicit discard.
+function legacy(ctx: PluginContext, doc: string) {
+  const account = ctx.storage.device.get("draftScope");
+  if (typeof account !== "string" || !account) {
+    return;
   }
-  return {
-    list: () =>
-      run<Draft[]>("readonly", (items) =>
-        items.getAll(IDBKeyRange.bound(scope, [...scope, []])),
-      ),
-    get: (id: string) =>
-      run<string | undefined>("readonly", (_, scenes) => scenes.get(key(id))),
-    save: (draft: Draft, scene: string) =>
-      run("readwrite", (items, scenes) => {
-        scenes.put(scene, key(draft.id));
-        return items.put(draft, key(draft.id));
-      }),
-    remove: (id: string) =>
-      run("readwrite", (items, scenes) => {
-        scenes.delete(key(id));
-        return items.delete(key(id));
-      }),
-    close: () => db.close(),
+  const prefix = [account, ctx.workspaces.current!.id, doc];
+  return async function read(draft?: Draft, remove = false) {
+    return new Promise<{ list?: Metadata[]; scene?: string }>(
+      (resolve, reject) => {
+        const request = indexedDB.open("ir.abnoos.excalidraw.drafts", 1);
+        request.onupgradeneeded = () => {
+          // The device key may outlive the database.
+          request.transaction?.abort();
+          resolve({});
+        };
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          try {
+            const tx = db.transaction(
+              ["drafts", "scenes"],
+              remove ? "readwrite" : "readonly",
+            );
+            tx.onabort = () =>
+              reject(tx.error ?? Error("Draft changed. Reopen Whiteboards."));
+            const items = tx.objectStore("drafts");
+            if (!draft) {
+              const list = items.getAll(
+                IDBKeyRange.bound(prefix, [...prefix, []]),
+              );
+              tx.oncomplete = () => resolve({ list: list.result });
+              return;
+            }
+            const key = [...prefix, draft.id];
+            const item = items.get(key);
+            item.onsuccess = () => {
+              if (remove && !item.result) {
+                return; // A second recovery may have retired this draft.
+              }
+              if (item.result?.updated !== draft.updated) {
+                tx.abort();
+              }
+            };
+            const scenes = tx.objectStore("scenes");
+            if (remove) {
+              items.delete(key);
+              scenes.delete(key);
+              tx.oncomplete = () => resolve({});
+            } else {
+              const scene = scenes.get(key);
+              tx.oncomplete = () => resolve({ scene: scene.result });
+            }
+          } catch (reason) {
+            reject(reason);
+          } finally {
+            db.close();
+          }
+        };
+      },
+    );
   };
 }
 
-export type Recovery = { scene: string; draft?: Draft };
+function removeBatch(id: string, expected?: string): LocalChange[] {
+  return [
+    { key: `meta:${id}`, delete: true, expected },
+    { key: `scene:${id}`, delete: true },
+  ];
+}
 
-// Each open editor owns a unique draft. A resumed draft stays recoverable
-// until its successor is committed to disk, saved to the board or discarded.
+export async function drafts(ctx: PluginContext, doc: string) {
+  const name = collection(ctx, doc);
+  const previous = legacy(ctx, doc);
+  const db = await ctx.storage.local.open(name);
+  return {
+    async list() {
+      const result: Draft[] = [];
+      for (const key of await db.keys()) {
+        if (!key.startsWith("meta:")) {
+          continue;
+        }
+        const item = await db.get(key);
+        const value = item?.value as Metadata | undefined;
+        if (item && value && key === `meta:${value.id}`) {
+          result.push({ ...value, revision: item.revision });
+        }
+      }
+      if (previous) {
+        for (const draft of (await previous()).list ?? []) {
+          result.push({ ...draft, revision: null });
+        }
+      }
+      return result;
+    },
+    async get(draft: Draft) {
+      if (draft.revision === null) {
+        return (await previous?.(draft))?.scene;
+      }
+      const item = await db.get(`scene:${draft.id}`);
+      const meta = await db.get(`meta:${draft.id}`);
+      if (meta?.revision !== draft.revision) {
+        throw Error("Draft changed. Reopen Whiteboards.");
+      }
+      return typeof item?.value === "string" ? item.value : undefined;
+    },
+    async remove(draft: Draft) {
+      if (draft.revision === null) {
+        await previous?.(draft, true);
+      } else {
+        await db.commit(removeBatch(draft.id, draft.revision));
+      }
+    },
+  };
+}
+
+// Each editor owns a different pair of keys, even when two windows recover
+// the same draft. Never read or serialize the scene on every pointer event.
 export function autosave(
   ctx: PluginContext,
   doc: string,
@@ -95,77 +146,129 @@ export function autosave(
   resumed?: Draft,
 ) {
   const id = crypto.randomUUID();
-  const store = drafts(draftScope(ctx, doc));
-  const failure = () =>
-    report("Local draft unavailable. Export your drawing before leaving.");
-  void store.catch(failure);
+  const name = collection(ctx, doc);
+  const workspaceId = ctx.workspaces.current?.id;
+  const old = resumed?.revision === null ? legacy(ctx, doc) : undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let finished = false;
-  let previous = resumed?.id;
+  let pending = false;
   let serial = 0;
-  function flush() {
-    if (finished || !timer) {
-      return;
-    }
+  const failure = () =>
+    report("Local draft unavailable. Export your drawing before leaving.");
+  function capture(): LocalChange[] | undefined {
     clearTimeout(timer);
     timer = undefined;
+    if (!pending) {
+      return;
+    }
+    const data = snapshot();
+    const meta: Metadata = {
+      id,
+      name: data.name,
+      updated: Date.now(),
+      original,
+    };
+    pending = false;
+    return [
+      { key: `meta:${id}`, value: meta },
+      { key: `scene:${id}`, value: data.scene },
+    ];
+  }
+  const writer = ctx.storage.local.writer(name, capture);
+  let retiring: Promise<void> | undefined;
+  async function removeOriginal(draft: Draft) {
+    if (draft.revision === null) {
+      await old?.(draft, true);
+    } else {
+      try {
+        await writer.commit(removeBatch(draft.id, draft.revision));
+      } catch (reason) {
+        // Two editors may have recovered the same snapshot. The second
+        // deletion is complete if the first already removed the metadata.
+        if (finished || ctx.workspaces.current?.id !== workspaceId) {
+          throw reason;
+        }
+        const db = await ctx.storage.local.open(name);
+        if (await db.get(`meta:${draft.id}`)) {
+          throw reason;
+        }
+      }
+    }
+  }
+  function retire() {
+    if (!resumed) {
+      return;
+    }
+    retiring ??= removeOriginal(resumed)
+      .then(() => {
+        resumed = undefined;
+      })
+      .finally(() => {
+        retiring = undefined;
+      });
+    return retiring;
+  }
+  const cleanupFailure = () =>
+    report("An older draft may still appear in Whiteboards.");
+  function flush() {
+    if (finished || !pending) {
+      return;
+    }
     const sequence = ++serial;
     try {
-      const { name, scene } = snapshot();
-      const draft = { id, name, original, updated: Date.now() };
-      void store
-        .then(async (db) => {
-          await db.save(draft, scene);
+      const batch = capture()!;
+      void writer
+        .commit(batch)
+        .then(async () => {
+          if (sequence !== serial || finished) {
+            return;
+          }
+          try {
+            await retire();
+          } catch {
+            if (sequence === serial && !finished) {
+              cleanupFailure();
+            }
+            return;
+          }
           if (sequence === serial && !finished) {
             report("Draft saved locally");
-            if (previous) {
-              const old = previous;
-              previous = undefined;
-              await db.remove(old);
-            }
           }
         })
-        .catch(failure);
+        .catch(() => {
+          if (sequence === serial && !finished) {
+            pending = true;
+            failure();
+          }
+        });
     } catch {
       failure();
     }
   }
   function changed() {
     if (!finished && !timer) {
+      pending = true;
       timer = setTimeout(flush, 450);
     }
   }
-  // The editor stays open after a live autosave. Only subsequent changes
-  // need a recovery copy, based on the newly committed preview.
   function saved(next: Draft["original"]) {
     original = next;
     clearTimeout(timer);
     timer = undefined;
+    pending = false;
     serial++;
-    void store.then((db) => db.remove(id)).catch(failure);
+    void writer.commit(removeBatch(id)).catch(cleanupFailure);
+    void retire()?.catch(cleanupFailure);
   }
   function close(discard = false) {
     if (finished) {
       return;
     }
-    if (!discard) {
-      flush();
+    if (discard) {
+      saved(undefined);
     }
     finished = true;
-    clearTimeout(timer);
-    // IDB orders overlapping read/write transactions. Delete after queued
-    // writes so a late completion cannot resurrect a discarded drawing.
-    void store
-      .then(async (db) => {
-        try {
-          if (discard) {
-            await Promise.all([db.remove(id), previous && db.remove(previous)]);
-          }
-        } finally {
-          db.close();
-        }
-      })
-      .catch(failure);
+    writer.dispose();
   }
   return { changed, flush, saved, close };
 }

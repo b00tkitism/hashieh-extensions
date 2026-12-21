@@ -6,14 +6,13 @@ import type {
 } from "@affine-ext/api";
 import {
   boardAt,
-  locked,
   needsRepair,
   originalDrawing,
   title,
   type Board,
   type Canvas,
 } from "./canvas";
-import { drafts, draftScope, type Draft, type Recovery } from "./drafts";
+import { drafts, type Draft, type Recovery } from "./drafts";
 import { history, journal, replay } from "./history";
 import { hasLiveChanges } from "./live";
 
@@ -144,8 +143,8 @@ export function draftBoard(doc: DocHandle, canvas: Canvas, draft: Draft) {
   const current = boardAt(doc, old.id);
   if (
     current &&
-    !locked(canvas, old.id) &&
-    canvas.store.getParent(old.id)?.id === canvas.gfx.surface?.id &&
+    !canvas.locked(old.id) &&
+    canvas.contains(old.id) &&
     old.sourceId === current.sourceId &&
     current.caption === old.caption &&
     JSON.stringify(history(journal(doc, current.id)).heads) ===
@@ -163,54 +162,48 @@ export async function showDrafts(
   status: HTMLElement,
   edit: Edit,
 ) {
-  const scope = draftScope(ctx, doc.id);
-  const store = await drafts(scope);
-  try {
-    const list = await store.list();
-    for (const draft of list.sort((a, b) => b.updated - a.updated)) {
-      const row = document.createElement("div");
-      row.className = "ba-board-row";
-      const restore = document.createElement("button");
-      restore.textContent = `Recover draft · ${draft.name || "Untitled"} · ${new Date(draft.updated).toLocaleString()}`;
-      const discard = document.createElement("button");
-      discard.textContent = "Discard draft";
-      restore.onclick = async () => {
-        const db = await drafts(scope);
+  const store = await drafts(ctx, doc.id);
+  const list = await store.list();
+  for (const draft of list.sort((a, b) => b.updated - a.updated)) {
+    const row = document.createElement("div");
+    row.className = "ba-board-row";
+    const restore = document.createElement("button");
+    restore.textContent = `Recover draft · ${draft.name || "Untitled"} · ${new Date(draft.updated).toLocaleString()}`;
+    const discard = document.createElement("button");
+    discard.textContent = "Discard draft";
+    restore.onclick = async () => {
+      try {
+        const scene = await store.get(draft);
+        if (!scene) {
+          throw Error("Draft no longer available.");
+        }
+        if (el.isConnected) {
+          edit(
+            draftBoard(doc, canvas, draft),
+            undefined,
+            { draft, scene },
+            draft.name,
+          );
+        }
+      } catch (reason) {
+        status.textContent = message(reason);
+      }
+    };
+    discard.onclick = async () => {
+      if (
+        (await ctx.ui.confirm("Permanently discard this local draft?")) &&
+        el.isConnected
+      ) {
         try {
-          const scene = await db.get(draft.id);
-          if (!scene) {
-            throw Error("Draft no longer available.");
-          }
-          if (el.isConnected) {
-            edit(
-              draftBoard(doc, canvas, draft),
-              undefined,
-              { draft, scene },
-              draft.name,
-            );
-          }
+          await store.remove(draft);
+          row.remove();
         } catch (reason) {
           status.textContent = message(reason);
-        } finally {
-          db.close();
         }
-      };
-      discard.onclick = async () => {
-        if (await ctx.ui.confirm("Permanently discard this local draft?")) {
-          const db = await drafts(scope);
-          try {
-            await db.remove(draft.id);
-            row.remove();
-          } finally {
-            db.close();
-          }
-        }
-      };
-      row.append(restore, discard);
-      el.append(row);
-    }
-  } finally {
-    store.close();
+      }
+    };
+    row.append(restore, discard);
+    el.append(row);
   }
 }
 

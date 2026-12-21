@@ -1,6 +1,8 @@
 import semver from "semver";
 import { z } from "zod";
 
+export const releases = ["1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
+
 // Match the host's manifest contract without importing an AFFiNE checkout.
 // Validate the parsed input but keep the author's original bytes for the ZIP.
 const identifier = z
@@ -82,6 +84,7 @@ const schema = z.object({
     )
     .optional(),
   dependencies: z.record(identifier, range).optional(),
+  optionalDependencies: z.record(identifier, range).optional(),
   capabilities: z
     .array(z.enum(["storage", "node", "workspace.write", "net"]))
     .default([]),
@@ -97,6 +100,7 @@ const schema = z.object({
       slots: z.array(slot).refine(uniqueIds, "Duplicate slot ID").optional(),
       settings: settings.optional(),
       blockFlavours: z.array(z.string().regex(/^[\w.-]+:[\w-]+$/)).default([]),
+      inlineAttributes: z.array(z.string().regex(/^[\w.-]+$/)).default([]),
     })
     .default({}),
 });
@@ -108,6 +112,11 @@ export function validateManifest(input) {
     throw Error(`Invalid manifest at ${path.join(".") || "root"}: ${message}`);
   }
   const { id, tier, engines, node, capabilities, contributes } = result.data;
+  for (const key of Object.keys(result.data.optionalDependencies ?? {})) {
+    if (key === id || Object.hasOwn(result.data.dependencies ?? {}, key)) {
+      throw Error(`Invalid optional dependency ${key}`);
+    }
+  }
   if (tier === "internals" && !engines) {
     throw Error("Invalid manifest: internals require engines.affine");
   }
@@ -119,9 +128,41 @@ export function validateManifest(input) {
       throw Error(`Invalid manifest: ${command.id} requires workspace.write`);
     }
   }
-  for (const flavour of contributes.blockFlavours) {
-    if (tier !== "internals" || !flavour.startsWith(id + ":")) {
+  const { blockFlavours, inlineAttributes } = contributes;
+  if (
+    tier === "stable" &&
+    (blockFlavours.length || inlineAttributes.length) &&
+    !semver.satisfies(
+      semver.minVersion(result.data.apiVersion) ?? "0.0.0",
+      ">=1.4.0",
+    )
+  ) {
+    throw Error(
+      "Invalid manifest: stable editor contributions require API 1.4 or newer",
+    );
+  }
+  if (
+    new Set(blockFlavours).size !== blockFlavours.length ||
+    new Set(inlineAttributes).size !== inlineAttributes.length
+  ) {
+    throw Error("Invalid manifest: duplicate editor contribution");
+  }
+  for (const flavour of blockFlavours) {
+    if (!flavour.startsWith(id + ":")) {
       throw Error(`Invalid manifest: invalid block flavour ${flavour}`);
+    }
+  }
+  const prefix = id.split(".").at(-1);
+  for (const field of inlineAttributes) {
+    if (
+      tier !== "stable" ||
+      !(
+        field.startsWith(id + ".") ||
+        (field.startsWith(prefix) &&
+          /^[A-Z]\w*$/.test(field.slice(prefix.length)))
+      )
+    ) {
+      throw Error(`Invalid manifest: invalid inline attribute ${field}`);
     }
   }
 }

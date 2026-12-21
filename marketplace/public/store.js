@@ -11,6 +11,7 @@ let secret = "",
   model,
   busy = false;
 const icons = {
+  excalidraw: "▧",
   graph: "∴",
   annotations: "✎",
   flashcards: "▱",
@@ -112,6 +113,9 @@ function render() {
     const details = card.querySelector("dl");
     for (const [label, text] of [
       ["Package", `${item.id} · ${item.version} · ${item.tier}`],
+      ["Host API", item.apiVersion],
+      ["Older clients", item.previousVersion],
+      ["Changes", item.changelog],
       ["Platforms", item.platforms.join(", ")],
       ["Permissions", ["Document read", ...item.capabilities].join(", ")],
       [
@@ -120,8 +124,17 @@ function render() {
           .map(([id, v]) => `${id} ${v}`)
           .join(", ") || "No other plugins",
       ],
+      [
+        "Optional",
+        Object.entries(item.optionalDependencies ?? {})
+          .map(([id, v]) => `${id} ${v}`)
+          .join(", "),
+      ],
       ["ZIP SHA-256", item.zipSha256],
     ]) {
+      if (!text) {
+        continue;
+      }
       const key = document.createElement("dt"),
         value = document.createElement("dd");
       key.textContent = label;

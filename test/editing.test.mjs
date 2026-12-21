@@ -115,9 +115,25 @@ async function fixture(t, plugin) {
     confirm: async () => true,
     input: async () => "Draft",
     notify: (message) => notices.push(message),
+    controls: {
+      field: (label, options) =>
+        Object.assign(new Element("input"), { "aria-label": label }, options),
+      textarea: (label, value) =>
+        Object.assign(new Element("textarea"), { "aria-label": label, value }),
+      button: (textContent, options) =>
+        Object.assign(new Element("button"), { textContent }, options),
+    },
+    dismiss(element) {
+      element.close();
+      return true;
+    },
     openPanel(_, mount) {
       panel = new Element("dialog");
-      return mount(panel);
+      const current = panel;
+      return mount(current, {
+        close: () => current.close(),
+        onKeyDown: (fn) => current.addEventListener("keydown", fn),
+      });
     },
   };
   const schedules = storage(workspace);
@@ -410,14 +426,10 @@ test("a PDF dialog protects the selected highlight and merges unrelated edits", 
   metadata.set("page:0", [original]);
   await mount();
   const details = find((el) => el.tag === "dialog");
-  let stopped = 0;
-  const stopPropagation = () => stopped++;
-  details.onpointerdown({ stopPropagation });
   await click("Edit note");
   const input = find((el) => el.tag === "dialog");
-  input.onpointerdown({ stopPropagation });
-  input.onkeydown({ key: "Escape", stopPropagation, preventDefault() {} });
-  assert.equal(stopped, 3);
+  assert.equal(find((el) => el.tag === "textarea").value, original.note);
+  await click("Cancel");
   assert.equal(input.closed, true);
   assert.equal(details.closed, undefined);
   assert.deepEqual(metadata.get("page:0"), [original]);

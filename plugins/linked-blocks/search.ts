@@ -38,14 +38,11 @@ async function pickBlock(
     const panel = ctx.ui.openPanel(
       prompt,
       (el) => {
-        const field = document.createElement("input");
-        field.type = "search";
-        field.className = "ext-field";
+        const field = ctx.ui.controls.field("Find a block", { type: "search" });
         field.autofocus = true;
         field.placeholder = embed
           ? "Find a block by text or paste its link…"
           : "Find a block or paste a block or PDF reference…";
-        field.setAttribute("aria-label", "Find a block");
         const list = document.createElement("div");
         list.className = "ext-options hsh-results";
         const shortcuts = hints([

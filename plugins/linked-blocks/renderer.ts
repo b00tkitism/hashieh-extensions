@@ -1,71 +1,25 @@
-import {
-  BlockComponent,
-  BlockViewExtension,
-  LifeCycleWatcher,
-} from "@blocksuite/affine/std";
-import {
-  InlineManagerExtension,
-  InlineSpecExtension,
-} from "@blocksuite/affine/std/inline";
-import {
-  Text,
-  defineBlockSchema,
-  type BlockModel,
-  type BaseTextAttributes,
-} from "@blocksuite/affine/store";
-import type { ConfigureHost, InternalsContext } from "@affine-ext/internals";
-import type { Block, Disposable, DocHandle } from "@affine-ext/api";
-import { literal } from "lit/static-html.js";
-import { html } from "lit";
-import { z } from "zod";
+import type {
+  Block,
+  ConfigureHost,
+  CustomBlock,
+  Disposable,
+  DocHandle,
+  PluginContext,
+} from "@affine-ext/api";
+import { html, render } from "lit";
 import type { BlockIndex } from "../block-index/renderer";
-import type { Annotations } from "../annotations/renderer";
+import { tagMatches } from "../../shared/tags";
 import { active } from "../../shared/ui";
 import { locate, source, target } from "../../shared/blocks";
 import { actionsCSS } from "../../shared/actions";
 import { findBlock } from "./search";
-import { highlightTags } from "./highlights";
 
 const query = "ir.abnoos.linked:query",
   embed = "ir.abnoos.linked:transclusion";
 let index: BlockIndex | undefined;
 let jump: ((ref: string, doc?: string) => Promise<void>) | undefined;
 const views = new Set<() => void>();
-interface Editor extends HTMLElement {
-  store: {
-    id: string;
-    readonly: boolean;
-    schema: {
-      validate(flavour: string, parent: string, children: string[]): void;
-    };
-    getModelsByFlavour(f: string): { id: string }[];
-    addBlock(
-      f: string,
-      props: Record<string, unknown>,
-      parent: string,
-      index?: number,
-    ): string;
-    getParent(
-      id: string,
-    ): { id: string; flavour: string; children: { id: string }[] } | null;
-    getBlock(id: string):
-      | {
-          model: {
-            text?: {
-              length: number;
-              insert(
-                s: string,
-                at: number,
-                attrs: Record<string, string>,
-              ): void;
-            };
-          };
-        }
-      | undefined;
-  };
-}
-const editors = new Set<Editor>();
-let highlights: ReturnType<typeof highlightTags>;
+const annotations = "ir.abnoos.annotations";
 async function lookup(id: string, doc?: string) {
   if (!index) {
     return "";
@@ -83,74 +37,62 @@ async function lookup(id: string, doc?: string) {
 let annotation:
   | ((doc: string, block: string, anchor: string) => Promise<string>)
   | undefined;
-class Reference extends HTMLElement {
-  private ticket = 0;
-  static observedAttributes = ["data-ref", "data-doc"];
-  attributeChangedCallback() {
-    if (this.isConnected) {
-      this.update();
-    }
-  }
-  private update = () => {
-    const ref = this.getAttribute("data-ref") ?? "";
-    const ticket = ++this.ticket;
-    lookup(ref, this.dataset.doc || undefined)
+function reference(el: HTMLElement, attrs: Record<string, string>) {
+  const ref = attrs.linkedReference;
+  const doc = attrs.linkedDoc || undefined;
+  const link = document.createElement("linked-inline-reference");
+  let ticket = 0;
+  const update = () => {
+    const revision = ++ticket;
+    lookup(ref, doc)
       .then((text) => {
-        if (ticket === this.ticket) {
-          this.textContent = text || `((${ref}))`;
+        if (revision === ticket) {
+          link.textContent = text || `((${ref}))`;
         }
       })
       .catch(console.error);
   };
-  connectedCallback() {
-    this.tabIndex = 0;
-    this.title = "Go to source";
-    this.setAttribute("role", "link");
-    this.onclick = (e) => {
-      e.stopPropagation();
-      void jump?.(this.dataset.ref ?? "", this.dataset.doc);
-    };
-    this.onkeydown = (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        e.stopPropagation();
-        this.click();
-      }
-    };
-    views.add(this.update);
-    this.update();
-  }
-  disconnectedCallback() {
-    this.ticket++;
-    views.delete(this.update);
-  }
+  link.textContent = `((${ref}))`;
+  link.tabIndex = 0;
+  link.title = "Go to source";
+  link.setAttribute("role", "link");
+  link.onclick = (event) => {
+    event.stopPropagation();
+    void jump?.(ref, doc);
+  };
+  link.onkeydown = (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      link.click();
+    }
+  };
+  el.append(link);
+  views.add(update);
+  update();
+  return {
+    dispose() {
+      ticket++;
+      views.delete(update);
+      link.remove();
+    },
+  };
 }
-type Attributes = BaseTextAttributes & {
-  linkedTag?: string;
-  linkedReference?: string;
-  linkedDoc?: string;
-};
-class LiveBlock extends BlockComponent<
-  BlockModel<{ expression: string; text: Text; sourceDoc?: string }>
-> {
+class LiveBlock {
+  constructor(
+    private readonly el: HTMLElement,
+    protected readonly model: CustomBlock,
+  ) {}
   private output = "";
   private rows: Awaited<ReturnType<BlockIndex["tagged"]>> = [];
   private ticket = 0;
   private refresh = () => {
     const ticket = ++this.ticket;
-    // Stock AFFiNE shows the plain-text parent. Avoid repeating that snapshot
-    // in the fork, but keep a parent edited independently in stock visible.
-    const parent = this.std.store.getParent(this.model.id);
-    this.toggleAttribute(
-      "data-hsh-fallback",
-      parent?.flavour === "affine:paragraph" &&
-        parent.text?.toString() === this.model.props.text.toString(),
-    );
     this.compute()
       .then((text) => {
         if (ticket === this.ticket) {
           this.output = text;
-          this.requestUpdate();
+          render(this.renderBlock(), this.el);
         }
       })
       .catch((err) => {
@@ -158,11 +100,11 @@ class LiveBlock extends BlockComponent<
           return;
         }
         this.output = String(err);
-        this.requestUpdate();
+        render(this.renderBlock(), this.el);
       });
   };
   async compute() {
-    const tag = this.model.props.expression.match(
+    const tag = String(this.model.props.expression).match(
       /^#([\p{L}\p{M}\p{N}_/-]+)$/u,
     )?.[1];
     // Historical query blocks retain their original fallback. Never execute
@@ -177,15 +119,16 @@ class LiveBlock extends BlockComponent<
     }
     return "#" + tag;
   }
-  connectedCallback() {
-    super.connectedCallback();
+  mount() {
     views.add(this.refresh);
+    render(this.renderBlock(), this.el);
     this.refresh();
+    return this;
   }
-  disconnectedCallback() {
+  dispose() {
     this.ticket++;
     views.delete(this.refresh);
-    super.disconnectedCallback();
+    render(null, this.el);
   }
   renderBlock() {
     if (this.model.flavour === query && this.output.startsWith("#")) {
@@ -206,14 +149,14 @@ class LiveBlock extends BlockComponent<
       </div>`;
     }
     return html`<pre style="white-space:pre-wrap">
-${this.output || this.model.props.text.toString()}</pre
+${this.output || this.model.text}</pre
     >`;
   }
 }
 class Transclusion extends LiveBlock {
   private readonly openSource = () => {
     const { expression, sourceDoc } = this.model.props;
-    void jump?.(expression, sourceDoc);
+    void jump?.(String(expression), String(sourceDoc) || undefined);
   };
   override renderBlock() {
     return html`<div
@@ -275,132 +218,35 @@ class Transclusion extends LiveBlock {
         )),
       ].join("\n");
     }
-    return render(this.model.props.expression, 0, this.model.props.sourceDoc);
+    return render(
+      String(this.model.props.expression),
+      0,
+      String(this.model.props.sourceDoc || "") || undefined,
+    );
   }
 }
 export function configure(host: ConfigureHost) {
-  customElements.define("linked-live-query", LiveBlock);
-  customElements.define("linked-transclusion", Transclusion);
-  customElements.define("linked-inline-reference", Reference);
-  host.editor.onDidCreate<Editor>((e) => {
-    for (const old of editors) {
-      if (!old.isConnected) {
-        highlights?.detach(old);
-        editors.delete(old);
-      }
-    }
-    editors.add(e);
-    highlights?.attach(e);
-  });
-  for (const flavour of [query, embed]) {
-    host.editor.registerSchema(
-      defineBlockSchema({
-        flavour,
-        metadata: { version: 1, role: "content", children: [] },
-        props: (internal) => ({
-          expression: "",
-          text: internal.Text(""),
-          sourceDoc: "",
-        }),
-      }),
-    );
+  for (const [flavour, View] of [
+    [query, LiveBlock],
+    [embed, Transclusion],
+  ] as const) {
+    host.registerBlock({
+      flavour,
+      version: 1,
+      defaults: { expression: "", sourceDoc: "" },
+      mount: (el, block) => new View(el, block).mount(),
+    });
   }
-  const tag = InlineSpecExtension<Attributes>({
-    name: "linkedTag",
-    schema: z.object({ linkedTag: z.string().optional() }),
-    match: (d) => !!d.attributes?.linkedTag,
-    wrapper: true,
-    renderer: ({ children }) =>
-      html`<mark class="hashieh-tag">${children}</mark>`,
-  });
-  const reference = InlineSpecExtension<Attributes>({
+  host.registerInline({ name: "linkedTag", mark: "hashieh-tag" });
+  host.registerInline({
     name: "linkedReference",
-    schema: z.object({
-      linkedReference: z.string().optional(),
-      linkedDoc: z.string().optional(),
-    }),
-    match: (d) =>
-      !!d.attributes?.linkedReference &&
-      d.insert.includes(`((${d.attributes.linkedReference}))`),
-    // BlockSuite computes offsets from v-text, not from the visible link
-    // label. Keep the original token's UTF-16 length and empty caret stops
-    // on either side, including when the link is the whole paragraph.
-    renderer: ({ delta }) => {
-      // Typing next to a reference can extend its attributes. Render the
-      // surrounding text normally, even when Yjs merges identical links.
-      const ref = delta.attributes?.linkedReference;
-      const token = `((${ref}))`;
-      return html`${delta.insert
-        .split(token)
-        .map(
-          (insert, i) =>
-            html`${i
-              ? html`<span contenteditable="false"
-                  ><linked-inline-reference
-                    data-ref=${ref}
-                    data-doc=${delta.attributes?.linkedDoc ?? ""}
-                  ></linked-inline-reference
-                  ><v-text hidden .str=${token}></v-text
-                ></span>`
-              : null}${insert
-              ? html`<affine-text .delta=${{ ...delta, insert }}></affine-text>`
-              : html`<v-text></v-text>`}`,
-        )}`;
-    },
+    fields: ["linkedDoc"],
+    prefix: "((",
+    suffix: "))",
+    mount: reference,
   });
-  // The preset explicitly lists the inline specs it consumes. Extend this
-  // editor's instance after DI setup and before it creates any rich text.
-  const manager = InlineManagerExtension<Attributes>({
-    id: "DefaultInlineManager",
-    specs: [],
-  }).identifier;
-  class InlineContributions extends LifeCycleWatcher {
-    static override key = "ir.abnoos.linked.inlines";
-    private editor?: HTMLElement;
-    override mounted() {
-      this.editor = this.std.host;
-      highlights?.attach(this.editor);
-    }
-    override unmounted() {
-      if (this.editor) {
-        highlights?.detach(this.editor);
-        for (const e of editors) {
-          if (e === this.editor) {
-            editors.delete(e);
-          }
-        }
-      }
-      this.editor = undefined;
-    }
-    override created() {
-      const instance = this.std.getOptional(manager);
-      if (instance) {
-        instance.specs.push(
-          this.std.get(tag.identifier),
-          this.std.get(reference.identifier),
-        );
-      }
-    }
-  }
-  host.editor.registerView(
-    [
-      "page",
-      "edgeless",
-      "mobile-page",
-      "mobile-edgeless",
-      "preview-page",
-      "preview-edgeless",
-    ],
-    () => [
-      BlockViewExtension(query, literal`linked-live-query`),
-      BlockViewExtension(embed, literal`linked-transclusion`),
-      tag,
-      reference,
-      InlineContributions,
-    ],
-  );
 }
-export function activate(ctx: InternalsContext) {
+export function activate(ctx: PluginContext) {
   for (const [command, label] of [
     ["linked.copy", "Copy reference"],
     ["linked.embed", "Embed block"],
@@ -423,15 +269,28 @@ export function activate(ctx: InternalsContext) {
     .hsh-live { max-height:40vh; overflow:auto; margin:4px 0 10px; border:1px solid var(--affine-border-color,#aaa5); border-radius:8px }
     .hsh-live { padding:8px; font-size:14px; overflow-wrap:anywhere }
     .hsh-live strong { display:block; padding:3px 6px 9px; margin-bottom:4px; border-bottom:1px solid var(--affine-border-color,#aaa5); color:var(--affine-primary-color,#1e96eb); font-weight:500 }
-    .affine-paragraph-rich-text-wrapper:has(+ .affine-block-children-container > [data-hsh-fallback]) { display:none }
-    .affine-block-children-container:has(> [data-hsh-fallback]) { padding-inline-start:0 !important }
-    linked-transclusion pre { font:inherit; border-inline-start:3px solid var(--affine-primary-color,#1e96eb); padding-inline-start:12px; margin:4px 0 }
+    .hsh-synced pre { font:inherit; border-inline-start:3px solid var(--affine-primary-color,#1e96eb); padding-inline-start:12px; margin:4px 0 }
+    mark.hashieh-tag { color:inherit; background:none }
+    @supports not selector(::highlight(example)) {
+      mark.hashieh-tag { color:var(--affine-v2-text-highlight-fg-blue,#003c67); background:var(--affine-v2-text-highlight-bg-blue,#daf0ff) }
+    }
   `,
   );
-  highlights = highlightTags(ctx);
-  for (const editor of editors) {
-    highlights?.attach(editor);
-  }
+  ctx.ui.decorateText({
+    *ranges(text) {
+      for (const match of tagMatches(text)) {
+        const end = match.index + match[0].length;
+        yield { start: end - match[1].length - 1, end };
+      }
+    },
+    click(text) {
+      if (ctx.commands.has("blocks.tags")) {
+        void ctx.commands
+          .execute("blocks.tags", text.slice(1))
+          .catch(ctx.log.error);
+      }
+    },
+  });
   index = ctx.plugins.exports<BlockIndex>("ir.abnoos.block-index");
   let navigation = 0;
   const cancelNavigation = () => {
@@ -486,36 +345,49 @@ export function activate(ctx: InternalsContext) {
     }, 120);
   });
   annotation = async (docId, block, anchor) => {
-    const api = ctx.plugins.exports<Annotations>("ir.abnoos.annotations");
-    return (
-      (await api.resolve(docId, block, anchor)) ?? `((${block}#${anchor}))`
-    );
+    const fallback = `((${block}#${anchor}))`;
+    if (ctx.plugins.status(annotations).status !== "available") {
+      return fallback;
+    }
+    try {
+      return (
+        (await ctx.plugins.call<string>(
+          annotations,
+          "resolve",
+          docId,
+          block,
+          anchor,
+        )) || fallback
+      );
+    } catch (error) {
+      if (
+        !ctx.signal.aborted &&
+        ctx.plugins.status(annotations).status === "available"
+      ) {
+        ctx.log.warn("PDF reference unavailable", error);
+      }
+      return fallback;
+    }
   };
+  ctx.plugins.onDidChange(annotations, refresh);
   ctx.onDispose(() => {
-    highlights = undefined;
     sub.dispose();
     index = undefined;
     annotation = undefined;
     jump = undefined;
     clearTimeout(timer);
     views.clear();
-    editors.clear();
   });
   refresh();
-  function edit(doc: DocHandle, write: (store: Editor["store"]) => void) {
+  function edit(doc: DocHandle, write: () => void) {
     // A prompt or index lookup can outlive the document that opened it.
     if (ctx.workspaces.current?.activeDocId !== doc.id) {
       throw Error("Document changed");
     }
-    const editor = [...editors].find(
-      (e) => e.isConnected && e.store.id === doc.id,
-    );
-    if (!editor || editor.store.readonly) {
+    if (!doc.canWrite) {
       throw Error("Open an editable document");
     }
-    // The host checks the original workspace and current write permission.
-    // Nested BlockSuite transactions inherit this outer transaction's origin.
-    doc.transact(() => write(editor.store));
+    doc.transact(write);
   }
   function insert(
     doc: DocHandle,
@@ -525,34 +397,11 @@ export function activate(ctx: InternalsContext) {
     after?: string,
     sourceDoc = "",
   ) {
-    edit(doc, (store) => {
-      const container = after ? store.getParent(after) : null;
-      const note = container ?? store.getModelsByFlavour("affine:note")[0];
-      if (!note) {
-        throw Error("No note in this document");
-      }
-      if (after && !container) {
-        throw Error("Source block removed");
-      }
-      // Yjs batches changes but does not roll back a thrown exception. Check
-      // both relationships before creating the readable stock fallback.
-      store.schema.validate(
-        "affine:paragraph",
-        container?.flavour ?? "affine:note",
-        [flavour],
+    edit(doc, () => {
+      doc.insertCustomBlock(
+        { flavour, text, props: { expression, sourceDoc } },
+        after,
       );
-      const fallback = new Text(text || `((${expression}))`);
-      const child = { expression, text: new Text(text), sourceDoc };
-      const position = container
-        ? container.children.findIndex((c) => c.id === after) + 1
-        : undefined;
-      const parent = store.addBlock(
-        "affine:paragraph",
-        { text: fallback },
-        note.id,
-        position,
-      );
-      store.addBlock(flavour, child, parent);
     });
   }
   ctx.commands.register("linked.copy", async (arg) => {
@@ -561,7 +410,7 @@ export function activate(ctx: InternalsContext) {
     if (!block) {
       return;
     }
-    await navigator.clipboard.writeText(`((${block.id}))`);
+    await ctx.clipboard.writeText(`((${block.id}))`);
     ctx.ui.notify("Block reference copied");
   });
   ctx.commands.register("linked.collection", async (arg, initial) => {
@@ -622,16 +471,17 @@ export function activate(ctx: InternalsContext) {
       if (atCaret && doc.block(block.id)?.text !== block.text) {
         throw Error("The paragraph changed. Choose the insertion point again.");
       }
-      edit(doc, (store) => {
-        const text = store.getBlock(block.id)?.model.text;
-        if (!text) {
+      edit(doc, () => {
+        const text = doc.block(block.id)?.text;
+        if (typeof text !== "string") {
           throw Error("Choose a text block");
         }
-        text.insert(
-          tag ? `${text.length ? " " : ""}#${value}` : `((${value}))`,
+        doc.insertInline(
+          block.id,
           atCaret
             ? Math.min(at.offset + at.selected.length, text.length)
             : text.length,
+          tag ? `${text.length ? " " : ""}#${value}` : `((${value}))`,
           tag
             ? { linkedTag: value }
             : { linkedReference: value, linkedDoc: link!.row.doc },
