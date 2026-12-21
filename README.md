@@ -18,7 +18,7 @@ Run `npm run market:build` to build all seven plugins for the [self-hosted marke
 
 BetterAFFiNE V10 ships with no plugins. On desktop, web, mobile web or Android, open **Settings → Plugins → Add plugin**. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then return to Plugins. Under **Available from server**, choose **Install** and review the permission prompt for each plugin. Install dependencies first. Earlier desktop folders and bundled plugins are ignored. Document data survives the upgrade.
 
-Already installed? Open **Settings → Plugins**, review the changelog and choose **Update**. Confirm the server and checksum. The current version stays active until you approve the update. If needed, use **Roll back** to return to the previous verified version on this device.
+Already installed? Save open work before reloading. When V10 detects a changed package on startup, the plugin waits for approval. Open **Settings → Plugins**, review the changelog, choose **Update** and confirm the server and checksum. Canceling leaves the update disabled. After updating, use **Roll back** to return to the previous verified version on this device while that update is still listed.
 
 ### Excalidraw whiteboards
 
