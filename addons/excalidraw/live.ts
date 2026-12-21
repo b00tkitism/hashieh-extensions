@@ -4,7 +4,7 @@ import { journal } from "./history";
 import {
   maxBytes,
   maxElements,
-  readScene,
+  validateScene,
   type BoardEditor,
   type LiveElement,
   type LiveFile,
@@ -43,6 +43,8 @@ function presence(
   const awareness = canvas.store.awarenessStore.awareness;
   const session = crypto.randomUUID();
   let latest: Pointer | undefined;
+  let lastPeers = "";
+  let lastLabel = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
   const publish = () => {
     timer = undefined;
@@ -56,7 +58,7 @@ function presence(
   };
   const unsubscribe = editor.onPointer((event) => {
     latest = event;
-    timer ??= setTimeout(publish, 50);
+    timer ??= setTimeout(publish, 33);
   });
   const update = () => {
     if (!active()) {
@@ -86,12 +88,19 @@ function presence(
       }
       peers.push(person);
     }
+    const signature = JSON.stringify(peers);
+    if (signature === lastPeers) {
+      return;
+    }
+    lastPeers = signature;
     editor.participants(peers);
-    report(
-      peers.length
-        ? `Live · ${peers.map((p) => p.username).join(", ")}`
-        : "Live · waiting for others",
-    );
+    const label = peers.length
+      ? `Live · ${peers.map((p) => p.username).join(", ")}`
+      : "Live · waiting for others";
+    if (label !== lastLabel) {
+      lastLabel = label;
+      report(label);
+    }
   };
   const changed = ({
     added,
@@ -137,12 +146,14 @@ export function collaborate(
     );
   const sent = new Map(baseline.shapes);
   const knownFiles = new Set(baseline.files);
-  const received = new Map<string, string>();
   const observed = new Map<string, string>();
   let writing = false;
   let paused = false;
   let disposed = false;
-  let reading: Promise<void> = Promise.resolve();
+  const pending = new Set<string>();
+  const waiting = new Map<string, string>();
+  let reading: Promise<void> | undefined;
+  let rescan = true;
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
   const active = () => !disposed && alive();
   function flush() {
@@ -152,9 +163,16 @@ export function collaborate(
       return;
     }
     check();
-    const changes = editor
-      .elements()
-      .filter((shape) => sent.get(shape.id) !== stamp(shape));
+    const changes: LiveElement[] = [];
+    let count = 0;
+    for (const shape of editor.elements()) {
+      if (!shape.isDeleted) {
+        count++;
+      }
+      if (sent.get(shape.id) !== stamp(shape)) {
+        changes.push(shape);
+      }
+    }
     if (!changes.length) {
       return;
     }
@@ -169,8 +187,7 @@ export function collaborate(
       }
     }
     if (
-      editor.elements().filter((shape) => !shape.isDeleted).length >
-        maxElements ||
+      count > maxElements ||
       new Blob([JSON.stringify([changes, ...files.values()])]).size > maxBytes
     ) {
       throw Error(
@@ -207,25 +224,37 @@ export function collaborate(
         } catch (reason) {
           error(reason);
         }
-      }, 120);
+      }, 65);
     }
   }
-  async function receive() {
+  function receive() {
+    reading = undefined;
     if (!active() || paused) {
       return;
     }
     check();
+    const dirty = rescan ? keys() : [...pending];
+    if (rescan) {
+      waiting.clear();
+    }
+    pending.clear();
+    rescan = false;
     const changes: LiveElement[] = [];
     const files: Record<string, LiveFile> = Object.create(null);
     const batch = new Map<string, string>();
-    for (const key of keys()) {
+    for (const key of dirty) {
       if (
         !key.startsWith("live:shape:") ||
         key.startsWith(`live:shape:${session}:`)
       ) {
         continue;
       }
+      waiting.delete(key);
       const shape = records.get(key) as LiveElement;
+      if (shape === undefined) {
+        observed.delete(key);
+        continue;
+      }
       if (
         !shape ||
         typeof shape.id !== "string" ||
@@ -235,8 +264,25 @@ export function collaborate(
       ) {
         throw Error("Invalid live shape.");
       }
-      if (received.get(key) === stamp(shape)) {
+      if (observed.get(key) === stamp(shape)) {
         continue;
+      }
+      // An offline peer may send a shape before its image. Keep unrelated
+      // edits flowing, and don't mark this shape as safe to clear on save.
+      if (shape.fileId && !shape.isDeleted) {
+        const id = shape.fileId;
+        const file =
+          files[id] ??
+          editor.files()[id] ??
+          (records.get(`live:image:${id}`) as LiveFile);
+        if (!file) {
+          waiting.set(key, `live:image:${id}`);
+          continue;
+        }
+        if (file.id !== id) {
+          throw Error("Invalid shared image.");
+        }
+        files[id] = file;
       }
       batch.set(key, stamp(shape));
       changes.push(shape);
@@ -259,28 +305,18 @@ export function collaborate(
       }
     }
     const elements = [...byId.values()];
-    for (const shape of elements) {
-      if (shape.fileId && !shape.isDeleted) {
-        const file =
-          editor.files()[shape.fileId] ??
-          (records.get(`live:image:${shape.fileId}`) as LiveFile);
-        if (file?.id !== shape.fileId) {
-          throw Error("A shared image is still syncing.");
-        }
-        files[shape.fileId] = file;
-      }
-    }
-    await readScene(
-      new Blob([JSON.stringify({ type: "excalidraw", elements, files })]),
+    const incoming = Object.values(files).filter(
+      (file) => !knownFiles.has(file.id),
     );
-    if (!active() || paused) {
-      return;
+    validateScene({ type: "excalidraw", elements, files });
+    const payload = JSON.stringify([elements, ...incoming]);
+    if (
+      payload.length > maxBytes ||
+      new TextEncoder().encode(payload).length > maxBytes
+    ) {
+      throw Error("These shared changes exceed the drawing limit.");
     }
-    check();
-    editor.receive(
-      elements,
-      Object.values(files).filter((file) => !knownFiles.has(file.id)),
-    );
+    editor.receive(elements, incoming);
     for (const id of Object.keys(files)) {
       knownFiles.add(id);
     }
@@ -290,22 +326,61 @@ export function collaborate(
       }
     }
     for (const [key, version] of batch) {
-      received.set(key, version);
       observed.set(key, version);
     }
   }
   const queue = () => {
-    reading = reading.then(receive).catch(error);
+    if (!paused && !disposed && !writing) {
+      reading ??= Promise.resolve()
+        .then(receive)
+        .catch((reason) => {
+          // A rejected batch must never be treated as already applied.
+          rescan = true;
+          error(reason);
+        });
+    }
   };
   // Publish existing private changes before applying any queued remote ones.
   flush();
   const disconnect = presence(canvas, board, editor, active, report);
+  // The host's change notification only names the block. Use the existing
+  // Y.Map as a key hint; all data access still goes through DocHandle.
+  const space = canvas.store.spaceDoc;
+  const root = doc.records && space?.getMap(`ext:${field}:${board.id}`);
+  const legacy = root && space.getMap(`ext:${field}`);
+  const collect = ({ keysChanged }: { keysChanged: Set<string> }) => {
+    if (!writing) {
+      for (const key of keysChanged) {
+        if (key.startsWith("live:shape:")) {
+          pending.add(key);
+        }
+      }
+      for (const [shape, image] of waiting) {
+        if (keysChanged.has(image)) {
+          pending.add(shape);
+        }
+      }
+      queue();
+    }
+  };
+  const refresh = () => {
+    if (!writing) {
+      rescan = true;
+      queue();
+    }
+  };
+  root?.observe(collect);
+  legacy?.observeDeep(refresh);
   const off = doc.onDidChange(({ changed, removed }) => {
     if (
       !writing &&
       (changed.includes(board.id) || removed.includes(board.id))
     ) {
-      queue();
+      if (root) {
+        queue();
+      } else {
+        refresh();
+      }
     }
   });
   const stop = editor.onEdit(schedule);
@@ -322,10 +397,15 @@ export function collaborate(
     resume() {
       if (!disposed) {
         paused = false;
-        queue();
+        refresh();
       }
     },
     finish() {
+      if (waiting.size) {
+        throw Error(
+          "A shared image is still syncing. Try again or Save a copy.",
+        );
+      }
       const current = keys();
       for (const key of current) {
         if (
@@ -344,8 +424,13 @@ export function collaborate(
       };
     },
     dispose() {
+      if (disposed) {
+        return;
+      }
       disposed = true;
       clearTimeout(flushTimer);
+      root?.unobserve(collect);
+      legacy?.unobserveDeep(refresh);
       off.dispose();
       stop();
       disconnect();

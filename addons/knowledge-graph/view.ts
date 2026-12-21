@@ -34,7 +34,9 @@ export function graphView(
       Math.min(16, (5 + Math.sqrt(p.degree) * 1.8) * Math.sqrt(scale)),
     );
   const paint = () => {
-    if (!frame) frame = requestAnimationFrame(draw);
+    if (!frame) {
+      frame = requestAnimationFrame(draw);
+    }
   };
   function draw() {
     frame = 0;
@@ -73,7 +75,9 @@ export function graphView(
     const labels: Point[] = [];
     for (const n of points) {
       const { x, y } = pos.get(n)!;
-      if (x < -16 || y < -16 || x > width + 16 || y > height + 16) continue;
+      if (x < -16 || y < -16 || x > width + 16 || y > height + 16) {
+        continue;
+      }
       const lit = n === focus || around.has(n);
       const r = radius(n);
       g.fillStyle =
@@ -88,8 +92,9 @@ export function graphView(
         g.arc(x, y, r + 4, 0, Math.PI * 2);
         g.stroke();
       }
-      if (lit || (!hover && (scale > 0.43 || points.length < 60)))
+      if (lit || (!hover && (scale > 0.43 || points.length < 60))) {
         labels.push(n);
+      }
     }
     // Labels nearer the pointer and highly connected notes take priority.
     const rank = (p: Point) =>
@@ -112,14 +117,18 @@ export function graphView(
         let i = Math.floor((x - half) / 16);
         i <= Math.floor((x + half) / 16);
         i++
-      )
+      ) {
         for (
           let j = Math.floor((y - 12) / 9);
           j <= Math.floor((y + 3) / 9);
           j++
-        )
+        ) {
           cells.push(j * 10000 + i);
-      if (cells.some((cell) => occupied.has(cell))) continue;
+        }
+      }
+      if (cells.some((cell) => occupied.has(cell))) {
+        continue;
+      }
       cells.forEach((cell) => occupied.add(cell));
       g.globalAlpha = p === focus ? 1 : 0.83;
       g.fillText(title, x, y, 190);
@@ -172,12 +181,16 @@ export function graphView(
   });
   resize.observe(canvas);
   worker.onmessage = ({ data }) => {
-    if (data.version !== version) return;
+    if (data.version !== version) {
+      return;
+    }
     points.forEach((p, i) => {
       p.x = data.xy[2 * i];
       p.y = data.xy[2 * i + 1];
     });
-    if (data.done) canvas.dataset.ready = "true";
+    if (data.done) {
+      canvas.dataset.ready = "true";
+    }
     auto ? fit() : paint();
   };
   worker.onerror = () =>
@@ -191,8 +204,13 @@ export function graphView(
       distance = Infinity;
     for (const p of points) {
       const { x, y } = screen(p);
-      const d = Math.hypot(x - at.x, y - at.y);
-      if (d < distance && d <= Math.max(touch ? 21 : 10, radius(p) + 4)) {
+      const d = (x - at.x) ** 2 + (y - at.y) ** 2;
+      // The largest hit target is 21px. Skip radius math for distant nodes.
+      if (
+        d < distance &&
+        d <= 21 ** 2 &&
+        d <= Math.max(touch ? 21 : 10, radius(p) + 4) ** 2
+      ) {
         best = p;
         distance = d;
       }
@@ -224,7 +242,9 @@ export function graphView(
     );
   };
   canvas.onpointerdown = (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0) {
+      return;
+    }
     canvas.setPointerCapture(e.pointerId);
     const p = local(e);
     pointers.set(e.pointerId, p);
@@ -242,23 +262,30 @@ export function graphView(
     const next = local(e),
       prev = pointers.get(e.pointerId);
     if (!prev) {
-      if (!pointers.size) highlight(hit(next));
+      if (!pointers.size) {
+        const point = hit(next);
+        if (point !== hover) {
+          highlight(point);
+        }
+      }
       return;
     }
-    if (!moved && start && Math.hypot(next.x - start.x, next.y - start.y) < 5)
+    if (!moved && start && Math.hypot(next.x - start.x, next.y - start.y) < 5) {
       return;
+    }
     moved = true;
     auto = false;
     pointers.set(e.pointerId, next);
     const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
     if (other) {
       const old = Math.hypot(prev.x - other.x, prev.y - other.y);
-      if (old > 1)
+      if (old > 1) {
         zoom(
           Math.hypot(next.x - other.x, next.y - other.y) / old,
           other.x,
           other.y,
         );
+      }
     } else if (drag) {
       drag.x += (next.x - prev.x) / scale;
       drag.y += (next.y - prev.y) / scale;
@@ -269,8 +296,12 @@ export function graphView(
     paint();
   };
   canvas.onpointerup = (e) => {
-    if (!pointers.delete(e.pointerId)) return;
-    if (!moved && drag) open(drag.note.id);
+    if (!pointers.delete(e.pointerId)) {
+      return;
+    }
+    if (!moved && drag) {
+      open(drag.note.id);
+    }
     drag = undefined;
     highlight();
   };
@@ -282,14 +313,20 @@ export function graphView(
     }
   };
   canvas.onpointerleave = () => {
-    if (!pointers.size) highlight();
+    if (!pointers.size) {
+      highlight();
+    }
   };
   canvas.onkeydown = (e) => {
-    if (e.key === "+" || e.key === "=") zoom(1.4);
-    else if (e.key === "-") zoom(1 / 1.4);
-    else if (e.key === "0") fit();
-    else if (e.key === "Enter" && hover) open(hover.note.id);
-    else if (e.key.startsWith("Arrow") && points.length) {
+    if (e.key === "+" || e.key === "=") {
+      zoom(1.4);
+    } else if (e.key === "-") {
+      zoom(1 / 1.4);
+    } else if (e.key === "0") {
+      fit();
+    } else if (e.key === "Enter" && hover) {
+      open(hover.note.id);
+    } else if (e.key.startsWith("Arrow") && points.length) {
       const delta = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1;
       const n =
         points[
@@ -301,11 +338,20 @@ export function graphView(
       cx = n.x;
       cy = n.y;
       highlight(n);
-    } else return;
+    } else {
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
   };
   return {
+    pause() {
+      worker.postMessage({ version: ++version, ids: [], edges: [] });
+      points = [];
+      links = [];
+      hover = drag = undefined;
+      pointers.clear();
+    },
     update(
       notes: Note[],
       edges: Edge[],
@@ -316,6 +362,7 @@ export function graphView(
       current = active;
       auto = true;
       hover = drag = undefined;
+      canvas.style.cursor = "grab";
       hint("");
       points = notes.map((note, i) => ({
         note,

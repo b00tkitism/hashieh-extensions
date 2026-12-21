@@ -1,135 +1,287 @@
-.ba-board-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  font: inherit;
-  color: inherit;
-  background: none;
+:is(.ba-board-nav, .ba-canvas-tools, dialog.ba-drawing, .ba-boards) {
+  --ba-accent: var(--affine-v2-button-primary, #1e96eb);
+  --ba-line: var(--affine-v2-layer-insideBorder-border, #8883);
+  --ba-muted: var(--affine-v2-text-secondary, #777);
+  --ba-hover: var(--affine-v2-layer-background-hoverOverlay, #8882);
+  --ba-surface: var(--affine-v2-dialog-background-primary, Canvas);
+  color: var(--affine-v2-text-primary, CanvasText);
+  font: 400 14px/20px var(--affine-font-family, system-ui);
+}
+:is(.ba-board-nav, .ba-canvas-tools, .ba-drawing) :is(button, input, summary) {
   border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  margin: 0;
+  padding: 6px 8px;
   border-radius: 6px;
-  padding: 6px 10px;
+  min-height: 32px;
+  box-sizing: border-box;
+}
+:is(.ba-board-nav, .ba-canvas-tools, .ba-drawing, .ba-boards)
+  :is(button, summary):not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   cursor: pointer;
 }
-.ba-board-link:hover,
-.ba-drawing button:hover {
-  background: var(--affine-hover-color, #8882);
+:is(.ba-board-nav, .ba-canvas-tools, .ba-drawing, .ba-boards) svg {
+  flex: none;
 }
-.ba-board-actions,
-.ba-board-row,
-.ba-drawing header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ba-board-actions {
-  flex-wrap: wrap;
-}
-.ba-boards input[hidden],
-.ba-drawing button[hidden] {
+:is(.ba-board-nav, .ba-canvas-tools, .ba-drawing, .ba-boards) [hidden] {
   display: none;
 }
-.ba-boards p {
-  color: var(--ext-muted);
+:is(.ba-board-nav, .ba-canvas-tools, .ba-drawing)
+  :is(button:enabled, summary, input):hover,
+.ba-drawing details[open] summary {
+  background: var(--ba-hover);
 }
+:is(.ba-board-nav, .ba-canvas-tools, .ba-drawing) :focus-visible {
+  outline: 2px solid var(--ba-accent);
+  outline-offset: -2px;
+}
+.ba-board-nav,
+.ba-canvas-tools,
+.ba-drawing header,
+.ba-board-actions,
+.ba-board-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ba-board-nav button.ba-board-link:not([hidden]) {
+  justify-content: flex-start;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  gap: 12px;
+  min-height: 30px;
+}
+.ba-board-nav svg {
+  width: 20px;
+  height: 20px;
+  color: var(--affine-v2-icon-primary, #777);
+}
+.ba-board-nav button:last-child {
+  min-height: 28px;
+  padding: 4px;
+}
+.ba-canvas-tools {
+  position: absolute;
+  top: calc(var(--ba-top, 0px) + 16px);
+  inset-inline-start: 16px;
+  z-index: 2;
+  background: var(--ba-surface);
+  padding: 3px;
+  border: 1px solid var(--ba-line);
+  border-radius: 10px;
+  box-shadow:
+    0 2px 6px #0001,
+    0 4px 12px #00000005;
+  gap: 0;
+}
+.ba-canvas-tools[hidden] {
+  display: none;
+}
+.ba-canvas-tools button:first-child svg {
+  color: var(--ba-accent);
+}
+.ba-canvas-tools button:last-child {
+  padding-inline: 5px;
+  color: var(--ba-muted);
+}
+.ba-board-actions,
 .ba-board-row {
   flex-wrap: wrap;
-  border-top: 1px solid var(--ext-line);
-  padding: 6px 0;
+}
+.ba-boards > p {
+  margin: 10px 0 14px;
+  color: var(--ba-muted);
+  font-size: 13px;
+}
+.ba-board-row {
+  border-top: 1px solid var(--ba-line);
+  padding: 10px 0;
+  font-size: 13px;
+}
+.ba-board-row button:first-child:not([hidden]) {
+  flex: 1;
+  min-width: 96px;
+  text-align: start;
+  justify-content: flex-start;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  padding-inline: 4px;
+  gap: 12px;
+}
+.ba-thumbnail {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 60px;
+  height: 40px;
+  overflow: hidden;
+  color: var(--ba-muted);
+  border: 1px solid var(--ba-line);
+  border-radius: 6px;
+}
+.ba-thumbnail img {
+  width: 60px;
+  height: 40px;
+  object-fit: contain;
+  background: white;
+}
+.ba-board-row small,
+.ba-board-history summary {
+  font-size: 12px;
+  color: var(--ba-muted);
+  overflow-wrap: anywhere;
 }
 .ba-board-row small {
   flex-basis: 100%;
-  color: var(--ext-muted);
-  overflow-wrap: anywhere;
+  padding-inline-start: 6px;
 }
 .ba-board-history {
   width: 100%;
-  padding: 4px 0;
+  padding-inline: 6px;
 }
-.ba-board-history button {
-  display: block;
+.ba-board-history summary::before {
+  content: "›";
+  font-size: 17px;
+}
+.ba-board-history[open] summary::before {
+  transform: rotate(90deg);
+}
+.ba-board-history button:not([hidden]) {
+  display: flex;
   max-width: 100%;
   white-space: normal;
-}
-.ba-drawing small {
-  font-size: 11px;
-  color: inherit;
-}
-.ba-board-row button:first-child {
-  flex: 1;
-  min-width: 0;
   text-align: start;
-  overflow-wrap: anywhere;
+}
+.ba-boards > button:last-child {
+  font-size: 13px;
+  color: var(--ba-muted);
+  margin-top: 8px;
 }
 dialog.ba-drawing {
-  position: fixed;
-  inset: 0;
-  width: min(96vw, 1800px);
-  height: 94dvh;
-  max-width: 100vw;
-  max-height: 100dvh;
-  margin: auto;
-  background: var(--affine-v2-dialog-background-primary, Canvas);
-  color: var(--affine-v2-text-primary, CanvasText);
-  font: 14px/1.5 var(--affine-font-family, system-ui);
+  position: absolute;
+  z-index: 4;
+  inset: var(--ba-top, 0px) 0 0;
+  width: 100%;
+  height: calc(100% - var(--ba-top, 0px));
+  max-width: none;
+  max-height: none;
+  background: var(--ba-surface);
+  margin: 0;
   border: 0;
-  border-radius: 12px;
   padding: 0;
   overflow: hidden;
+  container-type: inline-size;
+  overscroll-behavior: contain;
+}
+dialog.ba-drawing:modal {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .ba-drawing[open] {
   display: flex;
   flex-direction: column;
 }
-.ba-drawing::backdrop {
-  background: #10152866;
-}
 .ba-drawing header {
-  padding: 10px 14px;
-  flex-wrap: wrap;
-  border-bottom: 1px solid #8884;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--ba-line);
+  gap: 6px;
 }
-.ba-drawing input,
-.ba-drawing button {
-  background: none;
-  font: inherit;
-  color: inherit;
-  border: none;
-  border-radius: 7px;
-  padding: 6px 10px;
-}
-.ba-drawing input {
+.ba-drawing header > input {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
-  background: #8881;
+  font-weight: 500;
+  text-overflow: ellipsis;
 }
-.ba-drawing button {
-  cursor: pointer;
+.ba-drawing .ba-back,
+.ba-drawing small,
+.ba-drawing summary,
+.ba-drawing .ba-expand {
+  color: var(--ba-muted);
 }
-.ba-drawing button:disabled {
-  opacity: 0.6;
-  cursor: default;
+.ba-drawing .ba-divider {
+  height: 16px;
+  width: 1px;
+  background: var(--ba-line);
 }
-.ba-drawing button.ba-primary,
-.ba-boards button.ba-primary {
-  background: #5753c7;
-  color: white;
-}
-.ba-drawing button.ba-primary:hover,
-.ba-boards button.ba-primary:hover {
-  background: #4843ad;
-}
-.ba-drawing [role="status"]:not(:empty) {
-  padding: 8px 16px;
-  background: #f5ac1e24;
-}
+.ba-drawing small,
 .ba-drawing aside {
-  padding: 4px 16px;
-  background: #27ae6022;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 28%;
+  margin-inline-end: 6px;
+}
+.ba-drawing aside::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #27ae60;
+  margin-inline-end: 6px;
+}
+.ba-drawing button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+:is(.ba-boards, .ba-drawing) button.ba-primary:not([hidden]) {
+  background: var(--ba-accent);
+  color: white;
+  font-weight: 500;
+  padding-inline: 13px;
+  gap: 0;
+  white-space: pre;
+}
+.ba-board-actions button.ba-primary svg {
+  margin-inline-end: 5px;
+}
+:is(.ba-boards, .ba-drawing) button.ba-primary:enabled:hover {
+  filter: brightness(0.94);
+}
+.ba-drawing details {
+  position: relative;
+}
+.ba-drawing summary::-webkit-details-marker {
+  display: none;
+}
+.ba-drawing nav {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 6px);
+  inset-inline-end: 0;
+  width: 172px;
+  background: var(--ba-surface);
+  border: 1px solid var(--ba-line);
+  box-shadow: var(--affine-menu-shadow, 0 6px 20px #0002);
+  border-radius: 10px;
+  padding: 5px;
+}
+.ba-drawing nav button:not([hidden]) {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.ba-drawing [role="status"]:not(:empty) {
+  font-size: 13px;
+  padding: 7px 16px;
+  background: var(--ba-hover);
+}
+.ba-drawing .ba-error {
+  color: var(--affine-v2-input-border-error, #ca4444);
 }
 .ba-drawing iframe {
   width: 100%;
@@ -137,21 +289,64 @@ dialog.ba-drawing {
   flex: 1;
   border: 0;
 }
-@media (max-width: 640px) {
-  dialog.ba-drawing {
-    width: 100vw;
-    height: 100dvh;
-    border-radius: 0;
-  }
+@container (max-width: 760px) {
   .ba-drawing header {
-    gap: 4px;
-    padding: max(8px, env(safe-area-inset-top)) 8px 8px;
+    padding: 5px 6px;
+    gap: 2px;
   }
-  .ba-drawing input {
-    flex-basis: 100%;
+  .ba-drawing
+    header
+    :is(
+      .ba-divider,
+      .ba-back span,
+      .ba-expand,
+      .ba-primary span,
+      .ba-join svg,
+      small:not(.ba-error)
+    ) {
+    display: none;
   }
-  .ba-drawing button {
+  .ba-drawing header :is(button, summary) {
+    min-height: 40px;
     font-size: 13px;
-    padding: 8px 6px;
+  }
+  .ba-drawing header input {
+    padding-inline: 4px;
+  }
+  .ba-drawing header .ba-error {
+    position: absolute;
+    top: 54px;
+    inset-inline: 4px;
+    max-width: none;
+    background: var(--ba-surface);
+    white-space: normal;
+    z-index: 1;
+  }
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .ba-canvas-tools {
+    top: calc(var(--ba-top, 0px) + 10px);
+    inset-inline-start: 10px;
+  }
+  .ba-canvas-tools button,
+  .ba-board-nav button.ba-board-link:not([hidden]),
+  .ba-board-nav button:last-child {
+    min-height: 40px;
+    min-width: 40px;
+  }
+  .ba-board-actions button {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .ba-board-row .ba-join svg {
+    display: none;
+  }
+  .ba-board-row button:first-child:not([hidden]) {
+    gap: 6px;
+  }
+  .ba-thumbnail,
+  .ba-thumbnail img {
+    width: 40px;
+    height: 32px;
   }
 }

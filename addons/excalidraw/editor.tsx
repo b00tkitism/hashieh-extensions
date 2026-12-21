@@ -17,6 +17,7 @@ import type {
   SocketId,
 } from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
+import "./editor.css";
 import type { Pointer, StartEditor } from "./scene";
 
 const start: StartEditor = async (scene, dark) => {
@@ -29,10 +30,16 @@ const start: StartEditor = async (scene, dark) => {
       )
     : undefined;
   const root = createRoot(document.getElementById("drawing")!);
-  const api = await new Promise<ExcalidrawImperativeAPI>((ready) => {
+  const render = (
+    dark: boolean,
+    ready?: (api: ExcalidrawImperativeAPI) => void,
+  ) => {
     root.render(
       <Excalidraw
         excalidrawAPI={(instance) => {
+          if (!ready) {
+            return;
+          }
           // The API is created before the initial scene has been restored.
           const off = instance.onChange((_, state) => {
             if (!state.isLoading) {
@@ -60,7 +67,10 @@ const start: StartEditor = async (scene, dark) => {
         }}
       />,
     );
-  });
+  };
+  const api = await new Promise<ExcalidrawImperativeAPI>((ready) =>
+    render(dark, ready),
+  );
   // Default centering can put every shape but the nearest one offscreen
   // when a desktop drawing opens on a phone. Fit once, before editing.
   const initial = api.getSceneElements();
@@ -72,8 +82,32 @@ const start: StartEditor = async (scene, dark) => {
       animate: false,
     });
   }
+  const listeners = new Set<() => void>();
+  let version = hashElementsVersion(api.getSceneElementsIncludingDeleted());
+  let previous = api.getAppState();
+  const stop = api.onChange((elements, state) => {
+    const next = hashElementsVersion(elements);
+    if (
+      next !== version ||
+      previous.viewBackgroundColor !== state.viewBackgroundColor ||
+      previous.gridModeEnabled !== state.gridModeEnabled ||
+      previous.gridSize !== state.gridSize ||
+      previous.gridStep !== state.gridStep
+    ) {
+      version = next;
+      previous = state;
+      for (const changed of listeners) {
+        changed();
+      }
+    }
+  });
   return {
-    dispose: () => root.unmount(),
+    setTheme: render,
+    dispose() {
+      stop();
+      listeners.clear();
+      root.unmount();
+    },
     elements: () => api.getSceneElementsIncludingDeleted(),
     files: () => api.getFiles(),
     onPointer(send) {
@@ -110,16 +144,27 @@ const start: StartEditor = async (scene, dark) => {
       });
     },
     onEdit(changed) {
-      let version = hashElementsVersion(api.getSceneElementsIncludingDeleted());
-      let color = api.getAppState().viewBackgroundColor;
-      return api.onChange((elements, state) => {
-        const next = hashElementsVersion(elements);
-        if (next !== version || color !== state.viewBackgroundColor) {
-          version = next;
-          color = state.viewBackgroundColor;
-          changed();
+      listeners.add(changed);
+      return () => listeners.delete(changed);
+    },
+    snapshot() {
+      // Use the official export metadata, but skip pretty printing and
+      // copying unused binary assets on each autosave.
+      const state = JSON.parse(
+        serializeAsJSON([], api.getAppState(), {}, "local"),
+      );
+      const files = api.getFiles();
+      state.files = Object.create(null);
+      state.elements = api.getSceneElements().map((shape) => {
+        if (shape.type === "image" && shape.fileId) {
+          state.files[shape.fileId] = files[shape.fileId];
         }
+        if (shape.type === "line" || shape.type === "arrow") {
+          return { ...shape, lastCommittedPoint: null };
+        }
+        return shape;
       });
+      return JSON.stringify(state);
     },
     download: () =>
       serializeAsJSON(

@@ -54,12 +54,24 @@ export function activate(ctx: PluginContext) {
     body > dialog.affine-ext-panel[open] { pointer-events:auto }
     button.hsh-action.hsh-highlight { position:absolute; top:10px; right:12px; pointer-events:auto;
       background:var(--affine-v2-layer-background-primary,Canvas); box-shadow:var(--affine-menu-shadow,0 1px 5px #0002) }
-    button.hsh-highlight[aria-pressed=true] { background:#ffe183; color:#473719 }
-    .hsh-annotation p { user-select:text; white-space:pre-wrap; border-inline-start:3px solid #ffd35a; padding-inline-start:12px; margin:2px 0 16px }
+    button.hsh-action.hsh-highlight[aria-pressed=true] { background:var(--affine-v2-button-primary,#1e96eb); color:white }
+    .hsh-annotation p { user-select:text; white-space:pre-wrap; border-inline-start:3px solid #ffd35a;
+      padding:10px 14px; margin:2px 0 16px; background:var(--affine-v2-layer-background-secondary,#8881); border-radius:4px 8px 8px 4px; line-height:1.6 }
     .hsh-annotation .hsh-controls { justify-content:space-between; flex-wrap:wrap }
-    .hsh-colors { display:flex; gap:8px; margin:12px 0 }
-    .hsh-colors button { width:28px; height:28px; border-radius:50%; border:none }
-    .hsh-colors [aria-pressed=true] { outline:2px solid currentColor; outline-offset:2px }
+    .hsh-annotation-form textarea.ext-field { display:block; line-height:1.55; resize:vertical; min-height:86px; max-height:40dvh; padding:10px 12px }
+    .hsh-annotation-form [role=alert]:not(:empty) { display:block; color:var(--affine-v2-input-border-error,#c64a4a); font-size:13px; margin-top:10px }
+    .hsh-annotation-form .ext-footer { align-items:center; flex-wrap:wrap; margin-top:14px; gap:6px }
+    .hsh-colors { display:flex; gap:2px; margin-inline-end:auto }
+    .hsh-colors button[type=button] { width:34px; min-height:34px; padding:0; display:grid; place-items:center; background:none }
+    .hsh-colors button::before { content:""; width:21px; height:21px; border-radius:50%; background:var(--mark); box-shadow:inset 0 0 0 1px #0001 }
+    .hsh-colors button[aria-pressed=true]::before { outline:2px solid var(--affine-v2-text-primary,currentColor); outline-offset:2px }
+    .hsh-colors button:hover::before { box-shadow:inset 0 0 0 2px #0003 }
+    .hsh-pdf-mark { cursor:pointer; border-radius:2px }
+    .hsh-pdf-mark:is(:hover,:focus-visible) { outline:2px solid var(--affine-v2-button-primary,#1e96eb) }
+    @media (pointer:coarse), (max-width:480px) {
+      .hsh-colors { width:100%; margin-bottom:6px }
+      .hsh-colors button[type=button] { width:42px; min-height:42px }
+    }
   `,
   );
   // The host mounts plugin dialogs under body. A press there would otherwise
@@ -92,12 +104,14 @@ export function activate(ctx: PluginContext) {
     panel("Annotation", (body) => {
       const dialog = body.closest("dialog")!;
       const form = document.createElement("form");
+      form.className = "hsh-annotation-form";
       const field = document.createElement("textarea");
       field.rows = 4;
       field.dir = "auto";
       field.className = "ext-field";
       field.value = initial;
       field.autofocus = true;
+      field.placeholder = "Add a note to this highlight…";
       field.setAttribute("aria-label", "Annotation");
       const footer = document.createElement("div");
       footer.className = "ext-footer";
@@ -105,20 +119,30 @@ export function activate(ctx: PluginContext) {
       submit.type = "submit";
       submit.className = "ext-accept";
       submit.textContent = "Save note";
-      footer.append(
-        action("Cancel", () => dialog.close()),
-        submit,
-      );
+      submit.title = "Save note (Ctrl / ⌘ + Enter)";
+      field.onkeydown = (event) => {
+        if (
+          event.key === "Enter" &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.isComposing
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          form.requestSubmit();
+        }
+      };
       const error = document.createElement("span");
       error.setAttribute("role", "alert");
       const palette = document.createElement("div");
       palette.className = "hsh-colors";
+      palette.setAttribute("role", "group");
+      palette.setAttribute("aria-label", "Highlight color");
       const choices = (Object.keys(colors) as (keyof typeof colors)[]).map(
         (key) => {
           const choice = document.createElement("button");
           choice.type = "button";
           choice.title = key;
-          choice.style.backgroundColor = colors[key];
+          choice.style.cssText = `--mark:${colors[key]}`;
           choice.setAttribute("aria-label", key);
           choice.setAttribute("aria-pressed", String(key === color));
           choice.onclick = () => {
@@ -131,7 +155,12 @@ export function activate(ctx: PluginContext) {
         },
       );
       palette.append(...choices);
-      form.append(field, palette, error, footer);
+      footer.append(
+        palette,
+        action("Cancel", () => dialog.close()),
+        submit,
+      );
+      form.append(field, error, footer);
       form.onsubmit = (event) => {
         event.preventDefault();
         try {
@@ -174,11 +203,15 @@ export function activate(ctx: PluginContext) {
     const workspace = ctx.workspaces.current?.id;
     active(ctx)
       .then((doc) => {
-        if (disposed) return;
+        if (disposed) {
+          return;
+        }
         const block = doc
           .blocks()
           .find((b) => b.props.sourceId === page.blobId);
-        if (!block) return;
+        if (!block) {
+          return;
+        }
         const save = (mark: Mark | null, original?: Highlight) => {
           if (
             disposed ||
@@ -198,7 +231,9 @@ export function activate(ctx: PluginContext) {
           const toggle = action(
             "Highlight",
             () => {
-              if (layer.style.pointerEvents === "auto") return reset();
+              if (layer.style.pointerEvents === "auto") {
+                return reset();
+              }
               toggle.setAttribute("aria-pressed", "true");
               layer.style.pointerEvents = "auto";
               layer.style.cursor = "crosshair";
@@ -215,6 +250,7 @@ export function activate(ctx: PluginContext) {
             const m = highlight.mark;
             const conflict = highlight.heads.length > 1;
             const rect = document.createElement("button");
+            rect.className = "hsh-pdf-mark";
             rect.title = conflict ? "Review conflicting changes" : m.note;
             rect.setAttribute("aria-label", m.note || "View highlight");
             rect.style.cssText =
@@ -230,6 +266,7 @@ export function activate(ctx: PluginContext) {
                 const close = () => body.closest("dialog")?.close();
                 const note = document.createElement("p");
                 note.dir = "auto";
+                note.style.borderColor = colors[m.color ?? "Yellow"];
                 note.textContent = conflict
                   ? "Conflicting changes. Review all versions before saving."
                   : m.note || "Highlighted area";
@@ -262,29 +299,41 @@ export function activate(ctx: PluginContext) {
                 );
                 if (doc.canWrite) {
                   controls.append(
-                    action(conflict ? "Resolve changes" : "Edit note", () => {
-                      const notes = highlight.versions.flatMap((v) =>
-                        v ? [v.note] : [],
-                      );
-                      editNote(
-                        [...new Set(notes)].join("\n\n"),
-                        (note, color) => {
-                          const reason = save({ ...m, note, color }, highlight);
-                          if (!reason) {
-                            close();
-                          }
-                          return reason;
-                        },
-                        m.color,
-                      );
-                    }),
-                    action("Delete", () => {
-                      const reason = save(null, highlight);
-                      close();
-                      if (reason) {
-                        ctx.ui.notify(reason);
-                      }
-                    }),
+                    action(
+                      conflict ? "Resolve changes" : "Edit note",
+                      () => {
+                        const notes = highlight.versions.flatMap((v) =>
+                          v ? [v.note] : [],
+                        );
+                        editNote(
+                          [...new Set(notes)].join("\n\n"),
+                          (note, color) => {
+                            const reason = save(
+                              { ...m, note, color },
+                              highlight,
+                            );
+                            if (!reason) {
+                              close();
+                            }
+                            return reason;
+                          },
+                          m.color,
+                        );
+                      },
+                      "edit",
+                    ),
+                    action(
+                      "Delete",
+                      () => {
+                        const reason = save(null, highlight);
+                        close();
+                        if (reason) {
+                          ctx.ui.notify(reason);
+                        }
+                      },
+                      "trash",
+                      "hsh-danger",
+                    ),
                   );
                 }
                 body.append(controls);
@@ -293,20 +342,27 @@ export function activate(ctx: PluginContext) {
           }
         };
         layer.onpointerdown = (e) => {
-          if (e.target !== layer || !e.isPrimary || e.button !== 0) return;
+          if (e.target !== layer || !e.isPrimary || e.button !== 0) {
+            return;
+          }
           const r = layer.getBoundingClientRect();
-          if (!r.width || !r.height) return;
+          if (!r.width || !r.height) {
+            return;
+          }
           layer.setPointerCapture(e.pointerId);
           preview = document.createElement("div");
           preview.style.cssText =
             "position:absolute;pointer-events:none;background:#ffdc005c;outline:1px dashed #997400";
           layer.append(preview);
           layer.onpointermove = (event) => {
-            if (preview && event.pointerId === e.pointerId)
+            if (preview && event.pointerId === e.pointerId) {
               position(preview, bounds(r, e, event));
+            }
           };
           layer.onpointerup = (end) => {
-            if (end.pointerId !== e.pointerId) return;
+            if (end.pointerId !== e.pointerId) {
+              return;
+            }
             reset();
             editNote("", (note, color) =>
               save({
@@ -320,8 +376,11 @@ export function activate(ctx: PluginContext) {
         };
         draw();
         subscription = doc.onDidChange(({ changed, removed }) => {
-          if (removed.includes(block.id)) layer.remove();
-          else if (changed.includes(block.id)) draw();
+          if (removed.includes(block.id)) {
+            layer.remove();
+          } else if (changed.includes(block.id)) {
+            draw();
+          }
         });
       })
       .catch(ctx.log.error);
@@ -337,7 +396,9 @@ export function activate(ctx: PluginContext) {
   return {
     async resolve(docId: string, block: string, anchor: string) {
       const ws = ctx.workspaces.current;
-      if (!ws) return;
+      if (!ws) {
+        return;
+      }
       const doc = await ctx.docs.get(ws, docId);
       const found = highlights(doc, block).find((h) => h.mark.id === anchor);
       if (found) {

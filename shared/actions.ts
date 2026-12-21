@@ -18,6 +18,10 @@ export const icons = {
   run: "M7 4 20 12 7 20Z",
   pin: "m14 3 7 7-3 1-4 4v4l-9-9h4l4-4 1-3ZM9 15l-6 6",
   back: "M20 12H4m7-7-7 7 7 7",
+  dashboard: "M4 4h6v9H4zM14 4h6v5h-6zM4 17h6v3H4zM14 13h6v7h-6z",
+  edit: "M4 16 16 4l4 4L8 20H4zM13 7l4 4",
+  trash: "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
+  add: "M12 5v14M5 12h14",
 };
 export type Icon = keyof typeof icons;
 
@@ -48,21 +52,24 @@ button.hsh-action {
   display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;
   font:400 14px/20px var(--affine-font-family,system-ui); color:var(--affine-v2-text-primary,inherit);
   padding:5px 10px; min-height:32px; border:1px solid var(--affine-v2-layer-insideBorder-border,#8884);
-  border-radius:7px; background:var(--affine-v2-layer-background-primary,Canvas);
-  transition:background-color .12s; text-align:start; box-sizing:border-box;
+  border-radius:7px; background:var(--affine-v2-dialog-background-primary,Canvas);
+  transition:background-color .12s; text-align:start; box-sizing:border-box; max-width:100%;
+  overflow-wrap:anywhere; touch-action:manipulation;
 }
 button.hsh-action svg {
   width:16px; height:16px; flex:none; stroke:currentColor; stroke-width:1.75;
   stroke-linejoin:round; stroke-linecap:round; fill:none;
 }
-button.hsh-action:hover { background:var(--affine-v2-layer-background-hoverOverlay,#8882) }
+button.hsh-action:enabled:hover { background:var(--affine-v2-layer-background-hoverOverlay,#8882) }
+button.hsh-action:disabled { opacity:.5; cursor:default }
+button.hsh-action.hsh-danger { color:var(--affine-v2-input-border-error,#c64a4a) }
 button.hsh-action[hidden] { display:none }
 button.hsh-action:focus-visible { outline:2px solid var(--affine-primary-color,#1e96eb); outline-offset:-2px }
 /* The dialog's generic hover rule loads later. WebView keeps :hover after a tap. */
 button.hsh-action.hsh-primary, button.hsh-action.hsh-primary:hover {
   color:white; background:var(--affine-v2-button-primary,#1e96eb); border-color:transparent;
 }
-button.hsh-action.hsh-primary:hover { filter:brightness(.94) }
+button.hsh-action.hsh-primary:enabled:hover { background:var(--ext-accent,#1e96eb); filter:brightness(.94) }
 button.hsh-action.hsh-nav {
   width:100%; min-height:30px; padding:4px 6px; justify-content:flex-start; border:0;
   border-radius:4px; background:transparent; gap:12px; margin:0; font-size:var(--affine-font-sm,14px);
@@ -73,8 +80,82 @@ button.hsh-action.hsh-nav svg { width:20px; height:20px; color:var(--affine-v2-i
 .hsh-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
 .hsh-muted { font-size:12px; color:var(--affine-v2-text-secondary,#777); font-variant-numeric:tabular-nums }
 .hsh-tools .hsh-muted { padding:2px 6px 6px; text-align:start }
+.affine-ext-panel .hsh-results button.hsh-action.hsh-nav:not([hidden]) {
+  display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:9px;
+  padding:9px 10px; align-items:center; justify-content:start; border:none;
+  border-radius:7px; min-height:38px; line-height:1.5; background:transparent
+}
+.affine-ext-panel .hsh-results button.hsh-action:enabled:is(:hover,:focus-visible) {
+  background:var(--ext-hover)
+}
+.affine-ext-panel .hsh-results button.hsh-action svg { width:17px; height:17px; color:var(--ext-muted) }
+.affine-ext-panel .hsh-results button.hsh-action small {
+  font:400 12px/18px var(--affine-font-family,system-ui);
+  max-width:min(28vw,130px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--ext-muted)
+}
+.affine-ext-panel .hsh-results button.hsh-action span {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden
+}
+.affine-ext-panel .hsh-hints {
+  display:flex; justify-content:flex-end; align-items:center; gap:6px; font-size:12px;
+  color:var(--ext-muted); border-top:1px solid var(--ext-line); padding-top:10px; margin-top:10px
+}
+.affine-ext-panel .hsh-hints kbd {
+  font:inherit; border:1px solid var(--ext-line); padding:0 5px; border-radius:4px;
+  margin-inline-start:6px; background:var(--affine-v2-layer-background-secondary,#8881)
+}
 @media (pointer:coarse), (max-width:600px) {
   button.hsh-action, button.hsh-action.hsh-nav { min-height:42px }
   .hsh-tools { gap:0 }
+  .affine-ext-panel .hsh-hints { display:none }
+  .affine-ext-panel .hsh-results button.hsh-action:not([hidden]) { min-height:44px }
 }
 `;
+
+export function hints(items: [string, string][]) {
+  const el = document.createElement("div");
+  el.className = "hsh-hints";
+  for (const [shortcut, label] of items) {
+    const key = document.createElement("kbd");
+    key.textContent = shortcut;
+    el.append(key, label);
+  }
+  return el;
+}
+
+// Result sets can change after each keystroke or workspace notification.
+// Navigate the buttons that are still present, including "Show more".
+export function navigateResults(list: HTMLElement, field: HTMLInputElement) {
+  list.onkeydown = (event) => {
+    if (event.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) {
+      return;
+    }
+    const rows = Array.from(
+      list.querySelectorAll<HTMLButtonElement>("button:enabled"),
+    );
+    const index = rows.indexOf(event.target as HTMLButtonElement);
+    if (index >= 0 && field.isConnected) {
+      event.preventDefault();
+      const next = index + (event.key === "ArrowDown" ? 1 : -1);
+      (next < 0 ? field : rows[next])?.focus();
+    }
+  };
+}
+
+export function result(
+  label: string,
+  context: string,
+  icon: Icon,
+  run: () => unknown,
+) {
+  const item = action("", run, icon, "hsh-nav");
+  const text = document.createElement("span");
+  text.dir = "auto";
+  text.textContent = label;
+  const detail = document.createElement("small");
+  detail.dir = "auto";
+  detail.textContent = context;
+  item.title = `${label} · ${context}`;
+  item.append(text, detail);
+  return item;
+}

@@ -8,6 +8,7 @@ import {
 } from "./canvas";
 import { readScene, type BoardEditor, type StartEditor } from "./scene";
 import { editorAssets } from "./assets";
+import { drawingControls, followTheme, icon } from "./controls";
 import { autosave, type Recovery } from "./drafts";
 import {
   history,
@@ -18,7 +19,19 @@ import {
 } from "./history";
 import { collaborate, hasLiveChanges, liveBaseline } from "./live";
 
-async function editorScript(ctx: PluginContext, signal: AbortSignal) {
+const scripts = new WeakMap<PluginContext, Promise<string>>();
+
+function editorScript(ctx: PluginContext) {
+  let pending = scripts.get(ctx);
+  if (!pending) {
+    pending = unpack(ctx, ctx.signal);
+    scripts.set(ctx, pending);
+    void pending.catch(() => scripts.delete(ctx));
+  }
+  return pending;
+}
+
+async function unpack(ctx: PluginContext, signal: AbortSignal) {
   const parts = await Promise.all(
     editorAssets.map(async (path) => {
       const response = await fetch(ctx.assetUrl(path), { signal });
@@ -35,7 +48,13 @@ async function editorScript(ctx: PluginContext, signal: AbortSignal) {
     headers: { "Content-Type": "text/javascript" },
   }).blob();
   signal.throwIfAborted();
-  return script;
+  // Keep the URL stable across fresh editor documents so the browser can
+  // reuse compiled code. Its lifetime ends with this approved plugin version.
+  const url = URL.createObjectURL(script);
+  signal.addEventListener("abort", () => URL.revokeObjectURL(url), {
+    once: true,
+  });
+  return url;
 }
 
 // Keep Excalidraw's global keyboard shortcuts and CSS in its own document.
@@ -44,9 +63,9 @@ async function loadEditor(
   ctx: PluginContext,
   frame: HTMLIFrameElement,
   signal: AbortSignal,
-  scene?: string,
 ) {
-  const module = await editorScript(ctx, signal);
+  const module = await editorScript(ctx);
+  signal.throwIfAborted();
   const doc = frame.contentDocument;
   if (!doc) {
     throw Error("The whiteboard was closed.");
@@ -66,32 +85,102 @@ async function loadEditor(
   style.href = ctx.assetUrl("assets/editor.css");
   const script = doc.createElement("script");
   script.type = "module";
-  // A removed iframe may never emit load or error. Creating the URL in
-  // the drawing window also ties its lifetime to that document.
   const win = doc.defaultView!;
-  script.src = win.URL.createObjectURL(module);
-  try {
-    await Promise.all(
-      [style, script].map(
-        (el) =>
-          new Promise<void>((resolve, reject) => {
-            el.onload = () => resolve();
-            el.onerror = () =>
-              reject(Error("The bundled Excalidraw editor could not load."));
-            doc.head.append(el);
-          }),
-      ),
-    );
-  } finally {
-    win.URL.revokeObjectURL(script.src);
-  }
+  script.src = module;
+  // A removed frame may never emit load or error.
+  await Promise.all(
+    [style, script].map(
+      (el) =>
+        new Promise<void>((resolve, reject) => {
+          const abort = () => reject(signal.reason);
+          signal.addEventListener("abort", abort, { once: true });
+          el.onload = () => {
+            signal.removeEventListener("abort", abort);
+            resolve();
+          };
+          el.onerror = () => {
+            signal.removeEventListener("abort", abort);
+            reject(Error("The bundled Excalidraw editor could not load."));
+          };
+          doc.head.append(el);
+        }),
+    ),
+  );
   signal.throwIfAborted();
   const start = (win as Window & { startBoardEditor?: StartEditor })
     .startBoardEditor;
   if (!start) {
     throw Error("The bundled Excalidraw editor could not start.");
   }
-  return start(scene, matchMedia("(prefers-color-scheme: dark)").matches);
+  return start;
+}
+
+function applyTheme(frame: HTMLIFrameElement) {
+  const doc = frame.contentDocument!;
+  const theme = getComputedStyle(frame);
+  for (const [key, token] of Object.entries({
+    accent: "--affine-v2-button-primary",
+    border: "--affine-v2-layer-insideBorder-border",
+    surface: "--affine-v2-dialog-background-primary",
+    text: "--affine-v2-text-primary",
+    font: "--affine-font-family",
+  })) {
+    doc.documentElement.style.setProperty(
+      `--ba-${key}`,
+      theme.getPropertyValue(token),
+    );
+  }
+  const dark = frame.closest("dialog")?.dataset.theme === "dark";
+  doc.documentElement.style.colorScheme = dark ? "dark" : "light";
+  return dark;
+}
+
+// Never share a React tree or an editor document between boards. Prepare
+// at most one empty document while the user is browsing this canvas.
+function prepare(ctx: PluginContext, canvas: Canvas) {
+  const controls = drawingControls();
+  const { dialog, frame } = controls;
+  const lifetime = new AbortController();
+  const viewport = canvas.host.closest(".affine-edgeless-viewport");
+  const inline =
+    !!viewport &&
+    ctx.env.platform !== "mobile" &&
+    ctx.env.platform !== "android";
+  dialog.className = "ba-prepared";
+  (inline ? viewport : document.body).append(dialog);
+  const ready = loadEditor(ctx, frame, lifetime.signal);
+  return { controls, lifetime, ready, inline, root: canvas.root };
+}
+
+const prepared = new WeakMap<PluginContext, ReturnType<typeof prepare>>();
+
+export function releaseEditor(ctx: PluginContext) {
+  const empty = prepared.get(ctx);
+  if (empty) {
+    prepared.delete(ctx);
+    empty.lifetime.abort();
+    empty.controls.dialog.remove();
+  }
+}
+
+export function warmEditor(ctx: PluginContext, canvas: Canvas) {
+  if (
+    ctx.signal.aborted ||
+    !canvas.root.isConnected ||
+    canvas.host.inert ||
+    canvas.store.readonly ||
+    document.hidden ||
+    prepared.has(ctx)
+  ) {
+    return;
+  }
+  const empty = prepare(ctx, canvas);
+  prepared.set(ctx, empty);
+  void empty.ready.catch(() => {
+    if (prepared.get(ctx) === empty) {
+      releaseEditor(ctx);
+    }
+  });
 }
 
 export function editBoard(
@@ -103,44 +192,60 @@ export function editBoard(
   board?: Board,
   file?: File,
   recovery?: Recovery,
+  joinOnOpen = false,
 ) {
-  const lifetime = new AbortController();
+  const empty = prepared.get(ctx);
+  if (
+    empty &&
+    (empty.root !== canvas.root || !empty.controls.frame.isConnected)
+  ) {
+    releaseEditor(ctx);
+  }
+  const { controls, lifetime, ready, inline } =
+    prepared.get(ctx) ?? prepare(ctx, canvas);
+  prepared.delete(ctx);
   const { signal } = lifetime;
-  const dialog = document.createElement("dialog");
+  const {
+    dialog,
+    frame,
+    name,
+    cancel,
+    download,
+    copy,
+    join,
+    save,
+    presence,
+    status,
+    draftStatus,
+  } = controls;
   dialog.className = "ba-drawing";
-  dialog.setAttribute("aria-label", "Edit Excalidraw whiteboard");
-  dialog.innerHTML = `
-    <header>
-      <input aria-label="Board name" dir="auto" maxlength="100" placeholder="Whiteboard">
-      <small aria-live="polite"></small>
-      <button disabled title="Download .excalidraw">Export</button>
-      <button>Cancel</button>
-      <button disabled>Save a copy</button>
-      <button disabled class="ba-primary">Save board</button>
-      <button disabled title="Share edits and pointers with others who join this board">Join live</button>
-    </header>
-    <aside hidden></aside>
-    <div role="status">Opening Excalidraw…</div>
-    <iframe title="Excalidraw drawing area"></iframe>`;
-  const name = dialog.querySelector("input")!;
   name.value = initialName.slice(0, 100);
-  const [download, cancel, copy, save, join] =
-    dialog.querySelectorAll("button");
-  const presence = dialog.querySelector("aside")!;
   join.hidden = !board || !!recovery || needsRepair(board);
   copy.hidden = !board;
-  const status = dialog.querySelector("div")!;
-  const frame = dialog.querySelector("iframe")!;
   frame.inert = true;
   let editor: BoardEditor | undefined;
   let draft: ReturnType<typeof autosave> | undefined;
   let basis: Basis | undefined;
   let live: ReturnType<typeof collaborate> | undefined;
   let baseline: ReturnType<typeof liveBaseline> | undefined;
-  const draftStatus = dialog.querySelector("small")!;
+  let dirty = !!file || !!recovery;
   let saving = false;
   let confirming = false;
-  const alive = () => dialog.open && !signal.aborted && !ctx.signal.aborted;
+  const alive = () =>
+    dialog.open && dialog.isConnected && !signal.aborted && !ctx.signal.aborted;
+  const stopTheme = followTheme(dialog, () => {
+    if (editor && alive()) {
+      editor.setTheme(applyTheme(frame));
+    }
+  });
+  signal.addEventListener("abort", stopTheme, { once: true });
+  const wasInert = canvas.host.inert;
+  const tools = dialog.parentElement?.querySelector<HTMLElement>(
+    ":scope > .ba-canvas-tools",
+  );
+  if (tools) {
+    tools.hidden = true;
+  }
   function dispose(discard = false) {
     if (signal.aborted) {
       return;
@@ -149,6 +254,10 @@ export function editBoard(
     live?.dispose();
     lifetime.abort();
     dialog.close();
+    canvas.host.inert = wasInert;
+    if (tools) {
+      tools.hidden = false;
+    }
     try {
       editor?.dispose();
     } finally {
@@ -159,7 +268,11 @@ export function editBoard(
   }
   function error(reason: unknown) {
     if (alive()) {
+      status.className = "ba-error";
       status.textContent = String(reason).replace(/^Error: /, "");
+      if (!copy.hidden && status.textContent.includes("Save a copy")) {
+        dialog.querySelector("details")!.open = true;
+      }
     }
   }
   function busy(value: boolean) {
@@ -178,6 +291,7 @@ export function editBoard(
       return;
     }
     busy(true);
+    status.className = "";
     status.textContent = "Saving…";
     try {
       if (!asCopy) {
@@ -245,10 +359,31 @@ export function editBoard(
         dispose(true);
         return;
       }
-      if (
-        !editor ||
-        (await ctx.ui.confirm("Discard your unsaved whiteboard changes?"))
-      ) {
+      if (!editor || !dirty) {
+        dispose(true);
+        return;
+      }
+      const discard = await new Promise<boolean>((resolve) => {
+        const abort = () => panel.dispose();
+        const panel = ctx.ui.openPanel("Leave whiteboard?", (el) => {
+          el.innerHTML = `<p>Your changes haven’t been saved to the canvas.</p>
+            <div class="ext-footer"><button>Discard changes</button><button autofocus class="ext-accept">Keep editing</button></div>`;
+          const [remove, keep] = el.querySelectorAll("button");
+          remove.onclick = () => {
+            resolve(true);
+            panel.dispose();
+          };
+          keep.onclick = () => panel.dispose();
+          return {
+            dispose() {
+              signal.removeEventListener("abort", abort);
+              resolve(false);
+            },
+          };
+        });
+        signal.addEventListener("abort", abort, { once: true });
+      });
+      if (discard && alive()) {
         dispose(true);
       }
     } catch (reason) {
@@ -264,7 +399,7 @@ export function editBoard(
   window.addEventListener(
     "beforeunload",
     (event) => {
-      if (editor && alive()) {
+      if (editor && dirty && alive()) {
         event.preventDefault();
         event.returnValue = true;
       }
@@ -286,15 +421,20 @@ export function editBoard(
         alive,
         (message) => {
           presence.textContent = message;
+          presence.title =
+            message + ". Save board to refresh the canvas preview.";
         },
         error,
         baseline,
       );
       presence.hidden = false;
       join.hidden = true;
-      cancel.textContent = "Leave";
-      status.textContent =
-        "Drawing changes are shared as you edit. Save board to refresh the preview.";
+      cancel.innerHTML = `${icon("back")}<span>Leave</span>`;
+      cancel.setAttribute("aria-label", "Leave");
+      cancel.title = "Leave live session and return to canvas";
+      status.textContent = "";
+      save.title = "Save board and refresh the canvas preview";
+      frame.focus();
       document.addEventListener(
         "visibilitychange",
         () => {
@@ -327,8 +467,15 @@ export function editBoard(
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
-  document.body.append(dialog);
-  dialog.showModal();
+  if (inline) {
+    dialog.show();
+  } else {
+    dialog.querySelector<HTMLButtonElement>(".ba-expand")!.hidden = true;
+    dialog.showModal();
+  }
+  canvas.host.inert = true;
+  // Handle failures even if the scene read exits before awaiting the frame.
+  void ready.catch(error);
   async function open() {
     let scene: string | undefined;
     let notice = "";
@@ -382,27 +529,47 @@ export function editBoard(
     if (!alive()) {
       return;
     }
-    const loaded = await loadEditor(ctx, frame, signal, scene);
+    const start = await ready;
+    if (!alive()) {
+      return;
+    }
+    const dark = applyTheme(frame);
+    const loaded = await start(scene, dark);
     if (!alive()) {
       loaded.dispose();
       return;
     }
     editor = loaded;
+    if (dark !== (dialog.dataset.theme === "dark")) {
+      loaded.setTheme(applyTheme(frame));
+    }
     if (!join.hidden) {
       baseline = liveBaseline(loaded);
       join.title =
         "Share this board’s changes, including current edits, and your pointer";
     }
     const report = (message: string) => {
-      if (alive()) {
+      if (alive() && draftStatus.textContent !== message) {
         draftStatus.textContent = message;
+        draftStatus.title = message;
+        draftStatus.classList.toggle(
+          "ba-error",
+          message.includes("unavailable"),
+        );
       }
     };
+    const changed = () => {
+      dirty = true;
+      draft?.changed();
+    };
+    const stop = loaded.onEdit(changed);
+    signal.addEventListener("abort", stop, { once: true });
+    name.addEventListener("input", changed, { signal });
     try {
       draft = autosave(
         ctx,
         doc.id,
-        () => ({ name: name.value, scene: loaded.download() }),
+        () => ({ name: name.value, scene: loaded.snapshot() }),
         report,
         board &&
           basis && {
@@ -413,12 +580,9 @@ export function editBoard(
           },
         recovery?.draft,
       );
-      const stop = loaded.onEdit(draft.changed);
-      signal.addEventListener("abort", stop, { once: true });
-      name.addEventListener("input", draft.changed, { signal });
       window.addEventListener("pagehide", draft.flush, { signal });
       document.addEventListener("visibilitychange", draft.flush, { signal });
-      if (file || recovery || notice) {
+      if (dirty) {
         draft.changed();
         draft.flush();
       }
@@ -444,7 +608,10 @@ export function editBoard(
     dialog.addEventListener("keydown", saveShortcut, options);
     status.textContent = notice;
     busy(false);
+    if (joinOnOpen && !join.hidden) {
+      join.click();
+    }
   }
   void open().catch(error);
-  return { dispose };
+  return { dispose, focus: () => frame.focus() };
 }

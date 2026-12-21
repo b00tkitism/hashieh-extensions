@@ -95,6 +95,17 @@ export async function readScene(file: Blob) {
   } catch {
     throw Error("The drawing is not valid Excalidraw JSON.");
   }
+  validateScene(data);
+  return json;
+}
+
+// Both imported files and live records cross a trust boundary. Live records
+// already contain parsed objects, so validate those without a Blob round trip.
+export function validateScene(data: {
+  type: string;
+  elements: unknown;
+  files?: Record<string, LiveFile>;
+}) {
   if (data?.type !== "excalidraw" || !Array.isArray(data.elements)) {
     throw Error("Choose an Excalidraw scene or a PNG with an embedded scene.");
   }
@@ -147,7 +158,6 @@ export async function readScene(file: Blob) {
       throw Error("Only embedded images are supported.");
     }
   }
-  return json;
 }
 
 export type Drawing = { png: Blob; width: number; height: number };
@@ -165,8 +175,10 @@ export type LiveElement = {
 };
 export type LiveFile = { id: string; dataURL: string };
 export interface BoardEditor {
+  setTheme(dark: boolean): void;
   render(): Promise<Drawing>;
   download(): string;
+  snapshot(): string;
   onEdit(changed: () => void): () => void;
   onPointer(send: (event: Pointer) => void): () => void;
   participants(people: Participant[]): void;

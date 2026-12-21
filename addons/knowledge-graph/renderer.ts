@@ -15,7 +15,9 @@ export function activate(ctx: PluginContext) {
   ctx.workspaces.onDidClose(reset);
   function show() {
     const ws = ctx.workspaces.current;
-    if (!ws) return ctx.ui.notify("Open a workspace to see its graph.");
+    if (!ws) {
+      return ctx.ui.notify("Open a workspace to see its graph.");
+    }
     panel?.dispose();
     const model = (index ??= watchGraph(ctx, ws));
     panel = ctx.ui.openPanel(
@@ -24,17 +26,24 @@ export function activate(ctx: PluginContext) {
         el.classList.add("ba-graph");
         el.innerHTML = `
         <div class="ba-graph-tools">
-          <input type="search" class="ext-field" aria-label="Search documents" placeholder="Title or #tag" autocomplete="off">
+          <label class="ba-graph-search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" class="ext-field" aria-label="Search documents" placeholder="Search title or #tag" autocomplete="off" autofocus>
+          </label>
           <select aria-label="Filter documents">
             <option value="all">All notes</option>
-            <option value="local">Current + neighbors</option>
+            <option value="local">Around this note</option>
             <option value="linked">Linked only</option>
             <option value="isolated">Unlinked only</option>
           </select>
+          <button type="button" aria-label="List view" title="List view" aria-pressed="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><path d="M3 5h2m3 0h13M3 12h2m3 0h13M3 19h2m3 0h13"/></svg>
+          </button>
           <button type="button" aria-label="Refresh graph" title="Rescan documents">
             <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><path d="M20 5v6h-6m6 0a8 8 0 1 0-2 6"/></svg>
           </button>
         </div>
+        <div class="ba-graph-list ext-options" hidden></div>
         <div class="ba-graph-stage">
           <canvas tabindex="0" aria-label="Document graph. Arrow keys select notes. Enter opens a note. Plus and minus zoom; zero fits the graph."></canvas>
           <div class="ba-graph-empty"></div>
@@ -52,7 +61,10 @@ export function activate(ctx: PluginContext) {
         const canvas = el.querySelector("canvas")!,
           empty = el.querySelector<HTMLElement>(".ba-graph-empty")!;
         const [stats, tip] = el.querySelectorAll("span");
-        const [refresh, plus, minus, fit] = el.querySelectorAll("button");
+        const [toggle, refresh, plus, minus, fit] =
+          el.querySelectorAll("button");
+        const list = el.querySelector<HTMLElement>(".ba-graph-list")!;
+        const stage = el.querySelector<HTMLElement>(".ba-graph-stage")!;
         let data: Graph | undefined,
           pending = 0,
           first: string | undefined;
@@ -70,10 +82,12 @@ export function activate(ctx: PluginContext) {
             value ||
             (input.value && first
               ? "Enter opens first match"
-              : "Tap a note to open · Drag to pan");
+              : "Select a note to open · Drag to pan");
         });
         function update() {
-          if (!data) return;
+          if (!data) {
+            return;
+          }
           const current = ctx.workspaces.current?.activeDocId;
           mode.options[1].disabled = !current;
           const { notes, edges } = filter(
@@ -89,21 +103,111 @@ export function activate(ctx: PluginContext) {
             : pending
               ? "Reading links…"
               : "No matching documents";
+          const links = list.hidden
+            ? ` · ${edges.length} ${edges.length === 1 ? "link" : "links"}`
+            : "";
           stats.textContent =
-            `${notes.length} ${notes.length === 1 ? "note" : "notes"} · ${edges.length} ${edges.length === 1 ? "link" : "links"}` +
+            `${notes.length} ${notes.length === 1 ? "note" : "notes"}${links}` +
             (pending
               ? ` · ${pending} pending`
               : missing
                 ? ` · ${missing} unavailable`
                 : "");
-          view.update(notes, edges, data.neighbors, current);
+          if (list.hidden) {
+            view.update(notes, edges, data.neighbors, current);
+            return;
+          }
+          tip.textContent = notes.length
+            ? "Connections across the workspace"
+            : "";
+          const focused =
+            list.querySelector<HTMLButtonElement>("button:focus")?.dataset.id;
+          const limit = Math.max(
+            50,
+            list.querySelectorAll("button[data-id]").length,
+          );
+          const neighbors = data.neighbors;
+          list.replaceChildren();
+          if (!notes.length) {
+            list.textContent = empty.textContent;
+          }
+          let shown = 0;
+          const more = document.createElement("button");
+          more.textContent = "Show more notes";
+          function append(count: number) {
+            more.remove();
+            for (const note of notes.slice(shown, shown + count)) {
+              const row = document.createElement("button");
+              row.dataset.id = note.id;
+              const title = document.createElement("bdi");
+              title.textContent = note.title || "Untitled";
+              const count = document.createElement("small");
+              const total = neighbors.get(note.id)?.size ?? 0;
+              count.textContent = `${total} ${total === 1 ? "link" : "links"}`;
+              row.append(title, count);
+              row.onclick = () => open(note.id);
+              if (note.id === current) {
+                row.setAttribute("aria-current", "page");
+              }
+              list.append(row);
+              if (focused === note.id) {
+                row.focus({ preventScroll: true });
+              }
+              shown++;
+            }
+            if (shown < notes.length) {
+              list.append(more);
+            }
+          }
+          more.onclick = () => {
+            const firstNew = shown;
+            append(50);
+            list.querySelectorAll("button")[firstNew]?.focus();
+          };
+          append(limit);
         }
+        toggle.onclick = () => {
+          list.hidden = !list.hidden;
+          stage.hidden = !list.hidden;
+          toggle.setAttribute("aria-pressed", String(!list.hidden));
+          toggle.title = list.hidden ? "List view" : "Return to graph";
+          if (!list.hidden) {
+            view.pause();
+          }
+          update();
+        };
+        list.onkeydown = (event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+            return;
+          }
+          const row = event.target as HTMLButtonElement;
+          const next =
+            event.key === "ArrowDown"
+              ? row.nextElementSibling
+              : (row.previousElementSibling ?? input);
+          if (next instanceof HTMLElement) {
+            event.preventDefault();
+            next.focus();
+          }
+        };
         plus.onclick = () => view.zoom(1.4);
         minus.onclick = () => view.zoom(1 / 1.4);
         fit.onclick = () => view.fit();
         refresh.onclick = () => model.refresh();
-        input.oninput = mode.onchange = update;
+        input.oninput = mode.onchange = () => {
+          list.replaceChildren();
+          update();
+        };
         input.onkeydown = (e) => {
+          if (e.key === "ArrowDown" && !e.isComposing) {
+            e.preventDefault();
+            if (list.hidden) {
+              canvas.focus();
+            } else {
+              list.querySelector("button")?.focus();
+            }
+            return;
+          }
           if (
             e.key === "Enter" &&
             !e.isComposing &&

@@ -1,0 +1,343 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { test } from "node:test";
+import { build } from "esbuild";
+import * as Y from "yjs";
+
+const { outputFiles } = await build({
+  entryPoints: ["addons/excalidraw/live.ts"],
+  format: "esm",
+  bundle: true,
+  write: false,
+});
+const { collaborate, liveBaseline } = await import(
+  "data:text/javascript;base64," +
+    Buffer.from(outputFiles[0].contents).toString("base64")
+);
+const tick = () => new Promise(setImmediate);
+const key = (id) => `live:shape:remote:${id}`;
+const shape = (id, version = 1) => ({
+  id,
+  type: "rectangle",
+  x: version,
+  y: 1,
+  width: 10,
+  height: 15,
+  version,
+  versionNonce: 30 + version,
+});
+
+function fixture(t, legacyOnly = false) {
+  const spaceDoc = new Y.Doc();
+  t.after(() => spaceDoc.destroy());
+  const field = "ir.abnoos.excalidraw";
+  const records = spaceDoc.getMap(`ext:${field}:board`);
+  const legacy = new Y.Map();
+  spaceDoc.getMap(`ext:${field}`).set("board", legacy);
+  const events = new EventEmitter();
+  const awareness = new EventEmitter();
+  const self = {};
+  const peers = new Map([[1, self]]);
+  Object.assign(awareness, {
+    clientID: 1,
+    getLocalState: () => self,
+    setLocalStateField: (key, value) => (self[key] = value),
+    getStates: () => peers,
+  });
+  const surface = { id: "canvas" };
+  const store = {
+    id: "doc",
+    workspace: { id: "workspace" },
+    getParent: () => surface,
+    spaceDoc,
+    awarenessStore: { awareness },
+  };
+  const canvas = {
+    root: { isConnected: true },
+    host: { isConnected: true, store },
+    store,
+    gfx: {
+      doc: store,
+      surface,
+      getElementById: () => ({ isLocked: () => false }),
+    },
+  };
+  const board = { id: "board", caption: "Excalidraw: Test", sourceId: "png" };
+  const reads = [];
+  const map = (source) => ({
+    get(k) {
+      reads.push(k);
+      return structuredClone(source.get(k));
+    },
+    set: (k, value) => source.set(k, structuredClone(value)),
+    delete: (k) => source.delete(k),
+    keys: () => [...source.keys()],
+  });
+  const doc = {
+    id: store.id,
+    canWrite: true,
+    block: () => ({
+      flavour: "affine:image",
+      props: { ...board, xywh: "[0,0,10,10]" },
+    }),
+    ext: () => map(legacy),
+    records: legacyOnly ? undefined : () => map(records),
+    transact: (cb) => spaceDoc.transact(cb),
+    onDidChange(cb) {
+      events.on("change", cb);
+      return { dispose: () => events.off("change", cb) };
+    },
+  };
+  const ctx = {
+    signal: new AbortController().signal,
+    workspaces: { current: { id: "workspace", activeDocId: "doc" } },
+  };
+  const received = [],
+    errors = [],
+    presence = [],
+    labels = [];
+  const shapes = new Map();
+  const files = {};
+  const editor = {
+    elements: () => [...shapes.values()],
+    files: () => files,
+    participants: (people) => presence.push(people),
+    onPointer(cb) {
+      events.on("pointer", cb);
+      return () => events.off("pointer", cb);
+    },
+    onEdit(cb) {
+      events.on("edit", cb);
+      return () => events.off("edit", cb);
+    },
+    receive(elements, images) {
+      received.push(elements.map((s) => s.id));
+      for (const element of elements) {
+        shapes.set(element.id, element);
+      }
+      for (const image of images) {
+        files[image.id] = image;
+      }
+    },
+  };
+  const baseline = liveBaseline(editor);
+  function join() {
+    const live = collaborate(
+      ctx,
+      doc,
+      canvas,
+      board,
+      editor,
+      () => true,
+      (label) => labels.push(label),
+      (e) => errors.push(e),
+      baseline,
+    );
+    t.after(() => live.dispose());
+    return live;
+  }
+  const notify = () =>
+    events.emit("change", { changed: ["board"], removed: [] });
+  return {
+    join,
+    doc,
+    records,
+    legacy,
+    received,
+    errors,
+    reads,
+    files,
+    shapes,
+    awareness,
+    peers,
+    self,
+    events,
+    notify,
+    presence,
+    labels,
+    field,
+  };
+}
+
+test("live reads coalesce changed keys and never clear unseen writes during a save", async (t) => {
+  const { join, doc, records, received, errors, reads, notify, shapes } =
+    fixture(t);
+  doc.transact(() => {
+    for (let n = 0; n < 1000; n++) {
+      records.set(key(String(n)), shape(String(n)));
+    }
+  });
+  const live = join();
+  await tick();
+  assert.equal(received[0].length, 1000);
+  reads.length = 0;
+  records.set(key("2"), shape("2", 2));
+  records.set(key("2"), shape("2", 3));
+  notify();
+  notify();
+  await tick();
+  assert.deepEqual(reads, [key("2")]);
+  assert.equal(shapes.get("2").version, 3);
+  assert.equal(received.length, 2);
+  await live.pause();
+  records.set(key("2"), { ...shape("2", 4), isDeleted: true });
+  assert.throws(() => live.finish(), /arrived during save/);
+  live.resume();
+  await tick();
+  assert.equal(shapes.get("2").isDeleted, true);
+  await live.pause();
+  doc.transact(live.finish());
+  assert.equal(records.size, 0);
+  assert.deepEqual(errors, []);
+});
+
+test("a delayed shared image does not stall other edits or get lost during save", async (t) => {
+  const { join, records, received, files, reads, errors } = fixture(t);
+  const live = join();
+  await tick();
+  records.set(key("photo"), {
+    ...shape("photo"),
+    type: "image",
+    fileId: "img",
+  });
+  records.set(key("box"), shape("box"));
+  await tick();
+  assert.deepEqual(received, [["box"]]);
+  assert.throws(() => live.finish(), /image is still syncing/);
+  reads.length = 0;
+  records.set(key("box"), shape("box", 2));
+  await tick();
+  assert.deepEqual(reads, [key("box")]);
+  const file = { id: "img", dataURL: "data:image/png;base64,AAAA" };
+  records.set("live:image:img", file);
+  await tick();
+  assert.deepEqual(received, [["box"], ["box"], ["photo"]]);
+  assert.deepEqual(files.img, file);
+  assert.equal(typeof live.finish(), "function");
+  assert.deepEqual(errors, []);
+});
+
+test("a reconnect reconciles competing versions once, without echoing them", async (t) => {
+  const { join, doc, records, shapes, received, errors } = fixture(t);
+  const live = join();
+  await live.pause();
+  doc.transact(() => {
+    records.set(key("box"), shape("box", 5));
+    records.set("live:shape:other:box", {
+      ...shape("box", 5),
+      x: 42,
+      versionNonce: 1,
+    });
+    records.set("live:shape:third:box", shape("box", 4));
+  });
+  assert.throws(() => live.finish(), /arrived during save/);
+  live.resume();
+  await tick();
+  assert.deepEqual(received, [["box"]]);
+  assert.equal(shapes.get("box").x, 42);
+  live.flush();
+  assert.equal(records.size, 3);
+  await live.pause();
+  doc.transact(live.finish());
+  assert.equal(records.size, 0);
+  assert.deepEqual(errors, []);
+});
+
+test("a rejected batch is retried and an incomplete image can be deleted", async (t) => {
+  const { join, records, shapes, errors } = fixture(t);
+  const live = join();
+  records.set(key("bad"), { ...shape("bad"), width: null });
+  records.set(key("ok"), shape("ok"));
+  await tick();
+  assert.equal(shapes.size, 0);
+  assert.match(String(errors[0]), /Invalid drawing element/);
+  assert.throws(() => live.finish(), /arrived during save/);
+  records.set(key("bad"), {
+    ...shape("bad", 2),
+    type: "image",
+    fileId: "late",
+  });
+  await tick();
+  assert(shapes.has("ok"));
+  assert.throws(() => live.finish(), /image is still syncing/);
+  records.set(key("bad"), {
+    ...shape("bad", 3),
+    type: "image",
+    fileId: "late",
+    isDeleted: true,
+  });
+  await tick();
+  assert(shapes.get("bad").isDeleted);
+  assert.equal(typeof live.finish(), "function");
+  assert.equal(errors.length, 1);
+});
+
+test("legacy notifications and nested legacy records remain visible on both hosts", async (t) => {
+  for (const legacyOnly of [true, false]) {
+    const { join, legacy, shapes, notify, doc, received, errors } = fixture(
+      t,
+      legacyOnly,
+    );
+    const live = join();
+    await tick();
+    legacy.set(key("old"), shape("old"));
+    if (legacyOnly) {
+      notify();
+    }
+    await tick();
+    assert.equal(shapes.get("old").id, "old");
+    doc.canWrite = false;
+    assert.throws(() => live.flush(), /no longer editable/);
+    live.dispose();
+    legacy.set(key("later"), shape("later"));
+    notify();
+    await tick();
+    assert.deepEqual(received, [["old"]]);
+    assert.deepEqual(errors, []);
+  }
+});
+
+test("presence is board-scoped, deduplicated and removed on teardown", async (t) => {
+  const {
+    join,
+    peers,
+    field,
+    awareness,
+    self,
+    presence,
+    labels,
+    events,
+    shapes,
+    records,
+    received,
+    reads,
+  } = fixture(t);
+  shapes.set("private", shape("private"));
+  const live = join();
+  await tick();
+  assert.equal([...records.values()][0].id, "private");
+  const cursor = { board: "board", pointer: { x: 5, y: 7 } };
+  peers.set(2, { [field]: cursor, user: { name: "Riley" } });
+  peers.set(3, { [field]: { board: "other" } });
+  const change = () =>
+    awareness.emit("change", { added: [], updated: [2, 3], removed: [] });
+  change();
+  change();
+  assert.equal(presence.length, 2);
+  assert.equal(presence[1].length, 1);
+  assert.equal(presence[1][0].username, "Riley");
+  cursor.pointer = { x: 6, y: 8 };
+  change();
+  assert.equal(presence.length, 3);
+  assert.equal(labels.length, 2);
+  assert.equal(self[field].board, "board");
+  live.dispose();
+  assert.equal(self[field], null);
+  assert.equal(awareness.listenerCount("change"), 0);
+  assert.deepEqual(events.eventNames(), []);
+  reads.length = 0;
+  records.set(key("after"), shape("after"));
+  await tick();
+  assert.deepEqual(received, []);
+  assert.deepEqual(reads, []);
+});

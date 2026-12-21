@@ -16,19 +16,25 @@ Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can co
 
 Run `npm run market:build` to build all seven plugins for the [self-hosted marketplace](marketplace/README.md). `catalog/` contains the five plugins from `plugins/`. `marketplace/catalog/` also includes **Excalidraw whiteboards** and **Knowledge graph** from `addons/`. The ZIPs are publication artifacts.
 
-BetterAFFiNE V9 ships with no plugins. On desktop, web, mobile web or Android, open **Settings → Plugins → Add plugin**. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then return to Plugins. Under **Available from server**, choose **Install** and review the permission prompt for each plugin. Install dependencies first. Earlier desktop folders and bundled plugins are ignored. Document data survives the upgrade.
+BetterAFFiNE V10 ships with no plugins. On desktop, web, mobile web or Android, open **Settings → Plugins → Add plugin**. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then return to Plugins. Under **Available from server**, choose **Install** and review the permission prompt for each plugin. Install dependencies first. Earlier desktop folders and bundled plugins are ignored. Document data survives the upgrade.
+
+Already installed? Open **Settings → Plugins**, review the changelog and choose **Update**. Confirm the server and checksum. The current version stays active until you approve the update. If needed, use **Roll back** to return to the previous verified version on this device.
 
 ### Excalidraw whiteboards
 
-1. Switch a document to **Edgeless**. On mobile, turn on **Settings → Experimental features → Enable Edgeless Editing** and leave read-only mode.
-2. Choose **Whiteboards** in the sidebar or the mobile **Plugins** sheet, or press `Alt+Shift+E`. Each document has its own list. Use **New whiteboard** or **Import drawing**, give the board a name, draw in Excalidraw and choose **Save board**.
-3. Click or tap a preview with the selection tool to edit that board. The editor fits the drawing to the available space when it opens, including on phones. Drag the preview to move it. Shift-click to select it and drag a corner to resize it. **Locate** centers the canvas on a board. **Save a copy** creates another independent board. Use the normal Edgeless delete action to remove a board.
+1. In a document, click **+** beside **Whiteboards** or press `Alt+Shift+W`. On an Edgeless canvas, click **+ Whiteboard**. The plugin switches Page to Edgeless automatically when it can identify a single mode switch. In split view, switch the intended document to Edgeless first. On phones, enable **Settings → Experimental features → Enable Edgeless Editing**, leave read-only mode and tap **Plugins → +** beside **Whiteboards**.
+2. Draw right away. The title is optional. Choose **Save board** (`Ctrl+S` or `⌘S`) to place the editable preview on this canvas. Click or tap the preview with the selection tool to reopen it. Drag to move it, Shift-click to resize it, or use the normal Edgeless delete action to remove it. On desktop, **Expand board** makes room for drawing without leaving the document.
+3. Use the arrow beside **+ Whiteboard**, the **Whiteboards** sidebar entry or `Alt+Shift+E` for this document’s previews, **Import drawing**, **Locate**, **History** and local recovery drafts. Inside the editor, **… → Save a copy** creates another independent board.
+
+**Draw together:** Save the board once in a shared workspace. Each editor with write access opens the same document and chooses **Join live** beside that board or inside the editor. Joining shares the pointer and any drawing edits already made in this session. Live changes sync through AFFiNE. **Leave** keeps shared edits; **Save board** also refreshes the canvas preview. When another editor has already refreshed it, reopen the board or save a separate copy.
+
+**Recover work:** Unsaved edits are periodically saved on this device for this account and document. Open **Whiteboards → Recover draft** after navigation or a crash. Choosing **Discard changes** removes that draft. After independent offline saves, reopen the board to review combined changes. **History → Open copy** preserves each original version. Keep local data until sync is confirmed.
 
 Each board is a native image on the document's surface. Its PNG contains the editable Excalidraw scene, including embedded images. Disabling or uninstalling the plugin leaves the previews in place. Reinstalling restores editing. Avoid replacing a board with a flattened screenshot or an optimized PNG that strips metadata.
 
 **Recover a board saved with 1.0.0:** Keep the original device's local data. On that device, reload BetterAFFiNE, install Excalidraw whiteboards 1.0.1 or later from the catalog, and open the document in Edgeless. In **Whiteboards**, choose **Repair sync** beside each affected board. This checks the original editable PNG and queues those same bytes for native sync without changing the layout. Leave the device online while AFFiNE uploads it. Reopen the document on the other device. A device that only received the empty block cannot recover the drawing by itself.
 
-**Export** downloads an `.excalidraw` file in browsers that support downloads. Import accepts Excalidraw JSON or a PNG with an embedded scene. The file and the expanded scene must each fit in 12 MiB, with up to 10,000 elements. External embeds are unsupported. Saving requires a nonempty drawing and write access. A board changed elsewhere while open must be reopened or saved as a copy. Edits are saved as whole drawings; simultaneous offline changes to the same board do not merge shape by shape.
+**… → Export** downloads an `.excalidraw` file in clients that support downloads. Import accepts Excalidraw JSON or a PNG with an embedded scene. The file and expanded scene must each fit in 24 MiB, with up to 20,000 elements. External embeds are unsupported. Saving requires a nonempty drawing and write access. If the combined revision exceeds 28 MiB, save a copy.
 
 The plugin uses the official `@excalidraw/excalidraw` editor, packaged fonts and local workspace blobs. There is no remote editor service. The editor runs in a same-origin document so its styles, keyboard handlers and React portals stay together. It has the same trust requirements as other renderer plugins. The plugin uses the 0.27.5 editor internals and requires `storage` and `workspace.write`. Its staged marketplace build compresses the editor into individually verified assets for mobile downloads. Use `npm run market:build` to include those assets.
 
@@ -38,7 +44,9 @@ After building the marketplace, run `CHROME_BIN=/path/to/chrome node --test test
 
 Open **Graph** from the sidebar or the mobile Plugins sheet, type `/graph` in a note, or press `Alt+Shift+G`. Click a node to open its document. Drag the background to pan, drag a node to move it, and pinch or scroll to zoom. Hover a node to see its immediate connections. With the canvas focused, use arrow keys and Enter to navigate, `+` and `−` to zoom, and `0` to fit.
 
-Search by title or `#tag` and combine words. **Current + neighbors** includes incoming and outgoing links. **Linked only** and **Unlinked only** use connections in the full workspace. Arrows show link direction. Repeated links between the same two documents count once per direction.
+Choose **List view** to browse the same results by title, with each note’s total number of connected documents. Press ↓ in the search field to move into the results, then Enter to open a document.
+
+Search by title or `#tag` and combine words. **Around this note** includes incoming and outgoing links. **Linked only** and **Unlinked only** use connections in the full workspace. Arrows show link direction. Repeated links between the same two documents count once per direction.
 
 BetterAFFiNE V8 and later exclude notes in Trash from plugin document lists, reads and search results. Restoring a note brings its graph connections back. Graph 1.0.2 also discards stale scan results when the list changes. Earlier hosts include trashed notes without exposing the trash flag, so update the client as well as the plugin.
 
@@ -141,13 +149,13 @@ Open **Settings → Plugins** to search by command, filter by status or expand a
 - **Follow a topic.** Click `#research` or type `/tags` and choose a tag. **Pin to dashboard** keeps a device-local shortcut with four previews. **Embed** inserts a live list of up to twelve matching blocks in an editable note. Click a result to go to its source.
 - **On mobile**, tap a paragraph or select text, then open **Plugins**. The first actions apply to that block. Tap **Hide answer** for a selection or **Make flashcard** for the whole paragraph. The command palette and the mobile **Plugin commands** disclosure provide additional entry points.
 
-Editor actions come from the manifest and disappear when their plugin is disabled. Only **Linked blocks** uses the internals tier, for custom schemas and views. Flashcards, PDF annotations, Block tools and Block index use the stable contract independently of the editor implementation.
+Editor actions come from the manifest and disappear when their plugin is disabled. **Linked blocks** uses the internals tier for custom schemas and views, and **Excalidraw whiteboards** for Edgeless integration. Flashcards, PDF annotations, Block tools, Knowledge graph and Block index use the stable contract.
 
 | Plugin | Available operations |
 |---|---|
 | `ir.abnoos.block-index` | On-demand lookups, tag counts, backlinks and change subscriptions. Requires host API 1.2. |
 | `ir.abnoos.workbench` | **Edit block properties** accepts JSON including nested objects on any block. **Inspect block properties and backlinks** shows incoming references, lets you edit or delete properties, and copies a block reference. **Browse block tags** groups inline tags and can pin a topic to **Dashboard**. Requires Block index 2.1 or later in the 2.x series. |
-| `ir.abnoos.annotations` | Open a PDF, tap **Highlight**, drag a rectangle and enter a note. Tap the rectangle to edit, delete or copy its reference. |
+| `ir.abnoos.annotations` | Open a PDF, tap **Highlight**, drag a rectangle, choose a color and enter a note. Press `Ctrl+Enter` or `⌘Enter` to save. Tap the rectangle to edit, delete or copy its reference. |
 | `ir.abnoos.linked` | **Tag block** appends an inline `#tag`. **Transclude a block** shows a live text view of the source subtree. **Insert dynamic block or annotation reference** accepts the copied `((block))` or `((block#anchor))` label. **Embed tagged blocks** follows one tag. Requires the index and annotations. |
 | `ir.abnoos.flashcards` | **Turn block into flashcard** uses a text block as the answer. **Review due cards** schedules the next review using FSRS and your Again, Hard, Good or Easy grade. **Manage flashcards** edits questions, resets schedules or removes cards while retaining the source. |
 

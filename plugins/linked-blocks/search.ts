@@ -1,6 +1,6 @@
 import type { PluginContext } from "@affine-ext/api";
 import type { BlockIndex } from "../block-index/renderer";
-import { action } from "../../shared/actions";
+import { hints, navigateResults, result } from "../../shared/actions";
 
 type PickedBlock = { ref: string; doc?: string };
 
@@ -47,8 +47,12 @@ async function pickBlock(
           : "Find a block or paste a block or PDF reference…";
         field.setAttribute("aria-label", "Find a block");
         const list = document.createElement("div");
-        list.className = "ext-options";
-        el.append(field, list);
+        list.className = "ext-options hsh-results";
+        const shortcuts = hints([
+          ["↑ ↓", "Navigate"],
+          ["Enter", embed ? "Embed" : "Insert"],
+        ]);
+        el.append(field, list, shortcuts);
         let revision = 0;
         const finish = (ref: string, doc: string) => {
           resolve({ ref, doc });
@@ -59,32 +63,35 @@ async function pickBlock(
           const ticket = ++revision;
           const term = field.value.trim();
           list.replaceChildren();
-          if (!term && !ctx.workspaces.current?.activeDocId) return;
+          if (!term && !ctx.workspaces.current?.activeDocId) {
+            return;
+          }
           const ref =
             term.match(/^\(\(([\w-]+(?:#[\w-]+)?)\)\)$/)?.[1] ??
             term.match(/[?&]blockIds=([\w-]+)/)?.[1] ??
             term;
           const id = ref.split("#")[0];
           const rows = await index.search(term, exclude);
-          if (ticket !== revision) return;
+          if (ticket !== revision) {
+            return;
+          }
           for (const row of rows) {
             const direct = row.id === id;
             const target = direct && !embed ? ref : String(row.id);
             const label = String(row.text || row.props.name || "Block");
-            const item = action(
-              label.slice(0, 130),
-              () => finish(target, row.doc),
-              embed ? "embed" : "link",
-              "hsh-nav",
-            );
-            const context = document.createElement("small");
             const ws = ctx.workspaces.current;
-            context.textContent =
+            const context =
               row.doc === ws?.activeDocId
                 ? "This note"
                 : (ws && ctx.docs.title(ws, String(row.doc))) || "Untitled";
-            item.append(context);
-            list.append(item);
+            list.append(
+              result(
+                label.slice(0, 130),
+                context,
+                embed ? "embed" : "link",
+                () => finish(target, row.doc),
+              ),
+            );
           }
           if (!rows.length) {
             const empty = document.createElement("div");
@@ -99,8 +106,12 @@ async function pickBlock(
         const run = () => {
           clearTimeout(timer);
           timer = undefined;
-          pending = search().catch((e) => {
-            if (el.isConnected) list.textContent = e.message;
+          const task = search();
+          const ticket = revision;
+          pending = task.catch((e) => {
+            if (ticket === revision && el.isConnected) {
+              list.textContent = e.message;
+            }
           });
         };
         field.oninput = () => {
@@ -111,29 +122,32 @@ async function pickBlock(
         };
         pending = search().catch(ctx.log.error);
         field.onkeydown = async (e) => {
-          if (e.isComposing || !["Enter", "ArrowDown"].includes(e.key)) return;
+          if (
+            e.isComposing ||
+            !["Enter", "ArrowDown", "ArrowUp"].includes(e.key)
+          ) {
+            return;
+          }
           e.preventDefault();
           e.stopPropagation();
-          if (timer !== undefined) run();
+          if (timer !== undefined) {
+            run();
+          }
           const ticket = revision;
           await pending;
-          if (ticket !== revision) return;
-          const first = list.querySelector("button");
-          if (e.key === "Enter") first?.click();
-          else first?.focus();
-        };
-        list.onkeydown = (e) => {
-          const row = e.target;
-          if (!(row instanceof HTMLButtonElement)) return;
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault();
-            const next =
-              e.key === "ArrowUp"
-                ? (row.previousElementSibling ?? field)
-                : row.nextElementSibling;
-            if (next instanceof HTMLElement) next.focus();
+          if (ticket !== revision) {
+            return;
+          }
+          const item = list.querySelector<HTMLButtonElement>(
+            e.key === "ArrowUp" ? "button:last-of-type" : "button",
+          );
+          if (e.key === "Enter") {
+            item?.click();
+          } else {
+            item?.focus();
           }
         };
+        navigateResults(list, field);
         const close = ctx.workspaces.onDidClose(() => panel.dispose());
         return {
           dispose() {

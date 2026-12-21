@@ -1,0 +1,51 @@
+/* The editor has its own document. The parent supplies resolved AFFiNE
+   theme tokens; keep Excalidraw's drawing colours and export data intact. */
+#drawing .excalidraw {
+  --color-primary: var(--ba-accent, #1e96eb);
+  --color-primary-hover: color-mix(in srgb, var(--color-primary), black 10%);
+  --color-brand-hover: var(--color-primary-hover);
+  --color-brand-active: var(--color-primary);
+  --color-selection: var(--color-primary);
+  --color-on-surface: var(--ba-text, CanvasText);
+  --island-bg-color: var(--ba-surface, Canvas);
+  --color-surface-lowest: var(--island-bg-color);
+  --color-surface-low: color-mix(
+    in srgb,
+    var(--color-on-surface) 5%,
+    var(--island-bg-color)
+  );
+  --color-surface-mid: var(--color-surface-low);
+  --color-surface-high: color-mix(
+    in srgb,
+    var(--color-on-surface) 9%,
+    var(--island-bg-color)
+  );
+  --color-surface-primary-container: color-mix(
+    in srgb,
+    var(--color-primary) 13%,
+    var(--island-bg-color)
+  );
+  --color-primary-light: var(--color-surface-primary-container);
+  --color-on-primary-container: var(--color-primary);
+  --shadow-island:
+    0 0 0 1px var(--ba-border, #8883), 0 2px 6px #0000000a, 0 6px 20px #0000000a;
+  font-family: var(--ba-font, system-ui);
+}
+#drawing .excalidraw .Island {
+  box-shadow: var(--shadow-island);
+  border-radius: 12px;
+}
+#drawing .excalidraw .App-toolbar-container .ToolIcon__icon {
+  border-radius: 7px;
+}
+#drawing .excalidraw .App-toolbar-container .ToolIcon__icon svg {
+  stroke-width: 1.6;
+}
+#drawing .excalidraw .App-toolbar-container .ToolIcon__keybinding {
+  font-size: 9px;
+}
+#drawing
+  .excalidraw
+  :is(.App-menu, .layer-ui__wrapper, .Island, button, label) {
+  font-family: var(--ba-font, system-ui);
+}

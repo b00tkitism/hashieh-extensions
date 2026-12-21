@@ -2,7 +2,12 @@ import type { DocHandle, Json, PluginContext } from "@affine-ext/api";
 import type { BlockIndex } from "../block-index/renderer";
 import { active, title } from "../../shared/ui";
 import { label, locate, source, target } from "../../shared/blocks";
-import { action as button, actionsCSS } from "../../shared/actions";
+import {
+  action as button,
+  actionsCSS,
+  navigateResults,
+  result,
+} from "../../shared/actions";
 import { tagMatches } from "../block-index/tags";
 
 export function activate(ctx: PluginContext) {
@@ -22,41 +27,56 @@ export function activate(ctx: PluginContext) {
     .hsh-tag-list p + p { border-top:1px solid var(--ext-line) }
     .hsh-tag-list mark { color:var(--affine-v2-text-highlight-fg-blue,#003c67); background:var(--affine-v2-text-highlight-bg-blue,#daf0ff); border-radius:3px }
     .hsh-tools .hsh-sections { display:grid; gap:12px; margin-top:8px; min-width:0 }
-    .hsh-tools .hsh-sections section { padding:14px; border:1px solid var(--ext-line); border-radius:10px; min-width:0; overflow-wrap:anywhere }
-    .hsh-tools .hsh-sections table { width:100% }
-    .hsh-tools .hsh-sections section > div { max-height:32dvh; overflow:auto }
-    .hsh-tools .hsh-controls .hsh-action { flex:1 }
-    .hsh-tools .hsh-muted { margin-top:6px }
-    .hsh-tools section h4 { font-size:14px; font-weight:500; margin:0 0 6px }
-    .hsh-tools section button { margin:6px 6px 0 0; font-size:12px }
-    .hsh-tools section table { font-size:12px }
+    .hsh-tools .hsh-sections section { padding:10px 0 0; border-top:1px solid var(--ext-line); min-width:0; overflow-wrap:anywhere }
+    .hsh-tools .hsh-controls .hsh-action:first-child { flex:1; font-weight:500 }
+    .hsh-tools .hsh-controls .hsh-action:last-child { color:var(--ext-muted); font-size:13px; background:none; border:none }
+    .hsh-tools .hsh-controls .hsh-action:last-child:hover { background:var(--ext-hover) }
+    .hsh-tools .hsh-controls .hsh-action:first-child svg { color:var(--ext-accent) }
+    .hsh-tools > .hsh-action { align-self:flex-start }
+    .hsh-tag-list h4 { font-size:14px; font-weight:500; margin:4px 6px }
+    .hsh-tag-list p small { display:block; font-size:12px; color:var(--ext-muted); margin-bottom:3px }
+    .hsh-tag-list tr:hover { background:var(--ext-hover) }
+    .hsh-tag-list tr .hsh-action:hover { background:none }
     .hsh-block-info { display:grid; gap:12px }
     .hsh-block-info h4 { font-weight:500; font-size:12px; color:var(--ext-muted); margin:4px 0 0 }
-    .hsh-block-info .hsh-preview { padding:6px 10px; border-inline-start:2px solid var(--ext-accent); margin:0; max-height:5em; overflow:auto }
-    .hsh-block-info .hsh-preview-wrap { display:flex; gap:8px; align-items:center; justify-content:space-between }
+    .hsh-block-info .hsh-preview { padding:4px 10px; border-inline-start:2px solid var(--ext-accent); margin:0; max-height:5em; overflow:auto; user-select:text }
+    .hsh-block-info .hsh-preview-wrap { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:9px; border-radius:8px; background:var(--affine-v2-layer-background-secondary,#8881) }
     .hsh-block-info button.hsh-copy { padding:6px; flex:none; border:none; color:var(--ext-muted) }
     .hsh-block-info .hsh-backlinks { font-size:13px; color:var(--ext-muted) }
     .hsh-block-info .hsh-backlinks table { width:100% }
     .hsh-block-info .hsh-controls button.hsh-action { padding:2px 6px; border:none; color:var(--ext-muted) }
     .hsh-block-info .hsh-controls button:last-child:hover { color:var(--affine-v2-input-border-error,#c64a4a) }
     .hsh-block-info .hsh-controls { padding:6px 0; border-top:1px solid var(--ext-line) }
-    .hsh-block-info .hsh-controls span { flex:1; min-width:90px; overflow-wrap:anywhere }
+    .hsh-block-info .hsh-controls span { min-width:64px; flex:1; overflow-wrap:anywhere; user-select:text }
+    .hsh-block-info .hsh-controls span:first-child { color:var(--ext-muted); font-size:13px; flex:0 1 28% }
+    .hsh-block-info .hsh-controls span:nth-child(2) { white-space:pre-wrap }
     .hsh-block-info button.hsh-action { font-size:13px }
     .hsh-tag-list p[role=link] { cursor:pointer; padding-inline:6px; border-radius:6px }
     .hsh-tag-list p[role=link]:is(:focus-visible,:hover) { background:var(--ext-hover) }
     .hsh-properties { display:grid; gap:12px }
-    .hsh-properties label { display:grid; gap:4px }
+    .hsh-properties label { display:grid; gap:6px; color:var(--ext-muted); font-size:13px }
+    .hsh-properties input.ext-field { color:var(--affine-v2-text-primary,CanvasText); font-size:14px }
+    .hsh-properties input[readonly] { background:var(--ext-hover) }
+    .hsh-properties .ext-footer { margin-top:2px }
     .hsh-properties .hsh-controls { justify-content:end }
     .hsh-properties [role=alert] { color:var(--affine-v2-input-border-error,#c64a4a) }
     .hsh-properties [role=alert]:empty { display:none }
   `,
   );
   const index = ctx.plugins.exports<BlockIndex>("ir.abnoos.block-index");
+  function documentTitle(id: string) {
+    const ws = ctx.workspaces.current;
+    return ws?.activeDocId === id
+      ? "This note"
+      : (ws && ctx.docs.title(ws, id)) || "Untitled";
+  }
   const dashboards = new Set<() => void>();
   const refresh = () => dashboards.forEach((draw) => draw());
   const key = () => {
     const ws = ctx.workspaces.current;
-    if (!ws) throw Error("Open a workspace first");
+    if (!ws) {
+      throw Error("Open a workspace first");
+    }
     return `pinned-tags:${ws.id}`;
   };
   const pins = () => (ctx.storage.device.get(key()) ?? []) as string[];
@@ -105,17 +125,34 @@ export function activate(ctx: PluginContext) {
         undefined,
         "hsh-primary",
       );
-      form.append(error, save);
+      const footer = document.createElement("div");
+      footer.className = "ext-footer";
+      footer.append(
+        button("Cancel", () => el.closest("dialog")?.close()),
+        save,
+      );
+      form.append(error, footer);
       form.onkeydown = (e) => {
-        if (e.key !== "Enter" || e.isComposing) return;
+        if (
+          e.key !== "Enter" ||
+          e.isComposing ||
+          (e.target !== key && e.target !== value)
+        ) {
+          return;
+        }
         e.preventDefault();
-        if (e.target === key) value.focus();
-        else form.requestSubmit();
+        if (e.target === key) {
+          value.focus();
+        } else {
+          form.requestSubmit();
+        }
       };
       form.onsubmit = (e) => {
         e.preventDefault();
         const name = property ?? key.value.trim();
-        if (!name) return key.focus();
+        if (!name) {
+          return key.focus();
+        }
         try {
           if (!writable(doc, id)) {
             error.textContent =
@@ -140,8 +177,9 @@ export function activate(ctx: PluginContext) {
           try {
             data = JSON.parse(value.value);
           } catch {
-            if (/^\s*[[{"]/.test(value.value))
+            if (/^\s*[[{"]/.test(value.value)) {
               throw Error("Check the JSON or enter plain text.");
+            }
           }
           doc.transact(() => ext.set(name, data));
           el.closest("dialog")?.close();
@@ -157,13 +195,17 @@ export function activate(ctx: PluginContext) {
     const at = target(ctx, arg);
     const doc = await active(ctx);
     const block = await source(ctx, doc, at, true);
-    if (block) await edit(doc, block.id);
+    if (block) {
+      await edit(doc, block.id);
+    }
   };
   const inspect = async (arg?: Json) => {
     const at = target(ctx, arg);
     const doc = await active(ctx);
     const block = await source(ctx, doc, at, true);
-    if (!block) return;
+    if (!block) {
+      return;
+    }
     const id = block.id;
     ctx.ui.openPanel(
       "Block properties and backlinks",
@@ -174,7 +216,7 @@ export function activate(ctx: PluginContext) {
         const ref = document.createElement("p");
         ref.className = "hsh-preview";
         ref.textContent = label(block);
-        out.className = "hsh-backlinks";
+        out.className = "hsh-backlinks hsh-results";
         const preview = document.createElement("div");
         preview.className = "hsh-preview-wrap";
         const copy = button(
@@ -210,10 +252,14 @@ export function activate(ctx: PluginContext) {
           for (const [name, value] of Object.entries(ext.entries())) {
             const row = document.createElement("div");
             row.className = "hsh-controls";
+            const key = document.createElement("span");
+            key.textContent = name;
             const text = document.createElement("span");
-            text.textContent = `${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`;
-            row.append(text);
-            if (doc.canWrite)
+            text.dir = "auto";
+            text.textContent =
+              typeof value === "string" ? value : JSON.stringify(value);
+            row.append(key, text);
+            if (doc.canWrite) {
               row.append(
                 button("Edit", () => edit(doc, id, name)),
                 button("Delete", async () => {
@@ -232,47 +278,44 @@ export function activate(ctx: PluginContext) {
                   doc.transact(() => ext.delete(name));
                 }),
               );
+            }
             details.append(row);
           }
-          if (doc.canWrite)
+          if (doc.canWrite) {
             details.append(
-              button("Add property", () => edit(doc, id), "inspect", "hsh-nav"),
+              button("Add property", () => edit(doc, id), "add", "hsh-nav"),
             );
+          }
           const rows = await index.backlinks(id, limit + 1, 0, doc.id);
-          if (ticket !== revision) return;
+          if (ticket !== revision) {
+            return;
+          }
           out.replaceChildren();
-          if (!rows.length) out.textContent = "No links to this block yet.";
+          if (!rows.length) {
+            out.textContent = "No links to this block yet.";
+          }
           for (const row of rows.slice(0, limit)) {
-            const tr =
-              out.querySelector("table") ?? document.createElement("table");
-            if (!tr.isConnected) out.append(tr);
             const caption =
               row.flavour === "ir.abnoos.linked:transclusion"
                 ? "Synced copy"
                 : String(row.text || "")
                     .replace(/\(\([\w-]+(?:#[\w-]+)?\)\)/g, "")
                     .trim() || "Block reference";
-            tr.insertRow()
-              .insertCell()
-              .append(
-                button(
-                  caption,
-                  () => {
-                    el.closest("dialog")?.close();
-                    locate(ctx, String(row.doc), String(row.id));
-                  },
-                  "link",
-                  "hsh-nav",
-                ),
-              );
+            out.append(
+              result(caption, documentTitle(row.doc), "link", () => {
+                el.closest("dialog")?.close();
+                locate(ctx, String(row.doc), String(row.id));
+              }),
+            );
           }
-          if (rows.length > limit)
+          if (rows.length > limit) {
             out.append(
               button("Show more", () => {
                 limit += 50;
                 update();
               }),
             );
+          }
         };
         const update = () => void draw().catch(ctx.log.error);
         const change = index.onDidChange(update);
@@ -330,8 +373,9 @@ export function activate(ctx: PluginContext) {
             void ctx.docs
               .current()
               .then((doc) => {
-                if (!doc?.canWrite || selected !== tag || !el.isConnected)
+                if (!doc?.canWrite || selected !== tag || !el.isConnected) {
                   return;
+                }
                 actions.append(
                   button(
                     "Embed",
@@ -339,8 +383,9 @@ export function activate(ctx: PluginContext) {
                       if (
                         !doc.canWrite ||
                         ctx.workspaces.current?.activeDocId !== doc.id
-                      )
+                      ) {
                         return;
+                      }
                       await ctx.commands.execute(
                         "linked.collection",
                         null,
@@ -366,7 +411,9 @@ export function activate(ctx: PluginContext) {
         const ticket = ++revision;
         if (selected) {
           const rows = await index.tagged(selected, limit + 1);
-          if (ticket !== revision) return;
+          if (ticket !== revision) {
+            return;
+          }
           list.replaceChildren();
           title(
             list,
@@ -375,6 +422,9 @@ export function activate(ctx: PluginContext) {
           for (const row of rows.slice(0, limit)) {
             const text = String(row.text);
             const p = document.createElement("p");
+            const doc = document.createElement("small");
+            doc.textContent = documentTitle(row.doc);
+            p.append(doc);
             p.tabIndex = 0;
             p.setAttribute("role", "link");
             p.onclick = () => {
@@ -382,11 +432,15 @@ export function activate(ctx: PluginContext) {
               locate(ctx, String(row.doc), String(row.id));
             };
             p.onkeydown = (e) => {
-              if (e.key === "Enter") p.click();
+              if (e.key === "Enter") {
+                p.click();
+              }
             };
             let start = 0;
             for (const match of tagMatches(text)) {
-              if (match[1] !== selected) continue;
+              if (match[1] !== selected) {
+                continue;
+              }
               const end = match.index + match[0].length;
               const mark = document.createElement("mark");
               mark.textContent = "#" + selected;
@@ -396,11 +450,15 @@ export function activate(ctx: PluginContext) {
             p.append(text.slice(start));
             list.append(p);
           }
-          if (rows.length > limit) list.append(more());
+          if (rows.length > limit) {
+            list.append(more());
+          }
           return;
         }
         const rows = await index.tags();
-        if (ticket !== revision) return;
+        if (ticket !== revision) {
+          return;
+        }
         const grid = document.createElement("table");
         grid.setAttribute("aria-label", "Tags and block counts");
         const term = filter.value.trim().replace(/^#/, "").toLocaleLowerCase();
@@ -422,25 +480,54 @@ export function activate(ctx: PluginContext) {
               ? "No matching tags"
               : "Type #research in a paragraph to add your first tag.",
         );
-        if (matching.length > limit) list.append(more());
+        if (matching.length > limit) {
+          list.append(more());
+        }
       };
       const more = () =>
         button("Show more", () => {
           limit += 50;
           refresh();
         });
-      const refresh = () => void draw().catch(ctx.log.error);
+      let pending: Promise<void> | undefined;
+      const refresh = () => {
+        pending = draw().catch(ctx.log.error);
+      };
       filter.oninput = () => {
         limit = 50;
         refresh();
       };
+      filter.onkeydown = async (event) => {
+        if (
+          event.isComposing ||
+          !["ArrowDown", "ArrowUp", "Enter"].includes(event.key)
+        ) {
+          return;
+        }
+        event.preventDefault();
+        const ticket = revision;
+        await pending;
+        if (ticket !== revision || !filter.isConnected || selected) {
+          return;
+        }
+        const options = list.querySelectorAll<HTMLButtonElement>("tr button");
+        if (event.key === "Enter") {
+          options[0]?.click();
+        } else {
+          options[event.key === "ArrowUp" ? options.length - 1 : 0]?.focus();
+        }
+      };
+      navigateResults(list, filter);
       const change = index.onDidChange(refresh);
       const close = ctx.workspaces.onDidClose(() =>
         el.closest("dialog")?.close(),
       );
       el.append(filter, list, actions);
-      if (typeof initial === "string" && initial) select(initial);
-      else refresh();
+      if (typeof initial === "string" && initial) {
+        select(initial);
+      } else {
+        refresh();
+      }
       return {
         dispose() {
           revision++;
@@ -460,7 +547,7 @@ export function activate(ctx: PluginContext) {
       browseTags(tag);
     };
     tools.append(
-      button("Browse tags", () => browse(), "tags", "hsh-nav"),
+      button("Browse tags", () => browse(), "tags"),
       sections,
     );
     el.append(tools);
@@ -480,28 +567,36 @@ export function activate(ctx: PluginContext) {
           const header = document.createElement("div");
           header.className = "hsh-controls";
           header.append(
-            button("#" + tag, () => browse(tag), "tags", "hsh-nav"),
+            button(tag, () => browse(tag), "tags", "hsh-nav"),
             button("Unpin", () => toggle(tag), "pin"),
           );
           group.append(header);
           const rows = await index.tagged(tag, 4);
-          if (!rows.length) group.append("No tagged blocks yet");
-          for (const row of rows)
-            group.append(
-              button(
+          const results = document.createElement("div");
+          results.className = "hsh-results";
+          group.append(results);
+          if (!rows.length) {
+            results.append("No tagged blocks yet");
+          }
+          for (const row of rows) {
+            results.append(
+              result(
                 row.text.slice(0, 130),
+                documentTitle(row.doc),
+                "link",
                 () => {
                   el.closest("dialog")?.close();
                   locate(ctx, row.doc, row.id);
                 },
-                "link",
-                "hsh-nav",
               ),
             );
+          }
           return group;
         }),
       );
-      if (ticket !== revision) return;
+      if (ticket !== revision) {
+        return;
+      }
       sections.className = "hsh-sections";
       sections.replaceChildren(...views);
     };
@@ -535,7 +630,7 @@ export function activate(ctx: PluginContext) {
         el.closest("dialog")?.close();
         return ctx.commands.execute("blocks.dashboard");
       },
-      "tags",
+      "dashboard",
       "hsh-nav",
     );
     el.append(open);

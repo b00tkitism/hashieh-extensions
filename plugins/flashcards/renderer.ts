@@ -6,7 +6,13 @@ import type {
   Workspace,
 } from "@affine-ext/api";
 import { active } from "../../shared/ui";
-import { action, actionsCSS } from "../../shared/actions";
+import {
+  action,
+  actionsCSS,
+  hints,
+  navigateResults,
+  result,
+} from "../../shared/actions";
 import { locate, source, target } from "../../shared/blocks";
 import { content, mask } from "./content";
 import {
@@ -20,8 +26,12 @@ type Deck = Record<string, Card>;
 const due = (card: Card) => +new Date(card.state.due);
 function interval(ms: number) {
   const minutes = Math.max(1, Math.round(ms / 60000));
-  if (minutes < 60) return `${minutes} min`;
-  if (minutes < 1440) return `${Math.round(minutes / 60)} hr`;
+  if (minutes < 60) {
+    return `${minutes} min`;
+  }
+  if (minutes < 1440) {
+    return `${Math.round(minutes / 60)} hr`;
+  }
   const days = Math.round(minutes / 1440);
   return `${days} day${days === 1 ? "" : "s"}`;
 }
@@ -35,21 +45,30 @@ export function activate(ctx: PluginContext) {
   ctx.ui.injectStyle(
     actionsCSS +
       `
-    .hsh-study { display:grid; gap:16px }
+    .hsh-study { display:grid; grid-template-columns:minmax(0,1fr); gap:14px }
     .hsh-study h4 { font-size:19px; line-height:1.45; font-weight:550; margin:4px 0; white-space:pre-wrap }
     .hsh-study p { white-space:pre-wrap; font-size:15px; line-height:1.6; margin:0 }
-    .hsh-study .hsh-answer { padding:14px 0 0; border-top:1px solid var(--ext-line) }
+    .hsh-study .hsh-answer { padding:12px 14px; border-radius:9px; background:var(--affine-v2-layer-background-secondary,#8881); user-select:text }
     .hsh-study .hsh-controls { gap:6px; justify-content:space-between }
-    .hsh-study .hsh-grades button.hsh-action { flex:1; padding:7px 4px; display:grid; gap:0; border:1px solid var(--ext-line); text-align:center }
+    .hsh-study .hsh-grades button.hsh-action { flex:1; padding:8px 4px; display:grid; gap:2px; border:1px solid var(--ext-line); text-align:center; font-weight:500 }
     .hsh-study .hsh-grades small { opacity:.8; font-size:12px }
     .hsh-study .hsh-progress { height:3px; border-radius:3px; background:var(--ext-hover); overflow:hidden }
     .hsh-progress div { background:var(--ext-accent); height:100% }
     .hsh-study .hsh-tab { border:none; font-size:13px; color:var(--ext-muted); padding-inline:7px }
-    .hsh-study .hsh-tab[aria-pressed=true] { color:inherit; background:var(--ext-hover) }
+    .hsh-study .hsh-segment { display:inline-flex; background:var(--affine-v2-layer-background-secondary,#8881); border-radius:8px; padding:3px; gap:2px }
+    .hsh-study .hsh-segment .hsh-tab { background:none; min-height:26px; padding:3px 9px }
+    .hsh-study .hsh-segment .hsh-tab[aria-pressed=true] { color:inherit; background:var(--ext-surface); box-shadow:0 1px 3px #0002 }
+    .hsh-study .hsh-hints { margin-top:0; border:0; padding:0; justify-content:center }
+    .hsh-study .hsh-review { min-height:110px; display:grid; align-content:center; padding:12px 0; user-select:text }
+    .hsh-study .hsh-review h4 { font-size:21px; line-height:1.5 }
+    .hsh-study button[data-reveal] { padding-block:8px }
     .hsh-study .hsh-count { margin-inline-end:auto }
     .hsh-study .hsh-source { border-inline-start:2px solid var(--ext-line); padding-inline-start:12px; max-height:24vh; overflow:auto }
-    button.hsh-action.hsh-danger { color:var(--affine-v2-input-border-error,#c64a4a) }
-    .hsh-due { margin-inline-start:auto; font-size:12px; color:var(--affine-v2-text-secondary,#777) }
+    .hsh-due:not(:empty) { margin-inline-start:auto; font-size:12px; color:var(--affine-v2-text-secondary,#777); font-variant-numeric:tabular-nums; background:var(--affine-v2-layer-background-hoverOverlay,#8881); border-radius:5px; padding:0 6px }
+    @media (pointer:coarse), (max-width:600px) {
+      .hsh-study .hsh-segment .hsh-tab { min-height:36px; padding-inline:6px }
+      .hsh-study .hsh-grades { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+    }
   `,
   );
   const scheduler = fsrs();
@@ -57,15 +76,21 @@ export function activate(ctx: PluginContext) {
     ctx.workspaces.current ? readDeck(ctx.storage.workspace) : {};
   const badges = new Set<HTMLElement>();
   const markers = ctx.ui.registerBlockMarkers("flashcards.edit");
+  // The host asks for both toolbar labels as the selection moves. Reuse
+  // the badge index here; all edit and review actions reread the deck.
+  let cardKeys = new Set<string>();
   ctx.commands.present("flashcards.add", (at, surface) => {
-    if (deck()[`${at.doc}:${at.id}`]) return false;
-    if (at.selected.trim())
+    if (cardKeys.has(`${at.doc}:${at.id}`)) {
+      return false;
+    }
+    if (at.selected.trim()) {
       return surface === "mobile"
         ? "Hide answer"
         : "Hide selection on flashcard";
+    }
   });
   ctx.commands.present("flashcards.edit", (at) =>
-    deck()[`${at.doc}:${at.id}`] ? "Edit flashcard" : false,
+    cardKeys.has(`${at.doc}:${at.id}`) ? "Edit flashcard" : false,
   );
   // Keep the entire saved deck for Restore. Only project visible notes into
   // the sidebar and review UI; missing blocks in visible notes remain editable.
@@ -89,6 +114,7 @@ export function activate(ctx: PluginContext) {
   let cardDocs = new Set<string>();
   const update = () => {
     const saved = deck();
+    cardKeys = new Set(Object.keys(saved));
     cardDocs = new Set(Object.values(saved).map((card) => card.doc));
     const cards = visibleCards(saved).map(([, card]) => card);
     const now = Date.now();
@@ -161,10 +187,16 @@ export function activate(ctx: PluginContext) {
     const at = target(ctx, arg);
     const doc = await active(ctx);
     const block = await source(ctx, doc, at);
-    if (!block) return;
+    if (!block) {
+      return;
+    }
     const key = `${doc.id}:${block.id}`;
-    if (deck()[key]) return editCard(key);
-    if (edit) return ctx.ui.notify("This block has no flashcard");
+    if (deck()[key]) {
+      return editCard(key);
+    }
+    if (edit) {
+      return ctx.ui.notify("This block has no flashcard");
+    }
     const ext = doc.ext(block.id);
     const original = metadata(doc, block.id);
     const selected =
@@ -178,8 +210,9 @@ export function activate(ctx: PluginContext) {
       !gap &&
       !!block.text.trim() &&
       block.children.some((id) => doc.block(id)?.text.trim());
-    if (gap && !front)
+    if (gap && !front) {
       throw Error("Selection changed. Select the answer again.");
+    }
     const store = (question: string, answer?: string) => {
       if (
         ctx.signal.aborted ||
@@ -192,10 +225,16 @@ export function activate(ctx: PluginContext) {
         throw Error("Source changed. Reopen this block to make the card.");
       }
       doc.transact(() => {
-        if (answer) doc.setText(block.id, answer);
+        if (answer) {
+          doc.setText(block.id, answer);
+        }
         ext.set("question", question);
-        if (gap) ext.set("cloze", gap);
-        if (children) ext.set("children", true);
+        if (gap) {
+          ext.set("cloze", gap);
+        }
+        if (children) {
+          ext.set("children", true);
+        }
       });
       writeSchedule(ctx.storage.workspace, key, {
         doc: doc.id,
@@ -210,16 +249,21 @@ export function activate(ctx: PluginContext) {
         current.doc === at.doc &&
         current.offset === at.offset &&
         current.selected === at.selected
-      )
+      ) {
         ctx.selection.set({
           ...current,
           offset: at.offset + at.selected.length,
           length: 0,
         });
+      }
       ctx.ui.notify("Card saved");
     };
-    if (front) return store(front);
-    if (children && block.text.trim()) return store(block.text);
+    if (front) {
+      return store(front);
+    }
+    if (children && block.text.trim()) {
+      return store(block.text);
+    }
     ctx.ui.openPanel(
       "Make flashcard",
       (el) => {
@@ -237,9 +281,12 @@ export function activate(ctx: PluginContext) {
         const submit = action(
           "Save card",
           () => {
-            if (!question.value.trim()) return question.focus();
-            if (!block.text.trim() && !answer.value.trim())
+            if (!question.value.trim()) {
+              return question.focus();
+            }
+            if (!block.text.trim() && !answer.value.trim()) {
               return answer.focus();
+            }
             store(question.value.trim(), answer.value.trim() || undefined);
             el.closest("dialog")?.close();
           },
@@ -359,8 +406,12 @@ export function activate(ctx: PluginContext) {
             doc.transact(() => {
               ext.set("question", value);
               ext.delete("cloze");
-              if (card.invalid) ext.delete("children");
-              if (ext.get("children")) ext.set("prompt", value);
+              if (card.invalid) {
+                ext.delete("children");
+              }
+              if (ext.get("children")) {
+                ext.set("prompt", value);
+              }
             });
             close();
           }),
@@ -376,7 +427,9 @@ export function activate(ctx: PluginContext) {
             "link",
           ),
           action("Reset schedule", async () => {
-            if (!(await ctx.ui.confirm("Make this card due now?"))) return;
+            if (!(await ctx.ui.confirm("Make this card due now?"))) {
+              return;
+            }
             const cards = guard();
             if (!cards) {
               return;
@@ -389,7 +442,9 @@ export function activate(ctx: PluginContext) {
             ctx.ui.notify("Card due now");
           }),
         );
-      } else el.append(element("p", "Source block removed"));
+      } else {
+        el.append(element("p", "Source block removed"));
+      }
       controls.append(
         action(
           "Remove card",
@@ -398,8 +453,9 @@ export function activate(ctx: PluginContext) {
               !(await ctx.ui.confirm(
                 "Remove this card? The source block is kept.",
               ))
-            )
+            ) {
               return;
+            }
             // A missing source may have arrived through sync since Manage opened.
             if (stale || ctx.signal.aborted) {
               return;
@@ -408,12 +464,19 @@ export function activate(ctx: PluginContext) {
             if (!cards) {
               return;
             }
-            if (card)
+            if (card) {
               card.doc.transact(() => {
                 const ext = card.doc.ext(entry.block);
-                for (const field of ["question", "cloze", "children", "prompt"])
+                for (const field of [
+                  "question",
+                  "cloze",
+                  "children",
+                  "prompt",
+                ]) {
                   ext.delete(field);
+                }
               });
+            }
             writeSchedule(ctx.storage.workspace, key, null);
             close();
             ctx.ui.notify("Card removed");
@@ -465,12 +528,18 @@ export function activate(ctx: PluginContext) {
         "hsh-tab",
       );
       mode.style.marginInlineStart = "auto";
-      controls.append(workspace, here, mode);
+      const segment = element("div", "", "hsh-segment");
+      segment.setAttribute("role", "group");
+      segment.setAttribute("aria-label", "Review scope");
+      segment.append(workspace, here);
+      controls.append(segment, mode);
       el.append(controls, body);
       let revision = 0;
       let redraw: (() => void) | undefined;
+      let searchTimer: ReturnType<typeof setTimeout> | undefined;
       const dialog = el.closest("dialog")!;
       function scope(local: boolean) {
+        clearTimeout(searchTimer);
         documentOnly = local;
         workspace.setAttribute("aria-pressed", String(!local));
         here.setAttribute("aria-pressed", String(local));
@@ -486,7 +555,7 @@ export function activate(ctx: PluginContext) {
           search.type = "search";
           search.placeholder = "Find a card…";
           search.setAttribute("aria-label", "Find a card");
-          const list = element("div", "", "ext-options");
+          const list = element("div", "", "ext-options hsh-results");
           body.append(search, list);
           let seq = 0;
           const draw = async () => {
@@ -497,24 +566,24 @@ export function activate(ctx: PluginContext) {
             const items = sortedCards();
             for (const [key, entry] of items) {
               const info = await read(ws!, entry);
-              if (ticket !== revision || current !== seq) return;
+              if (ticket !== revision || current !== seq) {
+                return;
+              }
               const question = info?.question ?? "Missing source";
-              if (!question.toLowerCase().includes(term)) continue;
-              const row = action(question, () => {
+              if (!question.toLowerCase().includes(term)) {
+                continue;
+              }
+              const when =
+                due(entry) <= Date.now()
+                  ? "Due"
+                  : new Date(entry.state.due).toLocaleDateString();
+              const row = result(question, when, "cards", () => {
                 dialog.close();
                 return editCard(key);
               });
-              row.append(
-                element(
-                  "small",
-                  due(entry) <= Date.now()
-                    ? "Due"
-                    : new Date(entry.state.due).toLocaleDateString(),
-                ),
-              );
               list.append(row);
               if (++count === 20) {
-                if (items.length > count)
+                if (items.length > count) {
                   list.append(
                     element(
                       "div",
@@ -522,14 +591,34 @@ export function activate(ctx: PluginContext) {
                       "hsh-muted",
                     ),
                   );
+                }
                 break;
               }
             }
-            if (!count)
+            if (!count) {
               list.append(element("div", "No matching cards", "ext-empty"));
+            }
           };
-          redraw = () => void draw().catch(ctx.log.error);
-          search.oninput = redraw;
+          const refresh = () => {
+            clearTimeout(searchTimer);
+            void draw().catch(ctx.log.error);
+          };
+          redraw = refresh;
+          search.oninput = () => {
+            // Cancel the current scan immediately. Resolving each matching
+            // question can require opening a different document.
+            seq++;
+            list.replaceChildren();
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(refresh, 120);
+          };
+          search.onkeydown = (event) => {
+            if (!event.isComposing && event.key === "ArrowDown") {
+              event.preventDefault();
+              list.querySelector("button")?.focus();
+            }
+          };
+          navigateResults(list, search);
           redraw();
           return;
         }
@@ -539,10 +628,14 @@ export function activate(ctx: PluginContext) {
         let skipped = 0;
         const next = async (position: number) => {
           for (let i = position; i < queue.length; i++) {
-            if (ticket !== revision) return;
+            if (ticket !== revision) {
+              return;
+            }
             const [key, entry] = queue[i];
             const card = await read(ws!, entry);
-            if (ticket !== revision) return;
+            if (ticket !== revision) {
+              return;
+            }
             if (!card || card.invalid) {
               skipped++;
               continue;
@@ -568,10 +661,12 @@ export function activate(ctx: PluginContext) {
                 "hsh-tab",
               ),
             );
+            const keys = hints([["Space", "Show answer"]]);
             const reveal = action(
               "Show answer",
               () => {
                 const answer = element("p", card.answer, "hsh-answer");
+                answer.dir = "auto";
                 const grades = element("div", "", "hsh-controls hsh-grades");
                 const now = new Date();
                 const options = scheduler.repeat(entry.state, now);
@@ -589,10 +684,11 @@ export function activate(ctx: PluginContext) {
                         ticket !== revision ||
                         ctx.workspaces.current?.id !== ws!.id ||
                         !unchanged(entry, cards[key], card)
-                      )
+                      ) {
                         return ctx.ui.notify(
                           "Card changed. Reopen review to see the latest version.",
                         );
+                      }
                       const state = scheduler.repeat(entry.state, new Date())[
                         grade
                       ].card;
@@ -614,16 +710,22 @@ export function activate(ctx: PluginContext) {
                   grades.append(button);
                 }
                 reveal.replaceWith(answer, grades);
+                keys.replaceWith(hints([["1 – 4", "Rate your answer"]]));
               },
               undefined,
               "hsh-primary",
             );
             reveal.dataset.reveal = "";
+            const prompt = element("div", "", "hsh-review");
+            const question = element("h4", card.question);
+            question.dir = "auto";
+            prompt.append(question);
             body.replaceChildren(
               ...(queue.length > 1 ? [progress] : []),
               row,
-              element("h4", card.question),
+              prompt,
               reveal,
+              keys,
             );
             return;
           }
@@ -662,8 +764,9 @@ export function activate(ctx: PluginContext) {
           e.altKey ||
           e.ctrlKey ||
           e.metaKey
-        )
+        ) {
           return;
+        }
         const key = Number(e.key);
         const btn =
           e.code === "Space"
@@ -693,6 +796,7 @@ export function activate(ctx: PluginContext) {
       return {
         dispose() {
           revision++;
+          clearTimeout(searchTimer);
           stop.dispose();
           changes.dispose();
           el.replaceChildren();

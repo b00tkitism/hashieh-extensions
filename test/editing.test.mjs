@@ -69,6 +69,7 @@ async function fixture(t, plugin) {
     delete globalThis.document;
   });
   const commands = new Map();
+  const presenters = new Map();
   const slots = new Map();
   const notices = [];
   const block = { id: "b", text: "Answer", props: { sourceId: "pdf" } };
@@ -119,9 +120,17 @@ async function fixture(t, plugin) {
       return mount(panel);
     },
   };
+  const schedules = storage(workspace);
+  let changed;
+  schedules.onDidChange = (fn) => {
+    changed = fn;
+  };
   activate({
     signal: new AbortController().signal,
-    commands: { register: (id, fn) => commands.set(id, fn), present() {} },
+    commands: {
+      register: (id, fn) => commands.set(id, fn),
+      present: (id, fn) => presenters.set(id, fn),
+    },
     selection: {
       get: () => ({ workspace: current.id, doc: doc.id, id: block.id }),
     },
@@ -134,12 +143,15 @@ async function fixture(t, plugin) {
       onDidOpen() {},
       onDidClose: () => ({ dispose() {} }),
     },
-    storage: { workspace: storage(workspace) },
+    storage: { workspace: schedules },
     log: console,
     ui,
     onDispose: (fn) => t.after(fn),
   });
   return {
+    presenters,
+    schedules,
+    notifyStorage: (keys) => changed(keys),
     block,
     current,
     doc,
@@ -164,6 +176,35 @@ async function fixture(t, plugin) {
     click: (label) => panel.find((el) => el.textContent === label).onclick(),
   };
 }
+
+test("flashcard toolbar lookups reuse the badge index until schedules change", async (t) => {
+  const { presenters, workspace, schedules, notifyStorage } = await fixture(
+    t,
+    "flashcards",
+  );
+  const at = { doc: "d", id: "b", selected: "Paris" };
+  const add = presenters.get("flashcards.add");
+  const edit = presenters.get("flashcards.edit");
+  assert.equal(add(at, "mobile"), "Hide answer");
+  let scans = 0;
+  const entries = schedules.entries;
+  schedules.entries = () => {
+    scans++;
+    return entries();
+  };
+  workspace.set("schedule:d:b", { doc: "d", block: "b", state: { due: 0 } });
+  notifyStorage(["schedule:d:b"]);
+  for (let i = 0; i < 100; i++) {
+    assert.equal(add(at, "toolbar"), false);
+    assert.equal(edit(at), "Edit flashcard");
+  }
+  assert.equal(scans, 1);
+  workspace.set("schedule:d:b", null);
+  notifyStorage(["schedule:d:b"]);
+  assert.equal(edit(at), false);
+  assert.equal(add(at, "toolbar"), "Hide selection on flashcard");
+  assert.equal(scans, 2);
+});
 
 test("stale property changes preserve nested values, deletions and the draft", async (t) => {
   const { command, click, find, metadata, ui, current } = await fixture(

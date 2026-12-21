@@ -24,9 +24,20 @@ button.ba-graph-link:hover {
   align-items: center;
   gap: 8px;
 }
-.ba-graph-tools input {
+.ba-graph-search {
+  position: relative;
   min-width: 0;
   flex: 1;
+}
+.ba-graph-search svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: calc(50% - 9px);
+  color: var(--ext-muted);
+  pointer-events: none;
+}
+.ba-graph-search input.ext-field {
+  padding-inline-start: 34px;
 }
 .ba-graph-tools input::placeholder {
   color: var(--ext-muted);
@@ -44,6 +55,35 @@ button.ba-graph-link:hover {
 .ba-graph button {
   display: grid;
   place-items: center;
+}
+.ba-graph .ba-graph-tools button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.ba-graph-tools button[aria-pressed="true"] {
+  background: var(--ext-hover);
+  color: var(--ext-accent);
+}
+.ba-graph .ba-graph-list {
+  margin: 10px 0;
+  min-height: 50px;
+  max-height: 56dvh;
+}
+.ba-graph .ba-graph-list button bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ba-graph-list button[aria-current="page"] {
+  color: var(--ext-accent);
+  background: var(--ext-hover);
+}
+.ba-graph .ba-graph-list button small {
+  flex: none;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .ba-graph-stage {
   position: relative;
@@ -119,8 +159,14 @@ button.ba-graph-link:hover {
   }
   .ba-graph-tools {
     gap: 4px;
+    flex-wrap: wrap;
+  }
+  .ba-graph-search {
+    flex: 1 0 100%;
   }
   .ba-graph-tools select {
-    max-width: 34%;
+    max-width: none;
+    flex: 1;
+    min-width: 0;
   }
 }

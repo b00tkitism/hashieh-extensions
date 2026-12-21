@@ -2,8 +2,8 @@
   "id": "ir.abnoos.excalidraw",
   "name": "Excalidraw whiteboards",
   "description": "Draw or import independent whiteboards on each document’s Edgeless canvas. Click a board to edit it again.",
-  "version": "1.1.0",
-  "changelog": "Join live on a saved board for shared drawing and named pointers. Adds local draft recovery, per-shape merges, history, bulk repair and larger drawings. Host V10 adds upload status and recovery of older local drawings.",
+  "version": "1.2.0",
+  "changelog": "Create a whiteboard directly on the canvas or from the sidebar. Edit in the document, browse previews and join live from the list. Faster reopening, lighter local drafts and incremental live updates.",
   "icon": "M3 4h18v13H3zM12 17v4m-5 0h10M6 13l3-5 3 4 3-6 3 5",
   "tier": "internals",
   "engines": { "affine": "~0.27.5" },
@@ -18,6 +18,17 @@
   "capabilities": ["workspace.write", "storage"],
   "contributes": {
     "commands": [
+      {
+        "id": "excalidraw.new",
+        "title": "New whiteboard",
+        "keybinding": "Alt+Shift+W",
+        "icon": "M3 4h18v13H3zM12 17v4m-5 0h10M9 10h6m-3-3v6",
+        "editor": {
+          "aliases": ["excalidraw", "whiteboard"],
+          "write": true,
+          "surfaces": ["slash", "mobile"]
+        }
+      },
       {
         "id": "excalidraw.open",
         "title": "Excalidraw whiteboards",

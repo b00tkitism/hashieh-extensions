@@ -101,5 +101,71 @@ test(
       null,
       { timeout: 5000 },
     );
+
+    await page.reload();
+    const { snapshot, download } = await page.evaluate(async () => {
+      const base = { x: 10, y: 30, width: 40, height: 40 };
+      const points = [
+        [0, 0],
+        [40, 40],
+      ];
+      const file = {
+        id: "photo",
+        mimeType: "image/png",
+        created: 12,
+        dataURL: document.createElement("canvas").toDataURL(),
+      };
+      const editor = await window.startBoardEditor(
+        JSON.stringify({
+          type: "excalidraw",
+          version: 2,
+          appState: {
+            viewBackgroundColor: "#fff3bf",
+            gridSize: 20,
+            gridStep: 5,
+            gridModeEnabled: true,
+          },
+          files: { photo: file, unused: { ...file, id: "unused" } },
+          elements: [
+            { ...base, id: "line", type: "line", points },
+            { ...base, id: "arrow", type: "arrow", points },
+            {
+              ...base,
+              id: "photo1",
+              type: "image",
+              fileId: "photo",
+              status: "saved",
+            },
+            {
+              ...base,
+              id: "photo2",
+              type: "image",
+              fileId: "photo",
+              status: "saved",
+            },
+            { ...base, id: "removed", type: "rectangle", isDeleted: true },
+          ],
+        }),
+        true,
+      );
+      const before = editor.snapshot();
+      editor.setTheme(false);
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      if (before !== editor.snapshot()) {
+        throw Error("Changing the theme modified the drawing");
+      }
+      return { snapshot: editor.snapshot(), download: editor.download() };
+    });
+    const draft = JSON.parse(snapshot);
+    assert.deepEqual(draft, JSON.parse(download));
+    assert.deepEqual(
+      draft.elements.map((e) => e.id),
+      ["line", "arrow", "photo1", "photo2"],
+    );
+    assert.deepEqual(Object.keys(draft.files), ["photo"]);
+    assert.equal(draft.appState.viewBackgroundColor, "#fff3bf");
+    assert(snapshot.length < download.length);
   },
 );

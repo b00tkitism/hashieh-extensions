@@ -67,11 +67,17 @@ interface Editor extends HTMLElement {
 const editors = new Set<Editor>();
 let highlights: ReturnType<typeof highlightTags>;
 async function lookup(id: string, doc?: string) {
-  if (!index) return "";
+  if (!index) {
+    return "";
+  }
   const [block, anchor] = id.split("#");
   const row = await index.get(block, doc);
-  if (!row) return `((${id}))`;
-  if (anchor && annotation) return annotation(String(row.doc), block, anchor);
+  if (!row) {
+    return `((${id}))`;
+  }
+  if (anchor && annotation) {
+    return annotation(String(row.doc), block, anchor);
+  }
   return String(row.text);
 }
 let annotation:
@@ -81,14 +87,18 @@ class Reference extends HTMLElement {
   private ticket = 0;
   static observedAttributes = ["data-ref", "data-doc"];
   attributeChangedCallback() {
-    if (this.isConnected) this.update();
+    if (this.isConnected) {
+      this.update();
+    }
   }
   private update = () => {
     const ref = this.getAttribute("data-ref") ?? "";
     const ticket = ++this.ticket;
     lookup(ref, this.dataset.doc || undefined)
       .then((text) => {
-        if (ticket === this.ticket) this.textContent = text || `((${ref}))`;
+        if (ticket === this.ticket) {
+          this.textContent = text || `((${ref}))`;
+        }
       })
       .catch(console.error);
   };
@@ -144,7 +154,9 @@ class LiveBlock extends BlockComponent<
         }
       })
       .catch((err) => {
-        if (ticket !== this.ticket) return;
+        if (ticket !== this.ticket) {
+          return;
+        }
         this.output = String(err);
         this.requestUpdate();
       });
@@ -155,10 +167,14 @@ class LiveBlock extends BlockComponent<
     )?.[1];
     // Historical query blocks retain their original fallback. Never execute
     // expressions read from a document.
-    if (!tag || !index) return "";
+    if (!tag || !index) {
+      return "";
+    }
     const ticket = this.ticket;
     const rows = await index.tagged(tag, 12);
-    if (ticket === this.ticket) this.rows = rows;
+    if (ticket === this.ticket) {
+      this.rows = rows;
+    }
     return "#" + tag;
   }
   connectedCallback() {
@@ -238,12 +254,13 @@ class Transclusion extends LiveBlock {
       }
       visited.add(key);
       const { children, props } = row;
-      if (row.flavour === embed && typeof props.expression === "string")
+      if (row.flavour === embed && typeof props.expression === "string") {
         return render(
           props.expression,
           depth + 1,
           typeof props.sourceDoc === "string" ? props.sourceDoc : undefined,
         );
+      }
       // Share a single snapshot across a closed note's descendants.
       if (children.length && source) {
         const blocks = await index.blocks(source.doc);
@@ -275,7 +292,7 @@ export function configure(host: ConfigureHost) {
     editors.add(e);
     highlights?.attach(e);
   });
-  for (const flavour of [query, embed])
+  for (const flavour of [query, embed]) {
     host.editor.registerSchema(
       defineBlockSchema({
         flavour,
@@ -287,6 +304,7 @@ export function configure(host: ConfigureHost) {
         }),
       }),
     );
+  }
   const tag = InlineSpecExtension<Attributes>({
     name: "linkedTag",
     schema: z.object({ linkedTag: z.string().optional() }),
@@ -346,17 +364,22 @@ export function configure(host: ConfigureHost) {
     override unmounted() {
       if (this.editor) {
         highlights?.detach(this.editor);
-        for (const e of editors) if (e === this.editor) editors.delete(e);
+        for (const e of editors) {
+          if (e === this.editor) {
+            editors.delete(e);
+          }
+        }
       }
       this.editor = undefined;
     }
     override created() {
       const instance = this.std.getOptional(manager);
-      if (instance)
+      if (instance) {
         instance.specs.push(
           this.std.get(tag.identifier),
           this.std.get(reference.identifier),
         );
+      }
     }
   }
   host.editor.registerView(
@@ -392,18 +415,23 @@ export function activate(ctx: InternalsContext) {
       `
     linked-inline-reference { cursor:pointer; color:var(--affine-primary-color,#1e96eb); text-decoration:underline;
       text-underline-offset:3px; text-decoration-color:var(--affine-divider-color,#8886) }
-    .hsh-synced { cursor:pointer }
+    .hsh-synced { cursor:pointer; padding:6px 10px 6px 0; border-radius:6px; position:relative }
+    .hsh-synced:focus-visible { outline:2px solid var(--affine-primary-color,#1e96eb) }
+    .hsh-synced:is(:hover,:focus-visible)::after { content:"↗"; position:absolute; inset-inline-end:6px; top:4px; color:var(--affine-v2-text-secondary,#777) }
+    linked-inline-reference { border-radius:4px; text-decoration-thickness:1px }
     .hsh-synced:hover, linked-inline-reference:hover { background:var(--affine-hover-color,#8881) }
     .hsh-live { max-height:40vh; overflow:auto; margin:4px 0 10px; border:1px solid var(--affine-border-color,#aaa5); border-radius:8px }
     .hsh-live { padding:8px; font-size:14px; overflow-wrap:anywhere }
-    .hsh-live strong { display:block; padding:2px 6px; color:var(--affine-primary-color,#1e96eb); font-weight:500 }
+    .hsh-live strong { display:block; padding:3px 6px 9px; margin-bottom:4px; border-bottom:1px solid var(--affine-border-color,#aaa5); color:var(--affine-primary-color,#1e96eb); font-weight:500 }
     .affine-paragraph-rich-text-wrapper:has(+ .affine-block-children-container > [data-hsh-fallback]) { display:none }
     .affine-block-children-container:has(> [data-hsh-fallback]) { padding-inline-start:0 !important }
     linked-transclusion pre { font:inherit; border-inline-start:3px solid var(--affine-primary-color,#1e96eb); padding-inline-start:12px; margin:4px 0 }
   `,
   );
   highlights = highlightTags(ctx);
-  for (const editor of editors) highlights?.attach(editor);
+  for (const editor of editors) {
+    highlights?.attach(editor);
+  }
   index = ctx.plugins.exports<BlockIndex>("ir.abnoos.block-index");
   let navigation = 0;
   const cancelNavigation = () => {
@@ -449,7 +477,9 @@ export function activate(ctx: InternalsContext) {
   const refresh = () => views.forEach((fn) => fn());
   let timer: ReturnType<typeof setTimeout> | undefined;
   const sub: Disposable = index.onDidChange(() => {
-    if (!views.size || timer !== undefined) return;
+    if (!views.size || timer !== undefined) {
+      return;
+    }
     timer = setTimeout(() => {
       timer = undefined;
       refresh();
@@ -474,13 +504,15 @@ export function activate(ctx: InternalsContext) {
   refresh();
   function edit(doc: DocHandle, write: (store: Editor["store"]) => void) {
     // A prompt or index lookup can outlive the document that opened it.
-    if (ctx.workspaces.current?.activeDocId !== doc.id)
+    if (ctx.workspaces.current?.activeDocId !== doc.id) {
       throw Error("Document changed");
+    }
     const editor = [...editors].find(
       (e) => e.isConnected && e.store.id === doc.id,
     );
-    if (!editor || editor.store.readonly)
+    if (!editor || editor.store.readonly) {
       throw Error("Open an editable document");
+    }
     // The host checks the original workspace and current write permission.
     // Nested BlockSuite transactions inherit this outer transaction's origin.
     doc.transact(() => write(editor.store));
@@ -496,8 +528,12 @@ export function activate(ctx: InternalsContext) {
     edit(doc, (store) => {
       const container = after ? store.getParent(after) : null;
       const note = container ?? store.getModelsByFlavour("affine:note")[0];
-      if (!note) throw Error("No note in this document");
-      if (after && !container) throw Error("Source block removed");
+      if (!note) {
+        throw Error("No note in this document");
+      }
+      if (after && !container) {
+        throw Error("Source block removed");
+      }
       // Yjs batches changes but does not roll back a thrown exception. Check
       // both relationships before creating the readable stock fallback.
       store.schema.validate(
@@ -522,7 +558,9 @@ export function activate(ctx: InternalsContext) {
   ctx.commands.register("linked.copy", async (arg) => {
     const at = target(ctx, arg);
     const block = await source(ctx, await active(ctx), at, true);
-    if (!block) return;
+    if (!block) {
+      return;
+    }
     await navigator.clipboard.writeText(`((${block.id}))`);
     ctx.ui.notify("Block reference copied");
   });
@@ -534,9 +572,12 @@ export function activate(ctx: InternalsContext) {
     )
       ?.trim()
       .replace(/^#/, "");
-    if (!tag) return;
-    if (!/^[\p{L}\p{M}\p{N}_/-]+$/u.test(tag))
+    if (!tag) {
+      return;
+    }
+    if (!/^[\p{L}\p{M}\p{N}_/-]+$/u.test(tag)) {
       throw Error("Enter a single tag");
+    }
     insert(doc, query, "#" + tag, "Tagged blocks: " + tag, at?.id);
   });
   ctx.commands.register("linked.embed", async (arg) => {
@@ -548,7 +589,7 @@ export function activate(ctx: InternalsContext) {
       insert(doc, embed, ref, row.text || `((${ref}))`, at?.id, row.doc);
     }
   });
-  for (const tag of [true, false])
+  for (const tag of [true, false]) {
     ctx.commands.register(tag ? "linked.tag" : "linked.ref", async (arg) => {
       const at = target(ctx, arg);
       const doc = await active(ctx);
@@ -560,25 +601,32 @@ export function activate(ctx: InternalsContext) {
           ? at
           : undefined,
       );
-      if (!block) return;
+      if (!block) {
+        return;
+      }
       const link = tag
         ? undefined
         : await findBlock(ctx, index!, false, block.id);
       const value = tag
         ? (await ctx.ui.input("Tag"))?.trim().replace(/^#/, "")
         : link?.ref;
-      if (!value) return;
-      if (tag && !/^[\p{L}\p{M}\p{N}_/-]+$/u.test(value))
+      if (!value) {
+        return;
+      }
+      if (tag && !/^[\p{L}\p{M}\p{N}_/-]+$/u.test(value)) {
         throw Error(
           "Use letters, numbers, underscores, slashes or hyphens in tags",
         );
+      }
       const atCaret = !tag && at && at.id === block.id && at.offset >= 0;
       if (atCaret && doc.block(block.id)?.text !== block.text) {
         throw Error("The paragraph changed. Choose the insertion point again.");
       }
       edit(doc, (store) => {
         const text = store.getBlock(block.id)?.model.text;
-        if (!text) throw Error("Choose a text block");
+        if (!text) {
+          throw Error("Choose a text block");
+        }
         text.insert(
           tag ? `${text.length ? " " : ""}#${value}` : `((${value}))`,
           atCaret
@@ -590,4 +638,5 @@ export function activate(ctx: InternalsContext) {
         );
       });
     });
+  }
 }
