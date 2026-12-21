@@ -56,17 +56,26 @@ BetterAFFiNE V8 and later exclude notes in Trash from plugin document lists, rea
 
 The graph reads native AFFiNE mentions and embeds, workspace document URLs, unique `[[titles]]`, block and annotation references and synced copies. It ignores code blocks, missing targets and ambiguous titles or block IDs. It uses stable API 1.4 with no write, storage, network or native capabilities. No scan runs at startup. The first open streams rich local snapshots four at a time without opening closed documents. A worker computes positions. Closing the panel cancels the scan and terminates the worker. The plugin tracks changed notes until workspace close. A note that keeps changing during three reads appears unavailable. Use **Refresh** after syncing.
 
-## Create a command
+## Create and install a command
+
+From the SDK checkout after `npm ci`, use a fresh directory for this example. The `all` command builds the plugins in the current directory's `plugins/` folder and writes an indexed catalog next to it.
 
 ```sh
-node packages/cli/create.mjs org.example.hello ./hello
-node packages/cli/build.mjs doctor ./hello --platform web --api 1.4.0
-node packages/cli/build.mjs pack ./hello
+mkdir -p hello-example/plugins
+cd hello-example
+node ../packages/cli/create.mjs org.example.hello plugins/hello
+node ../packages/cli/build.mjs doctor plugins/hello --platform web --api 1.4.0
+../node_modules/.bin/tsc -p plugins/hello
+node ../packages/cli/build.mjs all
 ```
 
-Serve the generated catalog over HTTPS and install `org.example.hello` from Plugins settings. Select text and run **Hello from org.example.hello** from the command palette to preview and copy the selection. With an empty selection it shows a greeting. Before the packages are published use the local CLI paths above; the scaffold's npm scripts expect `create-affine-plugin` and `@affine-ext/api` in the configured registry. Use `renderer.ts` or `renderer.tsx` for UI code and `worker.ts` for an optional module worker. The scaffold includes `npm run typecheck`, `npm run doctor`, `npm run build`, `npm run dev` and `npm run pack`.
+1. Serve the contents of `hello-example/catalog/` over HTTPS at a dedicated path such as `https://extensions.example.org/hello/plugins/`. Allow cross-origin GETs without credentials. Verify that `index.json` at this URL contains just `org.example.hello`.
+2. In **Settings → Plugins → Add plugin**, enter that catalog URL, save and reload. Install `org.example.hello` and confirm its origin and checksum.
+3. Select text in a paragraph and choose **More → Hello from org.example.hello**. Check the preview and choose **Copy**. With an empty selection the command shows a greeting.
 
-For development, set `AFFINE_PLUGIN_OUTPUT` to a separate directory served over HTTPS. Run `node packages/cli/build.mjs dev ./hello`. Each successful build refreshes the single-entry catalog and writes `revision.json`. Connect that catalog in Settings, then reload and approve changes. V9 uses the same approval flow in debug builds.
+Use the local CLI paths above until `create-affine-plugin` and `@affine-ext/api` are available in your configured registry. The scaffold's npm scripts use those packages. `pack` produces one ZIP and the expanded files; it leaves `index.json` untouched. Use `all` to publish an indexed catalog. Use `renderer.ts` or `renderer.tsx` for UI code and `worker.ts` for an optional module worker.
+
+For development, stay in `hello-example/` and run `AFFINE_PLUGIN_OUTPUT=./dev-catalog node ../packages/cli/build.mjs dev plugins/hello`. Serve `dev-catalog/` separately over HTTPS. Each successful build refreshes the single-entry catalog and writes `revision.json`. Connect that catalog in Settings, then reload and approve changes. Return to the SDK root for the upgrade checks below.
 
 Review the source URL, ID, permissions and fingerprint. Web and mobile web check `/api/auth/session` before applying account preferences. Changing the source URL or any listed file requires fresh approval, including updates that keep the same version. Network plugins run as trusted renderer code on all clients.
 
@@ -133,7 +142,7 @@ export function activate(ctx: PluginContext) {
 }
 ```
 
-The editor supplies a plain snapshot. A palette or keyboard invocation can have no argument. `selection.get()` returns a single target; `getAll()` returns block selections or the endpoints of a text range. `offset` and `length` are UTF-16 units. `offset: -1, length: 0` selects the whole block. Subscribe with `onDidChange` and restore with `set`. Use the same command on `slash`, `mobile`, and either `toolbar` or `more`. `aliases` aid discovery. Restrict it by `flavours`, `selection` or `write`. `commands.present` can synchronously return a shorter label, `false` to hide, or `undefined` for the default. `commands.list()` and `has(id)` expose available commands. For a margin button, call `ui.registerBlockMarkers(commandId)` once, then `.set(docId, blockIds)` when the active document or data changes.
+The editor supplies a plain snapshot. A palette or keyboard invocation can have no argument. `selection.get()` returns a single target; `getAll()` includes the intervening blocks in a multi-block text range. `offset` and `length` are UTF-16 units. `offset: -1, length: 0` selects the whole block. Subscribe with `onDidChange` and restore with `set`. Use the same command on `slash`, `mobile`, and either `toolbar` or `more`. `aliases` aid discovery. Restrict it by `flavours`, `selection` or `write`. `commands.present` can synchronously return a shorter label, `false` to hide, or `undefined` for the default. `commands.list()` and `has(id)` expose available commands. For a margin button, call `ui.registerBlockMarkers(commandId)` once, then `.set(docId, blockIds)` when the active document or data changes.
 
 ### Editing safely
 
