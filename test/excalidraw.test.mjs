@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { deflateSync } from "node:zlib";
 import { build } from "esbuild";
@@ -16,7 +17,8 @@ async function load(file) {
   );
 }
 const { readScene } = await load("scene");
-const { boardAt, listBoards, saveBoard, place } = await load("canvas");
+const { boardAt, listBoards, saveBoard, repairBoard, place } =
+  await load("canvas");
 const rectangle = {
   id: "shape",
   type: "rectangle",
@@ -107,7 +109,7 @@ function fixture(id = "doc") {
   const ctx = {
     signal: new AbortController().signal,
     workspaces: { current: { id: workspace.id, activeDocId: id } },
-    storage: { blobs: { put: async (blob) => blob.text() } },
+    storage: { blobs: { put: () => assert.fail("legacy host blob writer") } },
   };
   let writing = false;
   const doc = {
@@ -126,6 +128,7 @@ function fixture(id = "doc") {
   };
   const store = {
     workspace,
+    blobSync: { set: async (blob) => blob.text() },
     id,
     readonly: false,
     getParent: () => surface,
@@ -219,7 +222,7 @@ test("read-only and locked boards reject writes before storing a blob", async ()
   const f = fixture();
   await f.save("first");
   let puts = 0;
-  f.ctx.storage.blobs.put = async () => {
+  f.store.blobSync.set = async () => {
     puts++;
     return "next";
   };
@@ -276,7 +279,7 @@ test("a stale save cannot overwrite a peer, a closed canvas or another document"
     const f = fixture();
     await f.save("first");
     const [original] = f.list();
-    f.ctx.storage.blobs.put = async () => {
+    f.store.blobSync.set = async () => {
       change(f);
       return "next";
     };
@@ -285,5 +288,95 @@ test("a stale save cannot overwrite a peer, a closed canvas or another document"
       /editable|changed/,
     );
     assert.notEqual(f.doc.block(original.id)?.props.sourceId, "next");
+  }
+});
+
+async function legacyBoard() {
+  const f = fixture();
+  const png = packed(JSON.stringify(scene));
+  const bytes = Buffer.from(await png.arrayBuffer());
+  const old = createHash("sha256").update(bytes).digest("hex");
+  const key = createHash("sha256")
+    .update(bytes)
+    .digest("base64")
+    .replaceAll("+", "-")
+    .replaceAll("/", "_");
+  await f.save(old);
+  const [board] = f.list();
+  f.ctx.storage.blobs.get = async (id) => {
+    assert.equal(id, old);
+    return png;
+  };
+  f.store.blobSync.set = async (blob) => {
+    assert.deepEqual(Buffer.from(await blob.arrayBuffer()), bytes);
+    return key;
+  };
+  const repair = () =>
+    repairBoard(f.ctx, f.doc, f.canvas, board, () => !f.closed);
+  return Object.assign(f, { board, key, repair });
+}
+
+test("repair reuses the original PNG and only changes the native source and marker", async () => {
+  const f = await legacyBoard();
+  const props = f.doc.block(f.board.id).props;
+  props.rotate = 32;
+  props.xywh = "[9,8,765,432]";
+  const expected = { ...props, sourceId: f.key };
+  await f.repair();
+  assert.deepEqual(props, expected);
+  assert.equal(f.doc.ext(f.board.id).get("source"), f.key);
+  assert.equal(f.list().length, 1);
+  await assert.rejects(f.repair(), /changed/);
+});
+
+test("repair keeps the original when bytes are missing, malformed or from another drawing", async () => {
+  for (const bad of [
+    undefined,
+    json(scene),
+    packed("{}"),
+    packed(JSON.stringify({ ...scene, name: "Other" })),
+  ]) {
+    const f = await legacyBoard();
+    f.ctx.storage.blobs.get = async () => bad;
+    f.store.blobSync.set = () => assert.fail("must not write");
+    await assert.rejects(f.repair(), /original|device|scene|match/i);
+    assert.deepEqual(f.list(), [f.board]);
+  }
+});
+
+test("repair rechecks the document, lock and original after reading and after writing", async () => {
+  for (const afterRead of [true, false]) {
+    for (const change of [
+      (f) => {
+        f.closed = true;
+      },
+      (f) => {
+        f.doc.canWrite = false;
+      },
+      (f) => {
+        f.canvas.gfx.getElementById = () => ({ isLocked: () => true });
+      },
+      (f) => {
+        f.doc.block(f.board.id).props.sourceId = "peer";
+      },
+    ]) {
+      const f = await legacyBoard();
+      if (afterRead) {
+        const get = f.ctx.storage.blobs.get;
+        f.ctx.storage.blobs.get = async (id) => {
+          change(f);
+          return get(id);
+        };
+        f.store.blobSync.set = () => assert.fail("must not write");
+      } else {
+        f.store.blobSync.set = async () => {
+          change(f);
+          return f.key;
+        };
+      }
+      await assert.rejects(f.repair(), /editable|changed/);
+      assert.notEqual(f.list()[0].sourceId, f.key);
+      assert.equal(f.doc.ext(f.board.id).get("source"), f.board.sourceId);
+    }
   }
 });

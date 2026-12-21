@@ -5,6 +5,8 @@ import {
   boardAt,
   listBoards,
   locked,
+  needsRepair,
+  repairBoard,
   reveal,
   title,
   watchClicks,
@@ -119,15 +121,19 @@ export function activate(ctx: InternalsContext) {
       };
       const mobile =
         ctx.env.platform === "android" || ctx.env.platform === "mobile";
-      el.querySelector("p")!.textContent = !writable
+      const status = el.querySelector("p")!;
+      status.setAttribute("role", "status");
+      status.textContent = !writable
         ? mobile
           ? "This canvas is read-only. Check Enable Edgeless Editing in Experimental features and your document permissions."
           : "This canvas is read-only."
-        : boards.length
-          ? mobile
-            ? "Tap a board to edit it."
-            : "Click a board to edit it. Shift-click to select it for resizing."
-          : "No whiteboards on this canvas yet. Start drawing or import an .excalidraw file or an editable PNG.";
+        : boards.some(needsRepair)
+          ? "For older boards, choose Repair sync on the device where you last saved the drawing."
+          : boards.length
+            ? mobile
+              ? "Tap a board to edit it."
+              : "Click a board to edit it. Shift-click to select it for resizing."
+            : "No whiteboards on this canvas yet. Start drawing or import an .excalidraw file or an editable PNG.";
       for (const board of boards) {
         const row = document.createElement("div");
         row.className = "ba-board-row";
@@ -136,7 +142,20 @@ export function activate(ctx: InternalsContext) {
         label.dir = "auto";
         label.textContent = title(board) + (isLocked ? " (locked)" : "");
         label.disabled = !writable || isLocked;
-        label.onclick = () => edit(board);
+        label.onclick = () => {
+          // A repair or a remote edit can replace the source while the
+          // list is open. Never start a new editor with the previous PNG.
+          const current = boardAt(doc, board.id);
+          if (
+            current &&
+            canvas.store.getParent(board.id)?.id === canvas.gfx.surface?.id
+          ) {
+            edit(current);
+          } else {
+            status.textContent =
+              "This board moved or was removed. Reopen Whiteboards.";
+          }
+        };
         const show = document.createElement("button");
         show.textContent = "Locate";
         show.setAttribute("aria-label", `Locate ${title(board)}`);
@@ -149,7 +168,31 @@ export function activate(ctx: InternalsContext) {
             }
           }
         };
-        row.append(label, show);
+        row.append(label);
+        if (writable && needsRepair(board)) {
+          const repair = document.createElement("button");
+          repair.textContent = "Repair sync";
+          repair.disabled = isLocked;
+          repair.onclick = async () => {
+            const alive = () =>
+              ticket === generation && el.isConnected && !drawing;
+            repair.disabled = true;
+            status.textContent = "Checking the original drawing…";
+            try {
+              await repairBoard(ctx, doc, canvas, board, alive);
+              repair.remove();
+              status.textContent =
+                "Original drawing preserved. Keep this device online while AFFiNE syncs.";
+            } catch (reason) {
+              if (alive()) {
+                status.textContent = String(reason).replace(/^Error: /, "");
+                repair.disabled = false;
+              }
+            }
+          };
+          row.append(repair);
+        }
+        row.append(show);
         el.append(row);
       }
       return { dispose: () => el.replaceChildren() };

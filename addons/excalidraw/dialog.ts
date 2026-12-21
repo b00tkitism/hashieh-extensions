@@ -1,5 +1,11 @@
 import type { DocHandle, PluginContext } from "@affine-ext/api";
-import { reveal, saveBoard, type Board, type Canvas } from "./canvas";
+import {
+  needsRepair,
+  reveal,
+  saveBoard,
+  type Board,
+  type Canvas,
+} from "./canvas";
 import { readScene, type BoardEditor, type StartEditor } from "./scene";
 import { editorAssets } from "./assets";
 
@@ -221,6 +227,11 @@ export function editBoard(
   async function open() {
     const input = board ? await ctx.storage.blobs.get(board.sourceId) : file;
     if (board && !input) {
+      if (needsRepair(board)) {
+        throw Error(
+          "On the device where you last saved this board, open Whiteboards and choose Repair sync.",
+        );
+      }
       throw Error("The drawing has not synced yet. Try again after syncing.");
     }
     const scene = input && (await readScene(input));

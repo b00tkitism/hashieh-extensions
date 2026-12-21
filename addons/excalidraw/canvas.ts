@@ -4,7 +4,7 @@ import type {
   GfxController,
   GfxBlockElementModel,
 } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index";
-import type { Drawing } from "./scene";
+import { readScene, type Drawing } from "./scene";
 
 type Point = [number, number];
 type Occupied = { x: number; y: number; w: number; h: number };
@@ -237,12 +237,10 @@ export function reveal(canvas: Canvas, [x, y, w, h]: Bounds) {
   view.setViewport(zoom, [x + w / 2, y + h / 2]);
 }
 
-export async function saveBoard(
+function guardWrite(
   ctx: PluginContext,
   doc: DocHandle,
   canvas: Canvas,
-  drawing: Drawing,
-  name: string,
   alive: () => boolean,
   original?: Board,
 ) {
@@ -287,7 +285,63 @@ export async function saveBoard(
     return current;
   };
   check();
-  const sourceId = await ctx.storage.blobs.put(drawing.png);
+  return { check, surface };
+}
+
+export function needsRepair(board: Board) {
+  return /^[a-f0-9]{64}$/.test(board.sourceId);
+}
+
+// V9's original plugin blob writer used a hex digest. AFFiNE accepts only
+// its native image key. The only copy of the PNG may be on this device.
+export async function repairBoard(
+  ctx: PluginContext,
+  doc: DocHandle,
+  canvas: Canvas,
+  board: Board,
+  alive: () => boolean,
+) {
+  const { check } = guardWrite(ctx, doc, canvas, alive, board);
+  if (!needsRepair(board)) {
+    throw Error("This board already uses native sync.");
+  }
+  const png = await ctx.storage.blobs.get(board.sourceId);
+  if (!png) {
+    throw Error("Choose Repair sync on the device where you saved this board.");
+  }
+  if (new Uint8Array(await png.slice(0, 1).arrayBuffer())[0] !== 137) {
+    throw Error("The original editable PNG is missing.");
+  }
+  await readScene(png);
+  const digest = await crypto.subtle.digest("SHA-256", await png.arrayBuffer());
+  const hex = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  if (hex !== board.sourceId) {
+    throw Error("The stored PNG does not match the original drawing.");
+  }
+  check();
+  const sourceId = await canvas.store.blobSync.set(png);
+  check();
+  doc.transact(() => {
+    canvas.store.updateBlock(board.id, { sourceId });
+    doc.ext(board.id).set("source", sourceId);
+  });
+}
+
+export async function saveBoard(
+  ctx: PluginContext,
+  doc: DocHandle,
+  canvas: Canvas,
+  drawing: Drawing,
+  name: string,
+  alive: () => boolean,
+  original?: Board,
+) {
+  const { check, surface } = guardWrite(ctx, doc, canvas, alive, original);
+  const { gfx, store } = canvas;
+  // Use the native image writer even on V9 hosts with the original blob API.
+  const sourceId = await store.blobSync.set(drawing.png);
   // Blob storage is asynchronous. Recheck the original document, board and
   // permissions in the same turn as the synchronous BlockSuite transaction.
   const current = check();

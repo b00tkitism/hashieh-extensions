@@ -25,6 +25,10 @@
 .ba-board-actions {
   flex-wrap: wrap;
 }
+.ba-boards input[hidden],
+.ba-drawing button[hidden] {
+  display: none;
+}
 .ba-boards p {
   color: var(--ext-muted);
 }
@@ -34,6 +38,7 @@
 }
 .ba-board-row button:first-child {
   flex: 1;
+  min-width: 0;
   text-align: start;
   overflow-wrap: anywhere;
 }
