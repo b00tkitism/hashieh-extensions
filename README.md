@@ -1,4 +1,6 @@
-# AFFiNE extension SDK 1.4
+# AFFiNE extension SDK 1.5
+
+The new APIs require BetterAFFiNE V12. Existing plugins with exact or tilde pins through 1.4 keep their matching API versions. Plugins that support V11 can feature-detect the new APIs, as [Excalidraw](addons/excalidraw/renderer.ts) does. Rebuild the client when upgrading the host. Published plugin updates require a new approval on each device.
 
 Requires Node 22.24 or newer. Start with `npm ci`, `npm run typecheck`, `npm test` and `npm run build`. The catalog contains the plugin folders, individual ZIPs and an `index.json` with SHA-256 values for each ZIP, renderer and packaged file. Install dependencies before dependent plugins on desktop.
 
@@ -16,9 +18,9 @@ Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can co
 
 Run `npm run market:build` to build all seven plugins for the [self-hosted marketplace](marketplace/README.md). `catalog/` contains the five plugins from `plugins/`. `marketplace/catalog/` also includes **Excalidraw whiteboards** and **Knowledge graph** from `addons/`. The ZIPs are publication artifacts.
 
-BetterAFFiNE V11 ships with no plugins. On desktop, web, mobile web or Android, open **Settings → Plugins → Add plugin**. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then return to Plugins. Under **Available from server**, choose **Install** and review the permission prompt for each plugin. Install dependencies first. Earlier desktop folders and bundled plugins are ignored. Document data survives the upgrade.
+BetterAFFiNE V11 and V12 ship with no plugins. On desktop, web, mobile web or Android, open **Settings → Plugins → Add plugin**. Paste the full HTTPS catalog URL (for example `https://extensions.example.org/web/plugins/`), choose **Save and reload**, then return to Plugins. Under **Available from server**, choose **Install** and review the permission prompt for each plugin. Install dependencies first. Earlier desktop folders and bundled plugins are ignored. Document data survives the upgrade.
 
-Already installed? Save open work before reloading. When V11 detects a changed package on startup, the plugin waits for approval. Open **Settings → Plugins**, review the changelog and changes to permissions and dependencies, choose **Update** and confirm the server and checksum. Canceling leaves the update disabled. After updating, use **Roll back** to return to the previous verified version on this device while that update is still listed. Rollback changes the code only. Export unsaved drawings before downgrading or removing a plugin: earlier versions may not read newer local drafts.
+Already installed? Save open work before reloading. When the client detects a changed package on startup, the plugin waits for approval. Open **Settings → Plugins**, review the changelog and changes to permissions and dependencies, choose **Update** and confirm the server and checksum. Canceling leaves the update disabled. After updating, use **Roll back** to return to the previous verified version on this device while that update is still listed. Rollback changes the code only. Export unsaved drawings before downgrading or removing a plugin: earlier versions may not read newer local drafts.
 
 ### Excalidraw whiteboards
 
@@ -64,7 +66,7 @@ From the SDK checkout after `npm ci`, use a fresh directory for this example. Th
 mkdir -p hello-example/plugins
 cd hello-example
 node ../packages/cli/create.mjs org.example.hello plugins/hello
-node ../packages/cli/build.mjs doctor plugins/hello --platform web --api 1.4.0
+node ../packages/cli/build.mjs doctor plugins/hello --platform web --api 1.5.0
 ../node_modules/.bin/tsc -p plugins/hello
 node ../packages/cli/build.mjs all
 ```
@@ -83,7 +85,19 @@ Review the source URL, ID, permissions and fingerprint. Web and mobile web check
 
 [`packages/api/index.d.ts`](packages/api/index.d.ts) is the stable contract. Additive changes are minor; deprecate for at least one minor before removing in a major. Keep a compatibility adapter for the preceding released major. The SDK provides React and Lit slot mounts. Declare every command, slot, platform, dependency and requested capability. Return a disposable from every mount. Use `DocHandle.transact` for writes. Uninstall clears plugin device preferences and SDK local collections. Synced block, workspace and blob data remain.
 
+### New in 1.5
+
+- **Controls.** [Quick diagram](examples/diagram/renderer.ts) uses `ctx.ui.controls` to build a searchable list, a keyboard toolbar, a menu and an adaptive grid. Use the menu trigger inside the owning panel. The host dismisses the menu on outside interaction or teardown. Give each control a short accessible label. Return a disposable from the panel mount.
+- **Edgeless.** The same example inserts two shapes and attaches a connector in one Undo step. `canvas.element(id)` returns detached values for supported native shapes, shape-to-shape connectors and frames. Pass `doc` from the same plugin and document to mutations inside `doc.transact`. Check `canvas.active`, permissions and locks again after awaiting user input. Validate the entire selection before editing: throwing inside a Yjs transaction does not undo earlier operations.
+- **Collaboration.** Join presence while the board is open and dispose the session on Leave. Host 1.5 renews idle sessions, retains the latest pointer and exposes `session.active`. `doc.watchDelivery` counts nonempty local writes by this plugin since subscription. `lastBatchMs` measures the time from the first edit in a batch through the AFFiNE persistence and sync barrier, including retries. It cannot confirm another device rendered the edit. Dispose listeners when the view closes.
+- **Block upgrades.** Declare `storage.defaults` with the original field names and types. Use pure, synchronous `decode` and `encode` functions to translate complete records. Both directions must preserve all values, including defaults. Opening the document leaves existing records untouched. Pass `doc.customBlock(id)` as the third argument to `updateCustomBlock` to reject a stale snapshot. [The counter test](test/integration/kit.mjs) changes a number to a string, rejects `"0043"` as lossy, and checks edits by an older reader before rollback.
+- **Author tests.** The [test kit](packages/test-kit/README.md) runs isolated profiles and revision factories against the checkout. The [browser consumer](test/integration/native.mjs) installs tarballs outside both repositories. The diagram and test kit stay out of the marketplace.
+
 ### Rehearse an AFFiNE upgrade
+
+From this directory, run `python3 -B ../affine/packages/frontend/plugin-host/upgrade.py` with Python 3.10+ and a clean, full checkout of the three-commit fork. It resolves canary once and replays the host, seams and distribution in a temporary clone. Review every overlapping upstream path and the final JSON report. Use `refs/tags/<name>` for a release tag. The default run leaves the checkout and branches unchanged.
+
+To keep a candidate, append `canary --branch ext-upgrade-review` and check its reported target and tree. The tool refuses an existing branch. Only disjoint numeric upstream version fields and fork branding in the Xcode project are reconciled automatically. Review other conflicts at the reported commit. Pushing a reviewed `ext-upgrade-*` branch to the personal fork runs the full extension workflow. It never deploys. Scheduled and manual runs require the workflow to be on the repository's default branch.
 
 The SDK builds independently. For a release, use a trusted, typechecked fork with dependencies installed and declarations emitted:
 
@@ -92,11 +106,14 @@ node packages/cli/build.mjs doctor plugins/* addons/* --platform android --affin
 npm run upgrade -- ../affine
 node ../affine/packages/frontend/plugin-host/test/sdk-contract.mjs .
 npm run test:host -- ../affine
+npm run test:kit -- ../affine
 npm run typecheck
 npm test
 npm run market:build
 node --test marketplace/test/*.test.mjs test/browser/excalidraw.mjs
 ```
+
+After building `@affine/web` with `PUBLIC_PATH=/` in the candidate checkout and installing its Playwright browsers, run `npm run test:native -- ../affine` and `npm run test:native -- ../affine --webkit`. These tests use an isolated npm installation. A local run expects a populated npm cache; CI may fetch missing dependencies.
 
 `doctor` checks source manifests, API ranges, platforms, required dependencies and cycles offline without executing renderers or changing `dist`. Missing optional providers produce warnings. The upgrade check imports host version and limit definitions, checks the shared module table, checks both source directories and compares generated declarations **without writing**. Review any upstream differences before adding `--write` to regenerate the declarations. `--bump` also changes the engine ranges for internals plugins. Review the diff and rerun the read-only check.
 
@@ -116,11 +133,11 @@ Capabilities guard calls through the SDK. Only install trusted plugins: renderer
 
 ### Legacy desktop compatibility
 
-All seven plugins work without Node. V11 runs renderer plugins and browser workers only. `ctx.node` is always undefined. The SDK retains the optional API and build support for older hosts.
+All seven plugins work without Node. V11 and V12 run renderer plugins and browser workers only. `ctx.node` is always undefined. The SDK retains the optional API and build support for older hosts.
 
 ### A contextual command in API 1.4
 
-Use `"apiVersion": "^1.4.0"` for new commands. V11 also accepts existing ranges pinned to published 1.0–1.3 releases. To add a word count to the selection menu, use this declaration in `contributes.commands` and register its handler in `activate`. Add `"onCommand:example.count"` to `activation` to activate on first use.
+Use `"apiVersion": "^1.5.0"` for commands requiring V12. Use `"^1.4.0"` when all required methods are available on V11. To add a word count to the selection menu, use this declaration in `contributes.commands` and register its handler in `activate`. Add `"onCommand:example.count"` to `activation` to activate on first use.
 
 ```json
 {

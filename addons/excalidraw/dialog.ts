@@ -301,6 +301,19 @@ export function editBoard(
     return dirty || hasLiveChanges(doc, board.id);
   }
   function startLive(target: Board, source: BoardEditor) {
+    let label = "Live";
+    let delivery = "";
+    let timing = "";
+    function renderPresence() {
+      const text = label + delivery;
+      if (text !== presence.textContent) {
+        presence.textContent = text;
+      }
+      presence.title =
+        text +
+        ". Your pointer and drawing edits are shared with other editors of this board." +
+        timing;
+    }
     live = collaborate(
       ctx,
       doc,
@@ -309,14 +322,48 @@ export function editBoard(
       source,
       alive,
       (message) => {
-        presence.textContent = message;
-        presence.title =
-          message +
-          ". Your pointer and drawing edits are shared with other editors of this board.";
+        label = message;
+        renderPresence();
         queuePreview();
       },
       error,
     );
+    if (typeof doc.watchDelivery === "function") {
+      // Avoid flashing a status on every point of a healthy drag.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let pending = 0;
+      const showPending = () => {
+        delivery = ` · ${pending} pending`;
+        renderPresence();
+      };
+      const subscription = doc.watchDelivery((state) => {
+        pending = state.pending;
+        if (pending && !state.error) {
+          timer ??= setTimeout(showPending, 750);
+          if (delivery) {
+            showPending();
+          }
+          return;
+        }
+        clearTimeout(timer);
+        timer = undefined;
+        delivery = state.error ? " · Sync retrying" : "";
+        timing = state.error
+          ? ` ${state.error}`
+          : state.lastBatchMs === null
+            ? ""
+            : ` Last document sync: ${Math.round(state.lastBatchMs)} ms.`;
+        renderPresence();
+      });
+      signal.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(timer);
+          subscription.dispose();
+        },
+        { once: true },
+      );
+    }
     document.addEventListener(
       "visibilitychange",
       () => {

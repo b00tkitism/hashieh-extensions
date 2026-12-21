@@ -1,0 +1,321 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createWorkspace } from "@affine-ext/test-kit";
+
+const checkout = process.argv[2] ?? "../affine";
+const id = "org.example.counter";
+const flavour = id + ":counter";
+const manifest = {
+  id,
+  name: "Counter",
+  version: "1.0.0",
+  apiVersion: "^1.4",
+  tier: "stable",
+  main: "dist/renderer.js",
+  platforms: ["web"],
+  capabilities: ["storage", "workspace.write"],
+};
+function release(version = 1) {
+  return {
+    manifest: { ...manifest, version: `${version}.0.0` },
+    create: () => ({
+      async activate(ctx) {
+        const doc = await ctx.docs.current();
+        return {
+          record(key, value) {
+            doc.transact(() => doc.records("first").set(key, value));
+          },
+          all: () => doc.records("first").entries(),
+        };
+      },
+    }),
+  };
+}
+async function setup(t) {
+  const lab = await createWorkspace({
+    checkout,
+    paragraphs: { first: "سلام" },
+  });
+  t.after(() => lab.dispose());
+  return lab;
+}
+
+test("the test kit requires approval, rejects corrupt bytes, restores offline and isolates profiles", async (t) => {
+  const lab = await setup(t);
+  const one = await lab.editor("A");
+  const two = await lab.editor("B");
+  let loaded = 0;
+  const plugin = {
+    manifest,
+    create: () => {
+      loaded++;
+      return release().create();
+    },
+  };
+  one.setOnline(false);
+  await assert.rejects(one.install(plugin), /offline/);
+  await assert.rejects(one.restart(), /offline|cached/);
+  one.setOnline(true);
+  await assert.rejects(one.install(plugin, { corrupt: true }), /integrity/);
+  assert.equal(loaded, 0);
+  await one.install(plugin);
+  const drafts = await one.context.storage.local.open("drafts");
+  await drafts.commit([{ key: "key", value: "private" }]);
+  const initial = one.context;
+  one.setOnline(false);
+  await one.restart();
+  assert(initial.signal.aborted);
+  assert.equal(loaded, 2);
+  await assert.rejects(drafts.get("key"), /disposed|closed/i);
+  assert.equal(
+    (await (await one.context.storage.local.open("drafts")).get("key")).value,
+    "private",
+  );
+  await two.install(plugin);
+  assert.deepEqual(
+    await (await two.context.storage.local.open("drafts")).keys(),
+    [],
+  );
+  await assert.rejects(one.install(release(2)), /offline/);
+  assert.equal(one.context.plugin.version, "1.0.0");
+});
+
+test("a failed upgrade leaves the approved revision recoverable, including offline", async (t) => {
+  const lab = await setup(t);
+  const a = await lab.editor("A");
+  await a.install(release());
+  await assert.rejects(a.install(release(2), { corrupt: true }), /integrity/);
+  a.setOnline(false);
+  await a.restart();
+  assert.equal(a.context.plugin.version, "1.0.0");
+  a.setOnline(true);
+  const failed = {
+    ...release(2),
+    create: () => ({
+      activate() {
+        throw new Error("Cannot activate this version");
+      },
+    }),
+  };
+  await assert.rejects(a.install(failed), /Cannot activate/);
+  a.setOnline(false);
+  await a.rollback();
+  assert.equal(a.context.plugin.version, "1.0.0");
+  await a.restart();
+  assert.equal(a.context.plugin.version, "1.0.0");
+});
+
+test("two editors merge independent offline writes; presence, permissions and delivery have separate lifetimes", async (t) => {
+  const lab = await setup(t);
+  const [a, b] = await Promise.all([lab.editor("Alice"), lab.editor("Bob")]);
+  await Promise.all([a.install(release()), b.install(release())]);
+  const updates = [];
+  const visible = [];
+  a.doc.watchDelivery((state) => updates.push(state));
+  a.doc.presence.join("first", (state) => visible.push(state));
+  const session = b.doc.presence.join("first", () => {});
+  const before = visible.length;
+  const publisher = a.doc.presence.join("first", (state) =>
+    visible.push(state),
+  );
+  publisher.update({ cursor: 1 });
+  assert.equal(
+    visible.length,
+    before + 1,
+    "own pointer updates must not echo the remote peer",
+  );
+  session.update({ cursor: 9 });
+  assert.equal(visible.at(-1).peers[0].name, "Bob");
+  assert.equal(visible.at(-1).peers[0].data.cursor, 9);
+  a.setOnline(false);
+  assert.equal(visible.at(-1).disconnected.length, 1);
+  a.exports.record("a", "first");
+  b.exports.record("b", "second");
+  await lab.sync();
+  assert.deepEqual(b.exports.all(), { b: "second" });
+  assert.equal(updates.at(-1).pending, 1);
+  a.setOnline(true);
+  await lab.sync();
+  assert.deepEqual(a.exports.all(), { a: "first", b: "second" });
+  assert.deepEqual(a.exports.all(), b.exports.all());
+  assert.equal(updates.at(-1).completed, 1);
+  assert.equal(updates.at(-1).pending, 0);
+  b.setWritable(false);
+  assert(!session.active);
+  assert.throws(() => b.exports.record("a", "lost"), /Read-only/);
+  assert.throws(
+    () => b.context.storage.workspace.set("revoked", true),
+    /Read-only/,
+  );
+  assert.throws(() => session.update({ cursor: 10 }), /closed/);
+  assert.deepEqual(visible.at(-1), { peers: [], disconnected: [] });
+  b.setWritable(true);
+  b.exports.record("c", 1);
+  await lab.sync();
+  assert.equal(a.exports.all().c, 1);
+  const doc = a.doc;
+  lab.dispose();
+  assert.throws(() => doc.block("first"), /disposed|closed/i);
+  await assert.rejects(lab.sync(), /disposed/);
+});
+
+test("a missing rollback leaves the running plugin and its subscriptions intact", async (t) => {
+  const lab = await setup(t);
+  const a = await lab.editor("A");
+  await a.install(release());
+  const plugin = a.context;
+  const session = a.doc.presence.join("first", () => {});
+  await assert.rejects(a.rollback(), /No previous release/);
+  assert.equal(session.active, true);
+  assert.equal(a.context, plugin);
+  a.setOnline(false);
+  await assert.rejects(a.rollback(), /No previous release/);
+  assert.equal(a.context, plugin);
+});
+
+test("only requested capabilities are granted, and a disposed profile cannot reactivate", async (t) => {
+  const lab = await setup(t);
+  const a = await lab.editor("A");
+  await a.install({
+    ...release(),
+    manifest: { ...manifest, capabilities: [] },
+  });
+  assert.equal(a.doc.canWrite, false);
+  assert.throws(() => a.exports.record("x", 1), /workspace.write|Read-only/);
+  assert.throws(
+    () => a.doc.presence.join("first", () => {}),
+    /workspace.write|Read-only/,
+  );
+  await assert.rejects(
+    async () => a.context.storage.local.open("drafts"),
+    /storage/,
+  );
+  const ready = Promise.withResolvers();
+  const hold = Promise.withResolvers();
+  const updating = a.install({
+    ...release(2),
+    create: () => ({
+      async activate(ctx) {
+        ready.resolve(ctx.signal);
+        await hold.promise;
+      },
+    }),
+  });
+  const signal = await ready.promise;
+  await assert.rejects(a.restart(), /busy/);
+  a.dispose();
+  assert(signal.aborted);
+  hold.resolve();
+  await assert.rejects(updating, /disposed|cancel/i);
+  await assert.rejects(a.restart(), /disposed/);
+  assert.throws(() => a.context, /disposed/);
+});
+
+test("a second write during sync needs its own acknowledgement", async (t) => {
+  const lab = await setup(t);
+  const a = await lab.editor("Writer");
+  const b = await lab.editor("Reader");
+  await Promise.all([a.install(release()), b.install(release())]);
+  const counts = [];
+  a.doc.watchDelivery((s) => counts.push([s.pending, s.completed]));
+  a.exports.record("n", 1);
+  await new Promise(setImmediate);
+  a.exports.record("n", 2);
+  await lab.sync();
+  assert.deepEqual(counts.at(-1), [1, 1]);
+  await lab.sync();
+  assert.deepEqual(counts.at(-1), [0, 2]);
+  assert.equal(b.exports.all().n, 2);
+  a.exports.record("n", 3);
+  await a.restart();
+  await lab.sync();
+  assert.deepEqual(counts.at(-1), [1, 2]);
+  assert.equal(b.exports.all().n, 3);
+});
+
+test("approved block upgrade, concurrent legacy edit, stale write rejection and offline rollback", async (t) => {
+  const lab = await setup(t);
+  const a = await lab.editor("Current");
+  const b = await lab.editor("Legacy");
+  const block = (version) => ({
+    manifest: {
+      ...release(version).manifest,
+      apiVersion: version === 1 ? "~1.4.0" : "^1.5.0",
+      contributes: { blockFlavours: [flavour] },
+    },
+    create: () => ({
+      configure(host) {
+        host.registerBlock({
+          flavour,
+          version,
+          defaults: version === 1 ? { count: 0 } : { amount: "0" },
+          storage:
+            version === 1
+              ? undefined
+              : {
+                  defaults: { count: 0 },
+                  decode: ({ count }) => ({ amount: String(count) }),
+                  encode: ({ amount }) => ({ count: Number(amount) }),
+                },
+          mount: () => ({ dispose() {} }),
+        });
+      },
+    }),
+  });
+  await a.install(block(1));
+  await b.install(block(1));
+  let key;
+  const original = { flavour, text: "Readable", props: { count: 42 } };
+  a.doc.transact(() => {
+    key = a.doc.insertCustomBlock(original, "first");
+  });
+  await lab.sync();
+  await a.install(block(2));
+  const snapshot = a.doc.customBlock(key);
+  assert.deepEqual(snapshot.props, { amount: "42" });
+  assert.deepEqual(b.doc.customBlock(key), original);
+  const update = (editor, value, expected) =>
+    editor.doc.transact(() =>
+      editor.doc.updateCustomBlock(
+        key,
+        { ...original, props: value },
+        expected,
+      ),
+    );
+  assert.throws(() => update(a, { amount: "0043" }, snapshot), /Lossy/);
+  update(b, { count: 43 });
+  await lab.sync();
+  assert.throws(() => update(a, { amount: "44" }, snapshot), /changed/);
+  update(a, { amount: "45" }, a.doc.customBlock(key));
+  await lab.sync();
+  assert.deepEqual(b.doc.customBlock(key).props, { count: 45 });
+  // Both edits start from the same revision, with no opportunity for
+  // either expected-snapshot check to observe the other editor's change.
+  a.setOnline(false);
+  update(a, { amount: "46" }, a.doc.customBlock(key));
+  const legacy = b.doc.customBlock(key);
+  b.doc.transact(() =>
+    b.doc.updateCustomBlock(key, { ...legacy, text: "Revised" }, legacy),
+  );
+  await lab.sync();
+  a.setOnline(true);
+  await lab.sync();
+  for (const [editor, props] of [
+    [a, { amount: "46" }],
+    [b, { count: 46 }],
+  ]) {
+    assert.deepEqual(editor.doc.customBlock(key), {
+      flavour,
+      text: "Revised",
+      props,
+    });
+    assert.equal(editor.doc.block(editor.doc.parent(key)).text, "Revised");
+  }
+  const old = a.doc;
+  a.setOnline(false);
+  await a.rollback();
+  assert.equal(a.context.plugin.version, "1.0.0");
+  assert.throws(() => old.customBlock(key), /disposed|closed/i);
+  assert.deepEqual(a.doc.customBlock(key).props, { count: 46 });
+  assert.equal(a.doc.block(key).text, "Revised");
+});

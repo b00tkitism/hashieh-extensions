@@ -164,16 +164,7 @@ export function activate(ctx: PluginContext) {
       "Whiteboards",
       (el, surface) => {
         el.classList.add("ba-boards");
-        el.innerHTML = `
-        <div class="ba-board-actions">
-          <button class="ba-primary">${icon("add")}New whiteboard</button>
-          <button>${icon("upload")}Import drawing</button>
-        </div>
-        <p></p>`;
-        const [create, attach] = el.querySelectorAll("button");
-        create.disabled = attach.disabled = !writable;
-        create.onclick = () => edit();
-        attach.onclick = async () => {
+        const importDrawing = async () => {
           try {
             const [file] = await ctx.files.pick({
               accept: [".excalidraw", ".json", ".png"],
@@ -188,9 +179,37 @@ export function activate(ctx: PluginContext) {
             }
           }
         };
+        const actions = [
+          {
+            label: "New whiteboard",
+            disabled: !writable,
+            onClick: () => edit(),
+          },
+          {
+            label: "Import drawing",
+            disabled: !writable,
+            onClick: importDrawing,
+          },
+        ];
+        const toolbar = ctx.ui.controls.toolbar?.("Whiteboards", actions);
+        const bar = toolbar ?? document.createElement("div");
+        bar.classList.add("ba-board-actions");
+        for (const [index, action] of actions.entries()) {
+          const button = toolbar
+            ? toolbar.querySelectorAll("button")[index]
+            : document.createElement("button");
+          if (!toolbar) {
+            button.disabled = action.disabled;
+            button.onclick = action.onClick;
+            bar.append(button);
+          }
+          button.innerHTML = icon(index ? "upload" : "add") + action.label;
+        }
+        bar.firstElementChild!.classList.add("ba-primary");
+        const status = document.createElement("p");
+        el.append(bar, status);
         const mobile =
           ctx.env.platform === "android" || ctx.env.platform === "mobile";
-        const status = el.querySelector("p")!;
         status.setAttribute("role", "status");
         status.textContent = !writable
           ? mobile
@@ -311,7 +330,8 @@ export function activate(ctx: PluginContext) {
           all.onclick = async () => {
             all.disabled = true;
             let repaired = 0;
-            for (const run of [...repairs.values()]) {
+            const batch = Array.from(repairs.values());
+            for (const run of batch) {
               if (!alive()) {
                 return;
               }

@@ -48,7 +48,7 @@ function presence(
   let lastPeers = "";
   let lastLabel = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let renewal: ReturnType<typeof setTimeout>;
+  let renewal: ReturnType<typeof setTimeout> | undefined;
   let pulse = 0;
   let closed = false;
   const publish = (renew = false) => {
@@ -125,10 +125,12 @@ function presence(
     latest = event;
     timer ??= setTimeout(publish, 33);
   });
-  // Repeat the initial announcement once in case the peer was still joining.
-  renewal = setTimeout(publish, 1000, true);
+  // Older hosts lack the managed presence session and need their own pulse.
+  if (!("active" in session)) {
+    renewal = setTimeout(publish, 1000, true);
+  }
   return {
-    alone: () => alone,
+    alone: () => alone && !closed && session.active !== false,
     disconnect() {
       closed = true;
       clearTimeout(timer);

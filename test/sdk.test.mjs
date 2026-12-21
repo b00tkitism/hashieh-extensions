@@ -88,7 +88,13 @@ test("doctor matches API pins, Android mobile support, engines and dependency or
         stdio: "pipe",
       },
     );
-  assert.match(cli(["--platform", "android"]), /stable · API 1\.4\.0/);
+  assert.match(cli(["--platform", "android"]), /stable · API 1\.5\.0/);
+  assert.throws(() => cli(["--api", "1.4.0"]), /requires API/);
+  for (const apiVersion of ["~1.4.0", "1.4.0"]) {
+    const pinned = diagnose([{ ...manifest, apiVersion }]);
+    assert.deepEqual(pinned.errors, []);
+    assert.match(pinned.report[0], /stable · API 1\.4\.0/);
+  }
   assert.throws(() => cli(["--api", "1.3.0"]), /requires API/);
   assert.throws(() => cli(["--platform", "other"]), /Unknown platform/);
   assert(!(await readdir(dir)).includes("dist"));
@@ -658,7 +664,7 @@ test("validates contextual actions before bundling", async (t) => {
   const dir = await create(t);
   const file = join(dir, "affine-plugin.json");
   const manifest = JSON.parse(await readFile(file));
-  assert.equal(manifest.apiVersion, "^1.4.0");
+  assert.equal(manifest.apiVersion, "^1.5.0");
   const [cmd] = manifest.contributes.commands;
   assert.ok(cmd.editor.surfaces.includes("slash"));
   for (const changes of [

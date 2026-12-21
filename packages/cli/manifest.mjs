@@ -1,7 +1,7 @@
 import semver from "semver";
 import { z } from "zod";
 
-export const releases = ["1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
+export const releases = ["1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"];
 
 // Match the host's manifest contract without importing an AFFiNE checkout.
 // Validate the parsed input but keep the author's original bytes for the ZIP.

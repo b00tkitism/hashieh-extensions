@@ -17,5 +17,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["packages/**/*.d.ts", "plugins/*/*.ts", "addons/*/*.ts", "shared/**/*.ts"]
+  "include": ["packages/**/*.d.ts", "plugins/*/*.ts", "addons/*/*.ts", "shared/**/*.ts", "examples/*/*.ts"]
 }

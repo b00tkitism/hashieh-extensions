@@ -11,6 +11,8 @@
     "market:start": "node marketplace/server.mjs",
     "test": "node --test test/*.test.mjs",
     "test:host": "node test/integration/host.mjs",
+    "test:kit": "node test/integration/kit.mjs",
+    "test:native": "node test/integration/native.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc -p addons/excalidraw",
     "upgrade": "node scripts/check-upgrade.mjs"
   },

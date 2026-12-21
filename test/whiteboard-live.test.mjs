@@ -353,6 +353,29 @@ test("idle editors renew unchanged presence, keep the cursor and stop on Leave",
   assert.deepEqual(errors, []);
 });
 
+test("managed sessions avoid duplicate pulses and cannot checkpoint after losing ownership", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { join, doc, events, field, self } = fixture(t);
+  const original = doc.presence.join;
+  let session;
+  doc.presence.join = function (...args) {
+    session = original.apply(this, args);
+    session.active = true;
+    return session;
+  };
+  const live = join();
+  assert(live.alone());
+  events.emit("pointer", { pointer: { x: 2, y: 1 }, button: "down" });
+  t.mock.timers.tick(33);
+  const before = self[field];
+  assert.equal(before.button, "down");
+  t.mock.timers.tick(41000);
+  assert.equal(self[field], before);
+  session.active = false;
+  assert(!live.alone());
+  live.dispose();
+});
+
 test("a revoked presence session cannot keep announcing itself", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { join, doc, errors, events } = fixture(t);

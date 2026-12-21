@@ -16,6 +16,12 @@ export interface Panel extends Disposable {
   setTitle(title: string): void;
   onKeyDown(callback: (event: KeyboardEvent) => void): Disposable;
 }
+export interface ControlAction {
+  label: string;
+  detail?: string;
+  disabled?: boolean;
+  onClick(): unknown;
+}
 export interface Appearance {
   theme: "light" | "dark";
   locale: string;
@@ -172,6 +178,14 @@ export interface BlobState {
   errorMessage?: string | null;
   retryAt?: number;
 }
+/** Local plugin transactions observed since this subscription began. */
+export interface Delivery {
+  pending: number;
+  completed: number;
+  /** Oldest write to AFFiNE's persistence and sync barrier, not a peer render. */
+  lastBatchMs: number | null;
+  error: string | null;
+}
 export interface DocumentSync {
   ready: boolean;
   loaded: boolean;
@@ -219,6 +233,14 @@ export interface ConfigureHost {
     version: number;
     /** Flat scalar schema. The text fallback is supplied by the host. */
     defaults: CustomProperties;
+    /** Since 1.5. Keep original stored names/types across a rename or type
+     * change. Both transforms must be pure, synchronous and lossless. The
+     * host checks both directions before writing. No writes on view mount. */
+    storage?: {
+      defaults: CustomProperties;
+      decode(stored: Readonly<CustomProperties>): CustomProperties;
+      encode(current: Readonly<CustomProperties>): CustomProperties;
+    };
     mount: Mount<
       CustomBlock & { id: string; docId: string; readonly: boolean }
     >;
@@ -260,8 +282,15 @@ export interface DocHandle {
   insertBlock(parent: string, block: NewBlock, before?: string): string;
   /** Inserts a readable paragraph and its custom child in one transaction. */
   insertCustomBlock(block: CustomBlock, after?: string): string;
-  /** Preserve an independently edited fallback paragraph. */
-  updateCustomBlock(id: string, block: CustomBlock): void;
+  /** Current logical fields of a registered, plugin-owned block. */
+  customBlock(id: string): CustomBlock | undefined;
+  /** Preserve an independently edited fallback paragraph. Pass the snapshot
+   * from customBlock() to reject a stale edit on API 1.5+. */
+  updateCustomBlock(
+    id: string,
+    block: CustomBlock,
+    expected?: CustomBlock,
+  ): void;
   insertInline(
     id: string,
     offset: number,
@@ -285,15 +314,22 @@ export interface DocHandle {
       legacy: boolean;
     }) => void,
   ): Disposable;
+  /** Since 1.5. Counts nonempty writes, coalesces waits and retries sync failures. */
+  watchDelivery(callback: (state: Delivery) => void): Disposable;
   watchSync(callback: (state: DocumentSync) => void): Disposable;
   presence: {
     peers(blockId: string, options?: PresenceOptions): Peer[];
-    /** One publishing session per plugin in the active document. */
+    /** One publishing session per plugin in the active document. Host 1.5
+     * renews idle presence. session and __affinePulse are reserved. */
     join(
       blockId: string,
       callback: (event: PresenceUpdate) => void,
       options?: PresenceOptions,
-    ): Disposable & { update(data: Record<string, Json>): void };
+    ): Disposable & {
+      /** Since 1.5. False when the publisher has lost ownership or closed. */
+      readonly active: boolean;
+      update(data: Record<string, Json>): void;
+    };
   };
   onDidChange(fn: (event: Change) => void): Disposable;
 }
@@ -343,6 +379,26 @@ export interface CanvasViewport {
   width: number;
   height: number;
 }
+/** Position is relative to the shape, in [0,1]. Omit for automatic routing. */
+export interface CanvasEndpoint {
+  id: string;
+  position?: CanvasPoint;
+}
+export type CanvasElement =
+  | {
+      kind: "shape";
+      shape: "rect" | "ellipse" | "diamond" | "triangle";
+      bounds: CanvasBounds;
+      text?: string;
+      filled?: boolean;
+    }
+  | {
+      kind: "connector";
+      source: CanvasEndpoint;
+      target: CanvasEndpoint;
+      mode?: "straight" | "orthogonal" | "curve";
+    }
+  | { kind: "frame"; bounds: CanvasBounds; title?: string };
 /** Bound to one mounted Edgeless view. Navigation disposes its resources. */
 export interface Canvas {
   readonly docId: string;
@@ -364,6 +420,14 @@ export interface Canvas {
   suspendInput(): Disposable;
   blocks(flavour?: string): string[];
   contains(id: string): boolean;
+  /** Since 1.5. Native shapes, shape-to-shape connectors and frames. */
+  elements(kind?: CanvasElement["kind"]): string[];
+  element(id: string): CanvasElement | undefined;
+  /** Requires doc.transact. Omitted labels and fill stay unchanged on update. */
+  insertElement(doc: DocHandle, input: CanvasElement): string;
+  updateElement(doc: DocHandle, id: string, input: CanvasElement): void;
+  /** Disconnect attached connectors first. Populated frames are protected. */
+  removeElement(doc: DocHandle, id: string): void;
   locked(id: string): boolean;
   /** Axis-aligned outer bounds of elements, including rotated objects. */
   bounds(): { id: string; x: number; y: number; w: number; h: number }[];
@@ -572,6 +636,19 @@ export interface PluginContext<
     /** Close the host panel or mobile sheet containing a plugin mount. */
     dismiss(element: HTMLElement): boolean;
     controls: {
+      /** Keyboard-enabled menu trigger. The host manages focus and dismissal. */
+      menu(label: string, actions: ControlAction[]): HTMLButtonElement;
+      toolbar(label: string, actions: ControlAction[]): HTMLDivElement;
+      searchableList(
+        label: string,
+        actions: ControlAction[],
+        empty: string,
+      ): HTMLDivElement;
+      /** Auto-fit columns collapse to the width of the containing pane. */
+      layout(
+        children: HTMLElement[],
+        options?: { minColumnWidth?: number },
+      ): HTMLDivElement;
       field(
         label: string,
         options?: {
