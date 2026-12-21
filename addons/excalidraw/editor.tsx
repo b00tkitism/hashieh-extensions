@@ -245,6 +245,10 @@ const start: StartEditor = async (scene, dark) => {
         files: api.getFiles(),
         appState: {
           ...api.getAppState(),
+          // Excalidraw applies the display scale *after* checking the
+          // size cap for smaller scenes. Keep native previews independent
+          // of the screen and embed the original editable assets.
+          exportScale: 1,
           exportEmbedScene: true,
           exportBackground: true,
           exportWithDarkMode: false,

@@ -23,6 +23,7 @@ test(
     t.after(() => browser.close());
     const page = await browser.newPage({
       viewport: { width: 393, height: 700 },
+      deviceScaleFactor: 3,
     });
     await page.route("**/*", (route) => {
       switch (route.request().url()) {
@@ -68,6 +69,42 @@ test(
       return JSON.parse(editor.download()).elements;
     }, empty);
     assert.deepEqual(reopened, []);
+    await page.reload();
+    const preview = await page.evaluate(async () => {
+      const scene = {
+        type: "excalidraw",
+        version: 2,
+        elements: [
+          {
+            type: "rectangle",
+            id: "wide",
+            x: 0,
+            y: 0,
+            width: 1200,
+            height: 800,
+          },
+        ],
+      };
+      const editor = await window.startBoardEditor(
+        JSON.stringify(scene),
+        false,
+      );
+      const { png, width, height } = await editor.render();
+      return {
+        width,
+        height,
+        bytes: [...new Uint8Array(await png.arrayBuffer())],
+      };
+    });
+    assert.deepEqual([preview.width, preview.height], [1248, 848]);
+    const embedded = await readScene(
+      new Blob([Uint8Array.from(preview.bytes)]),
+    );
+    const [shape] = JSON.parse(embedded).elements;
+    assert.deepEqual(
+      [shape.id, shape.width, shape.height],
+      ["wide", 1200, 800],
+    );
     await page.reload();
     const opened = await page.evaluate(async () => {
       const shape = {
