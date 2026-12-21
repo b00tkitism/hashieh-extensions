@@ -17,7 +17,13 @@ import {
   replay,
   type Basis,
 } from "./history";
-import { collaborate, hasLiveChanges, liveBaseline } from "./live";
+import {
+  collaborate,
+  hasLiveChanges,
+  hasLivePeers,
+  liveBaseline,
+  sharedDrawing,
+} from "./live";
 
 const scripts = new WeakMap<PluginContext, Promise<string>>();
 
@@ -228,8 +234,12 @@ export function editBoard(
   let draft: ReturnType<typeof autosave> | undefined;
   let basis: Basis | undefined;
   let live: ReturnType<typeof collaborate> | undefined;
+  let shared: ReturnType<typeof sharedDrawing> | undefined;
   let baseline: ReturnType<typeof liveBaseline> | undefined;
   let dirty = !!file || !!recovery;
+  let edits = 0;
+  let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  let previewTask: Promise<void> | undefined;
   let saving = false;
   let confirming = false;
   const alive = () =>
@@ -251,6 +261,7 @@ export function editBoard(
     if (signal.aborted) {
       return;
     }
+    clearTimeout(previewTimer);
     draft?.close(discard);
     live?.dispose();
     lifetime.abort();
@@ -287,49 +298,135 @@ export function editBoard(
       download.disabled =
         value;
   }
+  function needsPreview() {
+    return !!board && (dirty || hasLiveChanges(doc, board.id));
+  }
+  function queuePreview() {
+    clearTimeout(previewTimer);
+    if (live && alive() && !saving && !confirming) {
+      previewTimer = setTimeout(() => {
+        if (previewTask || editor?.isEditing()) {
+          queuePreview();
+          return;
+        }
+        previewTask = refreshPreview().finally(() => {
+          previewTask = undefined;
+        });
+      }, 2000);
+    }
+  }
+  async function refreshPreview() {
+    if (!board || !editor || !live || !alive() || saving || confirming) {
+      return;
+    }
+    const version = edits;
+    const session = live;
+    const current = () =>
+      alive() && edits === version && !editor?.isEditing() && session.alone();
+    let paused = false;
+    try {
+      if (!current() || !needsPreview()) {
+        return;
+      }
+      await session.pause();
+      paused = true;
+      if (!current()) {
+        return;
+      }
+      const { saved, revision, scene } = await write(editor, false, current);
+      // The write guard and live session both refer to this board. Advance
+      // only our own base; a peer's save must still invalidate stale writes.
+      Object.assign(board, saved);
+      basis = {
+        source: saved.sourceId,
+        heads: [revision.id],
+        scene,
+        name: name.value,
+      };
+      session.saved();
+      if (alive() && edits === version) {
+        dirty = false;
+        draft?.saved({
+          id: board.id,
+          caption: board.caption,
+          sourceId: board.sourceId,
+          heads: basis.heads,
+        });
+        if (!draftStatus.classList.contains("ba-error")) {
+          draftStatus.title = draftStatus.textContent = "Saved to board";
+        }
+        status.textContent = "";
+      }
+    } catch (reason) {
+      if (current()) {
+        error(reason);
+      }
+    } finally {
+      if (paused) {
+        session.resume();
+      }
+    }
+  }
+  async function write(
+    source: BoardEditor,
+    asCopy: boolean,
+    current: () => boolean,
+  ) {
+    const drawing = await source.render();
+    // Never replace a good board with a flattened or unreadable image.
+    const scene = await readScene(drawing.png);
+    const revision = await prepareRevision(scene, asCopy ? undefined : basis);
+    const saved = await saveBoard(
+      ctx,
+      doc,
+      canvas,
+      drawing,
+      asCopy ? `${name.value.slice(0, 93)} (copy)` : name.value,
+      current,
+      asCopy ? undefined : board,
+      revision,
+      asCopy
+        ? undefined
+        : () => {
+            if (live) {
+              return live.finish();
+            }
+            if (shared && board && !hasLivePeers(canvas, board.id)) {
+              return shared.finish();
+            }
+            if (board && hasLiveChanges(doc, board.id)) {
+              throw Error(
+                "Shared changes arrived during save. Join live or Save a copy.",
+              );
+            }
+            return () => {};
+          },
+    );
+    return { saved, revision, scene };
+  }
   async function commit(asCopy: boolean) {
     if (!editor || saving || confirming || !alive()) {
       return;
     }
+    clearTimeout(previewTimer);
     busy(true);
     status.className = "";
     status.textContent = "Saving…";
     try {
+      await previewTask;
+      if (!alive()) {
+        return;
+      }
       if (!asCopy) {
         await live?.pause();
+        if (live && !needsPreview()) {
+          dispose(true);
+          return;
+        }
       }
-      if (!live && board && !asCopy && hasLiveChanges(doc, board.id)) {
-        throw Error("Join live to include shared changes, or Save a copy.");
-      }
-      const drawing = await editor.render();
-      // Never replace a good board with a flattened or unreadable image.
-      const scene = await readScene(drawing.png);
-      const revision = await prepareRevision(scene, asCopy ? undefined : basis);
-      const bounds = await saveBoard(
-        ctx,
-        doc,
-        canvas,
-        drawing,
-        asCopy ? `${name.value.slice(0, 93)} (copy)` : name.value,
-        alive,
-        asCopy ? undefined : board,
-        revision,
-        asCopy
-          ? undefined
-          : () => {
-              if (live) {
-                return live.finish();
-              }
-              if (board && hasLiveChanges(doc, board.id)) {
-                throw Error(
-                  "Shared changes arrived during save. Join live or Save a copy.",
-                );
-              }
-              return () => {};
-            },
-      );
+      const { saved } = await write(editor, asCopy, alive);
       dispose(true);
-      reveal(canvas, bounds);
+      reveal(canvas, saved.bounds);
     } catch (reason) {
       live?.resume();
       error(reason);
@@ -344,18 +441,32 @@ export function editBoard(
     confirming = true;
     try {
       if (live) {
+        clearTimeout(previewTimer);
+        busy(true);
         try {
-          live.flush();
+          await previewTask;
+          if (!alive() || !editor || !board) {
+            return;
+          }
+          await live.pause();
+          const current = live.alone;
+          if (current() && needsPreview()) {
+            await write(editor, false, () => alive() && current());
+          }
         } catch (reason) {
+          live.resume();
           error(reason);
           if (
-            await ctx.ui.confirm(
-              "Sharing stopped. Leave and keep a local recovery draft?",
-            )
+            alive() &&
+            (await ctx.ui.confirm(
+              "The board preview could not be saved. Leave and keep a local recovery draft?",
+            ))
           ) {
             dispose();
           }
           return;
+        } finally {
+          busy(false);
         }
         dispose(true);
         return;
@@ -422,19 +533,21 @@ export function editBoard(
         alive,
         (message) => {
           presence.textContent = message;
-          presence.title =
-            message + ". Save board to refresh the canvas preview.";
+          presence.title = message + ". Live edits save automatically.";
+          queuePreview();
         },
         error,
         baseline,
       );
       presence.hidden = false;
+      shared = undefined;
+      queuePreview();
       join.hidden = true;
       cancel.innerHTML = `${icon("back")}<span>Leave</span>`;
       cancel.setAttribute("aria-label", "Leave");
       cancel.title = "Leave live session and return to canvas";
       status.textContent = "";
-      save.title = "Save board and refresh the canvas preview";
+      save.title = "Save board now and return to canvas";
       frame.focus();
       document.addEventListener(
         "visibilitychange",
@@ -513,9 +626,6 @@ export function editBoard(
         );
       }
       basis = { heads, scene, source: board.sourceId, name: initialName };
-      if (hasLiveChanges(doc, board.id)) {
-        notice = "This drawing has shared changes. Join live to load them.";
-      }
     } else if (file) {
       scene = await readScene(file);
     }
@@ -544,6 +654,14 @@ export function editBoard(
     if (dark !== (dialog.dataset.theme === "dark")) {
       loaded.setTheme(applyTheme(frame));
     }
+    if (board && !recovery && hasLiveChanges(doc, board.id)) {
+      shared = sharedDrawing(doc, board.id, loaded);
+      shared.read();
+      loaded.fit();
+      notice = shared.waiting.size
+        ? "A shared image is still syncing. Join live to receive it."
+        : "Showing saved live edits. Join live to draw together.";
+    }
     if (!join.hidden) {
       baseline = liveBaseline(loaded);
       join.title =
@@ -560,8 +678,10 @@ export function editBoard(
       }
     };
     const changed = () => {
+      edits++;
       dirty = true;
       draft?.changed();
+      queuePreview();
     };
     const stop = loaded.onEdit(changed);
     signal.addEventListener("abort", stop, { once: true });

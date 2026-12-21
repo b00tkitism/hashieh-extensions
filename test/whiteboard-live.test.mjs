@@ -10,7 +10,7 @@ const { outputFiles } = await build({
   bundle: true,
   write: false,
 });
-const { collaborate, liveBaseline } = await import(
+const { collaborate, hasLivePeers, liveBaseline, sharedDrawing } = await import(
   "data:text/javascript;base64," +
     Buffer.from(outputFiles[0].contents).toString("base64")
 );
@@ -140,6 +140,8 @@ function fixture(t, legacyOnly = false) {
     events.emit("change", { changed: ["board"], removed: [] });
   return {
     join,
+    canvas,
+    editor,
     doc,
     records,
     legacy,
@@ -158,6 +160,88 @@ function fixture(t, legacyOnly = false) {
     field,
   };
 }
+
+test("opening older shared drawings loads changes without joining or writing", (t) => {
+  for (const legacyOnly of [false, true]) {
+    const { doc, records, legacy, editor, shapes, self, events, field } =
+      fixture(t, legacyOnly);
+    const data = legacyOnly ? legacy : records;
+    data.set(key("box"), shape("box"));
+    data.set(key("gone"), { ...shape("gone", 2), isDeleted: true });
+    const view = sharedDrawing(doc, "board", editor);
+    view.read();
+    assert.equal(shapes.get("box").x, 1);
+    assert.equal(shapes.get("gone").isDeleted, true);
+    assert.equal(self[field], undefined);
+    assert.deepEqual(events.eventNames(), []);
+    assert.equal(data.size, 2);
+    data.set(key("box"), shape("box", 3));
+    assert.equal(shapes.get("box").x, 1);
+    assert.throws(() => view.finish(), /arrived during save/);
+    assert.equal(data.size, 2);
+  }
+});
+
+test("only other editors of this board should defer a preview", (t) => {
+  const { join, canvas, peers, field } = fixture(t);
+  const live = join();
+  peers.set(2, { [field]: { board: "another" } });
+  assert.equal(hasLivePeers(canvas, "board"), false);
+  peers.set(3, { [field]: { board: "board" } });
+  assert.equal(hasLivePeers(canvas, "board"), true);
+  peers.get(3)[field] = null;
+  assert.equal(hasLivePeers(canvas, "board"), false);
+  live.dispose();
+});
+
+test("losing a peer connection never authorizes competing autosaves", (t) => {
+  const { join, awareness, peers, field } = fixture(t);
+  const live = join();
+  const update = (removed = false) => {
+    awareness.emit("change", {
+      added: [],
+      updated: removed ? [] : [2],
+      removed: removed ? [2] : [],
+    });
+  };
+  assert(live.alone());
+  peers.set(2, { [field]: { board: "board" } });
+  update();
+  assert(!live.alone());
+  peers.delete(2);
+  update(true);
+  assert(!live.alone());
+  peers.set(2, { user: { name: "Riley" } });
+  update();
+  assert(!live.alone());
+  peers.set(2, { [field]: null });
+  update();
+  assert(live.alone());
+});
+
+test("after a checkpoint, undoing an image deletion resends the image", async (t) => {
+  const { join, records, shapes, files, doc } = fixture(t);
+  const photo = { ...shape("photo"), type: "image", fileId: "img" };
+  files.img = { id: "img", dataURL: "data:image/png;base64,AAAA" };
+  shapes.set(photo.id, photo);
+  const live = join();
+  await tick();
+  assert.deepEqual(records.get("live:image:img"), files.img);
+  for (const deleted of [true, false]) {
+    shapes.set(photo.id, {
+      ...photo,
+      isDeleted: deleted,
+      version: deleted ? 2 : 3,
+    });
+    await live.pause();
+    assert.deepEqual(records.get("live:image:img"), files.img);
+    doc.transact(live.finish());
+    live.saved();
+    live.resume();
+    await tick();
+    assert.equal(records.size, 0);
+  }
+});
 
 test("live reads coalesce changed keys and never clear unseen writes during a save", async (t) => {
   const { join, doc, records, received, errors, reads, notify, shapes } =
@@ -215,6 +299,29 @@ test("a delayed shared image does not stall other edits or get lost during save"
   assert.deepEqual(files.img, file);
   assert.equal(typeof live.finish(), "function");
   assert.deepEqual(errors, []);
+});
+
+test("saving another shape never clears an image that arrived before its shape", async (t) => {
+  const { join, records, doc, files } = fixture(t);
+  const live = join();
+  const photo = { id: "img", dataURL: "data:image/png;base64,AAAA" };
+  records.set("live:image:img", photo);
+  records.set(key("box"), shape("box"));
+  await live.pause();
+  doc.transact(live.finish());
+  live.saved();
+  assert.deepEqual(records.get("live:image:img"), photo);
+  live.resume();
+  records.set(key("photo"), {
+    ...shape("photo"),
+    type: "image",
+    fileId: "img",
+  });
+  await tick();
+  assert.deepEqual(files.img, photo);
+  await live.pause();
+  doc.transact(live.finish());
+  assert.equal(records.size, 0);
 });
 
 test("a reconnect reconciles competing versions once, without echoing them", async (t) => {

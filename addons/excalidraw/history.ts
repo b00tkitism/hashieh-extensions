@@ -249,6 +249,7 @@ export async function prepareRevision(scene: string, basis?: Basis) {
     );
   }
   return {
+    id,
     heads: basis?.heads,
     write(records: Records, source: string, name: string) {
       for (const [key, value] of writes) {

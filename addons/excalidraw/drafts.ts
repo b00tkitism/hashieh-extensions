@@ -135,6 +135,15 @@ export function autosave(
       timer = setTimeout(flush, 450);
     }
   }
+  // The editor stays open after a live autosave. Only subsequent changes
+  // need a recovery copy, based on the newly committed preview.
+  function saved(next: Draft["original"]) {
+    original = next;
+    clearTimeout(timer);
+    timer = undefined;
+    serial++;
+    void store.then((db) => db.remove(id)).catch(failure);
+  }
   function close(discard = false) {
     if (finished) {
       return;
@@ -158,5 +167,5 @@ export function autosave(
       })
       .catch(failure);
   }
-  return { changed, flush, close };
+  return { changed, flush, saved, close };
 }

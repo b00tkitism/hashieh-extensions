@@ -27,8 +27,21 @@ export function liveBaseline(editor: BoardEditor) {
 export function hasLiveChanges(doc: DocHandle, id: string) {
   const records = journal(doc, id);
   return (records.keys?.() ?? Object.keys(records.entries())).some((key) =>
-    key.startsWith("live:"),
+    key.startsWith("live:shape:"),
   );
+}
+
+// Replacing the PNG changes the base revision for anyone still drawing.
+// While collaborating, persist the individual records and let the last
+// editor refresh the PNG. Never publish presence just to read a drawing.
+export function hasLivePeers(canvas: Canvas, id: string) {
+  const awareness = canvas.store.awarenessStore.awareness;
+  for (const [client, state] of awareness.getStates()) {
+    if (client !== awareness.clientID && state[field]?.board === id) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // Awareness carries only presence. All drawing edits go through the document
@@ -42,6 +55,10 @@ function presence(
 ) {
   const awareness = canvas.store.awarenessStore.awareness;
   const session = crypto.randomUUID();
+  // A dropped connection removes awareness entries on both devices. Only
+  // an explicit Leave or a switch to another board releases a known peer.
+  // Otherwise two disconnected editors could each replace their shared base.
+  const participants = new Set<number>();
   let latest: Pointer | undefined;
   let lastPeers = "";
   let lastLabel = "";
@@ -67,9 +84,16 @@ function presence(
     const peers: Participant[] = [];
     for (const [client, state] of awareness.getStates()) {
       const peer = state[field];
-      if (client === awareness.clientID || peer?.board !== board.id) {
+      if (client === awareness.clientID) {
         continue;
       }
+      if (peer?.board !== board.id) {
+        if (peer === null || peer?.board) {
+          participants.delete(client);
+        }
+        continue;
+      }
+      participants.add(client);
       const username =
         typeof state.user?.name === "string" && state.user.name.trim()
           ? state.user.name.slice(0, 100)
@@ -88,7 +112,8 @@ function presence(
       }
       peers.push(person);
     }
-    const signature = JSON.stringify(peers);
+    const interrupted = !peers.length && participants.size > 0;
+    const signature = JSON.stringify([interrupted, peers]);
     if (signature === lastPeers) {
       return;
     }
@@ -96,7 +121,9 @@ function presence(
     editor.participants(peers);
     const label = peers.length
       ? `Live · ${peers.map((p) => p.username).join(", ")}`
-      : "Live · waiting for others";
+      : interrupted
+        ? "Live · waiting to reconnect"
+        : "Live · waiting for others";
     if (label !== lastLabel) {
       lastLabel = label;
       report(label);
@@ -116,13 +143,16 @@ function presence(
   awareness.on("change", changed);
   publish();
   update();
-  return () => {
-    clearTimeout(timer);
-    unsubscribe();
-    awareness.off("change", changed);
-    if (awareness.getLocalState()?.[field]?.session === session) {
-      awareness.setLocalStateField(field, null);
-    }
+  return {
+    alone: () => !participants.size,
+    disconnect() {
+      clearTimeout(timer);
+      unsubscribe();
+      awareness.off("change", changed);
+      if (awareness.getLocalState()?.[field]?.session === session) {
+        awareness.setLocalStateField(field, null);
+      }
+    },
   };
 }
 
@@ -138,20 +168,12 @@ export function collaborate(
   baseline: ReturnType<typeof liveBaseline>,
 ) {
   const { check } = guardWrite(ctx, doc, canvas, alive, board);
-  const records = journal(doc, board.id);
-  const session = crypto.randomUUID();
-  const keys = () =>
-    (records.keys?.() ?? Object.keys(records.entries())).filter((key) =>
-      key.startsWith("live:"),
-    );
-  const sent = new Map(baseline.shapes);
-  const knownFiles = new Set(baseline.files);
-  const observed = new Map<string, string>();
+  const shared = sharedDrawing(doc, board.id, editor, baseline);
+  const { records, session, sent, knownFiles, observed, waiting } = shared;
   let writing = false;
   let paused = false;
   let disposed = false;
   const pending = new Set<string>();
-  const waiting = new Map<string, string>();
   let reading: Promise<void> | undefined;
   let rescan = true;
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -233,16 +255,140 @@ export function collaborate(
       return;
     }
     check();
-    const dirty = rescan ? keys() : [...pending];
-    if (rescan) {
-      waiting.clear();
-    }
+    const dirty = rescan ? undefined : [...pending];
     pending.clear();
     rescan = false;
+    shared.read(dirty);
+  }
+  const queue = () => {
+    if (!paused && !disposed && !writing) {
+      reading ??= Promise.resolve()
+        .then(receive)
+        .catch((reason) => {
+          // A rejected batch must never be treated as already applied.
+          rescan = true;
+          error(reason);
+        });
+    }
+  };
+  // Publish existing private changes before applying any queued remote ones.
+  flush();
+  const { alone, disconnect } = presence(canvas, board, editor, active, report);
+  // The host's change notification only names the block. Use the existing
+  // Y.Map as a key hint; all data access still goes through DocHandle.
+  const space = canvas.store.spaceDoc;
+  const root = doc.records && space?.getMap(`ext:${field}:${board.id}`);
+  const legacy = root && space.getMap(`ext:${field}`);
+  const collect = ({ keysChanged }: { keysChanged: Set<string> }) => {
+    if (!writing) {
+      for (const key of keysChanged) {
+        if (key.startsWith("live:shape:")) {
+          pending.add(key);
+        }
+      }
+      for (const [shape, image] of waiting) {
+        if (keysChanged.has(image)) {
+          pending.add(shape);
+        }
+      }
+      queue();
+    }
+  };
+  const refresh = () => {
+    if (!writing) {
+      rescan = true;
+      queue();
+    }
+  };
+  root?.observe(collect);
+  legacy?.observeDeep(refresh);
+  const off = doc.onDidChange(({ changed, removed }) => {
+    if (
+      !writing &&
+      (changed.includes(board.id) || removed.includes(board.id))
+    ) {
+      if (root) {
+        queue();
+      } else {
+        refresh();
+      }
+    }
+  });
+  const stop = editor.onEdit(schedule);
+  queue();
+  return {
+    flush,
+    alone,
+    async pause() {
+      await reading;
+      flush();
+      paused = true;
+      clearTimeout(flushTimer);
+      flushTimer = undefined;
+    },
+    resume() {
+      if (!disposed) {
+        paused = false;
+        refresh();
+        // A background PNG export never disables the drawing surface.
+        // Publish any input that arrived while the snapshot was in flight.
+        schedule();
+      }
+    },
+    finish: shared.finish,
+    saved() {
+      // Deleted images may be restored with Undo after the snapshot. Their
+      // bytes must be sent again if the new PNG no longer contains them.
+      knownFiles.clear();
+      for (const shape of editor.elements()) {
+        if (!shape.isDeleted && shape.fileId) {
+          knownFiles.add(shape.fileId);
+        }
+      }
+      observed.clear();
+    },
+    dispose() {
+      if (disposed) {
+        return;
+      }
+      disposed = true;
+      clearTimeout(flushTimer);
+      root?.unobserve(collect);
+      legacy?.unobserveDeep(refresh);
+      off.dispose();
+      stop();
+      disconnect();
+    },
+  };
+}
+
+// A normal open takes one snapshot of shared edits. It does not subscribe,
+// broadcast the pointer or publish private edits. Use the same validation,
+// conflict resolution and stale-save check as a participant.
+export function sharedDrawing(
+  doc: DocHandle,
+  id: string,
+  editor: BoardEditor,
+  baseline = liveBaseline(editor),
+) {
+  const records = journal(doc, id);
+  const session = crypto.randomUUID();
+  const keys = () =>
+    (records.keys?.() ?? Object.keys(records.entries())).filter((key) =>
+      key.startsWith("live:"),
+    );
+  const sent = new Map(baseline.shapes);
+  const knownFiles = new Set(baseline.files);
+  const observed = new Map<string, string>();
+  const waiting = new Map<string, string>();
+  function read(dirty?: string[]) {
+    if (!dirty) {
+      waiting.clear();
+    }
     const changes: LiveElement[] = [];
     const files: Record<string, LiveFile> = Object.create(null);
     const batch = new Map<string, string>();
-    for (const key of dirty) {
+    for (const key of dirty ?? keys()) {
       if (
         !key.startsWith("live:shape:") ||
         key.startsWith(`live:shape:${session}:`)
@@ -329,77 +475,14 @@ export function collaborate(
       observed.set(key, version);
     }
   }
-  const queue = () => {
-    if (!paused && !disposed && !writing) {
-      reading ??= Promise.resolve()
-        .then(receive)
-        .catch((reason) => {
-          // A rejected batch must never be treated as already applied.
-          rescan = true;
-          error(reason);
-        });
-    }
-  };
-  // Publish existing private changes before applying any queued remote ones.
-  flush();
-  const disconnect = presence(canvas, board, editor, active, report);
-  // The host's change notification only names the block. Use the existing
-  // Y.Map as a key hint; all data access still goes through DocHandle.
-  const space = canvas.store.spaceDoc;
-  const root = doc.records && space?.getMap(`ext:${field}:${board.id}`);
-  const legacy = root && space.getMap(`ext:${field}`);
-  const collect = ({ keysChanged }: { keysChanged: Set<string> }) => {
-    if (!writing) {
-      for (const key of keysChanged) {
-        if (key.startsWith("live:shape:")) {
-          pending.add(key);
-        }
-      }
-      for (const [shape, image] of waiting) {
-        if (keysChanged.has(image)) {
-          pending.add(shape);
-        }
-      }
-      queue();
-    }
-  };
-  const refresh = () => {
-    if (!writing) {
-      rescan = true;
-      queue();
-    }
-  };
-  root?.observe(collect);
-  legacy?.observeDeep(refresh);
-  const off = doc.onDidChange(({ changed, removed }) => {
-    if (
-      !writing &&
-      (changed.includes(board.id) || removed.includes(board.id))
-    ) {
-      if (root) {
-        queue();
-      } else {
-        refresh();
-      }
-    }
-  });
-  const stop = editor.onEdit(schedule);
-  queue();
   return {
-    flush,
-    async pause() {
-      await reading;
-      flush();
-      paused = true;
-      clearTimeout(flushTimer);
-      flushTimer = undefined;
-    },
-    resume() {
-      if (!disposed) {
-        paused = false;
-        refresh();
-      }
-    },
+    records,
+    session,
+    sent,
+    knownFiles,
+    waiting,
+    observed,
+    read,
     finish() {
       if (waiting.size) {
         throw Error(
@@ -419,21 +502,16 @@ export function collaborate(
       }
       return () => {
         for (const key of current) {
-          records.delete(key);
+          // An image can sync ahead of its shape. Do not remove bytes the
+          // editor never received, even when saving another part of the board.
+          if (
+            key.startsWith("live:shape:") ||
+            (key.startsWith("live:image:") && knownFiles.has(key.slice(11)))
+          ) {
+            records.delete(key);
+          }
         }
       };
-    },
-    dispose() {
-      if (disposed) {
-        return;
-      }
-      disposed = true;
-      clearTimeout(flushTimer);
-      root?.unobserve(collect);
-      legacy?.unobserveDeep(refresh);
-      off.dispose();
-      stop();
-      disconnect();
     },
   };
 }

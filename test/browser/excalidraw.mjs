@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 import { editorAssets } from "../../addons/excalidraw/assets.ts";
 
 test(
-  "a wide board opens with both shapes visible and editable on a phone",
+  "a wide board fits saved and pending live shapes on a phone without a private edit",
   {
     timeout: 30000,
   },
@@ -44,7 +44,7 @@ test(
       }
     });
     await page.goto("https://editor.test/");
-    const ids = await page.evaluate(async () => {
+    const opened = await page.evaluate(async () => {
       const shape = {
         type: "rectangle",
         y: 100,
@@ -65,11 +65,41 @@ test(
         JSON.stringify(scene),
         false,
       );
-      return JSON.parse(editor.download()).elements.map((e) => e.id);
+      // The PNG predates the distant green shape. Apply the opening live
+      // snapshot before listening for private edits, as the dialog does.
+      editor.receive(
+        [
+          {
+            ...shape,
+            id: "green",
+            x: 1820,
+            backgroundColor: "#00ff00",
+            version: 2,
+            versionNonce: 41,
+            index: "a2",
+          },
+        ],
+        [],
+      );
+      editor.fit();
+      let edits = 0;
+      editor.onEdit(() => edits++);
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      return {
+        ids: JSON.parse(editor.download()).elements.map((e) => e.id),
+        edits,
+        editing: editor.isEditing(),
+      };
     });
-    assert.deepEqual(ids, ["red", "blue"]);
+    assert.deepEqual(opened, {
+      ids: ["red", "blue", "green"],
+      edits: 0,
+      editing: false,
+    });
 
-    // A complete export alone doesn't prove the user can see both shapes.
+    // A complete export alone doesn't prove the user can see every shape.
     await page.waitForFunction(
       () => {
         for (const canvas of document.querySelectorAll("canvas")) {
@@ -82,17 +112,22 @@ test(
             .getImageData(0, 0, width, height).data;
           let red = 0;
           let blue = 0;
+          let green = 0;
           for (let i = 0; i < pixels.length; i += 4) {
-            if (pixels[i + 3] !== 255 || pixels[i + 1] !== 0) {
+            if (pixels[i + 3] !== 255) {
               continue;
             }
-            if (pixels[i] === 255 && pixels[i + 2] === 0) {
+            if (pixels[i + 1] === 255 && !pixels[i] && !pixels[i + 2]) {
+              green++;
+            } else if (pixels[i + 1] !== 0) {
+              continue;
+            } else if (pixels[i] === 255 && pixels[i + 2] === 0) {
               red++;
             } else if (pixels[i + 2] === 255 && pixels[i] === 0) {
               blue++;
             }
           }
-          if (red > 80 && blue > 80) {
+          if (red > 80 && blue > 80 && green > 80) {
             return true;
           }
         }

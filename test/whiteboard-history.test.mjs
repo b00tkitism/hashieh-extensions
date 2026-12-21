@@ -205,3 +205,30 @@ test("the sync badge needs a receipt and gives failures and pending transfers pr
   );
   assert.equal(uploadLabel({ uploading: true }), "Syncing");
 });
+
+test("a live checkpoint removes its queued draft and rebases subsequent edits", async () => {
+  const ctx = {
+    workspaces: { current: { id: "w", activeDocId: "d" } },
+    storage: { device: new Map() },
+  };
+  const scope = draftScope(ctx, "d");
+  const base = { id: "a", caption: "Test", sourceId: "old", heads: ["one"] };
+  const next = { ...base, sourceId: "new", heads: ["two"] };
+  const snapshot = () => ({ name: "Test", scene: scene([shape("a")]) });
+  const local = autosave(ctx, "d", snapshot, () => {}, base);
+  local.changed();
+  local.flush();
+  local.saved(next);
+  const db = await drafts(scope);
+  try {
+    assert.deepEqual(await db.list(), []);
+    local.changed();
+    local.close();
+    await new Promise(setImmediate);
+    const [recovered] = await db.list();
+    assert.deepEqual(recovered.original, next);
+    assert.equal(await db.get(recovered.id), snapshot().scene);
+  } finally {
+    db.close();
+  }
+});

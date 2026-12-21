@@ -404,5 +404,5 @@ export async function saveBoard(
     );
     clearLive?.();
   });
-  return bounds;
+  return { bounds, sourceId, caption: props.caption };
 }

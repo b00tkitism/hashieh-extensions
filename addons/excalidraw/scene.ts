@@ -176,6 +176,8 @@ export type LiveElement = {
 export type LiveFile = { id: string; dataURL: string };
 export interface BoardEditor {
   setTheme(dark: boolean): void;
+  fit(): void;
+  isEditing(): boolean;
   render(): Promise<Drawing>;
   download(): string;
   snapshot(): string;

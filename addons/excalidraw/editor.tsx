@@ -73,15 +73,19 @@ const start: StartEditor = async (scene, dark) => {
   );
   // Default centering can put every shape but the nearest one offscreen
   // when a desktop drawing opens on a phone. Fit once, before editing.
-  const initial = api.getSceneElements();
-  if (initial.length) {
-    api.scrollToContent(initial, {
+  function fit() {
+    const elements = api.getSceneElements();
+    if (!elements.length) {
+      return;
+    }
+    api.scrollToContent(elements, {
       fitToViewport: true,
       viewportZoomFactor: 0.8,
       maxZoom: 1,
       animate: false,
     });
   }
+  fit();
   const listeners = new Set<() => void>();
   let version = hashElementsVersion(api.getSceneElementsIncludingDeleted());
   let previous = api.getAppState();
@@ -103,6 +107,18 @@ const start: StartEditor = async (scene, dark) => {
   });
   return {
     setTheme: render,
+    fit,
+    isEditing() {
+      const state = api.getAppState();
+      return !!(
+        state.cursorButton === "down" ||
+        state.newElement ||
+        state.multiElement ||
+        state.editingTextElement ||
+        state.isResizing ||
+        state.isRotating
+      );
+    },
     dispose() {
       stop();
       listeners.clear();
@@ -142,6 +158,11 @@ const start: StartEditor = async (scene, dark) => {
         ),
         captureUpdate: CaptureUpdateAction.NEVER,
       });
+      // Initial shared records are part of the opening scene. They must
+      // not create a private draft or trigger a discard prompt on Cancel.
+      if (!listeners.size) {
+        version = hashElementsVersion(api.getSceneElementsIncludingDeleted());
+      }
     },
     onEdit(changed) {
       listeners.add(changed);
