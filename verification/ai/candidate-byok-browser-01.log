@@ -1,0 +1,15 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"normal-server-start","pending":true}
+{"phase":"normal-server-start","ready":true,"normalServerEntry":true}
+{"phase":"password-sign-in","status":200,"accountMatches":true}
+{"phase":"authenticated-byok-settings","status":200,"accountMatches":true,"settings":{"entitled":false,"serverEntitled":false,"localEntitled":false,"policy":{"enabled":true,"allowedProviders":["openai"],"customEndpointMode":"enabled"},"profiles":[]},"errors":[],"normalPasswordAuthentication":true,"authorizationOverrides":false,"providerKeyRead":false,"modelInvoked":false,"productionChanged":false}
+(node:2055532) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"phase":"browser-password-sign-in","failed":true,"errorType":"Error","pageErrors":0,"pathname":"/workspace/tghmYQWNBjOnVQzXVVRnn/vzA5qnwswp","detailsSuppressed":true}
+{"phase":"server-exit","code":null,"startupErrors":[],"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"test-callback","passed":false,"childExitStatus":null,"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"browser-byok","failed":true,"errorType":"Error","detailsSuppressed":true}
+
+exit 1

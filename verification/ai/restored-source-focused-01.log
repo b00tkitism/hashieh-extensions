@@ -1,0 +1,41 @@
+
+ RUN  v4.1.12 /dev/shm/ba-ai/affine
+
+····································································································································stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+············································································stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.spec.ts > selected text, canvas snapshots and HTML come only from the active context
+AI draft could not be saved.
+AI draft could not be saved.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.spec.ts > stale rendered source chips never override authoritative parent context
+AI draft could not be saved.
+
+stdout | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.spec.ts > composer exposes labeled native actions, bidirectional input and real disabled state
+2026-12-22T13:43:38.827Z i18n [INFO] i18n initialized
+
+············································
+
+ Test Files  4 passed (4)
+      Tests  252 passed (252)
+   Start at  17:13:02
+   Duration  37.10s (transform 20.52s, setup 4.82s, import 28.19s, tests 1.82s, environment 1.17s)
+
+
+exit 0

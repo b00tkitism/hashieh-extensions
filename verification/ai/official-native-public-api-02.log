@@ -1,0 +1,3 @@
+{"nativeModulePath":"/app/dist/server-native.x64.node","publicExports":[{"name":"AFFINE_PRO_PUBLIC_KEY","type":"string"}],"valid":true,"status":"active","errorCode":null,"quota":{"blobLimit":104857600,"storageQuota":107374182400,"historyPeriod":2592000,"seatLimit":10},"flags":{"commercial":false,"unlimitedCopilot":false,"copilotByok":true},"keyValuesSuppressed":true,"networkDisabled":true,"officialServerNotStarted":true}
+
+exit 0

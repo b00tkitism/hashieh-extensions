@@ -1,0 +1,5 @@
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"preflight","passed":false,"code":"PROBE_FAILURE","detailsSuppressed":true}
+
+exit 1

@@ -1,0 +1,9 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"normal-server-start","pending":true}
+{"phase":"server-exit","code":1,"startupErrors":["[Nest] 2035529  - 12/22/2026, 5:45:53 PM   ERROR [ExceptionHandler] Error: ENOENT: no such file or directory, open '/dev/shm/ba-ai/affine/packages/backend/server/static/assets-manifest.json'"],"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"test-callback","passed":false,"childExitStatus":null,"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"normal-http-server","failed":true,"errorType":"Error","detailsSuppressed":true}
+
+exit 1

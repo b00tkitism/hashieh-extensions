@@ -1,0 +1,16 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"normal-server-start","pending":true}
+{"phase":"normal-server-start","ready":true,"normalServerEntry":true}
+{"phase":"password-sign-in","status":200,"accountMatches":true}
+{"phase":"authenticated-byok-settings","status":200,"accountMatches":true,"settings":{"entitled":false,"serverEntitled":false,"localEntitled":false,"policy":{"enabled":true,"allowedProviders":["openai"],"customEndpointMode":"enabled"},"profiles":[]},"errors":[],"normalPasswordAuthentication":true,"authorizationOverrides":false,"providerKeyRead":false,"modelInvoked":false,"productionChanged":false}
+(node:2089180) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"phase":"browser-password-sign-in","passed":true,"actualUserInputAndServerResponse":true}
+{"phase":"browser-create-workspace","failed":true,"errorType":"TimeoutError","diagnostic":"locator.click: Timeout 45000ms exceeded.\nCall log:\n  - waiting for getByTestId('new-workspace')\n    - locator resolved to <div tabindex=\"-1\" role=\"menuitem\" data-testid=\"new-workspace\" data-orientation=\"vertical\" data-radix-collection-item=\"\" class=\"_1xfv7sl4 block _1068mtz0\">…</div>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not stable","pageErrors":0,"pathname":"/workspace/6EEgYRg53gqvp23vYpsxG/G6pzK34xEh","detailsSuppressed":true}
+{"phase":"server-exit","code":null,"startupErrors":[],"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"test-callback","passed":false,"childExitStatus":null,"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"browser-byok","failed":true,"errorType":"Error","detailsSuppressed":true}
+
+exit 1

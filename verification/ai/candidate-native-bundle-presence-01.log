@@ -1,0 +1,5 @@
+f67132cac7ddd3258c685e3c87ab4ac5a158ec5d0caeb106dbbe42fedf951fd6  /dev/shm/ba-ai-native.j3WSNEYy/server-native.node
+/dev/shm/ba-ai-native.j3WSNEYy/target/release/build/affine_server_native-e5ca7bfd116ddfdb/out/bundled_community.rs:pub(crate) const BUNDLED_COMMUNITY_PRESENT: bool = false;
+/dev/shm/ba-ai-native.j3WSNEYy/target/release/build/affine_server_native-e5ca7bfd116ddfdb/out/bundled_community.rs:pub(crate) const BUNDLED_PRO_PRESENT: bool = false;
+
+exit 0

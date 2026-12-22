@@ -1,0 +1,3 @@
+{"phase":"native-community-baseline","nativeSha256":"75aecff094d9bb49e62178cc54fba637ac6689af6db6639cd487e6b95cc768e6","ready":true,"reason":null,"baselineValid":true,"byokAllowed":true,"declaredQuotasMatch":true,"commercialVerificationKeyPresent":true,"liveAiAndPluginE2EPassed":false}
+
+exit 0

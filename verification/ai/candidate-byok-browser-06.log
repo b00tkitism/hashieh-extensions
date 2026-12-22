@@ -1,0 +1,19 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"normal-server-start","pending":true}
+{"phase":"normal-server-start","ready":true,"normalServerEntry":true}
+{"phase":"password-sign-in","status":200,"accountMatches":true}
+{"phase":"authenticated-byok-settings","status":200,"accountMatches":true,"settings":{"entitled":false,"serverEntitled":false,"localEntitled":false,"policy":{"enabled":true,"allowedProviders":["openai"],"customEndpointMode":"enabled"},"profiles":[]},"errors":[],"normalPasswordAuthentication":true,"authorizationOverrides":false,"providerKeyRead":false,"modelInvoked":false,"productionChanged":false}
+(node:2094667) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"phase":"browser-password-sign-in","passed":true,"actualUserInputAndServerResponse":true}
+{"phase":"browser-sync-quota-warning","observed":true,"count":1,"dismissedThroughCancel":true,"quotaOverrides":false}
+{"phase":"browser-create-workspace","passed":true,"actualClientInitializedWorkspace":true}
+{"phase":"browser-sync-quota-warning","observed":true,"count":2,"dismissedThroughCancel":true,"quotaOverrides":false}
+{"phase":"browser-provider-profile-creation","status":200,"profileCreated":false,"errors":[{"code":"Forbidden","name":"ACTION_FORBIDDEN","entitlementMessage":true}],"existingProviderKeyUsed":true,"authorizationOverrides":false}
+{"phase":"browser-byok-access","accountMatches":true,"settings":{"entitled":false,"serverEntitled":false,"localEntitled":false,"policy":{"enabled":true,"customEndpointMode":"enabled"}},"quota":{"memberCount":1,"memberLimit":0,"storageQuota":0},"settingsQuerySucceeded":true,"pluginCapabilitiesStatus":200,"pluginGeneration":1,"lockedPanelVisible":true,"pageErrors":0,"actualCandidateClient":true,"actualCandidateBackend":true,"mockedApiResponses":false,"authorizationOverrides":false,"modelInvoked":false,"providerKeyRead":true,"liveAiAndPluginExecutionCompleted":false}
+{"phase":"normal-http-qualification","completed":true,"noAdminOrEntitlementGrants":true,"budgetUnchanged":true}
+{"phase":"server-exit","code":null,"startupErrors":[],"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+
+exit 0

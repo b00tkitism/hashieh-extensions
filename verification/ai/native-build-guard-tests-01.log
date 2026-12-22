@@ -1,0 +1,96 @@
+TAP version 13
+# Subtest: baseline qualification uses only the ordinary self-hosted default resolution
+ok 1 - baseline qualification uses only the ordinary self-hosted default resolution
+  ---
+  duration_ms: 1.845938
+  type: 'test'
+  ...
+# Subtest: missing official verification input prevents native qualification
+ok 2 - missing official verification input prevents native qualification
+  ---
+  duration_ms: 0.742031
+  type: 'test'
+  ...
+# Subtest: malformed, failed and contradictory validity results fail closed
+ok 3 - malformed, failed and contradictory validity results fail closed
+  ---
+  duration_ms: 0.36991
+  type: 'test'
+  ...
+# Subtest: all declared nonzero community quotas must match the runtime
+ok 4 - all declared nonzero community quotas must match the runtime
+  ---
+  duration_ms: 0.973106
+  type: 'test'
+  ...
+# Subtest: BYOK and the other declared rights must match exactly
+ok 5 - BYOK and the other declared rights must match exactly
+  ---
+  duration_ms: 0.497897
+  type: 'test'
+  ...
+# Subtest: an incompatible default declaration cannot qualify the AI candidate
+ok 6 - an incompatible default declaration cannot qualify the AI candidate
+  ---
+  duration_ms: 0.221411
+  type: 'test'
+  ...
+# Subtest: public-key contents never appear in qualification output
+ok 7 - public-key contents never appear in qualification output
+  ---
+  duration_ms: 0.406547
+  type: 'test'
+  ...
+# Subtest: missing community input fails before creating staged files
+ok 8 - missing community input fails before creating staged files
+  ---
+  duration_ms: 12.197778
+  type: 'test'
+  ...
+# Subtest: public inputs stage privately without returning their values
+ok 9 - public inputs stage privately without returning their values
+  ---
+  duration_ms: 6.940843
+  type: 'test'
+  ...
+# Subtest: commercial material is optional and existing staged inputs cannot be overwritten
+ok 10 - commercial material is optional and existing staged inputs cannot be overwritten
+  ---
+  duration_ms: 3.686805
+  type: 'test'
+  ...
+# Subtest: symlink, directory and publicly readable inputs are rejected
+ok 11 - symlink, directory and publicly readable inputs are rejected
+  ---
+  duration_ms: 5.654901
+  type: 'test'
+  ...
+# Subtest: empty, oversized, invalid UTF-8 and NUL-containing files fail without exposing contents
+ok 12 - empty, oversized, invalid UTF-8 and NUL-containing files fail without exposing contents
+  ---
+  duration_ms: 4.715051
+  type: 'test'
+  ...
+# Subtest: all inputs are validated before staging either key
+ok 13 - all inputs are validated before staging either key
+  ---
+  duration_ms: 3.015085
+  type: 'test'
+  ...
+# Subtest: staging requires an owned private directory
+ok 14 - staging requires an owned private directory
+  ---
+  duration_ms: 2.353213
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 126.887863
+
+exit 0

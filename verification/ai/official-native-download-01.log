@@ -1,0 +1,17 @@
+2026.12.21-canary.906: Pulling from toeverything/affine
+44136fa355b3: Already exists
+da585b414a12: Pulling fs layer
+e7c6d30fb09d: Pulling fs layer
+36b8a00acdc0: Pulling fs layer
+8324fc4f3909: Download complete
+e7c6d30fb09d: Download complete
+e7c6d30fb09d: Pull complete
+da585b414a12: Download complete
+36b8a00acdc0: Download complete
+36b8a00acdc0: Pull complete
+da585b414a12: Pull complete
+Digest: sha256:716d687546aad0e7da352375ec5267f821e12100d6bcf2bc8b4bd434c9579886
+Status: Downloaded newer image for ghcr.io/toeverything/affine:2026.12.21-canary.906
+ghcr.io/toeverything/affine:2026.12.21-canary.906
+
+exit 0

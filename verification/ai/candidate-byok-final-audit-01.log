@@ -1,0 +1,7 @@
+{"archive": "/home/null/projects/betteraffine/verification/ai/source-20261222T134532Z.tar.gz", "sha256": "117bea26b6ce347e478503953f54b777d8c885f58f5ef6ff216dcd1089e555a3", "currentSourceFiles": {"affine": 71, "extensions": 1}, "exactMembershipAndContents": true, "exactBasesAndBranches": true}
+{"candidateWebFiles":1022,"artifactManifestUnchanged":true}
+{"credentialScanFiles":25,"credentialAbsent":true,"privateModesPreserved":true,"budgetUnchanged":{"reservedCents":145,"requests":29}}
+{"ownedQaContainersRemaining":0,"candidateServerRunnersRemaining":0}
+{"negativeBrowserDiagnosticPassed":true,"liveAiAndPluginE2EPassed":false,"missingPrerequisite":"official community verification build input","newModelCalls":0,"productionInfrastructureChanged":false}
+
+exit 0

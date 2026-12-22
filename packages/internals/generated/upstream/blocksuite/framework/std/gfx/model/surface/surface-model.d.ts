@@ -104,6 +104,9 @@ export declare class SurfaceBlockModel extends BlockModel<SurfaceBlockProps> {
     private _removeFromParentGroupIfNeeded;
     private _removeGroupFromChildrenIndex;
     private _syncGroupChildrenIndex;
+    createElementData<T extends object = Record<string, unknown>>(props: Partial<T> & {
+        type: string;
+    }, id?: string): Y.Map<unknown>;
     addElement<T extends object = Record<string, unknown>>(props: Partial<T> & {
         type: string;
     }): string;

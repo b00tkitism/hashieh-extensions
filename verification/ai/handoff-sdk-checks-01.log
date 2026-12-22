@@ -1,0 +1,994 @@
+
+> typecheck
+> tsc -p tsconfig.json && tsc -p addons/excalidraw
+
+
+> test
+> node --test test/*.test.mjs
+
+TAP version 13
+# Subtest: offline PDF highlights converge; competing notes and deletions require explicit resolution
+ok 1 - offline PDF highlights converge; competing notes and deletions require explicit resolution
+  ---
+  duration_ms: 16.29465
+  type: 'test'
+  ...
+# Subtest: backlink tools are read-only and return only matching excerpts with encoded source links
+ok 2 - backlink tools are read-only and return only matching excerpts with encoded source links
+  ---
+  duration_ms: 4.1819
+  type: 'test'
+  ...
+# Subtest: permission-denied notes are not read and unknown legacy references are not attributed
+ok 3 - permission-denied notes are not read and unknown legacy references are not attributed
+  ---
+  duration_ms: 0.623159
+  type: 'test'
+  ...
+# Subtest: revoked read permission at the final response boundary removes content and links
+ok 4 - revoked read permission at the final response boundary removes content and links
+  ---
+  duration_ms: 0.698188
+  type: 'test'
+  ...
+# Subtest: target permission loss, absence and cross-document requests return no source data
+ok 5 - target permission loss, absence and cross-document requests return no source data
+  ---
+  duration_ms: 1.394319
+  type: 'test'
+  ...
+# Subtest: scoped rich references distinguish duplicate block IDs without opening notes
+ok 6 - scoped rich references distinguish duplicate block IDs without opening notes
+  ---
+  duration_ms: 0.764866
+  type: 'test'
+  ...
+# Subtest: incomplete local data and capped scans report partial results, never false absence
+ok 7 - incomplete local data and capped scans report partial results, never false absence
+  ---
+  duration_ms: 3.144451
+  type: 'test'
+  ...
+# Subtest: result counts, excerpts, text work and serialized bytes are bounded
+ok 8 - result counts, excerpts, text work and serialized bytes are bounded
+  ---
+  duration_ms: 5.825283
+  type: 'test'
+  ...
+# Subtest: source changes during scanning discard the entire result and dispose listeners
+ok 9 - source changes during scanning discard the entire result and dispose listeners
+  ---
+  duration_ms: 0.602506
+  type: 'test'
+  ...
+# Subtest: cancellation between scan batches prevents late results and releases listeners
+ok 10 - cancellation between scan batches prevents late results and releases listeners
+  ---
+  duration_ms: 0.856207
+  type: 'test'
+  ...
+# Subtest: prompt-injection text is returned only as a bounded data excerpt
+ok 11 - prompt-injection text is returned only as a bounded data excerpt
+  ---
+  duration_ms: 1.274506
+  type: 'test'
+  ...
+# Subtest: no startup scan or worker; current-note suggestions and known references use direct reads
+ok 12 - no startup scan or worker; current-note suggestions and known references use direct reads
+  ---
+  duration_ms: 3.108616
+  type: 'test'
+  ...
+# Subtest: pasted workspace links resolve only in the specified note, regardless of cached IDs
+ok 13 - pasted workspace links resolve only in the specified note, regardless of cached IDs
+  ---
+  duration_ms: 1.446745
+  type: 'test'
+  ...
+# Subtest: one shared scan, exact tags, annotation and native backlinks, pagination and incremental invalidation
+ok 14 - one shared scan, exact tags, annotation and native backlinks, pagination and incremental invalidation
+  ---
+  duration_ms: 21.628274
+  type: 'test'
+  ...
+# Subtest: backlinks filter embedded, native and marked targets before pagination
+ok 15 - backlinks filter embedded, native and marked targets before pagination
+  ---
+  duration_ms: 2.133139
+  type: 'test'
+  ...
+# Subtest: scoped snapshots avoid opening candidate notes and page across batches
+ok 16 - scoped snapshots avoid opening candidate notes and page across batches
+  ---
+  duration_ms: 1.5688
+  type: 'test'
+  ...
+# Subtest: continuous invalidations have a finite retry budget and recover on the next query
+ok 17 - continuous invalidations have a finite retry budget and recover on the next query
+  ---
+  duration_ms: 1.677887
+  type: 'test'
+  ...
+# Subtest: omitted notes lose stale entries, retry only while present and recover on the next query
+ok 18 - omitted notes lose stale entries, retry only while present and recover on the next query
+  ---
+  duration_ms: 0.989759
+  type: 'test'
+  ...
+# Subtest: closing the workspace during a rich backlink read discards the result
+ok 19 - closing the workspace during a rich backlink read discards the result
+  ---
+  duration_ms: 0.769402
+  type: 'test'
+  ...
+# Subtest: a workspace switch during a snapshot discards old results; disposal revokes reads
+ok 20 - a workspace switch during a snapshot discards old results; disposal revokes reads
+  ---
+  duration_ms: 1.207328
+  type: 'test'
+  ...
+# Subtest: diagram consumers return only inert native operations with collision-free keys
+ok 21 - diagram consumers return only inert native operations with collision-free keys
+  ---
+  duration_ms: 6.889496
+  type: 'test'
+  ...
+# Subtest: invalid duplicate diagram input never yields partial operations
+ok 22 - invalid duplicate diagram input never yields partial operations
+  ---
+  duration_ms: 0.664315
+  type: 'test'
+  ...
+# Subtest: invalid missing diagram input never yields partial operations
+ok 23 - invalid missing diagram input never yields partial operations
+  ---
+  duration_ms: 0.202479
+  type: 'test'
+  ...
+# Subtest: invalid self diagram input never yields partial operations
+ok 24 - invalid self diagram input never yields partial operations
+  ---
+  duration_ms: 0.249395
+  type: 'test'
+  ...
+# Subtest: invalid duplicate edge diagram input never yields partial operations
+ok 25 - invalid duplicate edge diagram input never yields partial operations
+  ---
+  duration_ms: 0.188525
+  type: 'test'
+  ...
+# Subtest: invalid label diagram input never yields partial operations
+ok 26 - invalid label diagram input never yields partial operations
+  ---
+  duration_ms: 0.159261
+  type: 'test'
+  ...
+# Subtest: invalid key diagram input never yields partial operations
+ok 27 - invalid key diagram input never yields partial operations
+  ---
+  duration_ms: 0.327002
+  type: 'test'
+  ...
+# Subtest: invalid geometry diagram input never yields partial operations
+ok 28 - invalid geometry diagram input never yields partial operations
+  ---
+  duration_ms: 0.293764
+  type: 'test'
+  ...
+# Subtest: closed canvas cannot produce a diagram proposal
+ok 29 - closed canvas cannot produce a diagram proposal
+  ---
+  duration_ms: 0.61288
+  type: 'test'
+  ...
+# Subtest: readonly canvas cannot produce a diagram proposal
+ok 30 - readonly canvas cannot produce a diagram proposal
+  ---
+  duration_ms: 0.638164
+  type: 'test'
+  ...
+# Subtest: suspended canvas cannot produce a diagram proposal
+ok 31 - suspended canvas cannot produce a diagram proposal
+  ---
+  duration_ms: 0.264507
+  type: 'test'
+  ...
+# Subtest: document canvas cannot produce a diagram proposal
+ok 32 - document canvas cannot produce a diagram proposal
+  ---
+  duration_ms: 0.150666
+  type: 'test'
+  ...
+# Subtest: workspace canvas cannot produce a diagram proposal
+ok 33 - workspace canvas cannot produce a diagram proposal
+  ---
+  duration_ms: 0.093212
+  type: 'test'
+  ...
+# Subtest: locked canvas cannot produce a diagram proposal
+ok 34 - locked canvas cannot produce a diagram proposal
+  ---
+  duration_ms: 0.125766
+  type: 'test'
+  ...
+# Subtest: connector canvas cannot produce a diagram proposal
+ok 35 - connector canvas cannot produce a diagram proposal
+  ---
+  duration_ms: 0.121009
+  type: 'test'
+  ...
+# Subtest: missing endpoint canvas cannot produce a diagram proposal
+ok 36 - missing endpoint canvas cannot produce a diagram proposal
+  ---
+  duration_ms: 0.088509
+  type: 'test'
+  ...
+# Subtest: cancelled canvas cannot produce a diagram proposal
+ok 37 - cancelled canvas cannot produce a diagram proposal
+  ---
+  duration_ms: 0.103687
+  type: 'test'
+  ...
+# Subtest: flashcard toolbar lookups reuse the badge index until schedules change
+ok 38 - flashcard toolbar lookups reuse the badge index until schedules change
+  ---
+  duration_ms: 250.20777
+  type: 'test'
+  ...
+# Subtest: stale property changes preserve nested values, deletions and the draft
+ok 39 - stale property changes preserve nested values, deletions and the draft
+  ---
+  duration_ms: 15.118529
+  type: 'test'
+  ...
+# Subtest: Trash updates the badge, queue and Manage without changing the saved deck
+ok 40 - Trash updates the badge, queue and Manage without changing the saved deck
+  ---
+  duration_ms: 75.952265
+  type: 'test'
+  ...
+# Subtest: a delayed review read cannot replace the restored card
+ok 41 - a delayed review read cannot replace the restored card
+  ---
+  duration_ms: 35.69505
+  type: 'test'
+  ...
+# Subtest: trashing a note during confirmation cannot remove its schedule on restore
+ok 42 - trashing a note during confirmation cannot remove its schedule on restore
+  ---
+  duration_ms: 30.685757
+  type: 'test'
+  ...
+# Subtest: card changes are detected even when the displayed cloze stays the same
+ok 43 - card changes are detected even when the displayed cloze stays the same
+  ---
+  duration_ms: 27.999964
+  type: 'test'
+  ...
+# Subtest: an open card cannot reset a later review or edit or remove a changed source
+ok 44 - an open card cannot reset a later review or edit or remove a changed source
+  ---
+  duration_ms: 32.190454
+  type: 'test'
+  ...
+# Subtest: a PDF dialog protects the selected highlight and merges unrelated edits
+ok 45 - a PDF dialog protects the selected highlight and merges unrelated edits
+  ---
+  duration_ms: 17.039066
+  type: 'test'
+  ...
+# Subtest: Excalidraw imports JSON and compressed and uncompressed PNG scenes losslessly
+ok 46 - Excalidraw imports JSON and compressed and uncompressed PNG scenes losslessly
+  ---
+  duration_ms: 53.220223
+  type: 'test'
+  ...
+# Subtest: rejects empty, flattened, truncated, oversized and over-expanded drawings
+ok 47 - rejects empty, flattened, truncated, oversized and over-expanded drawings
+  ---
+  duration_ms: 432.560751
+  type: 'test'
+  ...
+# Subtest: valid scenes above the former byte and shape limits remain editable
+ok 48 - valid scenes above the former byte and shape limits remain editable
+  ---
+  duration_ms: 208.723769
+  type: 'test'
+  ...
+# Subtest: rejects malformed or unavailable content before opening the editor
+ok 49 - rejects malformed or unavailable content before opening the editor
+  ---
+  duration_ms: 1.440339
+  type: 'test'
+  ...
+# Subtest: same names and block IDs on different documents are independent; saves preserve native geometry
+ok 50 - same names and block IDs on different documents are independent; saves preserve native geometry
+  ---
+  duration_ms: 3.123359
+  type: 'test'
+  ...
+# Subtest: placement avoids overlapping native bounds even when out of order
+ok 51 - placement avoids overlapping native bounds even when out of order
+  ---
+  duration_ms: 0.328512
+  type: 'test'
+  ...
+# Subtest: read-only and locked boards reject writes before storing a blob
+ok 52 - read-only and locked boards reject writes before storing a blob
+  ---
+  duration_ms: 0.64309
+  type: 'test'
+  ...
+# Subtest: a stale save cannot overwrite a peer, a closed canvas or another document
+ok 53 - a stale save cannot overwrite a peer, a closed canvas or another document
+  ---
+  duration_ms: 4.038121
+  type: 'test'
+  ...
+# Subtest: repair reuses the original PNG and only changes the native source and marker
+ok 54 - repair reuses the original PNG and only changes the native source and marker
+  ---
+  duration_ms: 9.511153
+  type: 'test'
+  ...
+# Subtest: repair keeps the original when bytes are missing, malformed or from another drawing
+ok 55 - repair keeps the original when bytes are missing, malformed or from another drawing
+  ---
+  duration_ms: 5.524392
+  type: 'test'
+  ...
+# Subtest: repair rechecks the document, lock and original after reading and after writing
+ok 56 - repair rechecks the document, lock and original after reading and after writing
+  ---
+  duration_ms: 15.303135
+  type: 'test'
+  ...
+# Subtest: draft parser accepts only bounded well-formed question and answer JSON
+ok 57 - draft parser accepts only bounded well-formed question and answer JSON
+  ---
+  duration_ms: 2.600106
+  type: 'test'
+  ...
+# Subtest: drafts send only the explicit selection, require a trusted save and preserve source and independent schedules
+ok 58 - drafts send only the explicit selection, require a trusted save and preserve source and independent schedules
+  ---
+  duration_ms: 4.610905
+  type: 'test'
+  ...
+# Subtest: discarding a generated card leaves no metadata or schedule
+ok 59 - discarding a generated card leaves no metadata or schedule
+  ---
+  duration_ms: 1.157541
+  type: 'test'
+  ...
+# Subtest: whole-block selections supply the block text without requiring a text range
+ok 60 - whole-block selections supply the block text without requiring a text range
+  ---
+  duration_ms: 2.545649
+  type: 'test'
+  ...
+# Subtest: unavailable AI (offline) leaves normal source and schedules untouched
+ok 61 - unavailable AI (offline) leaves normal source and schedules untouched
+  ---
+  duration_ms: 0.818104
+  type: 'test'
+  ...
+# Subtest: unavailable AI (unavailable) leaves normal source and schedules untouched
+ok 62 - unavailable AI (unavailable) leaves normal source and schedules untouched
+  ---
+  duration_ms: 0.682911
+  type: 'test'
+  ...
+# Subtest: unavailable AI (permission_denied) leaves normal source and schedules untouched
+ok 63 - unavailable AI (permission_denied) leaves normal source and schedules untouched
+  ---
+  duration_ms: 0.565145
+  type: 'test'
+  ...
+# Subtest: unavailable AI (quota) leaves normal source and schedules untouched
+ok 64 - unavailable AI (quota) leaves normal source and schedules untouched
+  ---
+  duration_ms: 0.572469
+  type: 'test'
+  ...
+# Subtest: a source change invalidates a completed draft without overwriting data
+ok 65 - a source change invalidates a completed draft without overwriting data
+  ---
+  duration_ms: 0.912336
+  type: 'test'
+  ...
+# Subtest: a metadata change invalidates a completed draft without overwriting data
+ok 66 - a metadata change invalidates a completed draft without overwriting data
+  ---
+  duration_ms: 1.106622
+  type: 'test'
+  ...
+# Subtest: a existing schedule change invalidates a completed draft without overwriting data
+ok 67 - a existing schedule change invalidates a completed draft without overwriting data
+  ---
+  duration_ms: 0.686443
+  type: 'test'
+  ...
+# Subtest: a readonly change invalidates a completed draft without overwriting data
+ok 68 - a readonly change invalidates a completed draft without overwriting data
+  ---
+  duration_ms: 0.619284
+  type: 'test'
+  ...
+# Subtest: a document change invalidates a completed draft without overwriting data
+ok 69 - a document change invalidates a completed draft without overwriting data
+  ---
+  duration_ms: 0.74932
+  type: 'test'
+  ...
+# Subtest: a workspace change invalidates a completed draft without overwriting data
+ok 70 - a workspace change invalidates a completed draft without overwriting data
+  ---
+  duration_ms: 1.116996
+  type: 'test'
+  ...
+# Subtest: a selection change invalidates a completed draft without overwriting data
+ok 71 - a selection change invalidates a completed draft without overwriting data
+  ---
+  duration_ms: 0.705245
+  type: 'test'
+  ...
+# Subtest: a disposal change invalidates a completed draft without overwriting data
+ok 72 - a disposal change invalidates a completed draft without overwriting data
+  ---
+  duration_ms: 0.64556
+  type: 'test'
+  ...
+# Subtest: malformed or interrupted output cannot be saved and retry starts clean
+ok 73 - malformed or interrupted output cannot be saved and retry starts clean
+  ---
+  duration_ms: 1.0574
+  type: 'test'
+  ...
+# Subtest: Stop cancels the exact stream and discards late output
+ok 74 - Stop cancels the exact stream and discards late output
+  ---
+  duration_ms: 0.712863
+  type: 'test'
+  ...
+# Subtest: Discard cancels the exact stream and discards late output
+ok 75 - Discard cancels the exact stream and discards late output
+  ---
+  duration_ms: 0.521059
+  type: 'test'
+  ...
+# Subtest: source invalidation cancels the exact stream and discards late output
+ok 76 - source invalidation cancels the exact stream and discards late output
+  ---
+  duration_ms: 3.168888
+  type: 'test'
+  ...
+# Subtest: cloze uses the selected occurrence even with non-BMP text and identical answers
+ok 77 - cloze uses the selected occurrence even with non-BMP text and identical answers
+  ---
+  duration_ms: 0.972421
+  type: 'test'
+  ...
+# Subtest: card follows child edits and never follows a circular child list indefinitely
+ok 78 - card follows child edits and never follows a circular child list indefinitely
+  ---
+  duration_ms: 1.596927
+  type: 'test'
+  ...
+# Subtest: AI answers preserve source text and become stale when their source changes
+ok 79 - AI answers preserve source text and become stale when their source changes
+  ---
+  duration_ms: 0.268556
+  type: 'test'
+  ...
+# Subtest: native marks, embeds, internal URLs, wiki links, block and PDF references
+ok 80 - native marks, embeds, internal URLs, wiki links, block and PDF references
+  ---
+  duration_ms: 8.596928
+  type: 'test'
+  ...
+# Subtest: a missing linked note cannot redirect a PDF or block edge to a reused ID
+ok 81 - a missing linked note cannot redirect a PDF or block edge to a reused ID
+  ---
+  duration_ms: 0.82896
+  type: 'test'
+  ...
+# Subtest: leftover formatting outside a reference does not create graph edges
+ok 82 - leftover formatting outside a reference does not create graph edges
+  ---
+  duration_ms: 0.455024
+  type: 'test'
+  ...
+# Subtest: a rich snapshot supplies both native and linked marks without opening notes
+ok 83 - a rich snapshot supplies both native and linked marks without opening notes
+  ---
+  duration_ms: 4.174003
+  type: 'test'
+  ...
+# Subtest: lazy scan, bounded concurrency, rename, delete, storage update, close and disposal
+ok 84 - lazy scan, bounded concurrency, rename, delete, storage update, close and disposal
+  ---
+  duration_ms: 7.23577
+  type: 'test'
+  ...
+# Subtest: a note trashed while reading a batch cannot return through a late snapshot
+ok 85 - a note trashed while reading a batch cannot return through a late snapshot
+  ---
+  duration_ms: 101.709933
+  type: 'test'
+  ...
+# Subtest: reopening during cancellation never publishes the old graph; repeated changes settle and refresh recovers
+ok 86 - reopening during cancellation never publishes the old graph; repeated changes settle and refresh recovers
+  ---
+  duration_ms: 405.985069
+  type: 'test'
+  ...
+# Subtest: page titles survive unrelated invalidations without rereads; omitted notes retry and recover
+ok 87 - page titles survive unrelated invalidations without rereads; omitted notes retry and recover
+  ---
+  duration_ms: 405.427976
+  type: 'test'
+  ...
+# Subtest: closing mid-scan prevents more reads; stale workspace results are discarded
+ok 88 - closing mid-scan prevents more reads; stale workspace results are discarded
+  ---
+  duration_ms: 1.426652
+  type: 'test'
+  ...
+# Subtest: stable registration preserves historical attributes and Unicode tag offsets
+ok 89 - stable registration preserves historical attributes and Unicode tag offsets
+  ---
+  duration_ms: 40.673395
+  type: 'test'
+  ...
+# Subtest: PDF labels fall back to the original token when the service is absent or withdrawn
+ok 90 - PDF labels fall back to the original token when the service is absent or withdrawn
+  ---
+  duration_ms: 17.208173
+  type: 'test'
+  ...
+# Subtest: inline, PDF, synced and tag links navigate to the displayed note even when IDs coincide
+ok 91 - inline, PDF, synced and tag links navigate to the displayed note even when IDs coincide
+  ---
+  duration_ms: 19.549106
+  type: 'test'
+  ...
+# Subtest: nested copies distinguish equal IDs in separate notes and stop on a real cycle
+ok 92 - nested copies distinguish equal IDs in separate notes and stop on a real cycle
+  ---
+  duration_ms: 12.481183
+  type: 'test'
+  ...
+# Subtest: pending link lookups cannot override a later click, document switch or reopened workspace
+ok 93 - pending link lookups cannot override a later click, document switch or reopened workspace
+  ---
+  duration_ms: 12.73525
+  type: 'test'
+  ...
+# Subtest: choosing one of two equal block IDs preserves the note through insertion
+ok 94 - choosing one of two equal block IDs preserves the note through insertion
+  ---
+  duration_ms: 15.886964
+  type: 'test'
+  ...
+# Subtest: a missing target or a changed insertion point leaves the document intact
+ok 95 - a missing target or a changed insertion point leaves the document intact
+  ---
+  duration_ms: 11.404628
+  type: 'test'
+  ...
+# Subtest: linked commands batch the fallback and child, tag and reference under the document origin
+ok 96 - linked commands batch the fallback and child, tag and reference under the document origin
+  ---
+  duration_ms: 18.60893
+  type: 'test'
+  ...
+# Subtest: cancellation, changed selection, permission loss and missing schemas leave no partial writes
+ok 97 - cancellation, changed selection, permission loss and missing schemas leave no partial writes
+  ---
+  duration_ms: 20.055952
+  type: 'test'
+  ...
+# Subtest: offline reviews of different cards merge in both orders, preserving legacy schedules
+ok 98 - offline reviews of different cards merge in both orders, preserving legacy schedules
+  ---
+  duration_ms: 14.725522
+  type: 'test'
+  ...
+# Subtest: removed cards stay removed on late legacy sync and can be recreated
+ok 99 - removed cards stay removed on late legacy sync and can be recreated
+  ---
+  duration_ms: 1.854648
+  type: 'test'
+  ...
+# Subtest: doctor distinguishes generation consent from tool consent on every supported client
+ok 100 - doctor distinguishes generation consent from tool consent on every supported client
+  ---
+  duration_ms: 6.365166
+  type: 'test'
+  ...
+# Subtest: create, build and package a command-only plugin without AFFiNE sources
+ok 101 - create, build and package a command-only plugin without AFFiNE sources
+  ---
+  duration_ms: 208.157282
+  type: 'test'
+  ...
+# Subtest: doctor checks the exact SDK, Android support, engines and dependency order without a build
+ok 102 - doctor checks the exact SDK, Android support, engines and dependency order without a build
+  ---
+  duration_ms: 394.221415
+  type: 'test'
+  ...
+# Subtest: the stable starter pins a compatible SDK and validates passive dependencies
+ok 103 - the stable starter pins a compatible SDK and validates passive dependencies
+  ---
+  duration_ms: 114.874615
+  type: 'test'
+  ...
+# Subtest: rejects oversized manifests before replacing a working package
+ok 104 - rejects oversized manifests before replacing a working package
+  ---
+  duration_ms: 163.158109
+  type: 'test'
+  ...
+# Subtest: asset paths must be portable and settings inside assets are packaged once
+ok 105 - asset paths must be portable and settings inside assets are packaged once
+  ---
+  duration_ms: 120.980511
+  type: 'test'
+  ...
+# Subtest: a later build failure leaves the published catalog usable
+ok 106 - a later build failure leaves the published catalog usable
+  ---
+  duration_ms: 680.637405
+  type: 'test'
+  ...
+# Subtest: a failed renderer, worker or package build preserves the last complete dist
+ok 107 - a failed renderer, worker or package build preserves the last complete dist
+  ---
+  duration_ms: 150.087616
+  type: 'test'
+  ...
+# Subtest: builds sharing a source respect its lock even with different catalogs
+ok 108 - builds sharing a source respect its lock even with different catalogs
+  ---
+  duration_ms: 102.302016
+  type: 'test'
+  ...
+# Subtest: a build refuses a non-directory dist without replacing it
+ok 109 - a build refuses a non-directory dist without replacing it
+  ---
+  duration_ms: 101.86515
+  type: 'test'
+  ...
+# Subtest: staged files, ZIP and index must agree before the previous catalog is replaced
+ok 110 - staged files, ZIP and index must agree before the previous catalog is replaced
+  ---
+  duration_ms: 166.494102
+  type: 'test'
+  ...
+# Subtest: the CLI module can be imported from a stdin program
+ok 111 - the CLI module can be imported from a stdin program
+  ---
+  duration_ms: 114.477553
+  type: 'test'
+  ...
+# Subtest: a missing staged ZIP leaves the published catalog intact
+ok 112 - a missing staged ZIP leaves the published catalog intact
+  ---
+  duration_ms: 123.982364
+  type: 'test'
+  ...
+# Subtest: a failed final rename rolls back the replacement directory
+ok 113 - a failed final rename rolls back the replacement directory
+  ---
+  duration_ms: 103.02819
+  type: 'test'
+  ...
+# Subtest: catalog limits use UTF-8 bytes and the complete package budget
+ok 114 - catalog limits use UTF-8 bytes and the complete package budget
+  ---
+  duration_ms: 131.489537
+  type: 'test'
+  ...
+# Subtest: upgrade detects host limit changes before rewriting declarations
+ok 115 - upgrade detects host limit changes before rewriting declarations
+  ---
+  duration_ms: 756.225805
+  type: 'test'
+  ...
+# Subtest: a failed compatibility check preserves the working declarations
+ok 116 - a failed compatibility check preserves the working declarations
+  ---
+  duration_ms: 2481.111462
+  type: 'test'
+  ...
+# Subtest: standalone packs cannot invalidate indexed plugins or replace a ZIP with a directory
+ok 117 - standalone packs cannot invalidate indexed plugins or replace a ZIP with a directory
+  ---
+  duration_ms: 142.051414
+  type: 'test'
+  ...
+# Subtest: the development watcher refuses a production catalog before its first rebuild
+ok 118 - the development watcher refuses a production catalog before its first rebuild
+  ---
+  duration_ms: 232.396064
+  type: 'test'
+  ...
+# Subtest: a package destination cannot replace source code or unrelated directories
+ok 119 - a package destination cannot replace source code or unrelated directories
+  ---
+  duration_ms: 121.87155
+  type: 'test'
+  ...
+# Subtest: standalone publication preserves unrelated ZIPs and extra files in existing packages
+ok 120 - standalone publication preserves unrelated ZIPs and extra files in existing packages
+  ---
+  duration_ms: 138.69513
+  type: 'test'
+  ...
+# Subtest: a published package is never cleaned as if it were a source tree
+ok 121 - a published package is never cleaned as if it were a source tree
+  ---
+  duration_ms: 113.181063
+  type: 'test'
+  ...
+# Subtest: publishing refuses outputs inside generated files or packaged assets
+ok 122 - publishing refuses outputs inside generated files or packaged assets
+  ---
+  duration_ms: 107.282169
+  type: 'test'
+  ...
+# Subtest: only one publisher can modify an output at a time
+ok 123 - only one publisher can modify an output at a time
+  ---
+  duration_ms: 126.641528
+  type: 'test'
+  ...
+# Subtest: a catalog build cannot replace a development feed
+ok 124 - a catalog build cannot replace a development feed
+  ---
+  duration_ms: 107.78129
+  type: 'test'
+  ...
+# Subtest: host-incompatible manifests cannot replace a working plugin
+ok 125 - host-incompatible manifests cannot replace a working plugin
+  ---
+  duration_ms: 160.617683
+  type: 'test'
+  ...
+# Subtest: renderer packages reject Node entries and omit unused Node sources
+ok 126 - renderer packages reject Node entries and omit unused Node sources
+  ---
+  duration_ms: 124.748652
+  type: 'test'
+  ...
+# Subtest: validates contextual actions before bundling
+ok 127 - validates contextual actions before bundling
+  ---
+  duration_ms: 118.188025
+  type: 'test'
+  ...
+# Subtest: rewrites shared ESM to exact host identity, rejects private imports and wrong tier
+ok 128 - rewrites shared ESM to exact host identity, rejects private imports and wrong tier
+  ---
+  duration_ms: 136.43565
+  type: 'test'
+  ...
+# Subtest: TSX uses the host JSX runtime and workers cannot import application modules
+ok 129 - TSX uses the host JSX runtime and workers cannot import application modules
+  ---
+  duration_ms: 118.015667
+  type: 'test'
+  ...
+# Subtest: npm-style symlink dev command publishes changed code and a revision
+ok 130 - npm-style symlink dev command publishes changed code and a revision
+  ---
+  duration_ms: 417.354257
+  type: 'test'
+  ...
+# Subtest: blank, drawn and cleared versions remain independently recoverable
+ok 131 - blank, drawn and cleared versions remain independently recoverable
+  ---
+  duration_ms: 13.291111
+  type: 'test'
+  ...
+# Subtest: two offline saves merge disjoint edits, deletion and additions, preserving both original revisions
+ok 132 - two offline saves merge disjoint edits, deletion and additions, preserving both original revisions
+  ---
+  duration_ms: 25.087857
+  type: 'test'
+  ...
+# Subtest: same-shape conflicts converge deterministically and both branches are recoverable
+ok 133 - same-shape conflicts converge deterministically and both branches are recoverable
+  ---
+  duration_ms: 2.792037
+  type: 'test'
+  ...
+# Subtest: revisions store only changed shapes and deduplicate image bytes even across file IDs
+ok 134 - revisions store only changed shapes and deduplicate image bytes even across file IDs
+  ---
+  duration_ms: 8.590498
+  type: 'test'
+  ...
+# Subtest: draft writes are atomic across document closure, account changes, recovery, cancellation and pending saves
+ok 135 - draft writes are atomic across document closure, account changes, recovery, cancellation and pending saves
+  ---
+  duration_ms: 453.574226
+  type: 'test'
+  ...
+# Subtest: slow draft storage coalesces completed gestures and only acknowledges the latest scene
+ok 136 - slow draft storage coalesces completed gestures and only acknowledges the latest scene
+  ---
+  duration_ms: 1.754329
+  type: 'test'
+  ...
+# Subtest: a recovery checkpoint waits for acknowledgement and cannot promise a draft after quota failure
+ok 137 - a recovery checkpoint waits for acknowledgement and cannot promise a draft after quota failure
+  ---
+  duration_ms: 0.957629
+  type: 'test'
+  ...
+# Subtest: stale recovery and discard cannot replace a draft edited in another window
+ok 138 - stale recovery and discard cannot replace a draft edited in another window
+  ---
+  duration_ms: 1.014784
+  type: 'test'
+  ...
+# Subtest: recovering in two editors keeps both copies, even after the first retires the original
+ok 139 - recovering in two editors keeps both copies, even after the first retires the original
+  ---
+  duration_ms: 1.619958
+  type: 'test'
+  ...
+# Subtest: an interrupted cleanup preserves the acknowledged successor and retries retirement on save
+ok 140 - an interrupted cleanup preserves the acknowledged successor and retries retirement on save
+  ---
+  duration_ms: 1.243268
+  type: 'test'
+  ...
+# Subtest: legacy scenes survive quota failure and are retired only after the new copy is acknowledged
+ok 141 - legacy scenes survive quota failure and are retired only after the new copy is acknowledged
+  ---
+  duration_ms: 17.875255
+  type: 'test'
+  ...
+# Subtest: the sync badge needs a receipt and gives failures and pending transfers precedence
+ok 142 - the sync badge needs a receipt and gives failures and pending transfers precedence
+  ---
+  duration_ms: 0.341816
+  type: 'test'
+  ...
+# Subtest: a live checkpoint removes its queued draft and rebases subsequent edits
+ok 143 - a live checkpoint removes its queued draft and rebases subsequent edits
+  ---
+  duration_ms: 1.123029
+  type: 'test'
+  ...
+# (node:2129909) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: opening a board shares presence, fits pending changes and never republishes the opening scene
+ok 144 - opening a board shares presence, fits pending changes and never republishes the opening scene
+  ---
+  duration_ms: 21.859793
+  type: 'test'
+  ...
+# Subtest: invalid opening records cannot publish presence or start a partial session
+ok 145 - invalid opening records cannot publish presence or start a partial session
+  ---
+  duration_ms: 2.31329
+  type: 'test'
+  ...
+# Subtest: the first visible point gets the first write; drag updates coalesce and Leave flushes
+ok 146 - the first visible point gets the first write; drag updates coalesce and Leave flushes
+  ---
+  duration_ms: 19.578323
+  type: 'test'
+  ...
+# Subtest: the final point bypasses the drag timer and leaves no duplicate write
+ok 147 - the final point bypasses the drag timer and leaves no duplicate write
+  ---
+  duration_ms: 1.673716
+  type: 'test'
+  ...
+# Subtest: the next stroke never waits out the preceding gesture's throttle
+ok 148 - the next stroke never waits out the preceding gesture's throttle
+  ---
+  duration_ms: 1.717844
+  type: 'test'
+  ...
+# Subtest: the host owns idle renewal and the plugin cancels pointer delivery on Leave
+ok 149 - the host owns idle renewal and the plugin cancels pointer delivery on Leave
+  ---
+  duration_ms: 1.056568
+  type: 'test'
+  ...
+# Subtest: managed sessions avoid duplicate pulses and cannot checkpoint after losing ownership
+ok 150 - managed sessions avoid duplicate pulses and cannot checkpoint after losing ownership
+  ---
+  duration_ms: 1.036043
+  type: 'test'
+  ...
+# Subtest: a revoked presence session cannot keep announcing itself
+ok 151 - a revoked presence session cannot keep announcing itself
+  ---
+  duration_ms: 1.318174
+  type: 'test'
+  ...
+# Subtest: remote changes to an actively edited shape survive release, pause and deferred deletion
+ok 152 - remote changes to an actively edited shape survive release, pause and deferred deletion
+  ---
+  duration_ms: 9.765512
+  type: 'test'
+  ...
+# Subtest: only other editors of this board should defer a preview
+ok 153 - only other editors of this board should defer a preview
+  ---
+  duration_ms: 1.175183
+  type: 'test'
+  ...
+# Subtest: losing a peer connection never authorizes competing autosaves
+ok 154 - losing a peer connection never authorizes competing autosaves
+  ---
+  duration_ms: 1.036566
+  type: 'test'
+  ...
+# Subtest: after a checkpoint, undoing an image deletion resends the image
+ok 155 - after a checkpoint, undoing an image deletion resends the image
+  ---
+  duration_ms: 3.124001
+  type: 'test'
+  ...
+# Subtest: live reads coalesce changed keys and never clear unseen writes during a save
+ok 156 - live reads coalesce changed keys and never clear unseen writes during a save
+  ---
+  duration_ms: 45.317344
+  type: 'test'
+  ...
+# Subtest: a delayed shared image does not stall other edits or get lost during save
+ok 157 - a delayed shared image does not stall other edits or get lost during save
+  ---
+  duration_ms: 2.783926
+  type: 'test'
+  ...
+# Subtest: saving another shape never clears an image that arrived before its shape
+ok 158 - saving another shape never clears an image that arrived before its shape
+  ---
+  duration_ms: 1.470715
+  type: 'test'
+  ...
+# Subtest: a reconnect reconciles competing versions once, without echoing them
+ok 159 - a reconnect reconciles competing versions once, without echoing them
+  ---
+  duration_ms: 1.378955
+  type: 'test'
+  ...
+# Subtest: a rejected batch is retried and an incomplete image can be deleted
+ok 160 - a rejected batch is retried and an incomplete image can be deleted
+  ---
+  duration_ms: 1.502265
+  type: 'test'
+  ...
+# Subtest: snapshot resets refresh restored records and respect teardown
+ok 161 - snapshot resets refresh restored records and respect teardown
+  ---
+  duration_ms: 1.183316
+  type: 'test'
+  ...
+# Subtest: presence is board-scoped, deduplicated and removed on teardown
+ok 162 - presence is board-scoped, deduplicated and removed on teardown
+  ---
+  duration_ms: 1.214273
+  type: 'test'
+  ...
+1..162
+# tests 162
+# suites 0
+# pass 162
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9012.368448
+
+exit 0

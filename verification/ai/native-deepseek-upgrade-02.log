@@ -1,0 +1,18 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"before:native-start","passed":true,"normalRuntime":true,"actualNativeBinary":true,"pid":1864701}
+{"phase":"before:chat_completions:chat","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"storedCredential":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":1.1}
+{"phase":"before:responses:chat","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"storedCredential":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":1.15}
+{"phase":"database-migrations","passed":true,"appliedMigrations":1,"isolatedDatabase":true}
+{"phase":"after:native-start","passed":true,"normalRuntime":true,"actualNativeBinary":true,"pid":1864852}
+{"phase":"verify-persisted-profile-state","passed":true,"separateProcess":true,"profilesAndValidationPreserved":true,"storedCredentialBytesUnchanged":true,"suppliedProviderKeyAgain":false}
+{"phase":"after:chat_completions:chat","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"storedCredential":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":1.2}
+{"phase":"after:chat_completions:tool_calling","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"storedCredential":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":1.25}
+{"phase":"after:chat_completions:structured","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"storedCredential":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":1.3}
+{"phase":"after:responses:chat","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"storedCredential":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":1.35}
+{"phase":"after:responses:tool_calling","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"storedCredential":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":1.4}
+{"phase":"after:responses:structured","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"storedCredential":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":1.45}
+{"phase":"complete","passed":true,"actualInPlaceDatabaseUpgrade":true,"originalProcessExitedBeforeUpgrade":true,"storedProviderKeyRecovered":true,"signedInApplicationQualified":false,"productionChanged":false}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+
+exit 0

@@ -1,0 +1,12 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"normal-server-start","pending":true}
+{"phase":"normal-server-start","ready":true,"normalServerEntry":true}
+{"phase":"password-sign-in","status":200,"accountMatches":true}
+{"phase":"authenticated-byok-settings","status":404,"accountMatches":false,"settings":null,"errors":[],"normalPasswordAuthentication":true,"authorizationOverrides":false,"providerKeyRead":false,"modelInvoked":false,"productionChanged":false}
+{"phase":"server-exit","code":null,"startupErrors":[],"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"test-callback","passed":false,"childExitStatus":null,"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"authenticated-byok-settings","failed":true,"errorType":"AssertionError","detailsSuppressed":true}
+
+exit 1

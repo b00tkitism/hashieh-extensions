@@ -1,0 +1,42 @@
+import java.security.MessageDigest
+
+gradle.projectsEvaluated {
+    def application = gradle.rootProject.project(':app')
+    def root = application.rootProject.projectDir.canonicalPath
+    if (!root.startsWith('/dev/shm/ba-ai-android-build.') || !root.endsWith('/home/source/packages/frontend/apps/android/App')) {
+        throw new GradleException('Prebuilt JNI is restricted to the owned development stage')
+    }
+    if (System.getenv('AFFINE_ANDROID_NATIVE_TARGET') && System.getenv('AFFINE_ANDROID_NATIVE_TARGET') != 'arm64') {
+        throw new GradleException('The verified development JNI artifact is ARM64 only')
+    }
+    def verifiedInputs = [
+        cargoBuild: [
+            source: 'prebuilt/libaffine_mobile_native.so',
+            path: 'build/rustJniLibs/android/arm64-v8a/libaffine_mobile_native.so',
+            digest: 'e25425777777f7a40e4ab0ce07627caf41ae23b64f9aa293714ddde525b1fee3',
+        ],
+        generateStableDebugUniFFIBindings: [
+            path: 'src/main/java/uniffi/affine_mobile_native/affine_mobile_native.kt',
+            digest: '4860bcd923a07bbf51877b73a04bca9d3e488b1fea7f8dfc51731cc4739b2c6d',
+        ],
+    ]
+    verifiedInputs.each { name, expected ->
+        def task = application.tasks.named(name).get()
+        task.setDependsOn([])
+        task.setActions([])
+        task.outputs.upToDateWhen { false }
+        task.doLast {
+            def input = expected.source ? new File(System.getenv('HOME'), expected.source) : application.file(expected.path)
+            if (!input.isFile() || MessageDigest.getInstance('SHA-256').digest(input.bytes).encodeHex().toString() != expected.digest) {
+                throw new GradleException('Verified prebuilt input mismatch: ' + expected.path)
+            }
+            if (expected.source) {
+                application.copy {
+                    from input
+                    into application.file(expected.path).parentFile
+                }
+            }
+            println('Development JNI/bindings reuse verified; no Rust compilation performed: ' + expected.path)
+        }
+    }
+}

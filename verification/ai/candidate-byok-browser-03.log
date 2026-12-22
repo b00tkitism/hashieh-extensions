@@ -1,0 +1,17 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"normal-server-start","pending":true}
+{"phase":"normal-server-start","ready":true,"normalServerEntry":true}
+{"phase":"password-sign-in","status":200,"accountMatches":true}
+{"phase":"authenticated-byok-settings","status":200,"accountMatches":true,"settings":{"entitled":false,"serverEntitled":false,"localEntitled":false,"policy":{"enabled":true,"allowedProviders":["openai"],"customEndpointMode":"enabled"},"profiles":[]},"errors":[],"normalPasswordAuthentication":true,"authorizationOverrides":false,"providerKeyRead":false,"modelInvoked":false,"productionChanged":false}
+(node:2071084) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"phase":"browser-password-sign-in","passed":true,"actualUserInputAndServerResponse":true}
+{"phase":"browser-create-workspace","passed":true,"actualClientInitializedWorkspace":true}
+{"phase":"browser-workspace-settings","failed":true,"errorType":"TimeoutError","diagnostic":"locator.click: Timeout 45000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('slider-bar-workspace-setting-button')\u001b[22m\n\u001b[2m    - locator resolved to <div tabindex=\"0\" class=\"qkmvqy1\" data-collapsible=\"false\" data-testid=\"slider-bar-workspace-setting-button\">…</div>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m","pageErrors":0,"pathname":"/workspace/5c6ccab7-12e7-4845-84eb-3d170e28b809/S3KCJt9r0-","detailsSuppressed":true}
+{"phase":"server-exit","code":null,"startupErrors":[],"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"test-callback","passed":false,"childExitStatus":null,"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"browser-byok","failed":true,"errorType":"Error","detailsSuppressed":true}
+
+exit 1

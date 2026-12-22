@@ -1,0 +1,4 @@
+candidate=upgraded
+{"phase":"native-community-baseline","nativeSha256":"717ad8d5665862675e4b438ce90b677a6d376378df1499392082299c264327fb","ready":false,"reason":"official-community-verification-input-missing-or-invalid"}
+
+exit 1

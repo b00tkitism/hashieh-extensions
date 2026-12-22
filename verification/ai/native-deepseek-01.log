@@ -1,0 +1,12 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"native-start","passed":true,"databaseConnected":true,"actualNativeBinary":true,"productionChanged":false}
+{"phase":"chat_completions:chat","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"actualNativeProbe":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":0.5}
+{"phase":"chat_completions:tool_calling","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"actualNativeProbe":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":0.55}
+{"phase":"chat_completions:structured","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"actualNativeProbe":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":0.6}
+{"phase":"responses:chat","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"actualNativeProbe":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":0.65}
+{"phase":"responses:tool_calling","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"actualNativeProbe":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":0.7}
+{"phase":"responses:structured","passed":true,"kind":"verified","errorKind":null,"liveProvider":true,"actualNativeProbe":true,"maxOutputTokens":1024,"reservedUpperBoundUSD":0.75}
+{"phase":"complete","passed":true,"failedChecks":[],"signedInApplicationQualified":false,"productionChanged":false}
+{"phase":"cleanup","ownedContainerRemoved":true}
+
+exit 0

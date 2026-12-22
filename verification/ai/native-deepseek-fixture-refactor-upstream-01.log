@@ -1,0 +1,5 @@
+{"phase":"database-migrations","upstream":true,"passed":true,"appliedMigrations":127,"isolatedDatabase":true}
+{"phase":"native-start","upstream":true,"passed":true,"databaseConnected":true,"actualNativeBinary":true,"productionChanged":false}
+{"phase":"cleanup","upstream":true,"ownedContainerRemoved":true}
+
+exit 0

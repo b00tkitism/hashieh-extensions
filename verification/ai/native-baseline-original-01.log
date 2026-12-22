@@ -1,0 +1,4 @@
+candidate=original
+{"phase":"native-community-baseline","nativeSha256":"f67132cac7ddd3258c685e3c87ab4ac5a158ec5d0caeb106dbbe42fedf951fd6","ready":false,"reason":"official-community-verification-input-missing-or-invalid"}
+
+exit 1

@@ -1,0 +1,49 @@
+{
+  "candidate": "c876798d237996cc684e1793fcab291252f21fdc",
+  "candidateTree": "718c712f8c0eb4052d75faa4a37dc4bef17dcf14",
+  "base": "168c75c38729bb73abfbfbdeee5a1148ff34b978",
+  "target": "168c75c38729bb73abfbfbdeee5a1148ff34b978",
+  "stages": [
+    {
+      "name": "host",
+      "sourceCommit": "14449c7149219f08b9db7a0862809511596b1267",
+      "patches": [
+        {
+          "name": "host",
+          "exit": 0
+        }
+      ],
+      "tree": "660ce954277ba342d6f811d09c943a5c7ae3387d"
+    },
+    {
+      "name": "seams",
+      "sourceCommit": "32efe37730c5bb46ffa2b946d6c52a93c76d0842",
+      "patches": [
+        {
+          "name": "seams",
+          "exit": 0
+        },
+        {
+          "name": "local-core",
+          "exit": 0
+        }
+      ],
+      "tree": "fb978f7734eea92ee501df1be7086b5a23f8d9cf"
+    },
+    {
+      "name": "distribution",
+      "sourceCommit": "c876798d237996cc684e1793fcab291252f21fdc",
+      "patches": [
+        {
+          "name": "distribution",
+          "exit": 0
+        }
+      ],
+      "tree": "718c712f8c0eb4052d75faa4a37dc4bef17dcf14"
+    }
+  ],
+  "noCommitsCreated": true,
+  "buildAndRuntimeQualified": false,
+  "previewPassed": true,
+  "activeIndexUnchanged": true
+}

@@ -1,0 +1,7 @@
+{"archive": "/home/null/projects/betteraffine/verification/ai/source-20261222T134532Z.tar.gz", "sha256": "117bea26b6ce347e478503953f54b777d8c885f58f5ef6ff216dcd1089e555a3", "currentSourceFiles": {"affine": 71, "extensions": 1}, "exactMembershipAndContents": true, "exactBasesAndBranches": true}
+{"testAndTypeLog": "restored-source-full-01.log", "tests": 867, "files": 42, "terminalSuccess": true}
+{"testAndTypeLog": "upstream-restored-source-01.log", "tests": 867, "files": 42, "terminalSuccess": true}
+{"unchangedManifest": "restored-source-mobile-aiwork044.sha256", "files": 1379, "sha256": "1be80e81d09a02a27b86871818ea0874d2db44ac1ee94971503367b7f381dd74"}
+{"unchangedManifest": "restored-source-harness-01.sha256", "files": 9, "sha256": "4a2427f98f14f070137509dfa52cdd9eb3ea243c703d997901489b906a2fe23b"}
+{"mobileBrowsers": ["chromium", "webkit"], "build": "aiwork044", "restoredSourceWireAndAcknowledgment": true, "realProvider": false}
+{"credentialScanFiles": 135, "credentialAbsent": true, "privateModesPreserved": true, "budgetUnchanged": {"reservedCents": 145, "requests": 29}, "latestSourceUnchanged": true}

@@ -1,0 +1,167 @@
+
+ RUN  v4.1.12 /dev/shm/ba-ai/affine
+
+xx··································································································································stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+xx··x·········································x·····························
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts > restored parent context projects removable sources without invoking the runtime
+AssertionError: expected [] to deeply equal ArrayContaining{…}
+
+- Expected
++ Received
+
+- ArrayContaining [
+-   ObjectContaining {
+-     "docId": "recovered-doc",
+-     "origin": "selection",
+-   },
+-   ObjectContaining {
+-     "origin": "selection",
+-     "sourceId": "recovered-blob",
+-   },
+-   ObjectContaining {
+-     "html": "<p>recovered HTML</p>",
+-     "snapshot": "recovered snapshot",
+-   },
+- ]
++ []
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts:148:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts > replacing restored sources leaves independently selected sources intact
+AssertionError: expected [ { docId: 'recovered-doc', …(3) } ] to have a length of 2 but got 1
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts:161:91
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts > a stale rendered recovered snapshot source cannot remove a new equal selection
+AssertionError: expected null to deeply equal 'recovered snapshot'
+
+- Expected:
+"recovered snapshot"
+
++ Received:
+null
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts:179:45
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-content/context-ownership.spec.ts > capture owns reference copies and consumes all acknowledged selection fields
+AssertionError: expected { quote: 'quote', …(11) } to match object { snapshot: 'selected snapshot', …(4) }
+(7 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "attachments": [
+      {
+-       "name": "selected.pdf",
++       "name": "external-name",
+        "sourceId": "selected-blob",
+      },
+    ],
+    "combinedElementsMarkdown": "selected elements",
+    "docs": [
+      "selected-doc",
++     "external-mutation",
+    ],
+    "html": "<p>selected HTML</p>",
+    "snapshot": "selected snapshot",
+  }
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-content/context-ownership.spec.ts:49:19
+     47|   context.docs.push('external-mutation');
+     48|   context.attachments[0].name = 'external-name';
+     49|   expect(current).toMatchObject(sourceContext());
+       |                   ^
+     50|   expect(captured.value).toMatchObject(sourceContext());
+     51|   expect(captured.value.docs).not.toBe(current.docs);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/runtime/chat/runtime.spec.ts > AIChatRuntime > prepared recovered sources join normal validation and retain their original identities
+AssertionError: expected "vi.fn()" to be called with arguments: [ …(2) ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+    [
+      "manual-doc",
+-     "recovered-doc",
+    ],
+-   Any<AbortSignal>,
++   AbortSignal {
++     "onabort": null,
++     Symbol(listeners): {
++       "bubbling": Map {},
++       "capturing": Map {},
++     },
++     Symbol(listenerOptions): {
++       "bubbling": Map {},
++       "capturing": Map {},
++     },
++     Symbol(aborted): false,
++     Symbol(reason): undefined,
++   },
+  ]
+
+
+Number of calls: 1
+
+ ❯ packages/frontend/core/src/blocksuite/ai/runtime/chat/runtime.spec.ts:101:44
+     99|     selectedSources.blobIds[0] = 'later-blob';
+    100|     await submit();
+    101|     expect(request.waitForSelectedSources).toHaveBeenCalledWith(['manu…
+       |                                            ^
+    102|     expect(request.executeAction).toHaveBeenCalledWith('chat', expect.…
+    103|       scopeSelectors: [
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/runtime/chat/runtime.spec.ts > AIChatRuntime > unavailable recovered documents cannot reach message creation or acknowledgement
+AssertionError: expected "vi.fn()" to be called with arguments: [ [ 'unavailable-doc' ], …(1) ]
+
+Number of calls: 0
+
+ ❯ packages/frontend/core/src/blocksuite/ai/runtime/chat/runtime.spec.ts:118:44
+    116|     const persisted = vi.fn();
+    117|     await runtime.dispatch({ type: 'send', input: 'Recovered', selecte…
+    118|     expect(request.waitForSelectedSources).toHaveBeenCalledWith(['unav…
+       |                                            ^
+    119|     expect(request.executeAction).not.toHaveBeenCalled();
+    120|     expect(persisted).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  6 failed | 202 passed (208)
+   Start at  17:10:39
+   Duration  26.08s (transform 17.48s, setup 3.71s, import 20.35s, tests 769ms, environment 581ms)
+
+
+exit 1

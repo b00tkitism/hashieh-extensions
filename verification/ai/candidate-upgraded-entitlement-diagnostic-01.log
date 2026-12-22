@@ -1,0 +1,3 @@
+{"valid":false,"status":"needs_reupload","plan":"selfhost_free","errorCode":"invalid_public_key","quota":{"blobLimit":0,"storageQuota":0,"historyPeriod":0,"seatLimit":0,"copilotActionLimit":0},"flags":{"unlimitedCopilot":false,"commercial":false,"copilotByok":false},"noDatabaseOrCredentials":true}
+
+exit 0

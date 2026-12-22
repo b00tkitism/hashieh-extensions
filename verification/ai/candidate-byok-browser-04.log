@@ -1,0 +1,18 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"normal-server-start","pending":true}
+{"phase":"normal-server-start","ready":true,"normalServerEntry":true}
+{"phase":"password-sign-in","status":200,"accountMatches":true}
+{"phase":"authenticated-byok-settings","status":200,"accountMatches":true,"settings":{"entitled":false,"serverEntitled":false,"localEntitled":false,"policy":{"enabled":true,"allowedProviders":["openai"],"customEndpointMode":"enabled"},"profiles":[]},"errors":[],"normalPasswordAuthentication":true,"authorizationOverrides":false,"providerKeyRead":false,"modelInvoked":false,"productionChanged":false}
+(node:2079987) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"phase":"browser-password-sign-in","passed":true,"actualUserInputAndServerResponse":true}
+{"phase":"browser-create-workspace","passed":true,"actualClientInitializedWorkspace":true}
+{"phase":"browser-sync-quota-warning","observed":true,"dismissedThroughCancel":true,"quotaOverrides":false}
+{"phase":"browser-workspace-settings","failed":true,"errorType":"TimeoutError","diagnostic":"locator.click: Timeout 45000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('workspace-setting:integrations')\u001b[22m\n\u001b[2m    - locator resolved to <div class=\"_13cen4k4\" title=\"Integrations\" data-event-arg=\"workspace:integrations\" data-testid=\"workspace-setting:integrations\">…</div>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m    - element is not stable\u001b[22m","pageErrors":0,"pathname":"/workspace/230bb6b6-78a4-47cc-a3c4-2dbb53dab613/6Qs5HAXR_M","detailsSuppressed":true}
+{"phase":"server-exit","code":null,"startupErrors":[],"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"test-callback","passed":false,"childExitStatus":null,"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"browser-byok","failed":true,"errorType":"Error","detailsSuppressed":true}
+
+exit 1

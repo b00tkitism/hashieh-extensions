@@ -1,0 +1,138 @@
+TAP version 13
+# Subtest: baseline qualification uses only the ordinary self-hosted default resolution
+ok 1 - baseline qualification uses only the ordinary self-hosted default resolution
+  ---
+  duration_ms: 1.907115
+  type: 'test'
+  ...
+# Subtest: missing official verification input prevents native qualification
+ok 2 - missing official verification input prevents native qualification
+  ---
+  duration_ms: 0.723308
+  type: 'test'
+  ...
+# Subtest: malformed, failed and contradictory validity results fail closed
+ok 3 - malformed, failed and contradictory validity results fail closed
+  ---
+  duration_ms: 0.359533
+  type: 'test'
+  ...
+# Subtest: all declared nonzero community quotas must match the runtime
+ok 4 - all declared nonzero community quotas must match the runtime
+  ---
+  duration_ms: 0.974164
+  type: 'test'
+  ...
+# Subtest: a valid flag alone does not accept a wrong plan or inactive baseline
+ok 5 - a valid flag alone does not accept a wrong plan or inactive baseline
+  ---
+  duration_ms: 0.328565
+  type: 'test'
+  ...
+# Subtest: BYOK and the other declared rights must match exactly
+ok 6 - BYOK and the other declared rights must match exactly
+  ---
+  duration_ms: 0.38303
+  type: 'test'
+  ...
+# Subtest: an incompatible default declaration cannot qualify the AI candidate
+ok 7 - an incompatible default declaration cannot qualify the AI candidate
+  ---
+  duration_ms: 0.266808
+  type: 'test'
+  ...
+# Subtest: public-key contents never appear in qualification output
+ok 8 - public-key contents never appear in qualification output
+  ---
+  duration_ms: 0.290941
+  type: 'test'
+  ...
+# Subtest: missing community input fails before creating staged files
+ok 9 - missing community input fails before creating staged files
+  ---
+  duration_ms: 13.244142
+  type: 'test'
+  ...
+# Subtest: public inputs stage privately without returning their values
+ok 10 - public inputs stage privately without returning their values
+  ---
+  duration_ms: 7.599762
+  type: 'test'
+  ...
+# Subtest: commercial material is optional and existing staged inputs cannot be overwritten
+ok 11 - commercial material is optional and existing staged inputs cannot be overwritten
+  ---
+  duration_ms: 4.668085
+  type: 'test'
+  ...
+# Subtest: symlink, directory and publicly readable inputs are rejected
+ok 12 - symlink, directory and publicly readable inputs are rejected
+  ---
+  duration_ms: 6.662728
+  type: 'test'
+  ...
+# Subtest: empty, oversized, invalid UTF-8 and NUL-containing files fail without exposing contents
+ok 13 - empty, oversized, invalid UTF-8 and NUL-containing files fail without exposing contents
+  ---
+  duration_ms: 8.195136
+  type: 'test'
+  ...
+# Subtest: all inputs are validated before staging either key
+ok 14 - all inputs are validated before staging either key
+  ---
+  duration_ms: 3.292638
+  type: 'test'
+  ...
+# Subtest: staging requires an owned private directory
+ok 15 - staging requires an owned private directory
+  ---
+  duration_ms: 2.664397
+  type: 'test'
+  ...
+# Subtest: a native candidate build without official community input stops before SSH or upload
+ok 16 - a native candidate build without official community input stops before SSH or upload
+  ---
+  duration_ms: 126.410855
+  type: 'test'
+  ...
+# Subtest: only cookies valid for the fixed session endpoint leave the workstation
+ok 17 - only cookies valid for the fixed session endpoint leave the workstation
+  ---
+  duration_ms: 1.215076
+  type: 'test'
+  ...
+# Subtest: domain and path cookies follow subdomain and path boundaries
+ok 18 - domain and path cookies follow subdomain and path boundaries
+  ---
+  duration_ms: 0.317224
+  type: 'test'
+  ...
+# Subtest: missing matching credentials fail before dispatch
+ok 19 - missing matching credentials fail before dispatch
+  ---
+  duration_ms: 63.176487
+  type: 'test'
+  ...
+# Subtest: cookie names cannot inject request headers
+ok 20 - cookie names cannot inject request headers
+  ---
+  duration_ms: 24.499715
+  type: 'test'
+  ...
+# Subtest: cookie values cannot inject headers or additional cookies
+ok 21 - cookie values cannot inject headers or additional cookies
+  ---
+  duration_ms: 2.189979
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 223.044569
+
+exit 0

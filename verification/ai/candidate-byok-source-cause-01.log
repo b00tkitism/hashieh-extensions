@@ -1,0 +1,9 @@
+{"path":"packages/backend/native/build.rs","sha256":"2f79953bf97544a381814db9bbcafa1c4a87fd1adb53dbdc4e57df7b34bf9a94","originalUpstreamIdentical":true,"upgradedUpstreamIdentical":true}
+{"path":"packages/backend/native/src/default-selfhost-10s-100g.license.json","sha256":"d33a9aa46c2d9f247b2173d6aa569b77dde4be646031d20cd523fa7db3b39716","originalUpstreamIdentical":true,"upgradedUpstreamIdentical":true}
+{"path":"packages/backend/native/src/license_v2.rs","sha256":"6844d18ba427813c8f7b2b37f69a9b63a2e9a44a04259b84d7c85b798267255f","originalUpstreamIdentical":true,"upgradedUpstreamIdentical":true}
+{"path":"packages/backend/native/src/runtime/backend_runtime/entitlement/byok.rs","sha256":"4bb0b66bdd08f4c7c0fcdd667b889eb52163f4bd8ba3c2e998421649d191a73c","originalUpstreamIdentical":true,"upgradedUpstreamIdentical":true}
+{"path":"packages/backend/server/src/plugins/copilot/byok/policy.ts","sha256":"8ff86e1c7d264375e148a79aa79511b061587732d093a695df36b07df4f39cc0","originalUpstreamIdentical":true,"upgradedUpstreamIdentical":true}
+{"bundledDefaultDeclaration":{"tier":"selfhost_default","scope":"instance_default","seatLimit":10,"storageQuotaBytes":107374182400,"copilotByok":true,"commercial":false,"expiresAt":null},"notRuntimeVerification":true,"signatureValuesSuppressed":true}
+{"officialBuildInput":"AFFINE_COMMUNITY_DEFAULT_PUBLIC_KEY","upstreamWorkflowSecretName":"AFFINE_COMMUNITY_DEFAULT_PUBLIC_KEY_V2","upstreamBuildVerifiesBaseline":true,"verificationRestrictedToUpstreamRepository":true,"runtimeConfigIsNotBuildInput":true,"providerKeyNeededForThisDiagnosis":false,"productionChanged":false}
+
+exit 0

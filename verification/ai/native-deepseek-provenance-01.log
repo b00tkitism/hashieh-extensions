@@ -1,0 +1,4 @@
+{"root": "/dev/shm/ba-ai/affine", "sourceArchiveSha256": "648fcf5d6c66b06de0d2a31dd9db0725cad2f3ff163ee8cba3f0587276eb3104", "binarySha256": "f67132cac7ddd3258c685e3c87ab4ac5a158ec5d0caeb106dbbe42fedf951fd6", "exactNativeBuildSourceFiles": 445, "allContentsAndMembershipMatch": true, "remoteBuildTerminalSuccess": true}
+{"root": "/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source", "sourceArchiveSha256": "b0ced16532c3376fb8cde59f0df58d3b1ec80c230155a097b402917412654c3f", "binarySha256": "717ad8d5665862675e4b438ce90b677a6d376378df1499392082299c264327fb", "exactNativeBuildSourceFiles": 448, "allContentsAndMembershipMatch": true, "remoteBuildTerminalSuccess": true}
+
+exit 0
