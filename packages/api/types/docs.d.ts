@@ -1,0 +1,32 @@
+import type { DocAccess } from "./access.js";
+import type { DocBlocks } from "./blocks.js";
+import type { CanvasImage } from "./canvas.js";
+import type { DocChanges, DocsChanges } from "./changes.js";
+import type { Disposable, Workspace } from "./common.js";
+import type { DocCustomBlocks } from "./custom-blocks.js";
+import type { DocDelivery } from "./delivery.js";
+import type { DocMetadata } from "./doc-metadata.js";
+import type { DocReads } from "./doc-reads.js";
+import type { Presence } from "./presence.js";
+import type { DocRecords } from "./storage.js";
+
+export interface Docs extends DocAccess, DocMetadata, DocReads, DocsChanges {
+  current(): Promise<DocHandle | undefined>;
+  open(ws: Workspace, id: string, blockId?: string): void;
+  onDidChangeActive(fn: (ws: Workspace | undefined) => void): Disposable;
+}
+export interface Workspaces {
+  readonly current?: Workspace;
+  list(): Workspace[];
+  onDidOpen(fn: (ws: Workspace) => void): Disposable;
+  onDidClose(fn: (ws: Workspace) => void): Disposable;
+}
+/** One loaded document. Acquire it from docs.current() or docs.get(). */
+export interface DocHandle
+  extends DocBlocks, DocCustomBlocks, DocChanges, DocRecords, DocDelivery {
+  id: string;
+  readonly canWrite: boolean;
+  /** Detached native image metadata. Undefined for missing or invalid geometry. */
+  image(id: string): Omit<CanvasImage, "size"> | undefined;
+  presence: Presence;
+}
