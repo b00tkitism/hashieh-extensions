@@ -16,7 +16,7 @@ The CLI validates the manifest before compiling. It builds the renderer, worker 
 
 Each plugin source and each output directory allow one build at a time. If a build is interrupted and `.dist-lock/` in the plugin source or `.build-lock/` in the output remains, stop other builds and move the lock directory aside. Check `previous/` for backups before rebuilding into an empty output directory. Keep the backups until you have verified the replacement.
 
-Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can contain up to 4,096 files, with a 256 KiB manifest, 32 MiB per other file and 128 MiB each for the expanded package and ZIP. Use letters, digits, underscores, hyphens and non-leading dots in file names. `index.json` and `revision.json` are reserved catalog names.
+Each catalog can contain up to 256 plugins and a 2 MiB index. Each plugin can contain up to 4,096 files, with a 256 KiB manifest, 32 MiB per other file and 128 MiB each for the expanded package and ZIP. During installation, the server must start answering each file within 3.5 seconds and keep sending data at least every 5 seconds. Each file may take 60 seconds plus one second per 16 KiB, so large files work on slow connections without splitting. Use letters, digits, underscores, hyphens and non-leading dots in file names. `index.json` and `revision.json` are reserved catalog names.
 
 ## Optional plugins and marketplace
 
