@@ -1,6 +1,6 @@
 # AFFiNE extension SDK 1.0.0
 
-The first supported plugin contract is `"sdkVersion": "1.0.0"`. Use the same exact version of `@affine-ext/api`, `create-affine-plugin` and `@affine-ext/test-kit`. The host checks this field before loading code. The plugin's own `version` changes with each release. Version ranges apply to dependencies and `engines.affine` only.
+The first supported plugin contract is `"sdkVersion": "1.0.0"`. Use the same exact version of `@affine-ext/api`, `create-affine-plugin` and `@affine-ext/test-kit`. The host checks this field before loading code. The plugin's own `version` changes with each release. Version ranges apply to dependencies and `engines.affine` only. See [errors and versions](docs/errors-and-versions.md) for later SDK releases, feature checks and error codes.
 
 The unpublished [AI generation candidate](AI.md) adds explicit generation consent and a bounded, cancellable streaming contract. Live Copilot integration and chat tools remain release gates.
 

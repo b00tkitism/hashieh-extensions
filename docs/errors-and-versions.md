@@ -1,0 +1,87 @@
+# Errors and versions
+
+## Errors
+
+The host reports failures as `PluginError`. Branch on `code`. Message text is for people and can change in any release.
+
+```ts
+import { PluginError, type LocalCollection } from "@affine-ext/api";
+
+export async function save(items: LocalCollection, next: string) {
+  const current = await items.get("draft");
+  try {
+    await items.commit([
+      { key: "draft", expected: current?.revision ?? null, value: next },
+    ]);
+    return "saved";
+  } catch (error) {
+    if (!(error instanceof PluginError)) {
+      throw error;
+    }
+    switch (error.code) {
+      case "conflict":
+        return "changed in another tab";
+      case "quota":
+        return "storage is full";
+      default:
+        throw error;
+    }
+  }
+}
+```
+
+| Code                 | Meaning                                                      | Usual reaction                            |
+| -------------------- | ------------------------------------------------------------ | ----------------------------------------- |
+| `disposed`           | The plugin was disabled, updated or removed                  | Stop                                      |
+| `missing_capability` | The manifest does not declare the capability                 | Fix the manifest                          |
+| `permission_denied`  | The user or host does not allow this now                     | Explain, then wait for the user           |
+| `read_only`          | The document, canvas, item or workspace cannot be changed    | Offer reading only                        |
+| `closed`             | The document, view, session or workspace is no longer open   | Acquire a new handle                      |
+| `not_found`          | No such document, block, element, command or asset           | Remove the reference or skip it           |
+| `not_downloaded`     | The content is not on this device yet                        | Wait for sync. Do not treat it as deleted |
+| `stale`              | The target changed since you read it                         | Read it again                             |
+| `conflict`           | A newer saved revision, or another item, prevents the change | Read it again and merge                   |
+| `quota`              | Storage on this device, or the account's allowance, is full  | Offer an export or cleanup                |
+| `version`            | Saved data has a different format version                    | Open it with a migration                  |
+| `busy`               | Too much is running                                          | Retry later                               |
+| `limit`              | The input is larger than the host accepts                    | Send less                                 |
+| `timeout`            | The work took too long                                       | Offer a retry                             |
+| `offline`            | A connection is needed                                       | Retry when online                         |
+| `unavailable`        | This client, or its current state, does not support it       | Hide or disable the action                |
+| `invalid`            | Incorrect arguments or use                                   | Fix the plugin                            |
+
+`retryAfterMs` gives a minimum wait when the host knows one. Later releases can add codes, so keep a default case.
+
+`AIError` is a `PluginError` with its own codes, listed as `AIErrorCode`. `instanceof` works for errors from the host and from other plugins. You can throw `PluginError` from your own services and commands.
+
+Some rejections are not a `PluginError`:
+
+- Cancelled work rejects with the reason of the signal that stopped it, normally an `AbortError`. This includes work interrupted because its workspace closed or the plugin stopped.
+- `canvas.open()` rejects with a `TimeoutError` when the canvas does not appear in time.
+- `net.fetch` rejects as the browser's `fetch` does.
+
+In Node tests without React, import the classes from `@affine-ext/api/errors`.
+
+`ctx.log` is the browser console with the plugin's ID before each message.
+
+## Versions
+
+A manifest names one exact `sdkVersion`. Ranges are rejected. The host keeps an explicit list of the exact versions it supports, currently `1.0.0` only.
+
+- **An SDK release that only adds** to the contract gets a new version, and the host lists both. Plugins built for the older version keep loading without a new package or approval.
+- **An SDK release that breaks** a documented promise removes the affected versions from the list. Those plugins stay off, with the required version shown in Settings, until their authors publish an update.
+- **A plugin that names a newer version** than the host lists does not load. Users need a newer BetterAFFiNE.
+
+Declare the oldest version whose guarantees you need, and check for the rest at run time:
+
+```ts
+if (ctx.env.supports("errors")) {
+  // PluginError codes are available.
+}
+```
+
+`ctx.env.sdkVersion` is the version your manifest declares. `supports(name)` describes the running host and returns `false` for unknown names.
+
+| Feature  | Adds                                 |
+| -------- | ------------------------------------ |
+| `errors` | `PluginError` codes on host failures |

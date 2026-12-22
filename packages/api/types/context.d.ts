@@ -31,8 +31,14 @@ export interface PluginContext extends Assets, Workers {
   readonly env: Readonly<{
     platform: Platform;
     affineVersion: string;
+    /** The exact contract this plugin declared. A newer host can support
+     * several, so use supports() to detect later additions. */
     sdkVersion: "1.0.0";
+    /** Whether this host has a named addition. Each addition documents its
+     * name; unknown names return false. "errors": PluginError codes. */
+    supports(feature: string): boolean;
   }>;
+  /** The console, with this plugin's ID before each message. */
   log: Console;
   canvas: CanvasAccess;
   tasks: Tasks;

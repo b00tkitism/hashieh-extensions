@@ -18,6 +18,7 @@ export * from "./types/doc-metadata.js";
 export * from "./types/doc-reads.js";
 export * from "./types/docs.js";
 export * from "./types/editor.js";
+export * from "./types/errors.js";
 export * from "./types/files.js";
 export * from "./types/local.js";
 export * from "./types/manifest.js";

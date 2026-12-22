@@ -1,5 +1,6 @@
 import type { AITool } from "./ai-tools.js";
 import type { Disposable } from "./common.js";
+import { PluginError } from "./errors.js";
 
 export type AIErrorCode =
   | "cancelled"
@@ -20,7 +21,13 @@ export type AIErrorCode =
   | "stale_proposal"
   | "conflict"
   | "tool_failed";
-export interface AIError extends Error {
+/** A PluginError from ctx.ai or an AI action, with codes specific to AI. */
+export class AIError extends PluginError {
+  constructor(
+    code: AIErrorCode,
+    message: string,
+    options?: { retryAfterMs?: number; cause?: unknown },
+  );
   readonly name: "AIError";
   readonly code: AIErrorCode;
 }

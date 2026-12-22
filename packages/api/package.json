@@ -2,6 +2,7 @@
   "name": "@affine-ext/api",
   "version": "1.0.0",
   "type": "module",
+  "sideEffects": false,
   "dependencies": {
     "@types/react": "^19"
   },
@@ -9,6 +10,10 @@
     ".": {
       "types": "./index.d.ts",
       "default": "./index.js"
+    },
+    "./errors": {
+      "types": "./errors.d.ts",
+      "default": "./errors.js"
     }
   },
   "peerDependencies": {
