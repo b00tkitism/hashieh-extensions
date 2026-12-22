@@ -86,7 +86,15 @@ const schema = z
     dependencies: z.record(identifier, range).optional(),
     optionalDependencies: z.record(identifier, range).optional(),
     capabilities: z
-      .array(z.enum(["storage", "workspace.write", "net"]))
+      .array(
+        z.enum([
+          "storage",
+          "workspace.write",
+          "net",
+          "ai.generate",
+          "ai.tools",
+        ]),
+      )
       .default([]),
     platforms: z
       .array(z.enum(["desktop", "web", "mobile", "ios", "android"]))

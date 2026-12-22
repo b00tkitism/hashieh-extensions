@@ -3,7 +3,7 @@
   "name": "Excalidraw whiteboards",
   "description": "Draw together on your document’s Edgeless canvas. Whiteboards open live and save automatically.",
   "version": "1.6.0",
-  "changelog": "See pending drawing changes and sync retries. Export with Android’s Save as dialog. Use the arrow keys to move between New whiteboard and Import drawing. Idle editors stay visible to collaborators.",
+  "changelog": "Ask AFFiNE chat for a reviewed native shape-and-connector diagram on Edgeless, optionally attached to an unlocked shape. Excalidraw drawings, recovery, Android export and normal whiteboard workflows remain independent of AI.",
   "icon": "M3 4h18v13H3zM12 17v4m-5 0h10M6 13l3-5 3 4 3-6 3 5",
   "tier": "stable",
   "sdkVersion": "1.0.0",
@@ -14,7 +14,7 @@
     "onSlot:app.sidebar",
     "onCommand:excalidraw.open"
   ],
-  "capabilities": ["workspace.write", "storage"],
+  "capabilities": ["workspace.write", "storage", "ai.tools"],
   "contributes": {
     "commands": [
       {

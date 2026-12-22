@@ -1,0 +1,124 @@
+function unavailable(code = "tool_unavailable") {
+  return Object.assign(new Error("Test tool context is unavailable"), {
+    name: "AIError",
+    code,
+  });
+}
+
+export function createTools(peer, prepareAIEdit) {
+  let runtime;
+  let identity;
+  let epoch = 0;
+  let session = new AbortController();
+  const reviews = new Map();
+  const current = () => {
+    peer.check();
+    if (!runtime || !identity) throw unavailable();
+    return runtime;
+  };
+  const forget = (id) => {
+    const review = reviews.get(id);
+    reviews.delete(id);
+    review?.unsubscribe?.();
+  };
+  const controls = (id) => {
+    current();
+    const review = reviews.get(id);
+    if (!review) throw unavailable("stale_proposal");
+    return review.controls;
+  };
+  function cancel() {
+    epoch++;
+    session.abort();
+    session = new AbortController();
+    if (identity) runtime?.proposals?.cancel(identity.clientId, identity.sessionId);
+  }
+  function detach() {
+    cancel();
+    for (const id of reviews.keys()) forget(id);
+    runtime = undefined;
+    identity = undefined;
+  }
+  const api = {
+    list() {
+      return current().ai.list(identity);
+    },
+    async invoke(tool, input, options = {}) {
+      const host = current();
+      if (!peer.online) throw unavailable("offline");
+      if (!tool || typeof tool.id !== "string" || typeof tool.revision !== "string") {
+        throw unavailable("invalid_request");
+      }
+      const revision = epoch;
+      const signals = [session.signal];
+      if (options.signal) signals.push(options.signal);
+      return host.ai.invoke(
+        {
+          ...identity,
+          signal: AbortSignal.any(signals),
+          requestId: options.requestId ?? crypto.randomUUID(),
+          current: () => runtime === host && epoch === revision && peer.online && !peer.closed,
+        },
+        tool.id,
+        tool.revision,
+        input,
+      );
+    },
+    proposal(id) {
+      return current().proposals.state(id);
+    },
+    review(id) {
+      current().proposals.review(id);
+      const review = reviews.get(id);
+      if (!review) return;
+      return {
+        id,
+        preview: structuredClone(review.preview),
+        state: () => api.proposal(id),
+        async approve() {
+          await controls(id).confirm();
+          return api.proposal(id);
+        },
+        reject() {
+          controls(id).reject();
+        },
+      };
+    },
+    cancel() {
+      peer.check();
+      cancel();
+    },
+    invalidate() {
+      current();
+      epoch++;
+      identity = { ...identity, editorStateId: crypto.randomUUID() };
+    },
+  };
+  return {
+    api,
+    options: {
+      aiEdits: (...args) => prepareAIEdit(current().binding, "test:reviewed-ai")(...args),
+      aiReview(state, preview, reviewControls) {
+        const review = { preview: structuredClone(preview), controls: reviewControls };
+        reviews.set(state.id, review);
+        review.unsubscribe = reviewControls.subscribe((next) => {
+          if (!["pending", "reviewing", "applying"].includes(next.status)) forget(next.id);
+        });
+        return { dispose: () => forget(state.id) };
+      },
+    },
+    bind(host) {
+      detach();
+      runtime = host;
+      identity = {
+        account: peer.account,
+        workspaceId: host.binding.current.id,
+        docId: host.binding.activeDocId,
+        sessionId: crypto.randomUUID(),
+        clientId: crypto.randomUUID(),
+        editorStateId: crypto.randomUUID(),
+      };
+    },
+    detach,
+  };
+}

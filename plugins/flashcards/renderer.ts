@@ -15,6 +15,7 @@ import {
 } from "../../shared/actions";
 import { locate, source, target } from "../../shared/blocks";
 import { content, mask } from "./content";
+import { registerAIDrafts } from "./ai";
 import {
   readDeck,
   scheduleChanged,
@@ -91,6 +92,9 @@ export function activate(ctx: PluginContext) {
   });
   ctx.commands.present("flashcards.edit", (at) =>
     cardKeys.has(`${at.doc}:${at.id}`) ? "Edit flashcard" : false,
+  );
+  ctx.commands.present("flashcards.ai", (at) =>
+    cardKeys.has(`${at.doc}:${at.id}`) ? false : "Draft flashcard with AI",
   );
   // Keep the entire saved deck for Restore. Only project visible notes into
   // the sidebar and review UI; missing blocks in visible notes remain editable.
@@ -404,6 +408,8 @@ export function activate(ctx: PluginContext) {
               ext.delete("cloze");
               if (card.invalid) {
                 ext.delete("children");
+                ext.delete("answer");
+                ext.delete("answerSource");
               }
               if (ext.get("children")) {
                 ext.set("prompt", value);
@@ -468,6 +474,8 @@ export function activate(ctx: PluginContext) {
                   "cloze",
                   "children",
                   "prompt",
+                  "answer",
+                  "answerSource",
                 ]) {
                   ext.delete(field);
                 }
@@ -799,6 +807,7 @@ export function activate(ctx: PluginContext) {
     });
   }
   ctx.commands.register("flashcards.add", (arg) => compose(arg));
+  registerAIDrafts(ctx);
   ctx.commands.register("flashcards.edit", (arg) => compose(arg, true));
   ctx.commands.register("flashcards.review", () => study());
   ctx.commands.register("flashcards.document", () => study(true));

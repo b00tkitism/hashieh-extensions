@@ -84,7 +84,11 @@ async function setup(t) {
   };
   runtime.binding.set(ws, "active");
   await runtime.load([
-    fixture(id, { capabilities: ["storage"] }, { activate: (ctx) => ctx }),
+    fixture(
+      id,
+      { capabilities: ["storage", "ai.tools"] },
+      { activate: (ctx) => ctx },
+    ),
   ]);
   await runtime.start();
   const ctx = await runtime.activate(id);

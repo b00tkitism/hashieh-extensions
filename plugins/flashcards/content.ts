@@ -44,5 +44,13 @@ export function content(doc: DocHandle, block: Block) {
       invalid: !lines.length || !prompt.trim(),
     };
   }
+  const answer = ext.get("answer");
+  if (typeof answer === "string") {
+    return {
+      question,
+      answer,
+      invalid: !answer.trim() || ext.get("answerSource") !== block.text,
+    };
+  }
   return { question, answer: block.text, invalid: !block.text.trim() };
 }

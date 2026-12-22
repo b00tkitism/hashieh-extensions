@@ -2,6 +2,8 @@
 
 The first supported plugin contract is `"sdkVersion": "1.0.0"`. Use the same exact version of `@affine-ext/api`, `create-affine-plugin` and `@affine-ext/test-kit`. The host checks this field before loading code. The plugin's own `version` changes with each release. Version ranges apply to dependencies and `engines.affine` only.
 
+The unpublished [AI generation candidate](AI.md) adds explicit generation consent and a bounded, cancellable streaming contract. Live Copilot integration and chat tools remain release gates.
+
 BetterAFFiNE V12 loads renderer plugins and browser workers. Rebuild the client when changing the host. A plugin update needs a catalog publication and fresh approval on each device. Prototype packages must be rebuilt from source. Save open work and export local drafts before changing clients.
 
 Requires Node 22.24 or newer. Start with `npm ci`, `npm run typecheck`, `npm test` and `npm run build`. The catalog contains the plugin folders, individual ZIPs and an `index.json` with SHA-256 values for each ZIP, renderer and packaged file. Install dependencies before dependent plugins on desktop.
@@ -203,6 +205,7 @@ Open **Settings → Plugins** to search by command, filter by status or expand a
 
 - **Remember part of a sentence.** In `The capital of France is Paris.`, select `Paris` and click the card icon in the selection toolbar. Review shows `The capital of France is […].` and leaves the original paragraph intact. Click the card marker in the margin to edit, reset or remove the card.
 - **Make a question and answer.** Type `/flash` in a paragraph, or press `Alt+Shift+C`. An existing paragraph supplies the answer. In an empty paragraph the form accepts both fields and writes the answer into the note. For an outline, put the question in the parent and indent the answers below it. Creating a card on that parent uses the current child text at review time.
+- **Draft with AI.** Choose **Draft flashcard with AI** from slash commands or mobile Plugins. Review the exact source before Generate, stop or retry as needed, then edit both fields. Only **Save card** creates a card and schedule; Discard changes nothing. Source text and existing schedules stay intact. This requires separately approved AI generation and configured AFFiNE AI; normal flashcards do not. See [AI integration](AI.md) for current qualification limits.
 - **Study.** Open **Flashcards** in the sidebar. Switch between **Workspace** and **This document**. Use **Space** to reveal, then **1–4** to grade Again, Hard, Good or Easy and advance. Each choice shows its next interval. **Go to block** opens the note. **Manage** searches the deck and handles missing sources or changed cloze text.
 - **Trash and Restore.** Flashcards hides cards from trashed notes in the due count, reviews and **Manage**. Restore the note to bring back its cards with their original schedules. You can still remove a card whose block was deleted from a visible note.
 - **Connect notes.** Type `/ref` for an inline link or `/embed` for a live copy immediately below a block. Search by text or paste a copied reference. Press Enter for the first result, or use the arrow keys. Click a link or synced copy to jump to the source. Use `/prop` or selection toolbar **More → Properties and backlinks** to see incoming links and add text, numeric or JSON values.

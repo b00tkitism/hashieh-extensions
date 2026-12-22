@@ -1,10 +1,75 @@
 import type {
+  AIAvailability,
+  AIErrorCode,
+  AIRequest,
+  AITool,
   ConfigureHost,
   Disposable,
   DocHandle,
   Manifest,
+  Json,
   PluginContext,
 } from "@affine-ext/api";
+
+export interface TestAIResponse {
+  chunks?: string[];
+  events?: unknown[];
+  outcome?: "complete" | "interrupted" | AIErrorCode;
+  wait?: Promise<void>;
+}
+export interface TestAI {
+  readonly calls: readonly (Pick<AIRequest, "prompt" | "context"> & {
+    signal: AbortSignal;
+    scope: { account: string; workspaceId: string; docId?: string };
+  })[];
+  enqueue(response: TestAIResponse): void;
+  setAvailability(value: AIAvailability): void;
+}
+export function createAI(): TestAI;
+
+export type TestTool = Omit<AITool, "run"> & {
+  revision: string;
+  owner: { id: string; name: string; version: string };
+};
+export interface TestProposalState {
+  id: string;
+  status:
+    | "pending"
+    | "reviewing"
+    | "applying"
+    | "applied"
+    | "rejected"
+    | "stale"
+    | "expired"
+    | "failed";
+  owner: TestTool["owner"];
+  summary: string;
+  document: { id: string; title: string };
+  expiresAt: number;
+}
+export interface TestReview {
+  readonly id: string;
+  readonly preview: {
+    document: { id: string; title: string };
+    summary: string;
+    changes: { target: string; before: Json; after: Json }[];
+  };
+  state(): TestProposalState | undefined;
+  approve(): Promise<TestProposalState | undefined>;
+  reject(): void;
+}
+export interface TestTools {
+  list(): TestTool[];
+  invoke(
+    tool: TestTool,
+    input: Json,
+    options?: { signal?: AbortSignal; requestId?: string },
+  ): Promise<Json>;
+  proposal(id: string): TestProposalState | undefined;
+  review(id: string): TestReview | undefined;
+  cancel(): void;
+  invalidate(): void;
+}
 
 export interface TestRelease {
   manifest: Manifest;
@@ -19,12 +84,16 @@ export interface TestEditor extends Disposable {
   readonly context: PluginContext;
   readonly doc: DocHandle;
   readonly exports: unknown;
+  readonly tools: TestTools;
   /** Explicit approval of the fixture revision. Requires a reachable catalog. */
   install(release: TestRelease, options?: { corrupt?: boolean }): Promise<void>;
   /** Recreate the host while retaining this profile's storage and document. */
   restart(): Promise<void>;
   rollback(): Promise<void>;
+  undo(): void;
+  redo(): void;
   setOnline(value: boolean): void;
+  setReadable(value: boolean): void;
   setWritable(value: boolean): void;
 }
 export interface TestWorkspace extends Disposable {
@@ -37,4 +106,5 @@ export interface TestWorkspace extends Disposable {
 export function createWorkspace(options: {
   checkout: string;
   paragraphs?: Record<string, string>;
+  ai?: TestAI;
 }): Promise<TestWorkspace>;

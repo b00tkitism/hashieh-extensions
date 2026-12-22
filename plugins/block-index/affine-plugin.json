@@ -4,10 +4,11 @@
   "description": "Finds tags and linked blocks on demand and checks which note each backlink points to.",
   "icon": "M4 6a8 3 0 0 0 16 0 8 3 0 0 0-16 0Zm0 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0",
   "version": "2.2.0",
-  "changelog": "Share bounded local scans between tag and backlink searches. Keep paragraph updates incremental.",
+  "changelog": "Expose permission-checked, read-only backlink lookup to AFFiNE chat with bounded excerpts, source links, cancellation and explicit partial-result reporting. Normal indexing remains on demand.",
   "tier": "stable",
   "sdkVersion": "1.0.0",
   "platforms": ["desktop", "web", "mobile"],
   "main": "dist/renderer.js",
-  "activation": ["onWorkspace"]
+  "activation": ["onWorkspace"],
+  "capabilities": ["ai.tools"]
 }

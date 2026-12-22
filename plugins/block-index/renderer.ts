@@ -6,37 +6,15 @@ import type {
   PluginContext,
   Workspace,
 } from "@affine-ext/api";
-import { inlineReferences, textRuns } from "../../shared/references";
+import { inlineReferences } from "../../shared/references";
 import { tagMatches } from "../../shared/tags";
+import { isBacklink } from "./backlinks";
+import { registerBacklinkTool } from "./ai";
 
 type Row = Block & { doc: string };
 type Summary = { ids: string[]; matches: Map<string, string[]> };
 const transclusion = "ir.abnoos.linked:transclusion";
 const backlinkBatch = 64;
-
-function isBacklink(
-  block: Block,
-  id: string,
-  pointsHere: (doc: unknown) => boolean,
-  handle?: DocHandle,
-) {
-  const { props, flavour, text } = block;
-  if (flavour === transclusion) {
-    return props.expression === id && pointsHere(props.sourceDoc);
-  }
-  if (props.blockId === id && pointsHere(props.pageId ?? props.docId)) {
-    return true;
-  }
-  const runs =
-    block.textRuns ??
-    (handle && "text" in props ? textRuns(handle, block.id) : []);
-  for (const ref of inlineReferences(text, runs)) {
-    if (ref.id === id && pointsHere(ref.doc)) {
-      return true;
-    }
-  }
-  return false;
-}
 
 // A copied URL names a specific workspace and note. A cache hit for
 // the same block ID in a duplicate note is not a substitute.
@@ -533,6 +511,7 @@ function workspaceIndex(
 }
 
 export function activate(ctx: PluginContext) {
+  registerBacklinkTool(ctx);
   const listeners = new Set<(doc: string) => void>();
   let current: ReturnType<typeof workspaceIndex> | undefined;
   function open(ws: Workspace) {

@@ -13,8 +13,10 @@ import { icon } from "./controls";
 import { canvasActions, thumbnails } from "./launch";
 import type { Recovery } from "./drafts";
 import { boardTools, legacyQueue, showDrafts } from "./recovery";
+import { registerDiagramTool } from "./ai";
 
 export function activate(ctx: PluginContext) {
+  registerDiagramTool(ctx);
   let panel: Disposable | undefined;
   let drawing: ReturnType<typeof editBoard> | undefined;
   let opening: AbortController | undefined;

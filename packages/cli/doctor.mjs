@@ -81,6 +81,16 @@ export function diagnose(manifests, { affine, platform } = {}) {
     report.push(
       `${m.id}@${m.version} · ${m.tier} · SDK ${m.sdkVersion} · ${m.platforms.join(", ")} · capabilities: ${m.capabilities?.join(", ") || "none"}`,
     );
+    if (m.capabilities?.includes("ai.generate")) {
+      report.push(
+        `${m.id}: AI generation sends explicit text to AFFiNE AI and may consume quota; handle unavailable/offline states.`,
+      );
+    }
+    if (m.capabilities?.includes("ai.tools")) {
+      report.push(
+        `${m.id}: AI tools expose actions/results to chat; proposed edits require separate user confirmation.`,
+      );
+    }
   }
   for (const m of packages.values()) {
     visit(m, []);

@@ -1,0 +1,324 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { build } from "esbuild";
+
+const { outputFiles } = await build({
+  entryPoints: ["plugins/flashcards/ai.ts"],
+  bundle: true,
+  format: "esm",
+  write: false,
+});
+const { registerAIDrafts, parseDraft } = await import(
+  "data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64")
+);
+
+class Element {
+  children = [];
+  value = "";
+  classList = { add() {} };
+  append(...items) {
+    this.children.push(...items);
+  }
+  replaceChildren(...items) {
+    this.children = items;
+  }
+  setAttribute(name, value) {
+    this[name] = value;
+  }
+  focus() {
+    this.focused = true;
+  }
+}
+
+async function fixture(context, options = {}) {
+  globalThis.document = { createElement: () => new Element() };
+  context.after(() => delete globalThis.document);
+  const lifetime = new AbortController();
+  const commands = new Map();
+  const metadata = new Map();
+  const schedules = new Map();
+  const calls = [];
+  const notices = [];
+  const controls = new Map();
+  const listeners = new Map();
+  const subscribe = (name, callback) => {
+    listeners.set(name, callback);
+    return { dispose: () => listeners.delete(name) };
+  };
+  const storage = (entries) => ({
+    get: (name) => structuredClone(entries.get(name)),
+    set: (name, value) => entries.set(name, structuredClone(value)),
+    entries: () => structuredClone(Object.fromEntries(entries)),
+  });
+  const block = { id: "source", text: "Paris is the capital of France." };
+  const workspace = { id: "workspace", activeDocId: "doc" };
+  let selected = {
+    workspace: workspace.id,
+    doc: "doc",
+    id: block.id,
+    offset: 0,
+    selected: "Paris",
+  };
+  if (options.wholeBlock) selected = { ...selected, offset: -1, selected: block.text };
+  const doc = {
+    id: "doc",
+    canWrite: true,
+    block: () => structuredClone(block),
+    records: () => storage(metadata),
+    transact: (callback) => {
+      assert(doc.canWrite);
+      callback();
+    },
+    onDidChange: (callback) => subscribe("source", callback),
+  };
+  const ai = {
+    availability: async () => ({ available: true }),
+    async *stream(request) {
+      calls.push(request);
+      yield '{"question":"Which city?",';
+      yield '"answer":"Paris"}';
+    },
+  };
+  let mount;
+  let closed = false;
+  let panelElement;
+  const ctx = {
+    ai,
+    signal: lifetime.signal,
+    commands: { register: (name, callback) => commands.set(name, callback) },
+    selection: {
+      get: () => selected,
+      onDidChange: (callback) => subscribe("selection", callback),
+    },
+    workspaces: { current: workspace, onDidClose: (callback) => subscribe("workspace", callback) },
+    docs: {
+      list: () => [doc.id],
+      get: async () => doc,
+      onDidChangeActive: (callback) => subscribe("active", callback),
+    },
+    storage: { workspace: storage(schedules) },
+    ui: {
+      notify: (message) => notices.push(message),
+      controls: Object.fromEntries(
+        ["textarea", "button"].map((kind) => [
+          kind,
+          (label) => {
+            const element = new Element();
+            element.textContent = label;
+            controls.set(label, element);
+            return element;
+          },
+        ]),
+      ),
+      openPanel(_title, render) {
+        panelElement = new Element();
+        mount = render(panelElement, {
+          close() {
+            closed = true;
+            mount.dispose();
+          },
+        });
+      },
+    },
+  };
+  registerAIDrafts(ctx);
+  context.after(() => mount?.dispose());
+  await commands.get("flashcards.ai")();
+  return {
+    ai,
+    calls,
+    block,
+    doc,
+    metadata,
+    schedules,
+    notices,
+    lifetime,
+    ctx,
+    listeners,
+    controls,
+    get closed() {
+      return closed;
+    },
+    get status() {
+      return panelElement.children.find((element) => element.role === "status")?.textContent;
+    },
+    click: (label, trusted = true) => controls.get(label).onclick({ isTrusted: trusted }),
+    select(value) {
+      selected = value;
+      listeners.get("selection")();
+    },
+  };
+}
+
+test("draft parser accepts only bounded well-formed question and answer JSON", () => {
+  const draft = { question: " Question? ", answer: " Answer " };
+  assert.deepEqual(parseDraft(JSON.stringify(draft)), { question: "Question?", answer: "Answer" });
+  assert.deepEqual(parseDraft("```json\n" + JSON.stringify(draft) + "\n```"), {
+    question: "Question?",
+    answer: "Answer",
+  });
+  for (const value of [
+    null,
+    [],
+    {},
+    { ...draft, code: "alert(1)" },
+    { ...draft, question: " " },
+    { ...draft, answer: "\ud800" },
+    { ...draft, question: "x".repeat(2001) },
+    { ...draft, answer: "x".repeat(4001) },
+  ]) {
+    assert.throws(() => parseDraft(JSON.stringify(value)));
+  }
+  assert.throws(() => parseDraft("```json\n{}\n``` execute()"));
+  assert.throws(() => parseDraft(" ".repeat(8193)));
+});
+
+test("drafts send only the explicit selection, require a trusted save and preserve source and independent schedules", async (context) => {
+  const state = await fixture(context);
+  const unrelated = { doc: "other", block: "card", state: { due: "2030-01-01", reps: 12 } };
+  state.schedules.set("schedule:other:card", unrelated);
+  const original = state.block.text;
+  assert.equal(state.calls.length, 0);
+  await state.click("Generate draft", false);
+  assert.equal(state.calls.length, 0);
+  await state.click("Generate draft");
+  assert.deepEqual(state.calls[0].context, [{ label: "Selected flashcard source", text: "Paris" }]);
+  assert.equal(state.metadata.size, 0);
+  assert.equal(state.schedules.size, 1);
+  assert.equal(state.controls.get("Question").disabled, false);
+  assert.equal(state.controls.get("Question").focused, true);
+  state.controls.get("Question").value = "Edited question?";
+  state.controls.get("Answer").value = "Edited answer";
+  await state.click("Save card", false);
+  assert.equal(state.metadata.size, 0);
+  await state.click("Save card");
+  await state.click("Save card");
+  assert.equal(state.closed, true);
+  assert.equal(state.block.text, original);
+  assert.deepEqual(Object.fromEntries(state.metadata), {
+    question: "Edited question?",
+    answer: "Edited answer",
+    answerSource: original,
+  });
+  assert.equal(state.schedules.get("schedule:doc:source").state.reps, 0);
+  assert.deepEqual(state.schedules.get("schedule:other:card"), unrelated);
+  assert.equal(state.schedules.size, 2);
+  assert.equal(state.listeners.size, 0);
+});
+
+test("discarding a generated card leaves no metadata or schedule", async (context) => {
+  const state = await fixture(context);
+  await state.click("Generate draft");
+  await state.click("Discard");
+  await state.click("Save card");
+  assert.equal(state.closed, true);
+  assert.equal(state.metadata.size, 0);
+  assert.equal(state.schedules.size, 0);
+});
+
+test("whole-block selections supply the block text without requiring a text range", async (context) => {
+  const state = await fixture(context, { wholeBlock: true });
+  await state.click("Generate draft");
+  assert.deepEqual(state.calls[0].context, [
+    { label: "Selected flashcard source", text: state.block.text },
+  ]);
+  assert.equal(state.controls.get("Save card").disabled, false);
+});
+
+for (const reason of ["offline", "unavailable", "permission_denied", "quota"]) {
+  test(`unavailable AI (${reason}) leaves normal source and schedules untouched`, async (context) => {
+    const state = await fixture(context);
+    state.ai.availability = async () => ({ available: false, reason });
+    await state.click("Generate draft");
+    assert.equal(state.calls.length, 0);
+    assert.equal(state.controls.get("Save card").disabled, true);
+    assert.equal(state.metadata.size, 0);
+    assert.equal(state.schedules.size, 0);
+    assert(state.status.length > 10);
+  });
+}
+
+for (const change of [
+  "source",
+  "metadata",
+  "existing schedule",
+  "readonly",
+  "document",
+  "workspace",
+  "selection",
+  "disposal",
+]) {
+  test(`a ${change} change invalidates a completed draft without overwriting data`, async (context) => {
+    const state = await fixture(context);
+    await state.click("Generate draft");
+    if (change === "source") state.block.text = "Changed source";
+    if (change === "metadata") state.metadata.set("question", "Independent card");
+    if (change === "existing schedule")
+      state.schedules.set("schedule:doc:source", {
+        doc: "doc",
+        block: "source",
+        state: { due: "2030-01-01" },
+      });
+    if (change === "readonly") state.doc.canWrite = false;
+    if (change === "document") state.ctx.workspaces.current.activeDocId = "other";
+    if (change === "workspace") state.ctx.workspaces.current = { id: "other", activeDocId: "doc" };
+    if (change === "selection")
+      state.select({
+        workspace: "workspace",
+        doc: "doc",
+        id: "source",
+        offset: 1,
+        selected: "aris",
+      });
+    if (change === "disposal") state.lifetime.abort();
+    const before = [structuredClone(state.metadata), structuredClone(state.schedules)];
+    await state.click("Save card");
+    assert.deepEqual([state.metadata, state.schedules], before);
+    assert.equal(state.controls.get("Save card").disabled, true);
+  });
+}
+
+test("malformed or interrupted output cannot be saved and retry starts clean", async (context) => {
+  const state = await fixture(context);
+  const valid = state.ai.stream;
+  for (const fail of [false, true]) {
+    state.ai.stream = async function* () {
+      yield fail ? '{"question":"Question?","answer":"Answer"}' : "Not JSON";
+      if (fail) throw Object.assign(new Error("private provider data"), { code: "transport" });
+    };
+    await state.click("Generate draft");
+    assert.equal(state.controls.get("Save card").disabled, true);
+    assert.equal(state.status.includes("private provider"), false);
+    assert.equal(state.metadata.size, 0);
+    assert.equal(state.schedules.size, 0);
+  }
+  state.ai.stream = valid;
+  await state.click("Generate draft");
+  assert.equal(state.controls.get("Save card").disabled, false);
+});
+
+for (const action of ["Stop", "Discard", "source invalidation"]) {
+  test(`${action} cancels the exact stream and discards late output`, async (context) => {
+    const state = await fixture(context);
+    const started = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    let signal;
+    state.ai.stream = async function* (request) {
+      signal = request.signal;
+      started.resolve();
+      await release.promise;
+      yield '{"question":"Late?","answer":"Late"}';
+    };
+    const pending = state.click("Generate draft");
+    await started.promise;
+    if (action === "source invalidation") {
+      state.listeners.get("source")({ changed: ["source"], added: [], removed: [] });
+    } else await state.click(action);
+    assert.equal(signal.aborted, true);
+    release.resolve();
+    await pending;
+    assert.equal(state.controls.get("Save card").disabled, true);
+    assert.equal(state.metadata.size, 0);
+    assert.equal(state.schedules.size, 0);
+  });
+}

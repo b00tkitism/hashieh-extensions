@@ -3,6 +3,10 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 
+import { bindAI } from "./ai.mjs";
+import { createTools } from "./tools.mjs";
+export { createAI } from "./ai.mjs";
+
 const server = "https://catalog.example.test";
 const root = server + "/plugins/";
 const renderer = "dist/renderer.js";
@@ -29,7 +33,9 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
     localStorage,
     async fetch(url) {
       if (url === "/api/auth/session") {
-        return Response.json({ user: null });
+        return Response.json({
+          user: peer.account === "local" ? null : { id: peer.account },
+        });
       }
       if (!peer.online) {
         throw new TypeError("Catalog offline");
@@ -46,16 +52,20 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
       return new Response(catalog.files[key]);
     },
   };
-  const [{ Host }, startup] = await Promise.all([
+  const [{ Host }, startup, { prepareAIEdit }] = await Promise.all([
     loadModule("../src/host.ts", globals),
     loadModule("../src/startup.ts", globals),
+    loadModule("../src/ai-edits.ts", globals),
   ]);
+  const tools = createTools(peer, prepareAIEdit);
   const storage = startup.accountStorage();
+  storage.setAccount(peer.account);
   storage.setItem(startup.trustedServerKey, server);
   let catalog;
   let runtime;
   let installed;
   function close() {
+    tools.detach();
     installed = undefined;
     if (peer.closed) {
       factories.clear();
@@ -66,6 +76,7 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
         entry.lifetime.dispose();
       }
       runtime.binding.set();
+      peer.detach();
       runtime = undefined;
     }
   }
@@ -113,10 +124,14 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
       version: peer.version,
       storage,
       modules: peer.modules,
+      ai: bindAI(peer.ai, () => peer.online),
+      ...tools.options,
       setEnabled: (...args) => startup.setSourceEnabled(storage, ...args),
     });
     runtime.server = selected;
+    runtime.account = peer.account;
     peer.attach(runtime.binding);
+    tools.bind(runtime);
     await runtime.load(sources);
     peer.check();
     const entry = runtime.entries.get(id);
@@ -170,6 +185,7 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
     return installed;
   }
   return {
+    tools: tools.api,
     get context() {
       return current().context;
     },
@@ -299,6 +315,7 @@ function createStore(Y, spaceDoc, awareness) {
 export async function createWorkspace({
   checkout,
   paragraphs = { first: "" },
+  ai,
 }) {
   const host = resolve(checkout, "packages/frontend/plugin-host/test");
   const load = (name) => import(pathToFileURL(resolve(host, name)));
@@ -390,9 +407,12 @@ export async function createWorkspace({
     const states = new Map([[doc.clientID, self]]);
     const awareness = new EventEmitter();
     const store = createStore(Y, doc, awareness);
+    const history = new Y.UndoManager(doc.getMap("blocks"));
+    const view = { store, isConnected: false, querySelector: () => undefined };
     const events = new EventEmitter();
     const waits = new Set();
     let binding;
+    let detachHistory;
     const peer = {
       doc,
       root,
@@ -401,7 +421,10 @@ export async function createWorkspace({
       awareness,
       version,
       modules,
+      ai,
+      account: ai ? "test-account" : "local",
       online: true,
+      readable: true,
       closed: false,
       check() {
         if (closed || peer.closed) {
@@ -410,9 +433,20 @@ export async function createWorkspace({
       },
       attach(next) {
         binding = next;
+        view.isConnected = true;
         binding.editor = () => ({ store, Text: Y.Text });
+        binding.view = () => ({ host: view, mode: "page" });
+        binding.docReadPermission = async () => peer.readable;
+        binding.docPermission = async () => () => peer.readable && !store.readonly;
         binding.set(workspace, "doc", store.readonly);
+        detachHistory = binding.attach(doc, history);
         binding.canWriteWorkspace = !store.readonly;
+      },
+      detach() {
+        view.isConnected = false;
+        detachHistory?.();
+        detachHistory = undefined;
+        binding = undefined;
       },
       dispose,
       acknowledge() {
@@ -479,6 +513,7 @@ export async function createWorkspace({
       client = await profile({ ...catalog, loadModule }, peer);
       peer.check();
     } catch (error) {
+      history.destroy();
       doc.destroy();
       root.destroy();
       throw error;
@@ -489,6 +524,7 @@ export async function createWorkspace({
       }
       peer.closed = true;
       client.close();
+      history.destroy();
       peer.online = false;
       broadcast(peer);
       peers.delete(peer);
@@ -512,8 +548,26 @@ export async function createWorkspace({
       install: client.install,
       restart: client.restart,
       rollback: client.rollback,
+      tools: client.tools,
+      undo() {
+        peer.check();
+        if (store.readonly || !peer.readable) {
+          throw new Error("Read-only test editor");
+        }
+        history.undo();
+      },
+      redo() {
+        peer.check();
+        if (store.readonly || !peer.readable) {
+          throw new Error("Read-only test editor");
+        }
+        history.redo();
+      },
       setOnline(value) {
         peer.check();
+        if (!value) {
+          client.tools.cancel();
+        }
         peer.online = value;
         broadcast(peer, true);
         events.emit("sync", {
@@ -525,6 +579,10 @@ export async function createWorkspace({
           syncRetrying: !value,
           syncErrorMessage: value ? null : "Offline",
         });
+      },
+      setReadable(value) {
+        peer.check();
+        peer.readable = value;
       },
       setWritable(value) {
         peer.check();

@@ -34,6 +34,32 @@ import {
 } from "../packages/cli/doctor.mjs";
 import { unzipSync } from "fflate";
 
+test("doctor distinguishes generation consent from tool consent on every supported client", () => {
+  const manifest = {
+    id: "org.example.ai",
+    name: "AI fixture",
+    version: "1.0.0",
+    sdkVersion: "1.0.0",
+    tier: "stable",
+    main: "dist/renderer.js",
+    platforms: ["web", "desktop", "mobile"],
+    capabilities: ["ai.generate", "ai.tools"],
+  };
+  validateManifest(manifest);
+  for (const platform of ["web", "desktop", "mobile", "android"]) {
+    const result = diagnose([manifest], { platform });
+    assert.deepEqual(result.errors, []);
+    assert(result.report.some((line) => line.includes("may consume quota")));
+    assert(
+      result.report.some((line) => line.includes("separate user confirmation")),
+    );
+  }
+  assert.throws(
+    () => validateManifest({ ...manifest, capabilities: ["ai.execute"] }),
+    /Invalid manifest/,
+  );
+});
+
 async function create(t) {
   const tmp = await mkdtemp(join(tmpdir(), "affine-plugin-"));
   t.after(() => rm(tmp, { force: true, recursive: true }));

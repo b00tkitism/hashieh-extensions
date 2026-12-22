@@ -44,3 +44,81 @@ test("offline changes arrive after reconnect", async (t) => {
 Each editor models one plugin and one document with a separate in-memory IndexedDB and localStorage. `setWritable(false)` revokes writes. `setOnline(false)` disconnects awareness, the catalog and sync. `sync()` exchanges Yjs deltas and releases the current barriers of online editors. A later write during an outstanding barrier may require another `sync()`. Dispose editors and the workspace at test teardown.
 
 The fixture uses a minimal paragraph and custom block store. It simulates awareness and transport. Use browser tests for actual rendering, browser storage quotas, Edgeless, module loading and synchronization with a server.
+
+## Deterministic AI
+
+`setReadable(false)` makes the real host's `ctx.docs.canRead` check deny the test
+document. Set it back to `true` to restore access. This models an explicit read
+permission decision, independently of write permission and network connectivity;
+it is not a substitute for testing server-side ACL propagation.
+
+### Tool and proposal fixtures
+
+Pass `ai: createAI()` to `createWorkspace` to model a signed-in AI account, even
+when testing only tools. A workspace without that fixture retains the signed-out
+local profile; the real host correctly refuses AI tool invocation there. Install
+a release whose manifest explicitly requests `ai.tools`, plus `workspace.write`
+for proposed edits. Its normal `activate` callback registers tools through
+`context.ai.registerTool`; no mock registry replaces that code.
+
+```js
+const tool = editor.tools.list().find(item => item.kind === "propose-edit");
+const result = await editor.tools.invoke(tool, { replacement: "Updated" });
+const review = editor.tools.review(result.proposalId);
+assert.equal(review.state().status, "reviewing");
+assert.equal((await review.approve()).status, "applied");
+editor.undo();
+editor.redo();
+```
+
+This sketch assumes a tool accepting `replacement`; see
+`test/integration/kit-tools.mjs` for complete registered test releases.
+
+`invoke` accepts `signal` and `requestId` options. Schema validation, namespaces,
+duplicate detection, cancellation and ownership use the checked-out host.
+`proposal(id)` reads real proposal state. `review(id)` opens a deterministic test
+review, whose detached `preview` cannot alter the prepared plan; `approve()` or
+`reject()` invokes the real confirmation/rejection flow. Terminal decisions are
+single-use. These approval methods exist only on the **test driver**, never on a
+plugin's production `PluginContext`.
+
+`tools.cancel()` represents Stop and rejects pending proposals. `tools.invalidate()`
+simulates a focused-editor identity/selection change. Actual document edits,
+`setWritable(false)`, `setReadable(false)`, peer sync, disposal, installs, rollback
+and restarts also invalidate work through their real host boundaries. Setting a
+profile offline cancels its tool work and prevents new simulated invocations.
+`editor.undo()` / `redo()` use a real Yjs UndoManager with host transaction origins.
+
+The fixture has a lightweight page-editor shell and supports real text proposal
+preparation; it does not emulate native canvas models, browser `isTrusted` events,
+mobile focus, a realtime transport or provider calls. Use browser/native-model and
+live-service tests for those gates. Fixture installs verify catalog bytes and
+approval, but substitute module factories for browser import.
+
+Run `npm run test:kit` for the integrated suite. `npm run test:kit:packed` packs
+the API/test kit, installs them into an independent author directory, checks the
+published TypeScript interface and repeats the tool/proposal cases, including
+plugin-only updates and rollback without rebuilding the host. Pass a matching
+AFFiNE checkout as its first argument. `--offline` additionally requires cached
+third-party type/test dependencies; it is not the default clean-install mode.
+
+Create an isolated `createAI()` fixture and pass it as `ai` to `createWorkspace`.
+Declare `ai.generate` in the test plugin and install it normally. The real host
+performs permission checks, bounds, cancellation and stream collection. Only the
+provider is substituted. AI-enabled labs use a synthetic signed-in account.
+
+```js
+import { createAI, createWorkspace } from "@affine-ext/test-kit";
+const ai = createAI();
+const lab = await createWorkspace({ checkout: "../affine", ai });
+ai.enqueue({ chunks: ["Draft ", "answer"] });
+```
+
+Each `enqueue` supplies one stream. Use `outcome: "interrupted"` for unexplained
+EOF, an AI error code for classified failure, `events` for malformed protocol
+events, or `wait: promise` to hold a request while testing Stop or disposal. The
+wait is abortable. `setAvailability({available: false, reason: "quota"})` tests
+availability failures. `setOnline(false)` prevents new generation. `ai.calls`
+contains detached input/scope snapshots and request signals for test assertions;
+it is test-only and may contain the synthetic source text. No network AI calls
+occur. Pending fixtures are not a substitute for real provider/server round trips.

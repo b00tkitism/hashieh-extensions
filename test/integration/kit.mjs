@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace } from "@affine-ext/test-kit";
+import { createAI, createWorkspace } from "@affine-ext/test-kit";
+import "./kit-tools.mjs";
 
 const checkout = process.argv[2] ?? "../affine";
 const id = "org.example.counter";
 const flavour = id + ":counter";
+const aiRequest = () => ({
+  prompt: "Draft a question",
+  context: [{ label: "Selection", text: "Synthetic source" }],
+});
+async function waitForAI(ai, count) {
+  for (let attempt = 0; attempt < 200 && ai.calls.length < count; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.equal(ai.calls.length, count);
+}
 const manifest = {
   id,
   name: "Counter",
@@ -31,6 +42,118 @@ function release(version = 1) {
     }),
   };
 }
+
+test("AI fixtures use real approvals, exact revisions, streaming, errors and offline checks", async (context) => {
+  const ai = createAI();
+  const lab = await createWorkspace({ checkout, ai });
+  context.after(() => lab.dispose());
+  const editor = await lab.editor("AI");
+  await editor.install(release());
+  const workspace = editor.context.workspaces.current;
+  assert.equal(await editor.context.docs.canRead(workspace, "doc"), true);
+  editor.setReadable(false);
+  assert.equal(await editor.context.docs.canRead(workspace, "doc"), false);
+  editor.setReadable(true);
+  assert.deepEqual(await editor.context.ai.availability(), {
+    available: false,
+    reason: "permission_denied",
+  });
+  const approved = {
+    ...release(2),
+    manifest: {
+      ...manifest,
+      version: "2.0.0",
+      capabilities: [...manifest.capabilities, "ai.generate"],
+    },
+  };
+  await editor.install(approved);
+  assert.deepEqual(await editor.context.ai.availability(), { available: true });
+  ai.enqueue({ chunks: ["Draft ", "answer"] });
+  assert.equal(await editor.context.ai.generate(aiRequest()), "Draft answer");
+  assert.deepEqual(ai.calls[0].context, aiRequest().context);
+  assert.equal(ai.calls[0].signal.aborted, true);
+  ai.calls[0].context[0].text = "mutated";
+  assert.equal(ai.calls[0].context[0].text, "Synthetic source");
+  for (const [response, code] of [
+    [{ chunks: ["Partial"], outcome: "interrupted" }, "transport"],
+    [{ events: [{ type: "text", text: 5 }] }, "provider"],
+    [{ outcome: "quota" }, "quota"],
+  ]) {
+    ai.enqueue(response);
+    await assert.rejects(editor.context.ai.generate(aiRequest()), {
+      name: "AIError",
+      code,
+    });
+  }
+  ai.setAvailability({ available: false, reason: "unavailable" });
+  assert.deepEqual(await editor.context.ai.availability(), {
+    available: false,
+    reason: "unavailable",
+  });
+  ai.setAvailability({ available: true });
+  editor.setOnline(false);
+  assert.deepEqual(await editor.context.ai.availability(), {
+    available: false,
+    reason: "offline",
+  });
+  editor.setOnline(true);
+  const old = editor.context;
+  await editor.rollback();
+  assert.equal(old.signal.aborted, true);
+  await assert.rejects(old.ai.generate(aiRequest()), { code: "cancelled" });
+  assert.deepEqual(await editor.context.ai.availability(), {
+    available: false,
+    reason: "permission_denied",
+  });
+});
+
+test("AI fixture waits stop promptly on cancellation, timeout, disposal and plugin-only updates", async (context) => {
+  const ai = createAI();
+  const lab = await createWorkspace({ checkout, ai });
+  context.after(() => lab.dispose());
+  const editor = await lab.editor("AI");
+  const plugin = (version) => ({
+    ...release(version),
+    manifest: {
+      ...manifest,
+      version: `${version}.0.0`,
+      capabilities: [...manifest.capabilities, "ai.generate"],
+    },
+  });
+  await editor.install(plugin(1));
+  const original = editor.doc.block("first").text;
+  const controller = new AbortController();
+  ai.enqueue({ wait: new Promise(() => {}) });
+  const pending = editor.context.ai.generate({
+    ...aiRequest(),
+    signal: controller.signal,
+  });
+  const stopped = assert.rejects(pending, { code: "cancelled" });
+  await waitForAI(ai, 1);
+  controller.abort();
+  await stopped;
+  ai.enqueue({ wait: new Promise(() => {}) });
+  await assert.rejects(
+    editor.context.ai.generate({ ...aiRequest(), timeoutMs: 20 }),
+    { code: "timeout" },
+  );
+  ai.enqueue({ wait: new Promise(() => {}) });
+  const replaced = editor.context.ai.generate(aiRequest());
+  const cancelled = assert.rejects(replaced, { code: "cancelled" });
+  await waitForAI(ai, 3);
+  await editor.install(plugin(2));
+  await cancelled;
+  ai.enqueue({ chunks: ["New revision"] });
+  assert.equal(await editor.context.ai.generate(aiRequest()), "New revision");
+  assert.equal(editor.doc.block("first").text, original);
+  ai.enqueue({ wait: new Promise(() => {}) });
+  const ending = assert.rejects(editor.context.ai.generate(aiRequest()), {
+    code: "cancelled",
+  });
+  await waitForAI(ai, 5);
+  editor.dispose();
+  await ending;
+});
 async function setup(t) {
   const lab = await createWorkspace({
     checkout,

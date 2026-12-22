@@ -51,3 +51,18 @@ test("card follows child edits and never follows a circular child list indefinit
   parent.children.length = 0;
   assert.equal(content(doc, parent).invalid, true);
 });
+
+test("AI answers preserve source text and become stale when their source changes", () => {
+  const fields = new Map([
+    ["question", "Capital?"], ["answer", "Paris"],
+    ["answerSource", "Paris is the capital of France."],
+  ]);
+  const doc = { records: () => ({ get: (key) => fields.get(key) }) };
+  const block = { id: "source", text: "Paris is the capital of France." };
+  assert.deepEqual(content(doc, block), { question: "Capital?", answer: "Paris", invalid: false });
+  block.text = "Changed source";
+  assert.deepEqual(content(doc, block), { question: "Capital?", answer: "Paris", invalid: true });
+  fields.delete("answer");
+  fields.delete("answerSource");
+  assert.deepEqual(content(doc, block), { question: "Capital?", answer: "Changed source", invalid: false });
+});

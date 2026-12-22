@@ -61,7 +61,108 @@ export interface Command {
     write?: boolean;
   };
 }
-export type Capability = "workspace.write" | "storage" | "net";
+export type Capability =
+  | "workspace.write"
+  | "storage"
+  | "net"
+  | "ai.generate"
+  | "ai.tools";
+export type AIErrorCode =
+  | "cancelled"
+  | "offline"
+  | "unavailable"
+  | "permission_denied"
+  | "quota"
+  | "timeout"
+  | "transport"
+  | "provider"
+  | "invalid_request"
+  | "limit_exceeded"
+  | "stale_context"
+  | "busy"
+  | "tool_unavailable"
+  | "invalid_schema"
+  | "duplicate_request"
+  | "stale_proposal"
+  | "conflict"
+  | "tool_failed";
+export interface AIError extends Error {
+  readonly name: "AIError";
+  readonly code: AIErrorCode;
+}
+export type AIAvailability =
+  | { available: true }
+  | { available: false; reason: AIErrorCode };
+export interface AIRequest {
+  prompt: string;
+  context: readonly { label: string; text: string }[];
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  maxOutputChars?: number;
+}
+export interface AI {
+  availability(): Promise<AIAvailability>;
+  stream(request: AIRequest): AsyncIterableIterator<string>;
+  generate(request: AIRequest): Promise<string>;
+  registerTool(tool: AITool): Disposable;
+}
+export type AIToolSchema = { description?: string } & (
+  | { oneOf: AIToolSchema[] }
+  | { type: "string"; maxLength: number; minLength?: number; enum?: string[] }
+  | { type: "number" | "integer"; minimum?: number; maximum?: number }
+  | { type: "boolean" | "null" }
+  | { type: "array"; items: AIToolSchema; maxItems: number; minItems?: number }
+  | {
+      type: "object";
+      properties: Record<string, AIToolSchema>;
+      required: string[];
+      additionalProperties: false;
+    }
+);
+export interface AIToolContext {
+  readonly signal: AbortSignal;
+  readonly workspaceId: string;
+  readonly docId: string;
+}
+export type AIEditPlan = {
+  summary: string;
+  operations: AIEditOperation[];
+};
+export type AICanvasReference =
+  | { key: string; position?: [number, number] }
+  | { id: string; position?: [number, number] };
+export type AIEditOperation =
+  | {
+      type: "text.replace";
+      blockId: string;
+      start: number;
+      expected: string;
+      replacement: string;
+    }
+  | {
+      type: "canvas.shape";
+      key: string;
+      shape: "rect" | "ellipse" | "diamond" | "triangle";
+      bounds: [number, number, number, number];
+      text?: string;
+      filled?: boolean;
+    }
+  | {
+      type: "canvas.connector";
+      key: string;
+      source: AICanvasReference;
+      target: AICanvasReference;
+      mode?: "straight" | "orthogonal" | "curve";
+    };
+export interface AITool {
+  id: string;
+  description: string;
+  kind: "read" | "propose-edit";
+  editor?: "page" | "edgeless";
+  inputSchema: AIToolSchema;
+  outputSchema: AIToolSchema;
+  run(input: Json, context: AIToolContext): Json | Promise<Json>;
+}
 export interface Manifest {
   id: string;
   name: string;
@@ -426,6 +527,7 @@ export interface Canvas {
 }
 export interface PluginContext {
   plugin: { id: string; version: string };
+  readonly ai: AI;
   readonly signal: AbortSignal;
   readonly env: Readonly<{
     platform: Platform;
@@ -563,6 +665,11 @@ export interface PluginContext {
     onDidClose(fn: (ws: Workspace) => void): Disposable;
   };
   docs: {
+    canRead(
+      ws: Workspace,
+      id: string,
+      options?: { signal?: AbortSignal },
+    ): Promise<boolean>;
     title(ws: Workspace, id: string): string | undefined;
     current(): Promise<DocHandle | undefined>;
     open(ws: Workspace, id: string, blockId?: string): void;

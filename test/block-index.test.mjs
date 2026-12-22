@@ -49,6 +49,7 @@ function fixture() {
   const reads = [];
   let change, dispose, close, open;
   const ctx = {
+    ai: { registerTool: () => ({ dispose() {} }) },
     log: console,
     diagnostics,
     workspaces: {
