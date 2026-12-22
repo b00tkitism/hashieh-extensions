@@ -12,6 +12,7 @@ import { drawingControls, followTheme, icon } from "./controls";
 import { autosave, type Recovery } from "./drafts";
 import { history, prepareRevision, replay, type Basis } from "./history";
 import { collaborate, hasLiveChanges, hasLivePeers } from "./live";
+import { message } from "./recovery";
 
 const scripts = new WeakMap<PluginContext, Promise<string>>();
 
@@ -272,7 +273,7 @@ export function editBoard(
   function error(reason: unknown) {
     if (alive()) {
       status.className = "ba-error";
-      status.textContent = String(reason).replace(/^Error: /, "");
+      status.textContent = message(reason);
       if (!copy.hidden && status.textContent.includes("Save a copy")) {
         dialog.querySelector("details")!.open = true;
       }

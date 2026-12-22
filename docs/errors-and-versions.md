@@ -50,6 +50,8 @@ export async function save(items: LocalCollection, next: string) {
 | `unavailable`        | This client, or its current state, does not support it       | Hide or disable the action                |
 | `invalid`            | Incorrect arguments or use                                   | Fix the plugin                            |
 
+Show `error.message` to people. `String(error)` puts the class name first.
+
 `retryAfterMs` gives a minimum wait when the host knows one. Later releases can add codes, so keep a default case.
 
 `AIError` is a `PluginError` with its own codes, listed as `AIErrorCode`. `instanceof` works for errors from the host and from other plugins. You can throw `PluginError` from your own services and commands.

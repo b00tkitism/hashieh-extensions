@@ -12,7 +12,7 @@ import { editBoard, editorScript, warmEditor } from "./dialog";
 import { icon } from "./controls";
 import { canvasActions, thumbnails } from "./launch";
 import type { Recovery } from "./drafts";
-import { boardTools, legacyQueue, showDrafts } from "./recovery";
+import { boardTools, legacyQueue, message, showDrafts } from "./recovery";
 import { registerDiagramTool } from "./ai";
 
 export function activate(ctx: PluginContext) {
@@ -177,7 +177,7 @@ export function activate(ctx: PluginContext) {
             }
           } catch (reason) {
             if (alive()) {
-              status.textContent = `Could not import drawing: ${String(reason)}`;
+              status.textContent = `Could not import drawing: ${message(reason)}`;
             }
           }
         };
@@ -289,7 +289,7 @@ export function activate(ctx: PluginContext) {
                 return true;
               } catch (reason) {
                 if (alive()) {
-                  status.textContent = String(reason).replace(/^Error: /, "");
+                  status.textContent = message(reason);
                   repair.disabled = false;
                 }
                 return false;
@@ -314,7 +314,7 @@ export function activate(ctx: PluginContext) {
             );
             tools.push(controls);
           } catch (reason) {
-            status.textContent = String(reason);
+            status.textContent = message(reason);
           }
           el.append(row);
         }
@@ -357,7 +357,7 @@ export function activate(ctx: PluginContext) {
   function show(selected?: string, createNow = false) {
     void open(selected, createNow).catch((reason) => {
       if (!ctx.signal.aborted) {
-        ctx.ui.notify(String(reason));
+        ctx.ui.notify(message(reason));
       }
     });
   }

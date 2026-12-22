@@ -19,6 +19,7 @@ async function load(file) {
 const { readScene } = await load("scene");
 const { boardAt, listBoards, saveBoard, repairBoard, place } =
   await load("canvas");
+const { message } = await load("recovery");
 const rectangle = {
   id: "shape",
   type: "rectangle",
@@ -52,6 +53,20 @@ function packed(text, compressed = true) {
     Buffer.alloc(4),
   ]);
 }
+
+test("whiteboard messages show no class name for the host's or the addon's errors", () => {
+  class PluginError extends Error {
+    name = "PluginError";
+  }
+  assert.equal(message(new PluginError("Closed workspace")), "Closed workspace");
+  assert.equal(message(Error("No active document")), "No active document");
+  assert.equal(
+    message(Error("PluginError: quoted")),
+    "PluginError: quoted",
+    "only the class name is removed",
+  );
+  assert.equal(message("Plain text"), "Plain text");
+});
 
 test("Excalidraw imports JSON and compressed and uncompressed PNG scenes losslessly", async () => {
   const drawing = { ...scene, name: "نقشه 🗺️" };

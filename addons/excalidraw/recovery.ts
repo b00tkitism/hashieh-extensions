@@ -22,7 +22,10 @@ type Edit = (
   recovery?: Recovery,
   name?: string,
 ) => void;
-const message = (reason: unknown) => String(reason).replace(/^Error: /, "");
+
+// The editor runs in its own frame, so instanceof cannot identify its errors.
+export const message = (reason: unknown) =>
+  String(reason).replace(/^(?:Plugin|AI)?Error: /, "");
 
 export function uploadLabel(state: BlobState) {
   if (state.uploading || state.downloading) {
