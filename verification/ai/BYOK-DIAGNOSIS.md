@@ -2,8 +2,9 @@
 
 ## Scope and current conclusion
 
-The active candidate uses fork commit `c876798d237996cc684e1793fcab291252f21fdc`
-plus the source snapshot `source-20261222T134532Z.tar.gz`. The original upstream
+The published candidate uses fork commit `3dd98c05dc1f04969d5330abf16ddc108459f173`
+and the live test includes the unpublished generation-limit changes recorded in
+`BROWSER-ROUNDTRIP.md`. The original upstream
 base is `168c75c38729bb73abfbfbdeee5a1148ff34b978`; the upgraded comparison uses
 `75496a57da74114dd7f56b5d783bfd2df2f10b8c`.
 
@@ -14,11 +15,11 @@ verification material. The bundled community baseline consequently fails with
 `copilotByok: false`. The BYOK policy then rejects this result as unentitled.
 
 The upstream bundled community license explicitly declares `copilotByok: true`,
-`commercial: false`, ten seats and 100 GiB storage, with no expiry. Reading these
-public claims does not validate their signature, and the tested binaries do not
-validate the baseline successfully. It does establish that the generic upgrade
-message must not be interpreted as proof that ordinary community BYOK requires
-a purchase.
+`commercial: false`, ten seats and 100 GiB storage, with no expiry. The earlier
+incomplete binaries could not validate that baseline. The supplied-input rebuild
+now validates it through the unchanged verifier, and the real browser completes
+BYOK setup and a model/plugin round trip. The generic upgrade message must not be
+interpreted as proof that ordinary community BYOK requires a purchase.
 
 Classification:
 
@@ -37,7 +38,7 @@ This corrects the earlier, incomplete conclusion that the downstream entitlement
 gate implied a missing paid entitlement. These results concern our candidate
 builds, not an asserted diagnosis of the older production deployment.
 
-## Missing build input and proof
+## Historical missing-input evidence
 
 Paths below are relative to `/dev/shm/ba-ai/affine`.
 
@@ -104,7 +105,7 @@ production configuration were changed. The disposable instance uses ordinary
 application encryption/session secrets; these are not license-signing keys and
 do not grant any BYOK entitlement.
 
-## Actual server evidence
+## Historical denied-server evidence
 
 `candidate-byok-http-05.log` is a terminal successful diagnostic run using the
 normal server entry point, all-in-one role, production mode and self-hosted
@@ -139,7 +140,7 @@ but returns GraphQL 404 because the frontend-only server role omits the GraphQL
 modules. Run 05 uses the supported all-in-one role. These failures are test-instance
 assembly issues, not evidence that the BYOK authorization implementation is broken.
 
-## Browser and end-to-end status
+## Historical denied-browser evidence
 
 The actual web client has been rebuilt as **aiwork044** from the unchanged source;
 `build-web-byok-01.log` succeeds. Its 1022-file manifest is
@@ -216,7 +217,7 @@ all inspection containers exited and were removed. The requested community-key
 copy/rebuild remains incomplete because that input is not exposed by the inspected
 public API or package files.
 
-### Remaining prerequisite
+### Prerequisite at the original investigation checkpoint
 
 Obtain the **official upstream community verification build input**, with its
 provenance, through an upstream-supported contributor/build channel. Its expected
@@ -240,6 +241,75 @@ that does not establish a publicly available download route. An appropriate
 maintainer question is: “How should external contributors obtain the official
 community verification build input so the unchanged bundled default license
 validates in their native builds?” No issue or PR was submitted automatically.
+
+## Supplied-input rebuild — 22 December 2026
+
+The user supplied `community_key.afpk2`. Using that input through the normal
+build-time variable, with unchanged signature verification and bundled license,
+the candidate native build completed successfully in 14m36s. Its SHA-256 is
+`c2ec8b0d3589007d41d42ca78fc66dda4bff03903d64a75262385d090da78a62`.
+The ordinary resolver now reports a valid community baseline, BYOK allowed and
+quotas matching the signed community license. No new license or entitlement grant
+was created. Provenance is user-supplied; receipt from upstream was not independently
+confirmed. Public verification inputs stay outside Git.
+
+Evidence: `community-native-build-complete-01.log`,
+`community-native-baseline-01.log`, and `community-native-prompts-01.log`.
+All 64 native prompt exports match source, including both frontend plugin tools.
+This establishes that the supplied input repairs the missing-key build problem.
+It does not itself establish a successful browser AI/plugin round trip.
+
+Browser run `candidate-byok-live-04.log` subsequently passes normal UI sign-in,
+workspace creation, existing DeepSeek key entry, both chat and tool-calling
+connection probes, and encrypted profile save. The real workspace reports ten
+seats and 100 GiB, not the previous zero quota. The same browser installs and
+enables the real Block index plugin through explicit catalog/capability consent.
+There are no page errors, mocked provider responses, admin grants or entitlement
+rows. All owned fixtures are cleaned up. The private ledger increases by ten
+reserved cents to 155 / 31 requests; no streaming or model-to-plugin execution
+completion is claimed. Runs 01–03 are retained as pre-provider locator failures.
+
+## Real browser AI/plugin execution — 22 December 2026
+
+`candidate-ai-roundtrip-02.log` is terminal exit 0. It uses the real candidate
+client/backend, ordinary password authentication, normal BYOK UI key entry and
+profile save, and explicit installation consent for the actual Block index plugin.
+The model streams through AFFiNE, discovers the approved plugin tool, invokes it
+with the current revision, receives the focused-document backlink result and
+renders the final answer in the browser. The final screenshot was visually checked.
+No provider, tool result, permission or entitlement was mocked or bypassed.
+
+The active rebuilt native addon is `a343ec46d7d014af280decf4cdb8c0c5393bcbdb2f173a14df1ea31ffa1e851c`.
+The run applies real server-side generation limits and an additional fail-closed
+test budget guard. The ledger increases from 155 to 425 reserved cents, remaining
+inside the user's $5 ceiling; this is not an invoice. Owned fixtures are cleaned.
+See `BROWSER-ROUNDTRIP.md` for exact evidence and remaining acceptance boundaries.
+Plugin-initiated generation, the complete failure matrix and upgraded-client/live
+parity remain separate unfinished requirements.
+
+## Separate plugin availability bug
+
+After the successful chat/tool round trip, `candidate-flashcard-live-01.log`
+reveals a different failure: the real Flashcards consumer reports AI unavailable
+before it sends a generation request. First, the adapter resolves server-scoped
+services from the workspace scope, where they are not registered. It also requires
+a nonempty available cloud route choice. Native `backend_runtime/copilot/options.rs`
+deliberately removes those choices for self-hosted deployments; workspace BYOK
+routes are resolved separately. Thus a working BYOK profile and working ordinary
+chat do not satisfy the adapter's cloud-only check.
+
+The fix resolves services through the workspace's bound server (the default server
+only for local workspaces), watches server rebinding, and adds a bounded,
+authenticated workspace route-check endpoint that reuses
+`CopilotAccessService` and `CapabilityRuntime.assertRoute`, preserving existing
+workspace permissions, BYOK entitlement, quota and local-lease checks. The adapter
+negotiates support and asks that endpoint instead of assuming cloud choices are
+the only usable routes. Older servers retain their previous cloud-route fallback.
+Unit tests and the actual no-provider HTTP check pass. The rebuilt `aiwork046`
+browser also reaches the actual plugin-stream endpoint and safely handles the
+closed budget guard without creating a card or schedule. This is a real negative
+test, not positive Flashcards generation acceptance. See
+`PLUGIN-AVAILABILITY.md`. No purchase or entitlement bypass is part of this fix.
 
 ## Official sources
 

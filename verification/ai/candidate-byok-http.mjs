@@ -7,9 +7,12 @@ import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { candidates, privateRoot, withNativeAIFixture } from './native-ai-fixture.mjs';
+import { candidates, command, privateRoot, withNativeAIFixture } from './native-ai-fixture.mjs';
+import { candidateGenerationProfile } from './candidate-generation-guard.mjs';
 import { installPrivateFailureHandler } from './production-test-errors.mjs';
 import { checkCandidateByokBrowser, openCandidateFrontend } from './candidate-byok-browser.mjs';
+import { waitForCandidateServer } from './candidate-server-startup.mjs';
+import { checkCandidateRouteAvailability } from './candidate-route-availability.mjs';
 
 installPrivateFailureHandler('candidate-byok-http');
 process.umask(0o077);
@@ -21,6 +24,23 @@ const { hash } = require('@node-rs/argon2');
 const { request } = require('playwright');
 const native = require(candidate.binary);
 const beforeBudget = await readFile(join(privateRoot, 'deepseek-budget.json'));
+const liveChat = process.env.BA_CANDIDATE_LIVE_CHAT === '1';
+const livePlugin = process.env.BA_CANDIDATE_LIVE_PLUGIN === '1';
+assert(!(liveChat && livePlugin));
+const liveGeneration = liveChat || livePlugin;
+const routeCheck = process.env.BA_CANDIDATE_ROUTE_CHECK === '1';
+const guarded = liveGeneration || routeCheck;
+const budgetDenial = process.env.BA_CANDIDATE_PLUGIN_BUDGET_DENIAL === '1';
+if (budgetDenial) {
+  assert(routeCheck && !liveGeneration && process.env.BA_CANDIDATE_LIVE_PROBE !== '1');
+  assert.equal(process.env.BA_CANDIDATE_PROFILE_SETUP, '1');
+}
+const { limits: candidateGenerationLimits, reservation: candidateGenerationReservation } = candidateGenerationProfile(livePlugin ? 'plugin' : 'chat');
+if (livePlugin) assert.equal(process.env.BA_CANDIDATE_FLASHCARD, '1');
+if (liveGeneration) {
+  assert.equal(process.env.BA_CANDIDATE_LIVE_PROBE, '1');
+  assert.equal(process.env.BA_CANDIDATE_PLUGIN_INSTALL, '1');
+}
 const report = values => console.log(JSON.stringify(values));
 
 async function availablePort() {
@@ -59,10 +79,12 @@ try {
     const config = JSON.parse(await readFile(fixture.configPath, 'utf8'));
     const port = await availablePort();
     config.server = { listenAddr: '127.0.0.1', port, externalUrl: 'https://candidate-affine-qa.invalid' };
+    if (guarded) config.copilot.generationLimits = candidateGenerationLimits;
     await writeFile(fixture.configPath, JSON.stringify(config), { mode: 0o600 });
     Object.assign(process.env, fixture.environment);
     delete process.env.AFFINE_COPILOT_BYOK_KEYRING;
     const handle = new native.ServerConfigHandle(fixture.configPath);
+    if (guarded) assert.deepEqual(JSON.parse(handle.nodeOwnedJson()).copilot?.generationLimits, candidateGenerationLimits);
     const runtime = new native.BackendRuntime(handle);
     const storage = new native.StorageRuntime(handle);
     const database = new PrismaClient({ log: [], errorFormat: 'minimal' });
@@ -70,6 +92,10 @@ try {
     let client;
     let frontend;
     let childClosed;
+    let diagnostics = '';
+    let generationsAuthorized = false;
+    let generationEntries = 0;
+    let generationDenials = 0;
     const origin = `http://127.0.0.1:${port}`;
     try {
       phase = 'native-predeploy';
@@ -94,7 +120,7 @@ try {
       assert.equal(await database.entitlement.count(), 0);
       assert.equal(await database.userFeature.count(), 0);
       if (process.env.BA_CANDIDATE_BROWSER === '1') {
-        frontend = await openCandidateFrontend(origin);
+        frontend = await openCandidateFrontend(origin, { directory: fixture.directory, https: process.env.BA_CANDIDATE_HTTPS === '1' });
         config.server.externalUrl = frontend.origin;
         await writeFile(fixture.configPath, JSON.stringify(config), { mode: 0o600 });
       }
@@ -112,40 +138,18 @@ try {
         },
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       });
-      let diagnostics = '';
       const retain = chunk => { diagnostics = (diagnostics + chunk.toString()).slice(-262144); };
-      const startupErrors = () => {
-        let sanitized = diagnostics.replace(/\u001b\[[0-9;]*m/g, '');
-        for (const secret of [fixture.databaseUrl, new URL(fixture.databaseUrl).password, password, config.crypto.privateKey]) {
-          if (secret) sanitized = sanitized.replaceAll(secret, '[private]');
-        }
-        return sanitized.split('\n').filter(line => /ERROR|Error:|error:/.test(line)).slice(-4).map(line => line.slice(0, 400));
-      };
       child.stdout.on('data', retain);
       child.stderr.on('data', retain);
       childClosed = new Promise(resolve => child.once('close', resolve));
-      await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('Candidate startup timed out')), 120000);
-        const finish = error => {
-          clearTimeout(timer);
-          if (error) reject(error);
-          else resolve();
-        };
-        child.once('error', () => finish(new Error('Candidate process could not start')));
-        child.once('exit', code => {
-          report({ phase: 'server-exit', code, startupErrors: startupErrors(), diagnosticCodes: [
-            'ERR_MODULE_NOT_FOUND', 'MODULE_NOT_FOUND', 'P1001', 'EADDRINUSE',
-            'UnknownDependenciesException', 'CannotDetermineOutputTypeError',
-          ].filter(code => diagnostics.includes(code)), detailsSuppressed: true });
-          finish(new Error('Candidate process exited'));
-        });
-        child.on('message', message => {
-          if (message?.phase !== 'normal-server-start' && message?.phase !== 'worker-initialize') return;
+      child.on('message', message => {
+        if (message?.phase === 'candidate-generation-budget') {
+          if (Number.isInteger(message.entries)) generationEntries = Math.max(generationEntries, message.entries);
+          if (Number.isInteger(message.denials)) generationDenials = Math.max(generationDenials, message.denials);
           report(message);
-          if (message.failed) finish(new Error('Candidate server initialization failed'));
-          if (message.ready) finish();
-        });
+        }
       });
+      await waitForCandidateServer(child, { report });
       client = await request.newContext({ baseURL: origin, timeout: 15000 });
       phase = 'password-sign-in';
       const signedIn = await client.post('/api/auth/sign-in', {
@@ -175,14 +179,60 @@ try {
       assert.equal(body.errors, undefined);
       assert.equal(body.data.currentUser.id, user.id);
       assert.equal(body.data.workspace.id, workspace.id);
+      if (routeCheck) {
+        phase = 'plugin-route-availability';
+        await checkCandidateRouteAvailability({ client, workspaceId: workspace.id, request, origin, report });
+        assert.equal(await database.aiUsageEvent.count(), 0);
+      }
       if (frontend) {
         phase = 'browser-byok';
-        await checkCandidateByokBrowser({ origin: frontend.origin, user, password, workspaceId: workspace.id, report });
+        await checkCandidateByokBrowser({ origin: frontend.origin, browserArgs: frontend.browserArgs, user, password, workspaceId: workspace.id, report, captureDirectory: fixture.directory,
+          authorizeGenerations: async () => {
+            assert(liveGeneration && !generationsAuthorized);
+            const budget = JSON.parse(command('python3', ['-c',
+              'import json,runpy,sys; print(json.dumps(runpy.run_path(sys.argv[1])["reserve_request"](int(sys.argv[2]),int(sys.argv[3]))))',
+              resolve(import.meta.dirname, 'deepseek-live.py'), String(candidateGenerationReservation.cents), String(candidateGenerationReservation.providerRounds)]));
+            assert(budget.reservedCents <= 500);
+            await new Promise((resolve, reject) => {
+              const timeout = setTimeout(() => reject(new Error('Budget authorization timed out')), 5000);
+              const acknowledge = message => {
+                if (message?.phase !== 'candidate-generation-budget' || !message.authorized) return;
+                clearTimeout(timeout);
+                child.off('message', acknowledge);
+                resolve();
+              };
+              child.on('message', acknowledge);
+              child.send({ type: 'authorize-candidate-generations' });
+            });
+            generationsAuthorized = true;
+            report({ phase: 'candidate-generation-reservation', ...candidateGenerationReservation, totalReservedCents: budget.reservedCents });
+          },
+        });
+        if (liveGeneration) {
+          const usage = await database.aiUsageEvent.findMany({ where: { userId: user.id }, select: { model: true, providerSource: true, promptTokens: true, completionTokens: true } });
+          assert(usage.length > 0);
+          assert(usage.every(event => event.model === 'deepseek-flash' && event.providerSource === 'byok_server'));
+          report({ phase: 'browser-live-provider-usage', events: usage.length, inputTokens: usage.reduce((total, event) => total + event.promptTokens, 0), outputTokens: usage.reduce((total, event) => total + event.completionTokens, 0), actualDatabaseUsage: true });
+        }
+        if (budgetDenial) {
+          assert.equal(generationEntries, 0);
+          assert(generationDenials > 0);
+          assert.equal(await database.aiUsageEvent.count(), 0);
+          report({ phase: 'browser-plugin-budget-enforcement', entries: generationEntries, denials: generationDenials, usageRows: 0 });
+        }
       }
       assert.equal(await database.entitlement.count(), 0);
       assert.equal(await database.userFeature.count(), 0);
-      assert.deepEqual(await readFile(join(privateRoot, 'deepseek-budget.json')), beforeBudget);
-      report({ phase: 'normal-http-qualification', completed: true, noAdminOrEntitlementGrants: true, budgetUnchanged: true });
+      const afterBudget = await readFile(join(privateRoot, 'deepseek-budget.json'));
+      const liveProbe = process.env.BA_CANDIDATE_LIVE_PROBE === '1';
+      if (liveProbe) {
+        assert.equal(JSON.parse(afterBudget).reservedCents - JSON.parse(beforeBudget).reservedCents, 10 + (generationsAuthorized ? candidateGenerationReservation.cents : 0));
+        assert(JSON.parse(afterBudget).reservedCents <= 500);
+      } else {
+        assert.deepEqual(afterBudget, beforeBudget);
+      }
+      report({ phase: 'normal-http-qualification', completed: true, noAdminOrEntitlementGrants: true, budgetUnchanged: !liveProbe,
+        liveAiAndPluginExecutionCompleted: liveChat, livePluginGenerationCompleted: livePlugin });
     } finally {
       if (client) await client.dispose();
       if (frontend) await frontend.close();
@@ -194,12 +244,14 @@ try {
           await childClosed;
         }
       }
+      if (child) await writeFile(join(fixture.directory, 'server-output.log'), diagnostics, { mode: 0o600, flag: 'wx' });
       await storage.stop();
       await runtime.stop();
       await database.$disconnect();
     }
   });
 } catch (error) {
-  report({ phase, failed: true, errorType: ['Error', 'AssertionError', 'TypeError'].includes(error?.name) ? error.name : 'Error', detailsSuppressed: true });
+  report({ phase, failed: true, code: /^CANDIDATE_[A-Z_]+$/.test(error?.code ?? '') ? error.code : null,
+    errorType: ['Error', 'AssertionError', 'TypeError'].includes(error?.name) ? error.name : 'Error', detailsSuppressed: true });
   process.exitCode = 1;
 }

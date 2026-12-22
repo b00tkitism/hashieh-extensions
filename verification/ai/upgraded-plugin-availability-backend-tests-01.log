@@ -1,0 +1,167 @@
+
+  ✔ runtime-boundaries › copilot storage deletes objects when result signing fails
+  ✔ runtime-boundaries › copilot image artifacts require canonical scoped storage
+  ✔ runtime-boundaries › copilot attachments require canonical session scope
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM     LOG [PromptService] Using native built-in prompt catalog.
+  ✔ runtime-boundaries › copilot runtime controls the server feature and request admission
+  ✔ runtime-boundaries › chat session preserves prompt params, attachments and revert semantics
+  ✔ runtime-boundaries › chat message adapters preserve and canonicalize assistant render trace
+  ✔ runtime-boundaries › action output projection preserves public SSE and assistant-turn contracts
+  ✔ runtime-boundaries › history prompt preload excludes system messages and precedes durable history
+  ✔ runtime-boundaries › selected context survives message adapters and renders through the actual native chat prompt
+  ✔ runtime-boundaries › plugin tools require a live lease, validated arguments and existing reading controls
+  ✔ runtime-boundaries › projected action errors never emit successful stream completion
+  ✔ runtime-boundaries › title policy and cron retain background-work invariants
+  ✔ runtime-boundaries › generateSessionTitle uses stored conversation and turns without resolving original prompt
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   ERROR [Sse] internal_server_error ({"endpoint":"action","stage":"prepare"})
+  ✔ runtime-boundaries › controller projects successful streams and preparation failures to SSE events
+  ✔ runtime-boundaries › plugin generation disables every tool and emits completion only after successful streaming
+  ✔ runtime-boundaries › copilot personal scope never bypasses a canonical workspace decision
+  ✔ runtime-boundaries › chatStream explicitly completes only a successful uncancelled stream
+  ✔ runtime-boundaries › chatImagesStream explicitly completes only a successful uncancelled stream
+  ✔ runtime-boundaries › actionStream explicitly completes only a successful uncancelled stream
+  ✔ runtime-boundaries › chatStreamObject explicitly completes only a successful uncancelled stream
+  ✔ runtime-boundaries › text stream parser keeps reasoning and tool output distinct from answer text
+  ✔ runtime-boundaries › canvas reads expose top-level and frame-owned canvas blocks
+  ✔ runtime-boundaries › document tools enforce the user-selected hard scope
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   DEBUG [TextStreamParser] [tool-call] toolName: web_search_exa, toolCallId: call-1
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   DEBUG [TextStreamParser] [tool-result] toolName: web_search_exa, toolCallId: call-1
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM     LOG [CopilotCronJobs] Cleanup completed: 0 sessions deleted, 0 sessions marked as deleted
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM     LOG [CopilotCronJobs] Generated titles for 2/2 sessions
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM    WARN [DocReadTool] User user-1 does not have access to doc doc-1 in workspace workspace-1
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   DEBUG [TextStreamParser] [tool-result] toolName: artifact_read, toolCallId: call-1
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   DEBUG [TextStreamParser] [tool-result] toolName: frontend_read_selection, toolCallId: call-2
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM    WARN [DocReadTool] User user-1 does not have access to doc doc-1 in workspace workspace-1
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   DEBUG [TextStreamParser] [tool-result] toolName: artifact_read, toolCallId: call-1
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM    WARN [ArtifactTool] Artifact read denied or unavailable
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM    WARN [ArtifactTool] Error: embedding_source_out_of_scope
+    at Object.readSourceContent (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/__tests__/copilot/runtime-boundaries.spec.ts:980:15)
+    at ArtifactRetrievalService.read (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/plugins/copilot/retrieval/artifact.ts:110:22)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Object.execute (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/plugins/copilot/tools/artifact.ts:81:24)
+    at async <anonymous> (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/__tests__/copilot/runtime-boundaries.spec.ts:1109:30)
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   ERROR [Sse] internal_server_error: An internal error occurred.
+    at mapAnyError (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/nestjs/exception.ts:73:15)
+    at mapSseError (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/nestjs/exception.ts:179:17)
+    at CopilotController.actionStream (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/plugins/copilot/controller.ts:318:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async CopilotController.<anonymous> (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/metrics/utils.ts:32:14)
+    at async <anonymous> (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/__tests__/copilot/runtime-boundaries.spec.ts:2197:7) {
+  status: 500,
+  type: 'internal_server_error',
+  data: undefined,
+  requestId: undefined,
+  cause: Error: action preparation failed
+      at Object.stream (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/__tests__/copilot/runtime-boundaries.spec.ts:2156:13)
+      at CopilotController.actionStream (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/plugins/copilot/controller.ts:293:49)
+      at CopilotController.<anonymous> (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/metrics/utils.ts:32:23)
+      at <anonymous> (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/__tests__/copilot/runtime-boundaries.spec.ts:2197:24)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+}
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   ERROR [Sse] internal_server_error ({"endpoint":"chat","stage":"stream"})
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   ERROR [Sse] internal_server_error: An internal error occurred.
+    at mapAnyError (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/nestjs/exception.ts:73:15)
+    at mapSseError (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/nestjs/exception.ts:179:17)
+    at e (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/plugins/copilot/controller.ts:196:18)
+    at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/operators/catchError.ts:115:35)
+    at OperatorSubscriber.OperatorSubscriber._this._error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/operators/OperatorSubscriber.ts:79:13)
+    at OperatorSubscriber.Subscriber.error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:86:12)
+    at OperatorSubscriber.Subscriber._error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:118:24)
+    at OperatorSubscriber.Subscriber.error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:86:12)
+    at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/observable/innerFrom.ts:114:66)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  status: 500,
+  type: 'internal_server_error',
+  data: undefined,
+  requestId: undefined,
+  cause: Error: stream interrupted
+      at <anonymous> (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/__tests__/copilot/runtime-boundaries.spec.ts:2235:44)
+      at AsyncGenerator.next (<anonymous>)
+      at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/observable/innerFrom.ts:123:42)
+      at step (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:33:23)
+      at Object.next (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:14:53)
+      at fulfilled (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:5:58)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+}
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   ERROR [Sse] internal_server_error ({"endpoint":"images","stage":"stream"})
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   ERROR [Sse] internal_server_error: An internal error occurred.
+    at mapAnyError (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/nestjs/exception.ts:73:15)
+    at mapSseError (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/nestjs/exception.ts:179:17)
+    at e (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/plugins/copilot/controller.ts:357:18)
+    at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/operators/catchError.ts:115:35)
+    at OperatorSubscriber.OperatorSubscriber._this._error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/operators/OperatorSubscriber.ts:79:13)
+    at OperatorSubscriber.Subscriber.error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:86:12)
+    at OperatorSubscriber.Subscriber._error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:118:24)
+    at OperatorSubscriber.Subscriber.error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:86:12)
+    at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/observable/innerFrom.ts:114:66)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  status: 500,
+  type: 'internal_server_error',
+  data: undefined,
+  requestId: undefined,
+  cause: Error: stream interrupted
+      at <anonymous> (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/__tests__/copilot/runtime-boundaries.spec.ts:2235:44)
+      at AsyncGenerator.next (<anonymous>)
+      at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/observable/innerFrom.ts:123:42)
+      at step (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:33:23)
+      at Object.next (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:14:53)
+      at fulfilled (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:5:58)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+}
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   ERROR [Sse] internal_server_error ({"endpoint":"action","stage":"stream"})
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   ERROR [Sse] internal_server_error: An internal error occurred.
+    at mapAnyError (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/nestjs/exception.ts:73:15)
+    at mapSseError (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/nestjs/exception.ts:179:17)
+    at e (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/plugins/copilot/controller.ts:308:18)
+    at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/operators/catchError.ts:115:35)
+    at OperatorSubscriber.OperatorSubscriber._this._error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/operators/OperatorSubscriber.ts:79:13)
+    at OperatorSubscriber.Subscriber.error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:86:12)
+    at OperatorSubscriber.Subscriber._error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:118:24)
+    at OperatorSubscriber.Subscriber.error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:86:12)
+    at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/observable/innerFrom.ts:114:66)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  status: 500,
+  type: 'internal_server_error',
+  data: undefined,
+  requestId: undefined,
+  cause: Error: stream interrupted
+      at <anonymous> (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/__tests__/copilot/runtime-boundaries.spec.ts:2235:44)
+      at AsyncGenerator.next (<anonymous>)
+      at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/observable/innerFrom.ts:123:42)
+      at step (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:33:23)
+      at Object.next (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:14:53)
+      at fulfilled (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:5:58)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+}
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   ERROR [Sse] internal_server_error ({"endpoint":"chat_object","stage":"stream"})
+[Nest] 3013330  - 12/22/2026, 8:17:47 PM   ERROR [Sse] internal_server_error: An internal error occurred.
+    at mapAnyError (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/nestjs/exception.ts:73:15)
+    at mapSseError (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/nestjs/exception.ts:179:17)
+    at e (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/plugins/copilot/controller.ts:257:18)
+    at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/operators/catchError.ts:115:35)
+    at OperatorSubscriber.OperatorSubscriber._this._error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/operators/OperatorSubscriber.ts:79:13)
+    at OperatorSubscriber.Subscriber.error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:86:12)
+    at OperatorSubscriber.Subscriber._error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:118:24)
+    at OperatorSubscriber.Subscriber.error (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/Subscriber.ts:86:12)
+    at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/observable/innerFrom.ts:114:66)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  status: 500,
+  type: 'internal_server_error',
+  data: undefined,
+  requestId: undefined,
+  cause: Error: stream interrupted
+      at <anonymous> (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/__tests__/copilot/runtime-boundaries.spec.ts:2235:44)
+      at AsyncGenerator.next (<anonymous>)
+      at <anonymous> (/home/null/projects/betteraffine/affine/node_modules/rxjs/src/internal/observable/innerFrom.ts:123:42)
+      at step (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:33:23)
+      at Object.next (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:14:53)
+      at fulfilled (/home/null/projects/betteraffine/affine/node_modules/rxjs/dist/cjs/internal/observable/innerFrom.js:5:58)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+}
+  ✔ runtime-boundaries › delegated editor requests require exact identity and cancel on interruption
+  ✔ plugin-generation-controller › plugin availability checks the authorized workspace route even without cloud choices
+  ✔ plugin-generation-controller › plugin availability preserves workspace denial and native route failures
+  ✔ plugin-generation-controller › plugin availability rejects invalid inputs before authorization or route lookup
+  ─
+
+  27 tests passed

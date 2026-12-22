@@ -1,0 +1,15 @@
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts(178,28): error TS2345: Argument of type '"request"' is not assignable to parameter of type '`${string}-${string}-${string}-${string}-${string}`'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts(289,27): error TS2345: Argument of type '"still-pending"' is not assignable to parameter of type '`${string}-${string}-${string}-${string}-${string}`'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts(290,26): error TS2345: Argument of type '"receipt-1"' is not assignable to parameter of type '`${string}-${string}-${string}-${string}-${string}`'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts(293,30): error TS2345: Argument of type '`receipt-${number}`' is not assignable to parameter of type '`${string}-${string}-${string}-${string}-${string}`'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts(310,16): error TS2345: Argument of type '"different-id-same-time"' is not assignable to parameter of type '`${string}-${string}-${string}-${string}-${string}`'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts(326,16): error TS2345: Argument of type '"newer"' is not assignable to parameter of type '`${string}-${string}-${string}-${string}-${string}`'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts(424,14): error TS2345: Argument of type '""' is not assignable to parameter of type '`${string}-${string}-${string}-${string}-${string}`'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts(425,14): error TS2345: Argument of type '"future"' is not assignable to parameter of type '`${string}-${string}-${string}-${string}-${string}`'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts(426,14): error TS2345: Argument of type '"fraction"' is not assignable to parameter of type '`${string}-${string}-${string}-${string}-${string}`'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts(427,14): error TS2345: Argument of type '"negative"' is not assignable to parameter of type '`${string}-${string}-${string}-${string}-${string}`'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts(493,36): error TS2683: 'this' implicitly has type 'any' because it does not have a type annotation.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.ts(458,13): error TS2722: Cannot invoke an object which is possibly 'undefined'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.ts(608,13): error TS2722: Cannot invoke an object which is possibly 'undefined'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.ts(622,17): error TS2722: Cannot invoke an object which is possibly 'undefined'.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.ts(626,17): error TS2722: Cannot invoke an object which is possibly 'undefined'.

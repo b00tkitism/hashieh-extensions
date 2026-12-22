@@ -1,0 +1,14 @@
+project=betteraffine-ai-native
+base=75496a57da74114dd7f56b5d783bfd2df2f10b8c
+source_sha256=1fc24b4026d1afcdcb27592a53a499b3d482286b5a501971d0bd889b7d28fd3e
+prompt_sha256=ce4b0505c086cd3e58c8c00c5ac53bc32c319bb45f92c37ee6f1bb626925df24
+toolchain=1.97.1
+kind=build
+qualification_sha256=e3b646b16a7a72ac0a5f94e54d3b5294bc1178a1576245d6a676c66a0a62366e
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+cargo 1.97.1 (c980f4866 2026-06-30)
+   Compiling affine_server_native v1.0.0 (/dev/shm/ba-ai-native.Cjoxejst/source/packages/backend/native)
+   Compiling affine_common v0.1.0 (/dev/shm/ba-ai-native.Cjoxejst/source/packages/common/native)
+    Finished `release` profile [optimized] target(s) in 14m 49s
+{"phase":"native-community-baseline","nativeSha256":"d1ef448c83910ae3598b1486eb59116aa1e0c88596b6b32501a66f13c985a4f1","ready":true,"reason":null,"baselineValid":true,"byokAllowed":true,"declaredQuotasMatch":true,"commercialVerificationKeyPresent":true,"liveAiAndPluginE2EPassed":false}
+d1ef448c83910ae3598b1486eb59116aa1e0c88596b6b32501a66f13c985a4f1  /dev/shm/ba-ai-native.Cjoxejst/server-native.node

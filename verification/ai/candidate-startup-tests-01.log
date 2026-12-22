@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: real SSE framing preserves tool results and explicit completion
+ok 1 - real SSE framing preserves tool results and explicit completion
+  ---
+  duration_ms: 195.558759
+  type: 'test'
+  ...
+# Subtest: malformed or oversized streams reject and an error is not completion
+ok 2 - malformed or oversized streams reject and an error is not completion
+  ---
+  duration_ms: 1049.697553
+  type: 'test'
+  ...
+# Subtest: budget guard forwards unchanged arguments and permits at most two native entries
+ok 3 - budget guard forwards unchanged arguments and permits at most two native entries
+  ---
+  duration_ms: 1289.578436
+  type: 'test'
+  ...
+# Subtest: missing limits, excessive steps and unsupported operations fail before native dispatch
+ok 4 - missing limits, excessive steps and unsupported operations fail before native dispatch
+  ---
+  duration_ms: 0.958498
+  type: 'test'
+  ...
+# Subtest: round-trip reservations share the existing locked ledger and cannot exceed five dollars
+ok 5 - round-trip reservations share the existing locked ledger and cannot exceed five dollars
+  ---
+  duration_ms: 1378.712058
+  type: 'test'
+  ...
+# Subtest: generation is denied until the owned parent authorizes its reservation
+ok 6 - generation is denied until the owned parent authorizes its reservation
+  ---
+  duration_ms: 9.389358
+  type: 'test'
+  ...
+# Subtest: startup requires the normal server ready message and removes listeners
+ok 7 - startup requires the normal server ready message and removes listeners
+  ---
+  duration_ms: 291.508851
+  type: 'test'
+  ...
+# Subtest: timeout preserves the last safe stage without extending its deadline
+ok 8 - timeout preserves the last safe stage without extending its deadline
+  ---
+  duration_ms: 312.148971
+  type: 'test'
+  ...
+# Subtest: worker failure and process failure do not expose raw error details
+ok 9 - worker failure and process failure do not expose raw error details
+  ---
+  duration_ms: 12.991875
+  type: 'test'
+  ...
+# Subtest: already exited children reject immediately rather than waiting for timeout
+ok 10 - already exited children reject immediately rather than waiting for timeout
+  ---
+  duration_ms: 0.354698
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7709.402603

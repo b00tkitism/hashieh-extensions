@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /dev/shm/ba-ai/affine
+
+
+ Test Files  2 passed (2)
+      Tests  95 passed (95)
+   Start at  20:47:22
+   Duration  11.24s (transform 4.02s, setup 4.09s, import 1.17s, tests 4.58s, environment 782ms)
+

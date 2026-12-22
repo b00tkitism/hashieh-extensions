@@ -43,7 +43,11 @@ def read_key():
     return key
 
 
-def reserve_request():
+def reserve_request(cents=RESERVATION_CENTS, request_count=1):
+    require(type(cents) is int and 0 < cents <= BUDGET_CENTS,
+            'Invalid reservation amount')
+    require(type(request_count) is int and 0 < request_count <= 100,
+            'Invalid reserved request count')
     descriptor = os.open(
         PRIVATE / 'deepseek-budget.json',
         os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW,
@@ -52,13 +56,18 @@ def reserve_request():
     with os.fdopen(descriptor, 'r+') as ledger:
         fcntl.flock(ledger, fcntl.LOCK_EX)
         metadata = os.fstat(ledger.fileno())
+        require(stat.S_ISREG(metadata.st_mode), 'Budget ledger must be a regular file')
         require(stat.S_IMODE(metadata.st_mode) == 0o600, 'Budget ledger must be private')
         require(metadata.st_uid == os.getuid(), 'Budget ledger has a different owner')
         recorded = ledger.read()
         state = json.loads(recorded) if recorded else {'reservedCents': 0, 'requests': 0}
-        reserved = state['reservedCents'] + RESERVATION_CENTS
+        require(type(state.get('reservedCents')) is int and state['reservedCents'] >= 0,
+                'Invalid existing reservation total')
+        require(type(state.get('requests')) is int and state['requests'] >= 0,
+                'Invalid existing request count')
+        reserved = state['reservedCents'] + cents
         require(reserved <= BUDGET_CENTS, 'Authorized test budget exhausted')
-        state = {'reservedCents': reserved, 'requests': state['requests'] + 1}
+        state = {'reservedCents': reserved, 'requests': state['requests'] + request_count}
         ledger.seek(0)
         ledger.write(json.dumps(state) + '\n')
         ledger.truncate()

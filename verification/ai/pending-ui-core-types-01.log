@@ -1,0 +1,3 @@
+packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.ts(1491,22): error TS7030: Not all code paths return a value.
+packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/pending-requests.ts(147,67): error TS2554: Expected 0 arguments, but got 1.
+packages/frontend/core/src/blocksuite/ai/provider/pending-chat-requests.ts(51,26): error TS2367: This comparison appears to be unintentional because the types 'true' and 'false' have no overlap.

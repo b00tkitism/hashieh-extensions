@@ -1,0 +1,216 @@
+TAP version 13
+# Subtest: real SSE framing preserves tool results and explicit completion
+ok 1 - real SSE framing preserves tool results and explicit completion
+  ---
+  duration_ms: 6.037737
+  type: 'test'
+  ...
+# Subtest: malformed or oversized streams reject and an error is not completion
+ok 2 - malformed or oversized streams reject and an error is not completion
+  ---
+  duration_ms: 21.321797
+  type: 'test'
+  ...
+# Subtest: budget guard forwards unchanged arguments and permits at most two native entries
+ok 3 - budget guard forwards unchanged arguments and permits at most two native entries
+  ---
+  duration_ms: 33.188128
+  type: 'test'
+  ...
+# Subtest: missing limits, excessive steps and unsupported operations fail before native dispatch
+ok 4 - missing limits, excessive steps and unsupported operations fail before native dispatch
+  ---
+  duration_ms: 1.043685
+  type: 'test'
+  ...
+# Subtest: round-trip reservations share the existing locked ledger and cannot exceed five dollars
+ok 5 - round-trip reservations share the existing locked ledger and cannot exceed five dollars
+  ---
+  duration_ms: 852.617273
+  type: 'test'
+  ...
+# Subtest: generation is denied until the owned parent authorizes its reservation
+ok 6 - generation is denied until the owned parent authorizes its reservation
+  ---
+  duration_ms: 0.686182
+  type: 'test'
+  ...
+# Subtest: plugin generation reserves both bounded one-round entries including background title work
+ok 7 - plugin generation reserves both bounded one-round entries including background title work
+  ---
+  duration_ms: 2.970411
+  type: 'test'
+  ...
+# Subtest: localhost certificate uses only a disposable browser SPKI trust exception
+ok 8 - localhost certificate uses only a disposable browser SPKI trust exception
+  ---
+  duration_ms: 260.544575
+  type: 'test'
+  ...
+# (node:2906413) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: HTTPS frontend serves actual digest-checked plugins and proxies backend traffic
+ok 9 - HTTPS frontend serves actual digest-checked plugins and proxies backend traffic
+  ---
+  duration_ms: 703.277834
+  type: 'test'
+  ...
+# Subtest: startup requires the normal server ready message and removes listeners
+ok 10 - startup requires the normal server ready message and removes listeners
+  ---
+  duration_ms: 2.439427
+  type: 'test'
+  ...
+# Subtest: timeout preserves the last safe stage without extending its deadline
+ok 11 - timeout preserves the last safe stage without extending its deadline
+  ---
+  duration_ms: 30.534029
+  type: 'test'
+  ...
+# Subtest: worker failure and process failure do not expose raw error details
+ok 12 - worker failure and process failure do not expose raw error details
+  ---
+  duration_ms: 0.934762
+  type: 'test'
+  ...
+# Subtest: already exited children reject immediately rather than waiting for timeout
+ok 13 - already exited children reject immediately rather than waiting for timeout
+  ---
+  duration_ms: 0.311311
+  type: 'test'
+  ...
+# Subtest: baseline qualification uses only the ordinary self-hosted default resolution
+ok 14 - baseline qualification uses only the ordinary self-hosted default resolution
+  ---
+  duration_ms: 20.546495
+  type: 'test'
+  ...
+# Subtest: missing official verification input prevents native qualification
+ok 15 - missing official verification input prevents native qualification
+  ---
+  duration_ms: 0.784212
+  type: 'test'
+  ...
+# Subtest: malformed, failed and contradictory validity results fail closed
+ok 16 - malformed, failed and contradictory validity results fail closed
+  ---
+  duration_ms: 0.382695
+  type: 'test'
+  ...
+# Subtest: all declared nonzero community quotas must match the runtime
+ok 17 - all declared nonzero community quotas must match the runtime
+  ---
+  duration_ms: 7.722245
+  type: 'test'
+  ...
+# Subtest: a valid flag alone does not accept a wrong plan or inactive baseline
+ok 18 - a valid flag alone does not accept a wrong plan or inactive baseline
+  ---
+  duration_ms: 0.421141
+  type: 'test'
+  ...
+# Subtest: BYOK and the other declared rights must match exactly
+ok 19 - BYOK and the other declared rights must match exactly
+  ---
+  duration_ms: 0.425127
+  type: 'test'
+  ...
+# Subtest: an incompatible default declaration cannot qualify the AI candidate
+ok 20 - an incompatible default declaration cannot qualify the AI candidate
+  ---
+  duration_ms: 0.330252
+  type: 'test'
+  ...
+# Subtest: public-key contents never appear in qualification output
+ok 21 - public-key contents never appear in qualification output
+  ---
+  duration_ms: 0.303788
+  type: 'test'
+  ...
+# Subtest: missing community input fails before creating staged files
+ok 22 - missing community input fails before creating staged files
+  ---
+  duration_ms: 72.791204
+  type: 'test'
+  ...
+# Subtest: public inputs stage privately without returning their values
+ok 23 - public inputs stage privately without returning their values
+  ---
+  duration_ms: 32.327256
+  type: 'test'
+  ...
+# Subtest: commercial material is optional and existing staged inputs cannot be overwritten
+ok 24 - commercial material is optional and existing staged inputs cannot be overwritten
+  ---
+  duration_ms: 18.009574
+  type: 'test'
+  ...
+# Subtest: symlink, directory and publicly readable inputs are rejected
+ok 25 - symlink, directory and publicly readable inputs are rejected
+  ---
+  duration_ms: 25.361689
+  type: 'test'
+  ...
+# Subtest: empty, oversized, invalid UTF-8 and NUL-containing files fail without exposing contents
+ok 26 - empty, oversized, invalid UTF-8 and NUL-containing files fail without exposing contents
+  ---
+  duration_ms: 20.940096
+  type: 'test'
+  ...
+# Subtest: all inputs are validated before staging either key
+ok 27 - all inputs are validated before staging either key
+  ---
+  duration_ms: 10.94664
+  type: 'test'
+  ...
+# Subtest: staging requires an owned private directory
+ok 28 - staging requires an owned private directory
+  ---
+  duration_ms: 8.101222
+  type: 'test'
+  ...
+# Subtest: a native candidate build without official community input stops before SSH or upload
+ok 29 - a native candidate build without official community input stops before SSH or upload
+  ---
+  duration_ms: 300.65347
+  type: 'test'
+  ...
+# Subtest: only cookies valid for the fixed session endpoint leave the workstation
+ok 30 - only cookies valid for the fixed session endpoint leave the workstation
+  ---
+  duration_ms: 1.187178
+  type: 'test'
+  ...
+# Subtest: domain and path cookies follow subdomain and path boundaries
+ok 31 - domain and path cookies follow subdomain and path boundaries
+  ---
+  duration_ms: 0.298379
+  type: 'test'
+  ...
+# Subtest: missing matching credentials fail before dispatch
+ok 32 - missing matching credentials fail before dispatch
+  ---
+  duration_ms: 12.414429
+  type: 'test'
+  ...
+# Subtest: cookie names cannot inject request headers
+ok 33 - cookie names cannot inject request headers
+  ---
+  duration_ms: 2.208188
+  type: 'test'
+  ...
+# Subtest: cookie values cannot inject headers or additional cookies
+ok 34 - cookie values cannot inject headers or additional cookies
+  ---
+  duration_ms: 5.9363
+  type: 'test'
+  ...
+1..34
+# tests 34
+# suites 0
+# pass 34
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2413.593751

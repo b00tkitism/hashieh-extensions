@@ -1,0 +1,206 @@
+
+ RUN  v4.1.12 /dev/shm/ba-ai-upgrade.VGeBCx70/latest-source
+
+stderr | src/__tests__/utils/file.native-image-picker.unit.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+·············stderr | src/__tests__/utils/file.native-file-saver.unit.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+···stderr | packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts
+Debug logs enabled
+
+···········································stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+·stdout | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts > current export captures all visible context before awaiting confirmation
+2026-12-22T17:18:51.197Z i18n [INFO] i18n initialized
+
+······································································stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+stdout | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.spec.ts > composer exposes labeled native actions, bidirectional input and real disabled state
+2026-12-22T17:19:18.098Z i18n [INFO] i18n initialized
+
+······································································································································································································stderr | packages/frontend/core/src/blocksuite/ai/runtime/request/service.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/runtime/request/service.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+stderr | packages/frontend/core/src/blocksuite/ai/runtime/request/service.spec.ts
+Debug logs enabled
+
+··stderr | packages/frontend/core/src/blocksuite/ai/runtime/request/service.spec.ts > runtime request transport preparation and cancellation > does not generate when 'local BYOK lease' fails
+Failed to create workspace BYOK local lease { name: 'Error', code: undefined, status: undefined, type: undefined }
+
+··········································stderr | packages/frontend/core/src/modules/ai-button/services/ai-draft.spec.ts
+Debug logs enabled
+
+···································································································stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-chips/add-popover.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-chips/add-popover.spec.ts
+Debug logs enabled
+
+stdout | packages/frontend/core/src/blocksuite/ai/components/ai-chat-chips/add-popover.spec.ts > the add-context portal aborts its pending picker on owner invalidation
+2026-12-22T17:19:56.833Z i18n [INFO] i18n initialized
+
+······················stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-chips/popover-navigation.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-chips/popover-navigation.spec.ts
+Debug logs enabled
+
+········································stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+··················································stderr | packages/frontend/core/src/blocksuite/ai/components/playground/lifecycle.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/playground/lifecycle.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/playground/lifecycle.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+··················stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-messages/ai-chat-messages.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-messages/ai-chat-messages.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-messages/ai-chat-messages.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+stdout | packages/frontend/core/src/blocksuite/ai/components/ai-chat-messages/ai-chat-messages.spec.ts > AIChatMessages scrolling > 'network failure' offers a native retry action without exposing provider diagnostics
+2026-12-22T17:20:23.433Z i18n [INFO] i18n initialized
+
+·········stderr | packages/frontend/core/src/blocksuite/ai/peek-view/chat-block-peek-view.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/peek-view/chat-block-peek-view.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/peek-view/chat-block-peek-view.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+stderr | packages/frontend/core/src/blocksuite/ai/peek-view/chat-block-peek-view.spec.ts > provider changes cancel metadata while retaining the connected scope monitor
+Element ai-chat-block-peek-view-test scheduled an update (generally because a property was set) after an update completed, causing a new update to be scheduled. This is inefficient and should be avoided unless the next update can only be scheduled as a side effect of the previous update. See https://lit.dev/msg/change-in-update for more information.
+
+······················································stderr | packages/frontend/core/src/blocksuite/ai/components/ai-history-clear/ai-history-clear.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+········stderr | packages/frontend/core/src/blocksuite/ai/components/ai-tools/__tests__/tool-result-card.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-tools/__tests__/tool-result-card.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-tools/__tests__/tool-result-card.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+stdout | packages/frontend/core/src/blocksuite/ai/components/ai-tools/__tests__/tool-result-card.spec.ts > AI tool result image proxy > plugin result cards render bounded untrusted text without interpreting markup
+2026-12-22T17:20:35.002Z i18n [INFO] i18n initialized
+
+··············································stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-recovery-review.spec.ts
+Debug logs enabled
+
+stdout | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-recovery-review.spec.ts > review exposes selected documents, attachments, snapshot and HTML as inert text
+2026-12-22T17:20:36.319Z i18n [INFO] i18n initialized
+
+··········stderr | packages/frontend/core/src/blocksuite/ai/mini-mindmap/__tests__/mindmap-preview.unit.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+··········stderr | packages/frontend/core/src/blocksuite/ai/components/image-preview-grid.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/image-preview-grid.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stdout | packages/frontend/core/src/blocksuite/ai/components/image-preview-grid.spec.ts > equal filename, size and timestamp keep distinct image previews
+2026-12-22T17:20:51.952Z i18n [INFO] i18n initialized
+
+···························································stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/preference-popup.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/preference-popup.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stdout | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/preference-popup.spec.ts > replacing the model service refreshes the label and closes its old menu
+2026-12-22T17:20:55.644Z i18n [INFO] i18n initialized
+
+···stderr | packages/frontend/core/src/blocksuite/ai/components/ask-ai-toolbar.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+··············stderr | packages/frontend/core/src/modules/ai-button/hooks/use-draft.spec.tsx
+Debug logs enabled
+
+······················stderr | packages/frontend/core/src/blocksuite/ai/utils/extract.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/utils/extract.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/utils/extract.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+·························stderr | packages/frontend/core/src/blocksuite/ai/utils/image.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/utils/image.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+···stderr | packages/frontend/core/src/blocksuite/ai/utils/extract-edgeless.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/utils/extract-edgeless.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+stderr | packages/frontend/core/src/blocksuite/ai/utils/extract-edgeless.spec.ts
+Debug logs enabled
+
+·····stderr | packages/frontend/core/src/blocksuite/ai/runtime/request/copilot-client.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/runtime/request/copilot-client.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/runtime/request/copilot-client.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+············································stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-content/ai-chat-content.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-content/ai-chat-content.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-content/ai-chat-content.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+··········
+
+ Test Files  44 passed (44)
+      Tests  923 passed (923)
+   Start at  20:47:35
+   Duration  235.28s (transform 56.55s, setup 16.93s, import 171.27s, tests 17.43s, environment 19.77s)
+

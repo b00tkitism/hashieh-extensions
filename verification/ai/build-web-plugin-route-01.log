@@ -1,0 +1,129 @@
+[bundle] Packing package @affine/web with rspack...
+[bundle] Cleaning old output...
+Building [@affine/web] for [canary] channel in [production] mode.
+Entry points: index: /dev/shm/ba-ai/affine/packages/frontend/apps/web/src/index.tsx
+Output path: /dev/shm/ba-ai/affine/packages/frontend/apps/web/dist
+Config: {
+  "debug": false,
+  "distribution": "web",
+  "isDesktopEdition": true,
+  "isMobileEdition": false,
+  "isElectron": false,
+  "isWeb": true,
+  "isMobileWeb": false,
+  "isIOS": false,
+  "isAndroid": false,
+  "isNative": false,
+  "isAdmin": false,
+  "enablePlugins": true,
+  "appBuildType": "canary",
+  "appVersion": "0.27.5",
+  "editorVersion": "0.27.5",
+  "githubUrl": "https://github.com/toeverything/AFFiNE",
+  "changelogUrl": "https://github.com/toeverything/AFFiNE/releases",
+  "downloadUrl": "https://affine.pro/download",
+  "pricingUrl": "https://affine.pro/pricing",
+  "discordUrl": "https://affine.pro/redirect/discord",
+  "requestLicenseUrl": "https://affine.pro/redirect/license",
+  "imageProxyUrl": "/api/worker/image-proxy",
+  "linkPreviewUrl": "/api/worker/link-preview",
+  "SENTRY_DSN": ""
+}
+./packages/frontend/apps/web/src/index.tsx:
+  855 assets
+  11081 modules
+
+  WARNING in ⚠ asset size limit: The following asset(s) exceed the recommended size limit (300.000 KiB). This can impact web performance.
+    │ Assets:
+    │   js/vendor.d86b194e.js (3.971 MiB)
+    │   assets/TidyMindMapV3.034dd777.zip (1.424 MiB)
+    │   static/c820edeeba50006b531883903f5bb0b96bf523c9a6b3ce5868f03db5.gif (379.637 KiB)
+    │   js/npm-async-pdfmake.558e8741.js (1.264 MiB)
+    │   static/templates/JwGgaM_IRE2A9RLtMk8KKbyHAz1rQ3SxnCmNt5CI0Q4=.png (545.721 KiB)
+    │   assets/completeWritingWithAI.38c3ca79.zip (1.768 MiB)
+    │   static/newIssue.mp4 (1.760 MiB)
+    │   static/templates/YuPd_NI22xNMhfm3GHSonetlA9pebkl-z1fsocwM638=.png (433.840 KiB)
+    │   assets/Kalam-Light.93c3de37.ttf (427.234 KiB)
+    │   static/1326bc48553a572c6756d9ee1b30a0dfdda26222fc2d2c872b14e609.gif (1.255 MiB)
+    │   js/npm-async-@lottiefiles.0e8947ab.js (376.428 KiB)
+    │   imgs/screenshot1.png (827.626 KiB)
+    │   js/npm-async-@shikijs.7a7c4682.js (8.173 MiB)
+    │   assets/redHat.03f26830.zip (1.946 MiB)
+    │   js/1725.e88b62b6.js (337.356 KiB)
+    │   assets/freelyCommunicateWithAI.aa2d74c1.zip (1.528 MiB)
+    │   js/index.4e25553d.js (8.652 MiB)
+    │   js/npm-blocksuite.385dd118.js (1.024 MiB)
+    │   assets/other-page.dark.119524bd.png (365.979 KiB)
+    │   assets/other-page.light.28a72192.png (374.378 KiB)
+    │   assets/onboarding.27900f54.zip (704.378 KiB)
+    │   static/templates/4KbnQ1P38nUux0Tf2fdGqc909fVzGz8PJVuvuSVvnzc=.png (499.639 KiB)
+    │   static/githubStar.mp4 (6.831 MiB)
+    │   static/9288be57321c8772d04e05dbb69a22742372b3534442607a2d6a9998.gif (1.392 MiB)
+    │   js/npm-async-@mermaid-js.76bfab76.js (651.724 KiB)
+    │   assets/Kalam-Bold.66c568d5.ttf (450.070 KiB)
+    │   static/6aa785ee927547ce9dd9d7b43e01eac948337fe57571443e87bc3a60.png (944.615 KiB)
+    │   onboarding/ai-onboarding.general.4.mp4 (762.612 KiB)
+    │   static/28516717d63e469cd98729ff46be6595711898bab3dc43302319a987.gif (363.258 KiB)
+    │   assets/readAforeign.6c731d23.zip (1.226 MiB)
+    │   assets/Kalam-Regular.a6865ae4.ttf (417.320 KiB)
+    │   assets/Inter-VariableFont_slnt,wght.1cccc37b.ttf (784.555 KiB)
+    │   assets/SourceSerif4-Bold.2a8fb63f.ttf (321.383 KiB)
+    │   static/e93536e1be97e3b5206d43bf0793fdef24e60044d174f0abdefebe08.gif (6.801 MiB)
+    │   imgs/screenshot2.png (450.699 KiB)
+    │   static/27f983d0765289c19d10ee0b51c00c3c7665236a1a82406370d46e0a.gif (821.684 KiB)
+    │   assets/SourceSerif4-SemiBold.7aa2d3a3.ttf (321.426 KiB)
+    │   static/templates/jnpiF-qH-9NYu1WEx_asdmPfIBVf_Y5AX64yq-Jvbic=.png (439.041 KiB)
+    │   assets/SourceSerif4-Regular.40793c3c.ttf (321.129 KiB)
+    │   assets/SourceSerif4-Medium.b00361b5.ttf (321.352 KiB)
+    │   js/npm-async-mermaid.b1c81b5c.js (1.434 MiB)
+    │   js/npm-async-cytoscape.8e7ced95.js (420.163 KiB)
+    │   static/templates/pmPMoebd5Z2h2cblWB_TxEw4C5VKdVc0r4BDzMu5Jrw=.png (348.667 KiB)
+    │   static/047ebf2c9a5c7c9d8521c2ea5e6140ff7732ef9e28a9f944e9bf3ca4.png (709.638 KiB)
+
+  WARNING in ⚠ entrypoint size limit: The following entrypoint(s) combined asset size exceeds the recommended limit (500.000 KiB). This can impact web performance.
+    │ Entrypoints:
+    │   index (14.499 MiB)
+    │       js/runtime.2d73120f.js
+    │       styles.fcd3cfa5.css
+    │       js/npm-rxjs.4d33139c.js
+    │       js/i18n.90a76e87.js
+    │       js/i18n-langs.i18n-completenesses.f1dac407.js
+    │       js/npm-blocksuite.385dd118.js
+    │       js/npm-react.b4cbba5d.js
+    │       js/npm-jotai.75c7757a.js
+    │       js/npm-emotion.85a4d18e.js
+    │       vendor.b55297ff.css
+    │       js/vendor.d86b194e.js
+    │       js/index.4e25553d.js
+
+  /dev/shm/ba-ai/affine/packages/frontend/apps/web/src/index.tsx (Rspack 2.0.8) compiled with 2 warnings in 55.48 s
+
+./packages/frontend/core/src/modules/workspace-engine/impls/workspace-profile.worker.ts:
+  2 assets
+  241 modules
+  /dev/shm/ba-ai/affine/packages/frontend/core/src/modules/workspace-engine/impls/workspace-profile.worker.ts (Rspack 2.0.8) compiled successfully in 5.89 s
+
+./packages/frontend/core/src/modules/pdf/renderer/pdf.worker.ts:
+  3 assets
+  265 modules
+  /dev/shm/ba-ai/affine/packages/frontend/core/src/modules/pdf/renderer/pdf.worker.ts (Rspack 2.0.8) compiled successfully in 5.61 s
+
+./packages/frontend/core/src/blocksuite/view-extensions/turbo-renderer/turbo-painter.worker.ts:
+  1 asset
+  2162 modules
+  /dev/shm/ba-ai/affine/packages/frontend/core/src/blocksuite/view-extensions/turbo-renderer/turbo-painter.worker.ts (Rspack 2.0.8) compiled successfully in 5.99 s
+
+./packages/frontend/core/src/modules/mermaid/renderer/mermaid.worker.ts:
+  3 assets
+  245 modules
+  /dev/shm/ba-ai/affine/packages/frontend/core/src/modules/mermaid/renderer/mermaid.worker.ts (Rspack 2.0.8) compiled successfully in 5.58 s
+
+./packages/frontend/core/src/modules/typst/renderer/typst.worker.ts:
+  4 assets
+  273 modules
+  /dev/shm/ba-ai/affine/packages/frontend/core/src/modules/typst/renderer/typst.worker.ts (Rspack 2.0.8) compiled successfully in 5.67 s
+
+./packages/frontend/apps/web/src/nbstore.worker.ts:
+  2 assets
+  3832 modules
+  /dev/shm/ba-ai/affine/packages/frontend/apps/web/src/nbstore.worker.ts (Rspack 2.0.8) compiled successfully in 9.02 s

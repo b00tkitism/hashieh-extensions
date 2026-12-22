@@ -1,0 +1,7 @@
+packages/frontend/core/src/blocksuite/ai/provider/ai-provider.ts:1:1: error simple-import-sort(imports): Run autofix to sort these imports!
+packages/frontend/core/src/blocksuite/ai/provider/setup-provider.tsx:1:1: error simple-import-sort(imports): Run autofix to sort these imports!
+packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/pending-requests.spec.ts:4:1: error simple-import-sort(imports): Run autofix to sort these imports!
+packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.ts:1:1: error simple-import-sort(imports): Run autofix to sort these imports!
+packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/pending-requests.ts:63:12: error typescript(no-floating-promises): Promises must be awaited, add await operator. help: The promise must end with a call to .catch, or end with a call to .then with a rejection handler.
+packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.ts:680:16: error typescript(no-floating-promises): Promises must be awaited, add await operator. help: The promise must end with a call to .catch, or end with a call to .then with a rejection handler.
+packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/ai-chat-input.ts:1590:42: error typescript(no-floating-promises): Promises must be awaited, add await operator. help: The promise must end with a call to .catch, or end with a call to .then with a rejection handler.

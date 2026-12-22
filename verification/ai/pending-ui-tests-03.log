@@ -1,0 +1,10 @@
+
+ RUN  v4.1.12 /dev/shm/ba-ai/affine
+
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  21:04:29
+   Duration  33.72s (transform 23.35s, setup 3.68s, import 27.74s, tests 1.58s, environment 342ms)
+

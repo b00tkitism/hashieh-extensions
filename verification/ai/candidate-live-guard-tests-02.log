@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: real SSE framing preserves tool results and explicit completion
+ok 1 - real SSE framing preserves tool results and explicit completion
+  ---
+  duration_ms: 2.067495
+  type: 'test'
+  ...
+# Subtest: malformed or oversized streams reject and an error is not completion
+ok 2 - malformed or oversized streams reject and an error is not completion
+  ---
+  duration_ms: 28.202174
+  type: 'test'
+  ...
+# Subtest: budget guard forwards unchanged arguments and permits at most two native entries
+ok 3 - budget guard forwards unchanged arguments and permits at most two native entries
+  ---
+  duration_ms: 10.197277
+  type: 'test'
+  ...
+# Subtest: missing limits, excessive steps and unsupported operations fail before native dispatch
+ok 4 - missing limits, excessive steps and unsupported operations fail before native dispatch
+  ---
+  duration_ms: 0.864372
+  type: 'test'
+  ...
+# Subtest: round-trip reservations share the existing locked ledger and cannot exceed five dollars
+ok 5 - round-trip reservations share the existing locked ledger and cannot exceed five dollars
+  ---
+  duration_ms: 1148.137875
+  type: 'test'
+  ...
+# Subtest: generation is denied until the owned parent authorizes its reservation
+ok 6 - generation is denied until the owned parent authorizes its reservation
+  ---
+  duration_ms: 0.554046
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1275.853368

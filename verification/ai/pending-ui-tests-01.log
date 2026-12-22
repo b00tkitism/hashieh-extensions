@@ -1,0 +1,114 @@
+
+ RUN  v4.1.12 /dev/shm/ba-ai/affine
+
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts (71 tests | 5 failed) 5792ms
+   × an unrelated mounted input cannot consume a target send request 1015ms
+   × a newer open request cancels a send waiting for draft readiness 1004ms
+   × an unrelated chat destination cannot cancel selection preparation 1004ms
+   × a rejected send event is consumed rather than replayed into a later owner 4ms
+   × a current deferred send waits for the owned draft instead of dropping the request during startup 1023ms
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts (50 tests | 2 failed) 161ms
+   × an explicit documents event cannot reuse the previous selected payload 10ms
+   × an explicit clear event cannot reuse the previous selected payload 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts > an explicit documents event cannot reuse the previous selected payload
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts > an explicit clear event cannot reuse the previous selected payload
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-composer/composer-lifecycle.spec.ts:608:60
+    606|         kind === 'documents' ? { docs: ['new-doc'] } : { snapshot: nul…
+    607|     });
+    608|     expect(element.chips.some(chip => 'snapshot' in chip)).toBe(false);
+       |                                                            ^
+    609|     await element.updateComplete;
+    610|     expect(element.chips).toHaveLength(kind === 'documents' ? 1 : 0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts > an unrelated mounted input cannot consume a target send request
+AssertionError: expected "Mock" to be called with arguments: [ 'target send' ]
+
+Number of calls: 0
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts:249:42
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts > a newer open request cancels a send waiting for draft readiness
+AssertionError: expected "vi.fn()" to be called 2 times, but got 1 times
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts:279:51
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts > an unrelated chat destination cannot cancel selection preparation
+AssertionError: expected "Mock" to be called once with arguments: [ 'correct destination' ]
+
+Number of calls: 0
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts:429:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts > a rejected send event is consumed rather than replayed into a later owner
+AssertionError: expected { host: {}, …(3) } to be null
+
+- Expected:
+null
+
++ Received:
+{
+  "context": undefined,
+  "host": {},
+  "input": "rejected input",
+  "pendingRequest": {
+    "createdAt": 1797960522584,
+    "id": "168cba13-9900-429e-b5ab-52dcde28c77f",
+  },
+}
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts:823:49
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts > a current deferred send waits for the owned draft instead of dropping the request during startup
+AssertionError: expected "Mock" to be called once with arguments: [ 'requested input' ]
+
+Number of calls: 0
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/draft-lifecycle.spec.ts:843:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+
+ Test Files  2 failed | 2 passed (4)
+      Tests  7 failed | 154 passed (161)
+   Start at  20:56:50
+   Duration  131.69s (transform 41.10s, setup 22.19s, import 84.38s, tests 7.35s, environment 14.67s)
+

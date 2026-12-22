@@ -1,0 +1,79 @@
+
+ RUN  v4.1.12 /dev/shm/ba-ai/affine
+
+stderr | packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts
+Debug logs enabled
+
+ ❯ packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts (43 tests | 2 failed | 41 skipped) 38ms
+   × notification delivery skips listeners removed by an earlier listener 25ms
+   × disposal during notification stops later callbacks without undoing committed data 10ms
+stderr | packages/frontend/core/src/modules/ai-button/services/ai-draft.spec.ts
+Debug logs enabled
+
+ ❯ packages/frontend/core/src/modules/ai-button/services/ai-draft.spec.ts (52 tests | 1 failed | 51 skipped) 24ms
+   × pending watchers detach on account change and never add account subscriptions per handle 21ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/frontend/core/src/modules/ai-button/services/ai-draft.spec.ts > pending watchers detach on account change and never add account subscriptions per handle
+AssertionError: expected "vi.fn()" to be called once, but got 2 times
+ ❯ packages/frontend/core/src/modules/ai-button/services/ai-draft.spec.ts:213:19
+    211|   account.next({ id: 'account-b' });
+    212|   stop();
+    213|   expect(unwatch).toHaveBeenCalledOnce();
+       |                   ^
+    214|   expect(callback).not.toHaveBeenCalled();
+    215|   service.pending.watch(callback);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts > notification delivery skips listeners removed by an earlier listener
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ❯ packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts:612:23
+    610|   removeNext = storage.watch(removed);
+    611|   await storage.enqueue(owner, identity(), payload(), signal());
+    612|   expect(removed).not.toHaveBeenCalled();
+       |                       ^
+    613|   expect(added).not.toHaveBeenCalled();
+    614|   await storage.enqueue(owner, identity(), payload(), signal());
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts > disposal during notification stops later callbacks without undoing committed data
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array []
+
+
+Number of calls: 1
+
+ ❯ packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts:625:21
+    623|   const request = identity();
+    624|   await expect(storage.enqueue(owner, request, payload(), signal())).r…
+    625|   expect(later).not.toHaveBeenCalled();
+       |                     ^
+    626|   const reopened = connection(databaseName).storage;
+    627|   expect(await reopened.list(owner, signal())).toMatchObject([{ id: re…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 92 skipped (95)
+   Start at  20:46:58
+   Duration  10.30s (transform 6.13s, setup 6.64s, import 1.94s, tests 62ms, environment 1.00s)
+

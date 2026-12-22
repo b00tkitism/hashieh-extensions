@@ -1,0 +1,150 @@
+TAP version 13
+# Subtest: localhost certificate uses only a disposable browser SPKI trust exception
+ok 1 - localhost certificate uses only a disposable browser SPKI trust exception
+  ---
+  duration_ms: 105.071249
+  type: 'test'
+  ...
+# (node:2483033) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: HTTPS frontend serves actual digest-checked plugins and proxies backend traffic
+ok 2 - HTTPS frontend serves actual digest-checked plugins and proxies backend traffic
+  ---
+  duration_ms: 1078.018984
+  type: 'test'
+  ...
+# Subtest: baseline qualification uses only the ordinary self-hosted default resolution
+ok 3 - baseline qualification uses only the ordinary self-hosted default resolution
+  ---
+  duration_ms: 1.982796
+  type: 'test'
+  ...
+# Subtest: missing official verification input prevents native qualification
+ok 4 - missing official verification input prevents native qualification
+  ---
+  duration_ms: 0.721668
+  type: 'test'
+  ...
+# Subtest: malformed, failed and contradictory validity results fail closed
+ok 5 - malformed, failed and contradictory validity results fail closed
+  ---
+  duration_ms: 0.348907
+  type: 'test'
+  ...
+# Subtest: all declared nonzero community quotas must match the runtime
+ok 6 - all declared nonzero community quotas must match the runtime
+  ---
+  duration_ms: 0.911595
+  type: 'test'
+  ...
+# Subtest: a valid flag alone does not accept a wrong plan or inactive baseline
+ok 7 - a valid flag alone does not accept a wrong plan or inactive baseline
+  ---
+  duration_ms: 0.323911
+  type: 'test'
+  ...
+# Subtest: BYOK and the other declared rights must match exactly
+ok 8 - BYOK and the other declared rights must match exactly
+  ---
+  duration_ms: 0.377355
+  type: 'test'
+  ...
+# Subtest: an incompatible default declaration cannot qualify the AI candidate
+ok 9 - an incompatible default declaration cannot qualify the AI candidate
+  ---
+  duration_ms: 0.270549
+  type: 'test'
+  ...
+# Subtest: public-key contents never appear in qualification output
+ok 10 - public-key contents never appear in qualification output
+  ---
+  duration_ms: 0.265737
+  type: 'test'
+  ...
+# Subtest: missing community input fails before creating staged files
+ok 11 - missing community input fails before creating staged files
+  ---
+  duration_ms: 15.246728
+  type: 'test'
+  ...
+# Subtest: public inputs stage privately without returning their values
+ok 12 - public inputs stage privately without returning their values
+  ---
+  duration_ms: 7.900907
+  type: 'test'
+  ...
+# Subtest: commercial material is optional and existing staged inputs cannot be overwritten
+ok 13 - commercial material is optional and existing staged inputs cannot be overwritten
+  ---
+  duration_ms: 5.781635
+  type: 'test'
+  ...
+# Subtest: symlink, directory and publicly readable inputs are rejected
+ok 14 - symlink, directory and publicly readable inputs are rejected
+  ---
+  duration_ms: 4.555191
+  type: 'test'
+  ...
+# Subtest: empty, oversized, invalid UTF-8 and NUL-containing files fail without exposing contents
+ok 15 - empty, oversized, invalid UTF-8 and NUL-containing files fail without exposing contents
+  ---
+  duration_ms: 7.427135
+  type: 'test'
+  ...
+# Subtest: all inputs are validated before staging either key
+ok 16 - all inputs are validated before staging either key
+  ---
+  duration_ms: 2.848944
+  type: 'test'
+  ...
+# Subtest: staging requires an owned private directory
+ok 17 - staging requires an owned private directory
+  ---
+  duration_ms: 5.066661
+  type: 'test'
+  ...
+# Subtest: a native candidate build without official community input stops before SSH or upload
+ok 18 - a native candidate build without official community input stops before SSH or upload
+  ---
+  duration_ms: 170.193033
+  type: 'test'
+  ...
+# Subtest: only cookies valid for the fixed session endpoint leave the workstation
+ok 19 - only cookies valid for the fixed session endpoint leave the workstation
+  ---
+  duration_ms: 1.214831
+  type: 'test'
+  ...
+# Subtest: domain and path cookies follow subdomain and path boundaries
+ok 20 - domain and path cookies follow subdomain and path boundaries
+  ---
+  duration_ms: 0.367012
+  type: 'test'
+  ...
+# Subtest: missing matching credentials fail before dispatch
+ok 21 - missing matching credentials fail before dispatch
+  ---
+  duration_ms: 294.861357
+  type: 'test'
+  ...
+# Subtest: cookie names cannot inject request headers
+ok 22 - cookie names cannot inject request headers
+  ---
+  duration_ms: 111.012621
+  type: 'test'
+  ...
+# Subtest: cookie values cannot inject headers or additional cookies
+ok 23 - cookie values cannot inject headers or additional cookies
+  ---
+  duration_ms: 1.945856
+  type: 'test'
+  ...
+1..23
+# tests 23
+# suites 0
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4075.09155

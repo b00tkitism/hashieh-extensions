@@ -1,0 +1,22 @@
+
+
+  ✘ Timed out while running tests
+
+  Failed to exit when running src/__tests__/copilot/capability-runtime.spec.ts
+
+
+  Uncaught exception in src/__tests__/copilot/capability-runtime.spec.ts
+
+  TypeError: Cannot read properties of undefined (reading 'map')
+
+  TypeError: Cannot read properties of undefined (reading 'map')
+      at defineNativeModuleConfig (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/config/register.ts:255:19)
+      at <anonymous> (/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source/packages/backend/server/src/base/helpers/config.ts:13:1)
+      at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+      at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+      at async run (file:///home/null/projects/betteraffine/affine/node_modules/ava/lib/worker/base.js:252:3)
+      at async file:///home/null/projects/betteraffine/affine/node_modules/ava/lib/worker/base.js:289:2
+
+  ─
+
+  1 uncaught exception

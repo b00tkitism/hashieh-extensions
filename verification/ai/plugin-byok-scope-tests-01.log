@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: the AI adapter negotiates support before sending explicit context through the existing account route
+ok 1 - the AI adapter negotiates support before sending explicit context through the existing account route
+  ---
+  duration_ms: 54.926747
+  type: 'test'
+  ...
+# Subtest: workspace server binding is required except for a local workspace using its default server
+ok 2 - workspace server binding is required except for a local workspace using its default server
+  ---
+  duration_ms: 15.611836
+  type: 'test'
+  ...
+# Subtest: rebinding a workspace server aborts an active plugin stream
+ok 3 - rebinding a workspace server aborts an active plugin stream
+  ---
+  duration_ms: 11.568595
+  type: 'test'
+  ...
+# Subtest: self-hosted plugin availability uses authorized BYOK route checks without cloud models
+ok 4 - self-hosted plugin availability uses authorized BYOK route checks without cloud models
+  ---
+  duration_ms: 13.098502
+  type: 'test'
+  ...
+# Subtest: workspace route checks reject denial, missing configuration and malformed responses
+ok 5 - workspace route checks reject denial, missing configuration and malformed responses
+  ---
+  duration_ms: 53.096159
+  type: 'test'
+  ...
+# Subtest: the AI adapter fails closed for old servers, missing providers, flags, accounts and offline state
+ok 6 - the AI adapter fails closed for old servers, missing providers, flags, accounts and offline state
+  ---
+  duration_ms: 76.282136
+  type: 'test'
+  ...
+# Subtest: the AI adapter revalidates between availability and sending input
+ok 7 - the AI adapter revalidates between availability and sending input
+  ---
+  duration_ms: 7.125187
+  type: 'test'
+  ...
+# Subtest: account, feature, provider and offline changes abort the actual pending AI transport
+ok 8 - account, feature, provider and offline changes abort the actual pending AI transport
+  ---
+  duration_ms: 39.097272
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 462.298794

@@ -1,0 +1,37 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"candidate-startup","stage":"native-verify","pending":true,"elapsedMs":211}
+{"phase":"candidate-startup","stage":"environment","pending":true,"elapsedMs":650}
+{"phase":"candidate-startup","stage":"prelude","pending":true,"elapsedMs":706}
+{"phase":"candidate-startup","stage":"module-import","pending":true,"elapsedMs":747}
+{"phase":"candidate-startup","stage":"http-listen","pending":true,"elapsedMs":5151}
+{"phase":"candidate-startup","stage":"http-listen","elapsedMs":8091,"ready":true}
+{"phase":"password-sign-in","status":200,"accountMatches":true}
+{"phase":"authenticated-byok-settings","status":200,"accountMatches":true,"settings":{"entitled":true,"serverEntitled":true,"localEntitled":true,"policy":{"enabled":true,"allowedProviders":["openai"],"customEndpointMode":"enabled"},"profiles":[]},"errors":[],"normalPasswordAuthentication":true,"authorizationOverrides":false,"providerKeyRead":false,"modelInvoked":false,"productionChanged":false}
+{"phase":"route-availability-anonymous","status":401}
+{"phase":"route-availability-invalid","status":400}
+{"phase":"route-availability-unconfigured","status":500}
+{"phase":"route-availability-cloud-options","errors":0,"choices":0}
+{"phase":"route-availability-profile","created":true,"errors":0}
+{"phase":"route-availability-configured","status":200}
+{"phase":"candidate-plugin-route-availability","passed":true,"cloudChoices":0,"authenticatedByokRouteAvailable":true,"anonymousDenied":true,"invalidInputDenied":true,"unconfiguredRouteDenied":true,"providerInvoked":false,"actualNativeRouteAuthorization":true,"encryptedProfileCreatedNormally":true}
+(node:3190751) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"phase":"browser-password-sign-in","passed":true,"actualUserInputAndServerResponse":true}
+{"phase":"browser-create-workspace","retry":1,"workspaceMenuClosedBeforeClick":true}
+{"phase":"browser-create-workspace","passed":true,"actualClientInitializedWorkspace":true}
+{"phase":"browser-provider-profile-api-setup","status":200,"created":true,"errors":0,"authenticatedBrowserApi":true,"connectionProbed":false,"providerInvoked":false}
+{"phase":"browser-byok-access","accountMatches":true,"settings":{"entitled":true,"serverEntitled":true,"localEntitled":true,"policy":{"enabled":true,"customEndpointMode":"enabled"}},"quota":{"memberCount":1,"memberLimit":10,"storageQuota":107374182400},"settingsQuerySucceeded":true,"pluginCapabilitiesStatus":200,"pluginGeneration":1,"lockedPanelVisible":false,"pageErrors":0,"actualCandidateClient":true,"actualCandidateBackend":true,"mockedApiResponses":false,"authorizationOverrides":false,"modelInvoked":false,"providerKeyRead":true,"liveAiAndPluginExecutionCompleted":false}
+{"phase":"browser-real-plugin-install","installed":true,"explicitUiConsent":true,"pluginId":"ir.abnoos.flashcards","actualHttpsCatalog":true,"mockedPlugin":false,"modelToPluginRoundTripCompleted":false}
+{"phase":"browser-flashcard-ready","actualPlugin":true,"actualSource":true,"modelInvoked":false}
+{"phase":"browser-plugin-route-observation","endpoint":"/api/copilot/plugins/capabilities","status":200,"generation":1,"routeCheck":1,"available":null,"choices":null,"errors":0}
+{"phase":"browser-plugin-route-observation","endpoint":"route-options","status":200,"generation":null,"routeCheck":null,"available":null,"choices":0,"errors":0}
+{"phase":"browser-plugin-route-observation","endpoint":"/api/copilot/plugins/availability","status":200,"generation":null,"routeCheck":null,"available":true,"choices":null,"errors":0}
+{"phase":"browser-plugin-route-observation","endpoint":"/api/copilot/plugins/capabilities","status":200,"generation":1,"routeCheck":1,"available":null,"choices":null,"errors":0}
+{"phase":"browser-plugin-route-observation","endpoint":"route-options","status":200,"generation":null,"routeCheck":null,"available":null,"choices":0,"errors":0}
+{"phase":"browser-plugin-route-observation","endpoint":"/api/copilot/plugins/availability","status":200,"generation":null,"routeCheck":null,"available":true,"choices":null,"errors":0}
+{"phase":"candidate-generation-budget","denied":true,"entries":0,"denials":1}
+{"phase":"browser-flashcard-generation","failed":true,"errorType":"Error","diagnostic":"response.text: Protocol error (Network.getResponseBody): No data found for resource with given identifier","pageErrors":0,"pathname":"/workspace/f5917204-459d-4f51-b8c1-a91fe42a3371/BC2J-SjbwG0jQeGZHDOgR","detailsSuppressed":true}
+{"phase":"test-callback","passed":false,"childExitStatus":null,"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"browser-byok","failed":true,"code":null,"errorType":"Error","detailsSuppressed":true}

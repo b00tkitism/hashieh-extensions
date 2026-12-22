@@ -1,0 +1,8 @@
+{
+  "root": "/dev/shm/ba-ai/affine",
+  "base": "3dd98c05dc1f04969d5330abf16ddc108459f173",
+  "files": 40,
+  "archive": "source-20261222T173535Z.tar.gz",
+  "sha256": "ecad24d4375d15b975eaeb05dbd9e54c5026dfbde247e7e0e820ca6868705a62",
+  "upgradedSourceMatches": true
+}

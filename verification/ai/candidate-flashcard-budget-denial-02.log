@@ -1,0 +1,24 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"candidate-startup","stage":"native-verify","pending":true,"elapsedMs":227}
+{"phase":"candidate-startup","stage":"environment","pending":true,"elapsedMs":575}
+{"phase":"candidate-startup","stage":"prelude","pending":true,"elapsedMs":666}
+{"phase":"candidate-startup","stage":"module-import","pending":true,"elapsedMs":738}
+{"phase":"candidate-startup","stage":"http-listen","pending":true,"elapsedMs":4079}
+{"phase":"candidate-startup","stage":"http-listen","elapsedMs":5813,"ready":true}
+{"phase":"password-sign-in","status":200,"accountMatches":true}
+{"phase":"authenticated-byok-settings","status":200,"accountMatches":true,"settings":{"entitled":true,"serverEntitled":true,"localEntitled":true,"policy":{"enabled":true,"allowedProviders":["openai"],"customEndpointMode":"enabled"},"profiles":[]},"errors":[],"normalPasswordAuthentication":true,"authorizationOverrides":false,"providerKeyRead":false,"modelInvoked":false,"productionChanged":false}
+{"phase":"route-availability-anonymous","status":401}
+{"phase":"route-availability-invalid","status":400}
+{"phase":"route-availability-unconfigured","status":500}
+{"phase":"route-availability-cloud-options","errors":0,"choices":0}
+{"phase":"route-availability-profile","created":true,"errors":0}
+{"phase":"route-availability-configured","status":200}
+{"phase":"candidate-plugin-route-availability","passed":true,"cloudChoices":0,"authenticatedByokRouteAvailable":true,"anonymousDenied":true,"invalidInputDenied":true,"unconfiguredRouteDenied":true,"providerInvoked":false,"actualNativeRouteAuthorization":true,"encryptedProfileCreatedNormally":true}
+(node:3055825) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"phase":"browser-password-sign-in","failed":true,"errorType":"Error","diagnostic":"apiRequestContext.get: self-signed certificate","pageErrors":0,"pathname":"/workspace/1gEVZIOpnLcIaD1VDDuhG/zrPOC1fT51","detailsSuppressed":true}
+{"phase":"test-callback","passed":false,"childExitStatus":null,"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"browser-byok","failed":true,"code":null,"errorType":"Error","detailsSuppressed":true}
+{"phase":"log-sanitization","sensitiveRequestHeadersRemoved":true,"rawRetainedPrivately":true}

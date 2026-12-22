@@ -1,0 +1,264 @@
+TAP version 13
+# Subtest: real SSE framing preserves tool results and explicit completion
+ok 1 - real SSE framing preserves tool results and explicit completion
+  ---
+  duration_ms: 7.030821
+  type: 'test'
+  ...
+# Subtest: malformed or oversized streams reject and an error is not completion
+ok 2 - malformed or oversized streams reject and an error is not completion
+  ---
+  duration_ms: 10.072595
+  type: 'test'
+  ...
+# Subtest: capture observes only the actual matching EventSource and retains terminal errors
+ok 3 - capture observes only the actual matching EventSource and retains terminal errors
+  ---
+  duration_ms: 2.531926
+  type: 'test'
+  ...
+# Subtest: capture preserves text deltas and explicit completion while ignoring pings
+ok 4 - capture preserves text deltas and explicit completion while ignoring pings
+  ---
+  duration_ms: 0.511259
+  type: 'test'
+  ...
+# Subtest: malformed matching messages fail the capture rather than inventing completion
+ok 5 - malformed matching messages fail the capture rather than inventing completion
+  ---
+  duration_ms: 5.328398
+  type: 'test'
+  ...
+# Subtest: disposing a pending capture rejects it and detaches listeners
+ok 6 - disposing a pending capture rejects it and detaches listeners
+  ---
+  duration_ms: 0.348614
+  type: 'test'
+  ...
+# Subtest: budget guard forwards unchanged arguments and permits at most two native entries
+ok 7 - budget guard forwards unchanged arguments and permits at most two native entries
+  ---
+  duration_ms: 14.703448
+  type: 'test'
+  ...
+# Subtest: missing limits, excessive steps and unsupported operations fail before native dispatch
+ok 8 - missing limits, excessive steps and unsupported operations fail before native dispatch
+  ---
+  duration_ms: 0.821499
+  type: 'test'
+  ...
+# Subtest: round-trip reservations share the existing locked ledger and cannot exceed five dollars
+ok 9 - round-trip reservations share the existing locked ledger and cannot exceed five dollars
+  ---
+  duration_ms: 481.436076
+  type: 'test'
+  ...
+# Subtest: generation is denied until the owned parent authorizes its reservation
+ok 10 - generation is denied until the owned parent authorizes its reservation
+  ---
+  duration_ms: 0.607767
+  type: 'test'
+  ...
+# Subtest: plugin generation reserves both bounded one-round entries including background title work
+ok 11 - plugin generation reserves both bounded one-round entries including background title work
+  ---
+  duration_ms: 1.239823
+  type: 'test'
+  ...
+# Subtest: localhost certificate uses only a disposable browser SPKI trust exception
+ok 12 - localhost certificate uses only a disposable browser SPKI trust exception
+  ---
+  duration_ms: 59.529443
+  type: 'test'
+  ...
+# (node:3549529) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: HTTPS frontend serves actual digest-checked plugins and proxies backend traffic
+ok 13 - HTTPS frontend serves actual digest-checked plugins and proxies backend traffic
+  ---
+  duration_ms: 459.816412
+  type: 'test'
+  ...
+# Subtest: startup requires the normal server ready message and removes listeners
+ok 14 - startup requires the normal server ready message and removes listeners
+  ---
+  duration_ms: 2.673784
+  type: 'test'
+  ...
+# Subtest: timeout preserves the last safe stage without extending its deadline
+ok 15 - timeout preserves the last safe stage without extending its deadline
+  ---
+  duration_ms: 28.086402
+  type: 'test'
+  ...
+# Subtest: worker failure and process failure do not expose raw error details
+ok 16 - worker failure and process failure do not expose raw error details
+  ---
+  duration_ms: 0.945797
+  type: 'test'
+  ...
+# Subtest: already exited children reject immediately rather than waiting for timeout
+ok 17 - already exited children reject immediately rather than waiting for timeout
+  ---
+  duration_ms: 0.294291
+  type: 'test'
+  ...
+# Subtest: only the exact fixture document is fulfilled
+ok 18 - only the exact fixture document is fulfilled
+  ---
+  duration_ms: 1.263039
+  type: 'test'
+  ...
+# Subtest: owned local blob images remain loadable without allowing network images
+ok 19 - owned local blob images remain loadable without allowing network images
+  ---
+  duration_ms: 0.336257
+  type: 'test'
+  ...
+# Subtest: local blob permission cannot load scripts, workers or documents
+ok 20 - local blob permission cannot load scripts, workers or documents
+  ---
+  duration_ms: 0.21527
+  type: 'test'
+  ...
+# Subtest: baseline qualification uses only the ordinary self-hosted default resolution
+ok 21 - baseline qualification uses only the ordinary self-hosted default resolution
+  ---
+  duration_ms: 1.988443
+  type: 'test'
+  ...
+# Subtest: missing official verification input prevents native qualification
+ok 22 - missing official verification input prevents native qualification
+  ---
+  duration_ms: 0.736657
+  type: 'test'
+  ...
+# Subtest: malformed, failed and contradictory validity results fail closed
+ok 23 - malformed, failed and contradictory validity results fail closed
+  ---
+  duration_ms: 0.392942
+  type: 'test'
+  ...
+# Subtest: all declared nonzero community quotas must match the runtime
+ok 24 - all declared nonzero community quotas must match the runtime
+  ---
+  duration_ms: 3.451195
+  type: 'test'
+  ...
+# Subtest: a valid flag alone does not accept a wrong plan or inactive baseline
+ok 25 - a valid flag alone does not accept a wrong plan or inactive baseline
+  ---
+  duration_ms: 0.346891
+  type: 'test'
+  ...
+# Subtest: BYOK and the other declared rights must match exactly
+ok 26 - BYOK and the other declared rights must match exactly
+  ---
+  duration_ms: 0.380271
+  type: 'test'
+  ...
+# Subtest: an incompatible default declaration cannot qualify the AI candidate
+ok 27 - an incompatible default declaration cannot qualify the AI candidate
+  ---
+  duration_ms: 0.279876
+  type: 'test'
+  ...
+# Subtest: public-key contents never appear in qualification output
+ok 28 - public-key contents never appear in qualification output
+  ---
+  duration_ms: 0.30335
+  type: 'test'
+  ...
+# Subtest: missing community input fails before creating staged files
+ok 29 - missing community input fails before creating staged files
+  ---
+  duration_ms: 15.55666
+  type: 'test'
+  ...
+# Subtest: public inputs stage privately without returning their values
+ok 30 - public inputs stage privately without returning their values
+  ---
+  duration_ms: 8.392894
+  type: 'test'
+  ...
+# Subtest: commercial material is optional and existing staged inputs cannot be overwritten
+ok 31 - commercial material is optional and existing staged inputs cannot be overwritten
+  ---
+  duration_ms: 4.001009
+  type: 'test'
+  ...
+# Subtest: symlink, directory and publicly readable inputs are rejected
+ok 32 - symlink, directory and publicly readable inputs are rejected
+  ---
+  duration_ms: 5.323226
+  type: 'test'
+  ...
+# Subtest: empty, oversized, invalid UTF-8 and NUL-containing files fail without exposing contents
+ok 33 - empty, oversized, invalid UTF-8 and NUL-containing files fail without exposing contents
+  ---
+  duration_ms: 7.528005
+  type: 'test'
+  ...
+# Subtest: all inputs are validated before staging either key
+ok 34 - all inputs are validated before staging either key
+  ---
+  duration_ms: 3.179392
+  type: 'test'
+  ...
+# Subtest: staging requires an owned private directory
+ok 35 - staging requires an owned private directory
+  ---
+  duration_ms: 2.264893
+  type: 'test'
+  ...
+# Subtest: a native candidate build without official community input stops before SSH or upload
+ok 36 - a native candidate build without official community input stops before SSH or upload
+  ---
+  duration_ms: 145.742769
+  type: 'test'
+  ...
+# Subtest: only cookies valid for the fixed session endpoint leave the workstation
+ok 37 - only cookies valid for the fixed session endpoint leave the workstation
+  ---
+  duration_ms: 1.284064
+  type: 'test'
+  ...
+# Subtest: domain and path cookies follow subdomain and path boundaries
+ok 38 - domain and path cookies follow subdomain and path boundaries
+  ---
+  duration_ms: 0.346572
+  type: 'test'
+  ...
+# Subtest: missing matching credentials fail before dispatch
+ok 39 - missing matching credentials fail before dispatch
+  ---
+  duration_ms: 8.856224
+  type: 'test'
+  ...
+# Subtest: cookie names cannot inject request headers
+ok 40 - cookie names cannot inject request headers
+  ---
+  duration_ms: 3.024012
+  type: 'test'
+  ...
+# Subtest: cookie values cannot inject headers or additional cookies
+ok 41 - cookie values cannot inject headers or additional cookies
+  ---
+  duration_ms: 2.081553
+  type: 'test'
+  ...
+# Subtest: browser failure summaries omit request headers and redact known private values
+ok 42 - browser failure summaries omit request headers and redact known private values
+  ---
+  duration_ms: 1.462571
+  type: 'test'
+  ...
+1..42
+# tests 42
+# suites 0
+# pass 42
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1237.300588

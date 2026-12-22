@@ -1,0 +1,36 @@
+
+ RUN  v4.1.12 /dev/shm/ba-ai/affine
+
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/pending-requests.spec.ts
+Debug logs enabled
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/pending-requests.spec.ts
+Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+
+stderr | packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/pending-requests.spec.ts
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/pending-requests.spec.ts (12 tests | 1 failed | 11 skipped) 32ms
+   × captured requests survive provider handoff within the same account 30ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/pending-requests.spec.ts > captured requests survive provider handoff within the same account
+AssertionError: promise rejected "AbortError: signal is aborted without rea…" instead of resolving
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/pending-requests.spec.ts:444:30
+
+Caused by: AbortError: signal is aborted without reason
+ ❯ AbortSignal.[abort] ../../../../home/null/projects/betteraffine/affine/node_modules/happy-dom/lib/fetch/AbortSignal.js:75:19
+ ❯ AbortController.abort ../../../../home/null/projects/betteraffine/affine/node_modules/happy-dom/lib/fetch/AbortController.js:16:42
+ ❯ unbind packages/frontend/core/src/blocksuite/ai/provider/pending-chat-requests.ts:151:22
+ ❯ packages/frontend/core/src/blocksuite/ai/components/ai-chat-input/pending-requests.spec.ts:441:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 skipped (12)
+   Start at  21:03:39
+   Duration  33.39s (transform 24.39s, setup 3.84s, import 28.64s, tests 32ms, environment 391ms)
+

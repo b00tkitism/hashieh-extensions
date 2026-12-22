@@ -9,13 +9,13 @@ export const privateRoot = '/home/null/.local/state/betteraffine/ai-tests';
 export const candidates = {
   original: {
     root: '/dev/shm/ba-ai/affine',
-    binary: '/tmp/opencode/ba-ai-runtime-v1/server-native-ai-history.node',
-    digest: 'f67132cac7ddd3258c685e3c87ab4ac5a158ec5d0caeb106dbbe42fedf951fd6',
+    binary: '/tmp/opencode/ba-ai-runtime-v1/server-native-ai-limits-20261222.node',
+    digest: 'a343ec46d7d014af280decf4cdb8c0c5393bcbdb2f173a14df1ea31ffa1e851c',
   },
   upgraded: {
     root: '/dev/shm/ba-ai-upgrade.VGeBCx70/latest-source',
-    binary: '/tmp/opencode/ba-ai-runtime-v1/server-native-ai-upstream.node',
-    digest: '717ad8d5665862675e4b438ce90b677a6d376378df1499392082299c264327fb',
+    binary: '/tmp/opencode/ba-ai-runtime-v1/server-native-ai-upstream-limits-20261222.node',
+    digest: 'd1ef448c83910ae3598b1486eb59116aa1e0c88596b6b32501a66f13c985a4f1',
   },
 };
 const databaseImage = 'sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30';

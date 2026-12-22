@@ -1,0 +1,12 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"candidate-startup","stage":"native-verify","pending":true,"elapsedMs":151}
+{"phase":"candidate-startup","stage":"environment","pending":true,"elapsedMs":495}
+{"phase":"candidate-startup","stage":"prelude","pending":true,"elapsedMs":597}
+{"phase":"candidate-startup","stage":"module-import","pending":true,"elapsedMs":616}
+{"phase":"candidate-startup","stage":"http-listen","pending":true,"elapsedMs":5045}
+{"phase":"candidate-startup","stage":"http-listen","elapsedMs":10177,"ready":true}
+{"phase":"password-sign-in","status":200,"accountMatches":true}
+{"phase":"authenticated-byok-settings","status":200,"accountMatches":true,"settings":{"entitled":true,"serverEntitled":true,"localEntitled":true,"policy":{"enabled":true,"allowedProviders":["openai"],"customEndpointMode":"enabled"},"profiles":[]},"errors":[],"normalPasswordAuthentication":true,"authorizationOverrides":false,"providerKeyRead":false,"modelInvoked":false,"productionChanged":false}
+{"phase":"normal-http-qualification","completed":true,"noAdminOrEntitlementGrants":true,"budgetUnchanged":true,"liveAiAndPluginExecutionCompleted":false}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}

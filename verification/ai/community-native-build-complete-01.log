@@ -1,0 +1,14 @@
+node: OK
+native-baseline.mjs: OK
+community-public-key: OK
+commercial-public-key: OK
+info: syncing channel updates for 1.97.1-x86_64-unknown-linux-gnu
+
+  1.97.1-x86_64-unknown-linux-gnu unchanged - rustc 1.97.1 (8bab26f4f 2026-07-14)
+
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+cargo 1.97.1 (c980f4866 2026-06-30)
+   Compiling affine_server_native v1.0.0 (/dev/shm/ba-ai-native.tk98Guc1/source/packages/backend/native)
+    Finished `release` profile [optimized] target(s) in 14m 36s
+{"phase":"native-community-baseline","nativeSha256":"c2ec8b0d3589007d41d42ca78fc66dda4bff03903d64a75262385d090da78a62","ready":true,"reason":null,"baselineValid":true,"byokAllowed":true,"declaredQuotasMatch":true,"commercialVerificationKeyPresent":true,"liveAiAndPluginE2EPassed":false}
+c2ec8b0d3589007d41d42ca78fc66dda4bff03903d64a75262385d090da78a62  /dev/shm/ba-ai-native.tk98Guc1/server-native.node

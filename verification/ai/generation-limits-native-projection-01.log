@@ -1,0 +1,1 @@
+{"phase":"native-generation-limits-projection","passed":true,"actualNativeModule":true,"limits":{"maxOutputTokens":2048,"maxToolSteps":4}}

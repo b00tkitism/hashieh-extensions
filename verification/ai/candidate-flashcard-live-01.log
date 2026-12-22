@@ -1,0 +1,26 @@
+{"phase":"database-migrations","passed":true,"appliedMigrations":126,"isolatedDatabase":true}
+{"phase":"candidate-startup","stage":"native-verify","pending":true,"elapsedMs":152}
+{"phase":"candidate-startup","stage":"environment","pending":true,"elapsedMs":420}
+{"phase":"candidate-startup","stage":"prelude","pending":true,"elapsedMs":494}
+{"phase":"candidate-startup","stage":"module-import","pending":true,"elapsedMs":524}
+{"phase":"candidate-startup","stage":"http-listen","pending":true,"elapsedMs":3639}
+{"phase":"candidate-startup","stage":"http-listen","elapsedMs":5231,"ready":true}
+{"phase":"password-sign-in","status":200,"accountMatches":true}
+{"phase":"authenticated-byok-settings","status":200,"accountMatches":true,"settings":{"entitled":true,"serverEntitled":true,"localEntitled":true,"policy":{"enabled":true,"allowedProviders":["openai"],"customEndpointMode":"enabled"},"profiles":[]},"errors":[],"normalPasswordAuthentication":true,"authorizationOverrides":false,"providerKeyRead":false,"modelInvoked":false,"productionChanged":false}
+(node:2914536) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"phase":"browser-password-sign-in","passed":true,"actualUserInputAndServerResponse":true}
+{"phase":"browser-create-workspace","passed":true,"actualClientInitializedWorkspace":true}
+{"phase":"browser-live-provider-probe","maximumOutputTokensPerCheck":1024,"checksReserved":2,"reservedCents":435}
+{"phase":"browser-live-provider-probe","connection":"verified","errors":false,"checks":[{"operation":"chat","status":"verified","errorKind":null},{"operation":"tool_calling","status":"verified","errorKind":null}],"actualBrowserUi":true,"actualProvider":true}
+{"phase":"browser-live-provider-save","saved":true,"normalEncryptedProfile":true,"actualBrowserUi":true}
+{"phase":"browser-byok-access","accountMatches":true,"settings":{"entitled":true,"serverEntitled":true,"localEntitled":true,"policy":{"enabled":true,"customEndpointMode":"enabled"}},"quota":{"memberCount":1,"memberLimit":10,"storageQuota":107374182400},"settingsQuerySucceeded":true,"pluginCapabilitiesStatus":200,"pluginGeneration":1,"lockedPanelVisible":false,"pageErrors":0,"actualCandidateClient":true,"actualCandidateBackend":true,"mockedApiResponses":false,"authorizationOverrides":false,"modelInvoked":true,"providerKeyRead":true,"liveAiAndPluginExecutionCompleted":false}
+{"phase":"browser-real-plugin-install","installed":true,"explicitUiConsent":true,"pluginId":"ir.abnoos.flashcards","actualHttpsCatalog":true,"mockedPlugin":false,"modelToPluginRoundTripCompleted":false}
+{"phase":"browser-flashcard-ready","actualPlugin":true,"actualSource":true,"modelInvoked":false}
+{"phase":"candidate-generation-budget","authorized":true}
+{"phase":"candidate-generation-reservation","cents":65,"providerRounds":2,"entries":2,"totalReservedCents":500}
+{"phase":"browser-flashcard-generation","failed":true,"errorType":"TimeoutError","diagnostic":"page.waitForResponse: Timeout 120000ms exceeded while waiting for event \"response\"","pageErrors":0,"pathname":"/workspace/08869f90-08a8-4210-a6de-d4a1d20164ca/SMt05H4ijkSgi7yg4P1nk","detailsSuppressed":true}
+{"phase":"test-callback","passed":false,"childExitStatus":null,"diagnosticCodes":[],"detailsSuppressed":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"cleanup","ownedContainerRemoved":true}
+{"phase":"browser-byok","failed":true,"code":null,"errorType":"Error","detailsSuppressed":true}

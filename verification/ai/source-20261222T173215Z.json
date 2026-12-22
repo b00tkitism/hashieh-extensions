@@ -1,0 +1,8 @@
+{
+  "root": "/dev/shm/ba-ai/affine",
+  "base": "3dd98c05dc1f04969d5330abf16ddc108459f173",
+  "files": 40,
+  "archive": "source-20261222T173215Z.tar.gz",
+  "sha256": "6d04df9d1129b6249c4c4c1ef2f612ed089a437cf75549d28b88a00a12ed1dcf",
+  "status": "pending browser qualification"
+}

@@ -1,0 +1,6 @@
+c6316eb0c35f4c7407ccd862094dc94d925821f602e79fd2d4a22804c55e75f3  packages/backend/native/src/runtime/config/file.rs
+ef424556089f5a2e7218bafb284ff7c081cc838900ddc8203f64c4b1ed5de623  packages/backend/native/src/runtime/config/tests.rs
+43f191cc5879416105dd78afc1a41c1e6e15f2ea9b11d36e57afc549fe69affd  packages/backend/server/src/base/config/types.ts
+71b76acd5c3e14eb285487446a225ce371e5cd7ea76cc8af12a165f01c91b648  packages/backend/server/src/plugins/copilot/config.ts
+816ef20dc4e667cb92da6c5c7ba90af8fa5459aad036efdc60c16c42bcfff213  packages/backend/server/src/plugins/copilot/runtime/capability-runtime.ts
+998abc42e83347b02b1daccadf2a7edbe39b1492091fe5f602133443aad4eab3  packages/backend/server/src/__tests__/copilot/capability-runtime.spec.ts

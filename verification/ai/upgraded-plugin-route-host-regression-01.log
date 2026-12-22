@@ -1,0 +1,1639 @@
+TAP version 13
+# Subtest: the AI adapter negotiates support before sending explicit context through the existing account route
+ok 1 - the AI adapter negotiates support before sending explicit context through the existing account route
+  ---
+  duration_ms: 58.862074
+  type: 'test'
+  ...
+# Subtest: self-hosted plugin availability uses authorized BYOK route checks without cloud models
+ok 2 - self-hosted plugin availability uses authorized BYOK route checks without cloud models
+  ---
+  duration_ms: 16.945153
+  type: 'test'
+  ...
+# Subtest: workspace route checks reject denial, missing configuration and malformed responses
+ok 3 - workspace route checks reject denial, missing configuration and malformed responses
+  ---
+  duration_ms: 71.029076
+  type: 'test'
+  ...
+# Subtest: the AI adapter fails closed for old servers, missing providers, flags, accounts and offline state
+ok 4 - the AI adapter fails closed for old servers, missing providers, flags, accounts and offline state
+  ---
+  duration_ms: 94.989334
+  type: 'test'
+  ...
+# Subtest: the AI adapter revalidates between availability and sending input
+ok 5 - the AI adapter revalidates between availability and sending input
+  ---
+  duration_ms: 9.009205
+  type: 'test'
+  ...
+# Subtest: account, feature, provider and offline changes abort the actual pending AI transport
+ok 6 - account, feature, provider and offline changes abort the actual pending AI transport
+  ---
+  duration_ms: 49.072442
+  type: 'test'
+  ...
+# Subtest: canvas batches stage native data without writes and apply all forward references in one transaction
+ok 7 - canvas batches stage native data without writes and apply all forward references in one transaction
+  ---
+  duration_ms: 37.222445
+  type: 'test'
+  ...
+# Subtest: factory failure after earlier native drafts never partially applies a batch
+ok 8 - factory failure after earlier native drafts never partially applies a batch
+  ---
+  duration_ms: 4.701355
+  type: 'test'
+  ...
+# Subtest: invalid geometry, duplicate keys and unsupported operations reject before native staging
+ok 9 - invalid geometry, duplicate keys and unsupported operations reject before native staging
+  ---
+  duration_ms: 4.702429
+  type: 'test'
+  ...
+# Subtest: missing, self-connected and connector endpoints cannot produce a proposal
+ok 10 - missing, self-connected and connector endpoints cannot produce a proposal
+  ---
+  duration_ms: 5.149528
+  type: 'test'
+  ...
+# Subtest: existing endpoints must stay unlocked and attached to the same canvas
+ok 11 - existing endpoints must stay unlocked and attached to the same canvas
+  ---
+  duration_ms: 6.982362
+  type: 'test'
+  ...
+# Subtest: closed, read-only and cross-document canvases reject without writes
+ok 12 - closed, read-only and cross-document canvases reject without writes
+  ---
+  duration_ms: 6.769062
+  type: 'test'
+  ...
+# Subtest: mixed text and canvas edits prevalidate every operation before mutating either surface
+ok 13 - mixed text and canvas edits prevalidate every operation before mutating either surface
+  ---
+  duration_ms: 7.608659
+  type: 'test'
+  ...
+# Subtest: proposals are inert, exact, single-use and one undoable peer-convergent transaction
+ok 14 - proposals are inert, exact, single-use and one undoable peer-convergent transaction
+  ---
+  duration_ms: 32.984499
+  type: 'test'
+  ...
+# Subtest: all operations validate before any text changes
+ok 15 - all operations validate before any text changes
+  ---
+  duration_ms: 4.905792
+  type: 'test'
+  ...
+# Subtest: oversized source blocks reject before allocating a full preview
+ok 16 - oversized source blocks reject before allocating a full preview
+  ---
+  duration_ms: 3.461141
+  type: 'test'
+  ...
+# Subtest: text batches reject overlapping ranges and split Unicode characters
+ok 17 - text batches reject overlapping ranges and split Unicode characters
+  ---
+  duration_ms: 8.032372
+  type: 'test'
+  ...
+# Subtest: locked blocks, missing write permissions and shared documents cannot produce writable proposals
+ok 18 - locked blocks, missing write permissions and shared documents cannot produce writable proposals
+  ---
+  duration_ms: 4.713873
+  type: 'test'
+  ...
+# Subtest: proposals become stale after selection changes
+ok 19 - proposals become stale after selection changes
+  ---
+  duration_ms: 4.325681
+  type: 'test'
+  ...
+# Subtest: proposals become stale after account changes
+ok 20 - proposals become stale after account changes
+  ---
+  duration_ms: 4.450633
+  type: 'test'
+  ...
+# Subtest: proposals become stale after permission changes
+ok 21 - proposals become stale after permission changes
+  ---
+  duration_ms: 6.836823
+  type: 'test'
+  ...
+# Subtest: proposals become stale after revision changes
+ok 22 - proposals become stale after revision changes
+  ---
+  duration_ms: 4.207374
+  type: 'test'
+  ...
+# Subtest: proposals become stale after approval changes
+ok 23 - proposals become stale after approval changes
+  ---
+  duration_ms: 3.582997
+  type: 'test'
+  ...
+# Subtest: proposals become stale after installation changes
+ok 24 - proposals become stale after installation changes
+  ---
+  duration_ms: 2.653563
+  type: 'test'
+  ...
+# Subtest: proposals become stale after editor changes
+ok 25 - proposals become stale after editor changes
+  ---
+  duration_ms: 6.278738
+  type: 'test'
+  ...
+# Subtest: proposals become stale after readonly changes
+ok 26 - proposals become stale after readonly changes
+  ---
+  duration_ms: 3.035495
+  type: 'test'
+  ...
+# Subtest: proposals become stale after tool changes
+ok 27 - proposals become stale after tool changes
+  ---
+  duration_ms: 2.796211
+  type: 'test'
+  ...
+# Subtest: Stop and rejection invalidate both unopened and reviewed proposals
+ok 28 - Stop and rejection invalidate both unopened and reviewed proposals
+  ---
+  duration_ms: 3.714203
+  type: 'test'
+  ...
+# Subtest: nonoverlapping multi-block edits preserve unrelated formatting and group Undo
+ok 29 - nonoverlapping multi-block edits preserve unrelated formatting and group Undo
+  ---
+  duration_ms: 7.536558
+  type: 'test'
+  ...
+# (node:3068047) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: permission revalidation cannot apply after a late Stop
+ok 30 - permission revalidation cannot apply after a late Stop
+  ---
+  duration_ms: 32.529298
+  type: 'test'
+  ...
+# Subtest: confirmation timeout fails without writes even if session validation resolves later
+ok 31 - confirmation timeout fails without writes even if session validation resolves later
+  ---
+  duration_ms: 6.054934
+  type: 'test'
+  ...
+# Subtest: expired proposals and capacity limits cannot be bypassed by repeated review
+ok 32 - expired proposals and capacity limits cannot be bypassed by repeated review
+  ---
+  duration_ms: 7.437916
+  type: 'test'
+  ...
+# Subtest: cancelled preparation disposes its document watcher and never publishes a late proposal
+ok 33 - cancelled preparation disposes its document watcher and never publishes a late proposal
+  ---
+  duration_ms: 4.972363
+  type: 'test'
+  ...
+# Subtest: finished proposals release editor, owner and input references while retaining only bounded status history
+ok 34 - finished proposals release editor, owner and input references while retaining only bounded status history
+  ---
+  duration_ms: 51.289827
+  type: 'test'
+  ...
+# Subtest: trusted proposal review shows exact escaped content, focuses rejection and ignores synthetic approval
+ok 35 - trusted proposal review shows exact escaped content, focuses rejection and ignores synthetic approval
+  ---
+  duration_ms: 99.569211
+  type: 'test'
+  ...
+# Subtest: review Escape respects composition and closes as rejection without applying
+ok 36 - review Escape respects composition and closes as rejection without applying
+  ---
+  duration_ms: 52.586218
+  type: 'test'
+  ...
+# Subtest: AI tool schemas enforce bounded nested JSON and reject extra fields
+ok 37 - AI tool schemas enforce bounded nested JSON and reject extra fields
+  ---
+  duration_ms: 2.93477
+  type: 'test'
+  ...
+# Subtest: AI tool schemas reject unbounded, recursive, executable and unsupported schema forms
+ok 38 - AI tool schemas reject unbounded, recursive, executable and unsupported schema forms
+  ---
+  duration_ms: 1.841303
+  type: 'test'
+  ...
+# Subtest: AI JSON copying is detached, bounded in bytes and does not execute accessors or serializers
+ok 39 - AI JSON copying is detached, bounded in bytes and does not execute accessors or serializers
+  ---
+  duration_ms: 0.742767
+  type: 'test'
+  ...
+# Subtest: AI schemas count Unicode characters and remain immutable relative to author objects
+ok 40 - AI schemas count Unicode characters and remain immutable relative to author objects
+  ---
+  duration_ms: 0.381694
+  type: 'test'
+  ...
+# Subtest: bounded schema alternatives require exactly one matching branch
+ok 41 - bounded schema alternatives require exactly one matching branch
+  ---
+  duration_ms: 1.205235
+  type: 'test'
+  ...
+# Subtest: schema wrapper depth is separate from semantic nesting and value limits
+ok 42 - schema wrapper depth is separate from semantic nesting and value limits
+  ---
+  duration_ms: 0.951599
+  type: 'test'
+  ...
+# Subtest: AI tools are namespaced, revision-bound, detached and disposed with their owner
+ok 43 - AI tools are namespaced, revision-bound, detached and disposed with their owner
+  ---
+  duration_ms: 23.701352
+  type: 'test'
+  ...
+# Subtest: AI actions require separate consent and bounded schemas at registration
+ok 44 - AI actions require separate consent and bounded schemas at registration
+  ---
+  duration_ms: 6.270067
+  type: 'test'
+  ...
+# Subtest: AI action arguments and outputs are validated before use or disclosure
+ok 45 - AI action arguments and outputs are validated before use or disclosure
+  ---
+  duration_ms: 4.507707
+  type: 'test'
+  ...
+# Subtest: AI actions cannot access private storage, mutate cached documents or recurse into generation
+ok 46 - AI actions cannot access private storage, mutate cached documents or recurse into generation
+  ---
+  duration_ms: 11.257712
+  type: 'test'
+  ...
+# Subtest: AI actions reject duplicate delivery and stale owners or editor identities
+ok 47 - AI actions reject duplicate delivery and stale owners or editor identities
+  ---
+  duration_ms: 8.574685
+  type: 'test'
+  ...
+# Subtest: cancellation keeps writes blocked until a late handler settles
+ok 48 - cancellation keeps writes blocked until a late handler settles
+  ---
+  duration_ms: 33.66216
+  type: 'test'
+  ...
+# Subtest: model invocation cannot dispatch commands, read settings, call dependencies or register more tools
+ok 49 - model invocation cannot dispatch commands, read settings, call dependencies or register more tools
+  ---
+  duration_ms: 9.120232
+  type: 'test'
+  ...
+# org.example.test: AIError: The plugin could not complete this AI action.
+# Subtest: a handler that ignores cancellation is retired before it can regain write permission
+ok 50 - a handler that ignores cancellation is retired before it can regain write permission
+  ---
+  duration_ms: 1114.641339
+  type: 'test'
+  ...
+# Subtest: unregistering one action leaves another action from the same plugin running
+ok 51 - unregistering one action leaves another action from the same plugin running
+  ---
+  duration_ms: 4.267507
+  type: 'test'
+  ...
+# Subtest: proposed edits remain inert and hidden until a trusted preview handler is attached
+ok 52 - proposed edits remain inert and hidden until a trusted preview handler is attached
+  ---
+  duration_ms: 22.107307
+  type: 'test'
+  ...
+# Subtest: AI action counts are bounded and disposal releases registration capacity
+ok 53 - AI action counts are bounded and disposal releases registration capacity
+  ---
+  duration_ms: 5.281133
+  type: 'test'
+  ...
+# Subtest: editor-scoped actions disappear immediately outside their declared context
+ok 54 - editor-scoped actions disappear immediately outside their declared context
+  ---
+  duration_ms: 5.257688
+  type: 'test'
+  ...
+# Subtest: AI generation collects the same stream and sends only detached explicit context
+ok 55 - AI generation collects the same stream and sends only detached explicit context
+  ---
+  duration_ms: 17.368601
+  type: 'test'
+  ...
+# Subtest: AI consent is separate from network, workspace-write and tool permissions
+ok 56 - AI consent is separate from network, workspace-write and tool permissions
+  ---
+  duration_ms: 7.050513
+  type: 'test'
+  ...
+# Subtest: AI install/update permission descriptions expose data transfer, quota and action consent
+ok 57 - AI install/update permission descriptions expose data transfer, quota and action consent
+  ---
+  duration_ms: 65.09522
+  type: 'test'
+  ...
+# Subtest: AI is unavailable without an adapter, account or workspace and non-AI APIs remain usable
+ok 58 - AI is unavailable without an adapter, account or workspace and non-AI APIs remain usable
+  ---
+  duration_ms: 7.136653
+  type: 'test'
+  ...
+# Subtest: AI input is bounded and validated before the adapter starts
+ok 59 - AI input is bounded and validated before the adapter starts
+  ---
+  duration_ms: 2.672662
+  type: 'test'
+  ...
+# Subtest: AI never returns partial generation as success after an unexplained EOF
+ok 60 - AI never returns partial generation as success after an unexplained EOF
+  ---
+  duration_ms: 2.689164
+  type: 'test'
+  ...
+# Subtest: AI rejects malformed output, output overflow and sanitizes provider exceptions
+ok 61 - AI rejects malformed output, output overflow and sanitizes provider exceptions
+  ---
+  duration_ms: 7.986083
+  type: 'test'
+  ...
+# Subtest: AI propagates unavailable reasons without starting generation
+ok 62 - AI propagates unavailable reasons without starting generation
+  ---
+  duration_ms: 5.666331
+  type: 'test'
+  ...
+# Subtest: AI user cancellation settles a pending non-cooperative iterator and closes it
+ok 63 - AI user cancellation settles a pending non-cooperative iterator and closes it
+  ---
+  duration_ms: 1.825491
+  type: 'test'
+  ...
+# Subtest: AI iterator return cancels even while next is pending
+ok 64 - AI iterator return cancels even while next is pending
+  ---
+  duration_ms: 1.566572
+  type: 'test'
+  ...
+# Subtest: AI timeout bounds session checks, availability and pending provider streams
+ok 65 - AI timeout bounds session checks, availability and pending provider streams
+  ---
+  duration_ms: 65.244306
+  type: 'test'
+  ...
+# Subtest: AI invalidates active calls on document/workspace/account, disposal and exact approval changes
+ok 66 - AI invalidates active calls on document/workspace/account, disposal and exact approval changes
+  ---
+  duration_ms: 219.940825
+  type: 'test'
+  ...
+# Subtest: AI revalidates approval after a delayed session check before sending content
+ok 67 - AI revalidates approval after a delayed session check before sending content
+  ---
+  duration_ms: 4.338564
+  type: 'test'
+  ...
+# Subtest: AI per-plugin concurrency slots recover after cancellation and paused-consumer timeout
+ok 68 - AI per-plugin concurrency slots recover after cancellation and paused-consumer timeout
+  ---
+  duration_ms: 35.086839
+  type: 'test'
+  ...
+# Subtest: AI repeatedly completes and removes request subscriptions
+ok 69 - AI repeatedly completes and removes request subscriptions
+  ---
+  duration_ms: 11.337929
+  type: 'test'
+  ...
+# Subtest: AI shares the total concurrency bound across plugin owners
+ok 70 - AI shares the total concurrency bound across plugin owners
+  ---
+  duration_ms: 2.6009
+  type: 'test'
+  ...
+# Subtest: AI errors remain sanitized across adapter module boundaries
+ok 71 - AI errors remain sanitized across adapter module boundaries
+  ---
+  duration_ms: 1.632501
+  type: 'test'
+  ...
+# Subtest: ambiguous catalogs fail before downloading a manifest
+ok 72 - ambiguous catalogs fail before downloading a manifest
+  ---
+  duration_ms: 50.66982
+  type: 'test'
+  ...
+# Subtest: network catalogs require a complete file list before fetching a manifest
+ok 73 - network catalogs require a complete file list before fetching a manifest
+  ---
+  duration_ms: 4.458627
+  type: 'test'
+  ...
+# Subtest: catalog approval is scoped to the account, origin and exact files, independent of ordering
+ok 74 - catalog approval is scoped to the account, origin and exact files, independent of ordering
+  ---
+  duration_ms: 296.694925
+  type: 'test'
+  ...
+# Subtest: a withdrawn Android catalog stays empty on the next offline boot
+ok 75 - a withdrawn Android catalog stays empty on the next offline boot
+  ---
+  duration_ms: 76.862308
+  type: 'test'
+  ...
+# Subtest: web preferences are read only after the session identifies the account
+ok 76 - web preferences are read only after the session identifies the account
+  ---
+  duration_ms: 102.104839
+  type: 'test'
+  ...
+# Subtest: a session change during discovery defers startup without reading the next account
+ok 77 - a session change during discovery defers startup without reading the next account
+  ---
+  duration_ms: 75.925488
+  type: 'test'
+  ...
+# Subtest: discovery only reads metadata, and a failed settings check prevents execution
+ok 78 - discovery only reads metadata, and a failed settings check prevents execution
+  ---
+  duration_ms: 22.665584
+  type: 'test'
+  ...
+# Subtest: catalog reads bound streamed bytes before parsing, hashing or caching
+ok 79 - catalog reads bound streamed bytes before parsing, hashing or caching
+  ---
+  duration_ms: 12.354098
+  type: 'test'
+  ...
+# Subtest: one package limit covers metadata, settings, styles, assets and renderer together
+ok 80 - one package limit covers metadata, settings, styles, assets and renderer together
+  ---
+  duration_ms: 114.40623
+  type: 'test'
+  ...
+# Subtest: an SDK catalog verifies the manifest, renderer, styles and worker before use
+ok 81 - an SDK catalog verifies the manifest, renderer, styles and worker before use
+  ---
+  duration_ms: 406.363189
+  type: 'test'
+  ...
+# Subtest: cancellation while downloading the renderer prevents import
+ok 82 - cancellation while downloading the renderer prevents import
+  ---
+  duration_ms: 6.033036
+  type: 'test'
+  ...
+# Subtest: disposal aborts a pending settings request without fetching styles or publishing state
+ok 83 - disposal aborts a pending settings request without fetching styles or publishing state
+  ---
+  duration_ms: 3.861642
+  type: 'test'
+  ...
+# Subtest: failed imports release downloaded assets before a retry
+ok 84 - failed imports release downloaded assets before a retry
+  ---
+  duration_ms: 9.20125
+  type: 'test'
+  ...
+# Subtest: runtime discovery checks catalog versions against the manifest like staging
+ok 85 - runtime discovery checks catalog versions against the manifest like staging
+  ---
+  duration_ms: 5.49219
+  type: 'test'
+  ...
+# Subtest: one malformed catalog entry cannot prevent discovery of another plugin
+ok 86 - one malformed catalog entry cannot prevent discovery of another plugin
+  ---
+  duration_ms: 4.366878
+  type: 'test'
+  ...
+# Subtest: uninstall clears device data for the current plugin and account only
+ok 87 - uninstall clears device data for the current plugin and account only
+  ---
+  duration_ms: 76.501558
+  type: 'test'
+  ...
+# Subtest: settings views refresh on workspace changes without an active document
+ok 88 - settings views refresh on workspace changes without an active document
+  ---
+  duration_ms: 3.833368
+  type: 'test'
+  ...
+# Subtest: remote workspace settings are scoped and old workspace subscriptions are detached
+ok 89 - remote workspace settings are scoped and old workspace subscriptions are detached
+  ---
+  duration_ms: 8.837877
+  type: 'test'
+  ...
+# Subtest: capabilities, settings defaults and notification, device isolation, safe URLs
+ok 90 - capabilities, settings defaults and notification, device isolation, safe URLs
+  ---
+  duration_ms: 51.335282
+  type: 'test'
+  ...
+# Subtest: stable selection snapshots, contextual commands and markers follow the plugin lifetime
+ok 91 - stable selection snapshots, contextual commands and markers follow the plugin lifetime
+  ---
+  duration_ms: 3.079306
+  type: 'test'
+  ...
+# Subtest: desktop exposes only safe mode, even with legacy plugin flags and paths
+ok 92 - desktop exposes only safe mode, even with legacy plugin flags and paths
+  ---
+  duration_ms: 163.379989
+  type: 'test'
+  ...
+# Subtest: stale UI calls and workspace subscriptions fail after re-enabling a plugin
+ok 93 - stale UI calls and workspace subscriptions fail after re-enabling a plugin
+  ---
+  duration_ms: 24.577183
+  type: 'test'
+  ...
+# Subtest: workspace switches discard pending blob and search results, even for the same workspace ID
+ok 94 - workspace switches discard pending blob and search results, even for the same workspace ID
+  ---
+  duration_ms: 9.950677
+  type: 'test'
+  ...
+# Subtest: plugin blobs use the same padded URL-safe keys as synced AFFiNE images
+ok 95 - plugin blobs use the same padded URL-safe keys as synced AFFiNE images
+  ---
+  duration_ms: 20.182443
+  type: 'test'
+  ...
+# Subtest: blob receipts, local inventory and retry respect workspace and plugin lifetimes
+ok 96 - blob receipts, local inventory and retry respect workspace and plugin lifetimes
+  ---
+  duration_ms: 4.361766
+  type: 'test'
+  ...
+# Subtest: pending blob writes reject after a workspace switch or disposal
+ok 97 - pending blob writes reject after a workspace switch or disposal
+  ---
+  duration_ms: 37.762505
+  type: 'test'
+  ...
+# Subtest: network requests respect both the caller signal and plugin disposal
+ok 98 - network requests respect both the caller signal and plugin disposal
+  ---
+  duration_ms: 5.259938
+  type: 'test'
+  ...
+# Subtest: disposal removes listeners still waiting for the current event
+ok 99 - disposal removes listeners still waiting for the current event
+  ---
+  duration_ms: 7.438473
+  type: 'test'
+  ...
+# Subtest: the first remote metadata update is observable and survives delete and undo
+ok 100 - the first remote metadata update is observable and survives delete and undo
+  ---
+  duration_ms: 15.150679
+  type: 'test'
+  ...
+# Subtest: ordinary snapshots need no recovery note or extra IDs
+ok 101 - ordinary snapshots need no recovery note or extra IDs
+  ---
+  duration_ms: 388.876046
+  type: 'test'
+  ...
+# Subtest: snapshot reads never open closed notes, invalidate on sync and reject stale results
+ok 102 - snapshot reads never open closed notes, invalidate on sync and reject stale results
+  ---
+  duration_ms: 17.918903
+  type: 'test'
+  ...
+# Subtest: optional snapshot runs preserve detached marks in closed and live notes
+ok 103 - optional snapshot runs preserve detached marks in closed and live notes
+  ---
+  duration_ms: 6.858309
+  type: 'test'
+  ...
+# Subtest: document and workspace permissions change without replacing a handle
+ok 104 - document and workspace permissions change without replacing a handle
+  ---
+  duration_ms: 11.099739
+  type: 'test'
+  ...
+# Subtest: trash hides retained notes from plugin lists, reads, search and navigation until restored
+ok 105 - trash hides retained notes from plugin lists, reads, search and navigation until restored
+  ---
+  duration_ms: 28.370975
+  type: 'test'
+  ...
+# Subtest: trash on initial bind suppresses storage reads and invalidates a snapshot even across immediate restore
+ok 106 - trash on initial bind suppresses storage reads and invalidates a snapshot even across immediate restore
+  ---
+  duration_ms: 12.531884
+  type: 'test'
+  ...
+# Subtest: document handles and listeners stay bound to the original document
+ok 107 - document handles and listeners stay bound to the original document
+  ---
+  duration_ms: 20.426984
+  type: 'test'
+  ...
+# Subtest: a pending current document lookup cannot return a previous selection
+ok 108 - a pending current document lookup cannot return a previous selection
+  ---
+  duration_ms: 5.813175
+  type: 'test'
+  ...
+# Subtest: closing a document, workspace or plugin cancels pending engine reads
+ok 109 - closing a document, workspace or plugin cancels pending engine reads
+  ---
+  duration_ms: 20.446111
+  type: 'test'
+  ...
+# Subtest: cloud workspace stays read-only during open until the permission check completes
+ok 110 - cloud workspace stays read-only during open until the permission check completes
+  ---
+  duration_ms: 1.502574
+  type: 'test'
+  ...
+# Subtest: active doc, partial rich text, live permissions and workspace storage subscriptions
+ok 111 - active doc, partial rich text, live permissions and workspace storage subscriptions
+  ---
+  duration_ms: 8.247482
+  type: 'test'
+  ...
+# Subtest: real Y.Doc tracks transaction origin, immutable reads, ext cleanup, workspace close
+ok 112 - real Y.Doc tracks transaction origin, immutable reads, ext cleanup, workspace close
+  ---
+  duration_ms: 11.85786
+  type: 'test'
+  ...
+# Subtest: confirmation and teardown include each enabled dependent once, leaves first
+ok 113 - confirmation and teardown include each enabled dependent once, leaves first
+  ---
+  duration_ms: 17.707735
+  type: 'test'
+  ...
+# Subtest: a failed dependency preference still publishes completed disables
+ok 114 - a failed dependency preference still publishes completed disables
+  ---
+  duration_ms: 2.098444
+  type: 'test'
+  ...
+# Subtest: malformed device records can be replaced without affecting other plugins
+ok 115 - malformed device records can be replaced without affecting other plugins
+  ---
+  duration_ms: 4.519483
+  type: 'test'
+  ...
+# Subtest: invalid nested settings fall back to schema defaults and preserve device data
+ok 116 - invalid nested settings fall back to schema defaults and preserve device data
+  ---
+  duration_ms: 62.574352
+  type: 'test'
+  ...
+# Subtest: activation events before first render are deferred and onSlot honours the declared slot id
+ok 117 - activation events before first render are deferred and onSlot honours the declared slot id
+  ---
+  duration_ms: 2.274232
+  type: 'test'
+  ...
+# Subtest: commands activate their owner and observers only after startup
+ok 118 - commands activate their owner and observers only after startup
+  ---
+  duration_ms: 7.665671
+  type: 'test'
+  ...
+# Subtest: enabling during session reconciliation cannot reopen startup registration
+ok 119 - enabling during session reconciliation cannot reopen startup registration
+  ---
+  duration_ms: 4.574308
+  type: 'test'
+  ...
+# Subtest: enabling a block listener replays currently mounted blocks only
+ok 120 - enabling a block listener replays currently mounted blocks only
+  ---
+  duration_ms: 2.498741
+  type: 'test'
+  ...
+# Subtest: concurrent toggles keep a single activation and dispose it exactly once
+ok 121 - concurrent toggles keep a single activation and dispose it exactly once
+  ---
+  duration_ms: 2.236946
+  type: 'test'
+  ...
+# Subtest: concurrent first commands share activation; dependencies activate first and dispose last
+ok 122 - concurrent first commands share activation; dependencies activate first and dispose last
+  ---
+  duration_ms: 2.255798
+  type: 'test'
+  ...
+# org.example.test: Error: Plugin timed out after 15ms
+# org.example.test: Error: Plugin timed out after 15ms
+# org.example.test: Error: Plugin timed out after 15ms
+# Subtest: timeouts revoke late registration and three failed starts require manual recovery
+ok 123 - timeouts revoke late registration and three failed starts require manual recovery
+  ---
+  duration_ms: 72.463629
+  type: 'test'
+  ...
+# Subtest: only the exact SDK contract is loadable and old entries never import
+ok 124 - only the exact SDK contract is loadable and old entries never import
+  ---
+  duration_ms: 92.578874
+  type: 'test'
+  ...
+# Subtest: invalid manifests, incompatible plugins, cycles and missing versions are isolated before import
+ok 125 - invalid manifests, incompatible plugins, cycles and missing versions are isolated before import
+  ---
+  duration_ms: 14.722653
+  type: 'test'
+  ...
+# Subtest: catalog eligibility tracks enabled dependencies before approval and is checked again on enable
+ok 126 - catalog eligibility tracks enabled dependencies before approval and is checked again on enable
+  ---
+  duration_ms: 6.769675
+  type: 'test'
+  ...
+# Subtest: mobile plugins remain eligible on Android, Android-only plugins stay native
+ok 127 - mobile plugins remain eligible on Android, Android-only plugins stay native
+  ---
+  duration_ms: 1.292915
+  type: 'test'
+  ...
+# Subtest: manifest rejects invalid, conflicting or unprivileged action placements
+ok 128 - manifest rejects invalid, conflicting or unprivileged action placements
+  ---
+  duration_ms: 4.895175
+  type: 'test'
+  ...
+# Subtest: a CDN sees a different URL for each revision while offline keys and catalog URLs stay stable
+ok 129 - a CDN sees a different URL for each revision while offline keys and catalog URLs stay stable
+  ---
+  duration_ms: 91.865826
+  type: 'test'
+  ...
+# Subtest: offline cache retains verified bytes and MIME after a Blob DataCloneError
+ok 130 - offline cache retains verified bytes and MIME after a Blob DataCloneError
+  ---
+  duration_ms: 20.873809
+  type: 'test'
+  ...
+# Subtest: offline cache retains verified bytes and MIME after a Blob UnknownError
+ok 131 - offline cache retains verified bytes and MIME after a Blob UnknownError
+  ---
+  duration_ms: 23.144416
+  type: 'test'
+  ...
+# Subtest: a failed cache write never prevents an online load or retries quota errors
+ok 132 - a failed cache write never prevents an online load or retries quota errors
+  ---
+  duration_ms: 10.032765
+  type: 'test'
+  ...
+# Subtest: a cached byte record must still match its digest before use
+ok 133 - a cached byte record must still match its digest before use
+  ---
+  duration_ms: 14.172094
+  type: 'test'
+  ...
+# Subtest: disposal during an empty cache lookup cancels the network read
+ok 134 - disposal during an empty cache lookup cancels the network read
+  ---
+  duration_ms: 21.023338
+  type: 'test'
+  ...
+# (node:3070723) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: document read checks fail closed and requery permissions on every use
+ok 135 - document read checks fail closed and requery permissions on every use
+  ---
+  duration_ms: 14.564326
+  type: 'test'
+  ...
+# Subtest: pending document read permission cannot outlive signal
+ok 136 - pending document read permission cannot outlive signal
+  ---
+  duration_ms: 3.333077
+  type: 'test'
+  ...
+# Subtest: pending document read permission cannot outlive workspace
+ok 137 - pending document read permission cannot outlive workspace
+  ---
+  duration_ms: 2.656898
+  type: 'test'
+  ...
+# Subtest: pending document read permission cannot outlive disposal
+ok 138 - pending document read permission cannot outlive disposal
+  ---
+  duration_ms: 1.861092
+  type: 'test'
+  ...
+# Subtest: pending document read permission cannot outlive document
+ok 139 - pending document read permission cannot outlive document
+  ---
+  duration_ms: 2.303006
+  type: 'test'
+  ...
+# Subtest: permission timeouts fail closed and ignore late success
+ok 140 - permission timeouts fail closed and ignore late success
+  ---
+  duration_ms: 5.027539
+  type: 'test'
+  ...
+# org.example.schema: Error: Use editor.registerSchema during configure
+# org.example.test: Error: view failed
+# org.example.async: Error: BlockSuite setup must be synchronous
+# org.example.test: Error: broken
+# org.example.test: Error: Block org.example.test:card requires a text fallback
+# org.example.dependency: Error: Missing schema for org.example.dependency:card
+# bad.async: Error: configure must be synchronous
+# org.example.dependency: Dependency failed: org.example.test
+# org.example.test: setup failed
+# Subtest: BlockSuite DI commits complete setups, rejects late schemas and ignores disposed hooks
+ok 141 - BlockSuite DI commits complete setups, rejects late schemas and ignores disposed hooks
+  ---
+  duration_ms: 97.837285
+  type: 'test'
+  ...
+# Subtest: Framework setup rolls back a whole plugin and isolates delayed changes
+ok 142 - Framework setup rolls back a whole plugin and isolates delayed changes
+  ---
+  duration_ms: 3.348039
+  type: 'test'
+  ...
+# Subtest: invalid plugin schemas are isolated before the app evaluates its global schema
+ok 143 - invalid plugin schemas are isolated before the app evaluates its global schema
+  ---
+  duration_ms: 2.854377
+  type: 'test'
+  ...
+# Subtest: configure registration ends before a queued microtask can use it
+ok 144 - configure registration ends before a queued microtask can use it
+  ---
+  duration_ms: 1.151727
+  type: 'test'
+  ...
+# Subtest: late configure and async configure are rejected and failures revoke dependents
+ok 145 - late configure and async configure are rejected and failures revoke dependents
+  ---
+  duration_ms: 4.150661
+  type: 'test'
+  ...
+# Subtest: a rollback cannot break enabled dependents or require an unapproved dependency
+ok 146 - a rollback cannot break enabled dependents or require an unapproved dependency
+  ---
+  duration_ms: 16.8585
+  type: 'test'
+  ...
+# Subtest: updates require approval; rollback verifies old bytes and respects withdrawal, sessions and removal
+ok 147 - updates require approval; rollback verifies old bytes and respects withdrawal, sessions and removal
+  ---
+  duration_ms: 187.321418
+  type: 'test'
+  ...
+# (node:3070993) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: native canvas elements enforce endpoint, ownership, permissions, locks and undo boundaries
+ok 148 - native canvas elements enforce endpoint, ownership, permissions, locks and undo boundaries
+  ---
+  duration_ms: 51.091056
+  type: 'test'
+  ...
+# Subtest: opening waits for the correct editor; event payloads and selection stay detached
+ok 149 - opening waits for the correct editor; event payloads and selection stay detached
+  ---
+  duration_ms: 9.284655
+  type: 'test'
+  ...
+# Subtest: slow Edgeless mounts resolve on binding or at the deadline before the next frame
+ok 150 - slow Edgeless mounts resolve on binding or at the deadline before the next frame
+  ---
+  duration_ms: 4.555976
+  type: 'test'
+  ...
+# Subtest: a stalled canvas times out and a cancelled opening cannot revive at the deadline
+ok 151 - a stalled canvas times out and a cancelled opening cannot revive at the deadline
+  ---
+  duration_ms: 9.625449
+  type: 'test'
+  ...
+# Subtest: native image operations and plugin records share Undo and preserve unrelated properties
+ok 152 - native image operations and plugin records share Undo and preserve unrelated properties
+  ---
+  duration_ms: 10.147803
+  type: 'test'
+  ...
+# Subtest: awaited image writes fail closed on view replacement, Trash, revoked permissions and unload
+ok 153 - awaited image writes fail closed on view replacement, Trash, revoked permissions and unload
+  ---
+  duration_ms: 18.761009
+  type: 'test'
+  ...
+# Subtest: opening is cancelled on abort, unload or navigation away and back to the same doc
+ok 154 - opening is cancelled on abort, unload or navigation away and back to the same doc
+  ---
+  duration_ms: 2.518917
+  type: 'test'
+  ...
+# org.example.test: Error: Undeclared or duplicate block flavour: affine:paragraph
+# org.example.test: [
+#   {
+#     "code": "custom",
+#     "message": "Invalid input",
+#     "path": [
+#       "defaults",
+#       "text"
+#     ]
+#   }
+# ]
+# org.example.test: Error: Undeclared or duplicate inline attribute: org.example.test.link
+# org.example.test: Error: Missing inline attribute org.example.test.link
+# org.example.test: Error: Missing schema for org.example.test:example
+# org.example.test: Error: Undeclared or duplicate block flavour: org.example.test:example
+# org.example.test: Error: configure must be synchronous
+# Subtest: custom block rename and type conversion retain the old wire schema across edits and rollback
+ok 155 - custom block rename and type conversion retain the old wire schema across edits and rollback
+  ---
+  duration_ms: 105.101345
+  type: 'test'
+  ...
+# Subtest: stable registration is synchronous, namespace checked and rolled back on failure
+ok 156 - stable registration is synchronous, namespace checked and rolled back on failure
+  ---
+  duration_ms: 18.628006
+  type: 'test'
+  ...
+# Subtest: custom blocks mirror plain text, preserve independent edits and share native Undo; inline writes are scoped
+ok 157 - custom blocks mirror plain text, preserve independent edits and share native Undo; inline writes are scoped
+  ---
+  duration_ms: 18.138662
+  type: 'test'
+  ...
+# Subtest: merged tokens keep adjacent text, hidden UTF-16 offsets and empty caret stops
+ok 158 - merged tokens keep adjacent text, hidden UTF-16 offsets and empty caret stops
+  ---
+  duration_ms: 46.089647
+  type: 'test'
+  ...
+# Subtest: multi-block edits reject the entire stale, overlapping or split-surrogate batch then undo as one
+ok 159 - multi-block edits reject the entire stale, overlapping or split-surrogate batch then undo as one
+  ---
+  duration_ms: 30.356973
+  type: 'test'
+  ...
+# Subtest: multi-selection notifications are detached, include intervening blocks and detect drift
+ok 160 - multi-selection notifications are detached, include intervening blocks and detect drift
+  ---
+  duration_ms: 8.04077
+  type: 'test'
+  ...
+# Subtest: scans handle stale results, missing local data, and stop on abort or same-id reopen
+ok 161 - scans handle stale results, missing local data, and stop on abort or same-id reopen
+  ---
+  duration_ms: 12.841971
+  type: 'test'
+  ...
+# (node:3071208) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: cancelling scans interrupts engine waits and skips decoding a pending storage response
+ok 162 - cancelling scans interrupts engine waits and skips decoding a pending storage response
+  ---
+  duration_ms: 11.842235
+  type: 'test'
+  ...
+# Subtest: record events distinguish remote keys, local writes and snapshot restores; cleanup on removal
+ok 163 - record events distinguish remote keys, local writes and snapshot restores; cleanup on removal
+  ---
+  duration_ms: 9.668596
+  type: 'test'
+  ...
+# Subtest: register each new record root only once while retaining Undo and Redo
+ok 164 - register each new record root only once while retaining Undo and Redo
+  ---
+  duration_ms: 18.258872
+  type: 'test'
+  ...
+# Subtest: block and workspace enumeration preserves every first-level JSON field
+ok 165 - block and workspace enumeration preserves every first-level JSON field
+  ---
+  duration_ms: 8.33988
+  type: 'test'
+  ...
+# Subtest: block records preserve snapshot data, null overrides, and independent first edits in either order
+ok 166 - block records preserve snapshot data, null overrides, and independent first edits in either order
+  ---
+  duration_ms: 8.647632
+  type: 'test'
+  ...
+# Subtest: presence distinguishes connectivity loss from explicit departure without storing cursor history
+ok 167 - presence distinguishes connectivity loss from explicit departure without storing cursor history
+  ---
+  duration_ms: 5.003946
+  type: 'test'
+  ...
+# Subtest: read-only clients can inspect peers but cannot publish
+ok 168 - read-only clients can inspect peers but cannot publish
+  ---
+  duration_ms: 2.275034
+  type: 'test'
+  ...
+# Subtest: host renews idle presence, retains pointer and stops on replacement or permission loss
+ok 169 - host renews idle presence, retains pointer and stops on replacement or permission loss
+  ---
+  duration_ms: 3.782989
+  type: 'test'
+  ...
+# Subtest: delivery separates overlapping writes and aborts a pending barrier on close
+ok 170 - delivery separates overlapping writes and aborts a pending barrier on close
+  ---
+  duration_ms: 12.704851
+  type: 'test'
+  ...
+# Subtest: failed delivery retains counts through retry and disposal stops all callbacks
+ok 171 - failed delivery retains counts through retry and disposal stops all callbacks
+  ---
+  duration_ms: 8.063926
+  type: 'test'
+  ...
+# Subtest: local data is isolated across plugins, workspace sessions and accounts, and removed on uninstall
+ok 172 - local data is isolated across plugins, workspace sessions and accounts, and removed on uninstall
+  ---
+  duration_ms: 80.432087
+  type: 'test'
+  ...
+# Subtest: a late conflict rolls back the full write; concurrent writers cannot both win
+ok 173 - a late conflict rolls back the full write; concurrent writers cannot both win
+  ---
+  duration_ms: 8.523123
+  type: 'test'
+  ...
+# Subtest: schema migrations are atomic, synchronous and invalidate prior writers
+ok 174 - schema migrations are atomic, synchronous and invalidate prior writers
+  ---
+  duration_ms: 11.200146
+  type: 'test'
+  ...
+# Subtest: a session closed between migration reads cannot deliver another value to the plugin
+ok 175 - a session closed between migration reads cannot deliver another value to the plugin
+  ---
+  duration_ms: 4.549638
+  type: 'test'
+  ...
+# Subtest: local collections enforce capability and lifetime at open and commit
+ok 176 - local collections enforce capability and lifetime at open and commit
+  ---
+  duration_ms: 9.55709
+  type: 'test'
+  ...
+# Subtest: a write-only journal captures the final snapshot once, before teardown, in its original workspace
+ok 177 - a write-only journal captures the final snapshot once, before teardown, in its original workspace
+  ---
+  duration_ms: 38.395144
+  type: 'test'
+  ...
+# Subtest: journal commits are ordered and reject stale batches, incompatible versions and malformed values
+ok 178 - journal commits are ordered and reject stale batches, incompatible versions and malformed values
+  ---
+  duration_ms: 11.119559
+  type: 'test'
+  ...
+# Subtest: another window cannot resurrect device data after uninstall and reinstall with the same checksum
+ok 179 - another window cannot resurrect device data after uninstall and reinstall with the same checksum
+  ---
+  duration_ms: 17.289034
+  type: 'test'
+  ...
+# Subtest: a stale settings tab cannot reinstall, disable or remove a newer local decision
+ok 180 - a stale settings tab cannot reinstall, disable or remove a newer local decision
+  ---
+  duration_ms: 7.871778
+  type: 'test'
+  ...
+# Subtest: optional services are passive, detached and revoked across reactivation
+ok 181 - optional services are passive, detached and revoked across reactivation
+  ---
+  duration_ms: 9.291779
+  type: 'test'
+  ...
+# Subtest: missing and wrong-version optional dependencies do not block activation
+ok 182 - missing and wrong-version optional dependencies do not block activation
+  ---
+  duration_ms: 2.758892
+  type: 'test'
+  ...
+# Subtest: reject self, duplicate and malformed optional ranges at discovery
+ok 183 - reject self, duplicate and malformed optional ranges at discovery
+  ---
+  duration_ms: 92.321648
+  type: 'test'
+  ...
+# Subtest: approval diff includes tier, grants, mandatory and optional service changes
+ok 184 - approval diff includes tier, grants, mandatory and optional service changes
+  ---
+  duration_ms: 12.153592
+  type: 'test'
+  ...
+# Subtest: corrupt first download or changed approval leaves installation untouched and retryable
+ok 185 - corrupt first download or changed approval leaves installation untouched and retryable
+  ---
+  duration_ms: 1.836381
+  type: 'test'
+  ...
+# Subtest: queued rollback and remove cannot both consume a single approval
+ok 186 - queued rollback and remove cannot both consume a single approval
+  ---
+  duration_ms: 1.957574
+  type: 'test'
+  ...
+# Subtest: an install cannot use a dependency revoked while its assets are being verified
+ok 187 - an install cannot use a dependency revoked while its assets are being verified
+  ---
+  duration_ms: 1.029288
+  type: 'test'
+  ...
+# Subtest: a stale indirect dependent stops teardown before any changes are made
+ok 188 - a stale indirect dependent stops teardown before any changes are made
+  ---
+  duration_ms: 1.319089
+  type: 'test'
+  ...
+# Subtest: two settings windows share a transition lock and only the first matching approval commits
+ok 189 - two settings windows share a transition lock and only the first matching approval commits
+  ---
+  duration_ms: 420.101575
+  type: 'test'
+  ...
+# Subtest: idle work limits concurrency, cancels waiting and active jobs and reports failures
+ok 190 - idle work limits concurrency, cancels waiting and active jobs and reports failures
+  ---
+  duration_ms: 9.282232
+  type: 'test'
+  ...
+# Subtest: performance samples and series are bounded and snapshots are detached
+ok 191 - performance samples and series are bounded and snapshots are detached
+  ---
+  duration_ms: 14.816754
+  type: 'test'
+  ...
+# Subtest: menu, toolbar and search share keyboard navigation without dismissing the containing panel
+ok 192 - menu, toolbar and search share keyboard navigation without dismissing the containing panel
+  ---
+  duration_ms: 256.163833
+  type: 'test'
+  ...
+# Subtest: panel shortcuts, nested dismissals and pointer events stay inside the active panel
+ok 193 - panel shortcuts, nested dismissals and pointer events stay inside the active panel
+  ---
+  duration_ms: 51.410753
+  type: 'test'
+  ...
+# Subtest: composition and repeated Escape cannot trigger shortcuts or native panel dismissal
+ok 194 - composition and repeated Escape cannot trigger shortcuts or native panel dismissal
+  ---
+  duration_ms: 45.911592
+  type: 'test'
+  ...
+# Subtest: appearance follows the application, removes observers and suppresses disposed actions
+ok 195 - appearance follows the application, removes observers and suppresses disposed actions
+  ---
+  duration_ms: 34.439675
+  type: 'test'
+  ...
+# Subtest: native export uses the original bytes and sanitized name, propagates errors and checks disposal
+ok 196 - native export uses the original bytes and sanitized name, propagates errors and checks disposal
+  ---
+  duration_ms: 31.676365
+  type: 'test'
+  ...
+# Subtest: browser download starts within the gesture and cleans up a failed click
+ok 197 - browser download starts within the gesture and cleans up a failed click
+  ---
+  duration_ms: 22.459887
+  type: 'test'
+  ...
+# Subtest: file chooser cancellation cleans up; unsupported sharing and revoked clipboard reads are explicit
+ok 198 - file chooser cancellation cleans up; unsupported sharing and revoked clipboard reads are explicit
+  ---
+  duration_ms: 22.773111
+  type: 'test'
+  ...
+# Subtest: browser sync workers follow the deployed revision even when the app version stays fixed
+ok 199 - browser sync workers follow the deployed revision even when the app version stays fixed
+  ---
+  duration_ms: 84.935207
+  type: 'test'
+  ...
+# Subtest: core/src/blocksuite/manager/view.ts
+ok 200 - core/src/blocksuite/manager/view.ts
+  ---
+  duration_ms: 87.287022
+  type: 'test'
+  ...
+# Subtest: core/src/blocksuite/manager/store.ts
+ok 201 - core/src/blocksuite/manager/store.ts
+  ---
+  duration_ms: 15.927991
+  type: 'test'
+  ...
+# Subtest: core/src/modules/index.ts
+ok 202 - core/src/modules/index.ts
+  ---
+  duration_ms: 73.4855
+  type: 'test'
+  ...
+# Subtest: core/src/commands/registry/command.ts
+ok 203 - core/src/commands/registry/command.ts
+  ---
+  duration_ms: 22.779847
+  type: 'test'
+  ...
+# Subtest: core/src/modules/workspace/global-schema.ts
+ok 204 - core/src/modules/workspace/global-schema.ts
+  ---
+  duration_ms: 12.718275
+  type: 'test'
+  ...
+# Subtest: core/src/modules/doc/services/docs.ts
+ok 205 - core/src/modules/doc/services/docs.ts
+  ---
+  duration_ms: 58.628173
+  type: 'test'
+  ...
+# Subtest: core/src/desktop/dialogs/import/commit-service.ts
+ok 206 - core/src/desktop/dialogs/import/commit-service.ts
+  ---
+  duration_ms: 39.707402
+  type: 'test'
+  ...
+# Subtest: core/src/desktop/pages/workspace/index.tsx
+ok 207 - core/src/desktop/pages/workspace/index.tsx
+  ---
+  duration_ms: 62.32641
+  type: 'test'
+  ...
+# Subtest: core/src/mobile/pages/workspace/layout.tsx
+ok 208 - core/src/mobile/pages/workspace/layout.tsx
+  ---
+  duration_ms: 45.388536
+  type: 'test'
+  ...
+# Subtest: core/src/blocksuite/block-suite-editor/blocksuite-editor.tsx
+ok 209 - core/src/blocksuite/block-suite-editor/blocksuite-editor.tsx
+  ---
+  duration_ms: 51.527928
+  type: 'test'
+  ...
+# Subtest: core/src/modules/dialogs/constant.ts
+ok 210 - core/src/modules/dialogs/constant.ts
+  ---
+  duration_ms: 31.855619
+  type: 'test'
+  ...
+# Subtest: core/src/desktop/dialogs/setting/general-setting/index.tsx
+ok 211 - core/src/desktop/dialogs/setting/general-setting/index.tsx
+  ---
+  duration_ms: 22.069616
+  type: 'test'
+  ...
+# Subtest: core/src/desktop/pages/workspace/detail-page/detail-page.tsx
+ok 212 - core/src/desktop/pages/workspace/detail-page/detail-page.tsx
+  ---
+  duration_ms: 39.165473
+  type: 'test'
+  ...
+# Subtest: core/src/components/root-app-sidebar/index.tsx
+ok 213 - core/src/components/root-app-sidebar/index.tsx
+  ---
+  duration_ms: 32.982719
+  type: 'test'
+  ...
+# Subtest: apps/electron/src/main/index.ts
+ok 214 - apps/electron/src/main/index.ts
+  ---
+  duration_ms: 72.863788
+  type: 'test'
+  ...
+# Subtest: apps/electron/src/main/handlers.ts
+ok 215 - apps/electron/src/main/handlers.ts
+  ---
+  duration_ms: 20.118182
+  type: 'test'
+  ...
+# Subtest: apps/electron/src/preload/bootstrap.ts
+ok 216 - apps/electron/src/preload/bootstrap.ts
+  ---
+  duration_ms: 10.207951
+  type: 'test'
+  ...
+# Subtest: core/src/modules/pdf/views/page-renderer.tsx
+ok 217 - core/src/modules/pdf/views/page-renderer.tsx
+  ---
+  duration_ms: 27.130255
+  type: 'test'
+  ...
+# Subtest: ../common/nbstore/src/sync/indexer/index.ts
+ok 218 - ../common/nbstore/src/sync/indexer/index.ts
+  ---
+  duration_ms: 101.677094
+  type: 'test'
+  ...
+# Subtest: core/src/mobile/dialogs/setting/index.tsx
+ok 219 - core/src/mobile/dialogs/setting/index.tsx
+  ---
+  duration_ms: 23.204482
+  type: 'test'
+  ...
+# Subtest: core/src/mobile/pages/workspace/detail/mobile-detail-page.tsx
+ok 220 - core/src/mobile/pages/workspace/detail/mobile-detail-page.tsx
+  ---
+  duration_ms: 34.251311
+  type: 'test'
+  ...
+# Subtest: ../../blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts
+ok 221 - ../../blocksuite/affine/widgets/linked-doc/src/transformers/zip.ts
+  ---
+  duration_ms: 15.191669
+  type: 'test'
+  ...
+# Subtest: ../../blocksuite/framework/store/src/model/store/crud.ts
+ok 222 - ../../blocksuite/framework/store/src/model/store/crud.ts
+  ---
+  duration_ms: 27.218549
+  type: 'test'
+  ...
+# Subtest: ../../blocksuite/framework/std/src/gfx/model/surface/surface-model.ts
+ok 223 - ../../blocksuite/framework/std/src/gfx/model/surface/surface-model.ts
+  ---
+  duration_ms: 51.875289
+  type: 'test'
+  ...
+# Subtest: apps/web/src/index.tsx
+ok 224 - apps/web/src/index.tsx
+  ---
+  duration_ms: 8.666373
+  type: 'test'
+  ...
+# Subtest: apps/web/src/app.tsx
+ok 225 - apps/web/src/app.tsx
+  ---
+  duration_ms: 6.56294
+  type: 'test'
+  ...
+# Subtest: apps/android/src/index.tsx
+ok 226 - apps/android/src/index.tsx
+  ---
+  duration_ms: 11.416515
+  type: 'test'
+  ...
+# Subtest: apps/android/src/app.tsx
+ok 227 - apps/android/src/app.tsx
+  ---
+  duration_ms: 8.817016
+  type: 'test'
+  ...
+# Subtest: apps/ios/src/index.tsx
+ok 228 - apps/ios/src/index.tsx
+  ---
+  duration_ms: 13.602607
+  type: 'test'
+  ...
+# Subtest: apps/ios/src/app.tsx
+ok 229 - apps/ios/src/app.tsx
+  ---
+  duration_ms: 17.982215
+  type: 'test'
+  ...
+# Subtest: apps/mobile/src/index.tsx
+ok 230 - apps/mobile/src/index.tsx
+  ---
+  duration_ms: 1.754324
+  type: 'test'
+  ...
+# Subtest: apps/mobile/src/app.tsx
+ok 231 - apps/mobile/src/app.tsx
+  ---
+  duration_ms: 12.007651
+  type: 'test'
+  ...
+# Subtest: apps/electron-renderer/src/app/index.tsx
+ok 232 - apps/electron-renderer/src/app/index.tsx
+  ---
+  duration_ms: 2.723241
+  type: 'test'
+  ...
+# Subtest: apps/electron-renderer/src/app/app.tsx
+ok 233 - apps/electron-renderer/src/app/app.tsx
+  ---
+  duration_ms: 19.524265
+  type: 'test'
+  ...
+# Subtest: a cached page withdraws its providers until restored and detaches on cleanup
+ok 234 - a cached page withdraws its providers until restored and detaches on cleanup
+  ---
+  duration_ms: 51.11169
+  type: 'test'
+  ...
+# Subtest: provider changes invalidate unchanged documents, including on removal
+ok 235 - provider changes invalidate unchanged documents, including on removal
+  ---
+  duration_ms: 64.504613
+  type: 'test'
+  ...
+# Subtest: a late worker discovers existing providers and waits for a busy window
+ok 236 - a late worker discovers existing providers and waits for a busy window
+  ---
+  duration_ms: 617.410967
+  type: 'test'
+  ...
+# Subtest: all renderers contribute within the deadline, once per provider and block
+ok 237 - all renderers contribute within the deadline, once per provider and block
+  ---
+  duration_ms: 72.254528
+  type: 'test'
+  ...
+# Subtest: slow callbacks finish without blocking the first pass or running twice
+ok 238 - slow callbacks finish without blocking the first pass or running twice
+  ---
+  duration_ms: 75.280835
+  type: 'test'
+  ...
+# Subtest: a hung callback cannot hide late text or make it survive a document change
+ok 239 - a hung callback cannot hide late text or make it survive a document change
+  ---
+  duration_ms: 254.451739
+  type: 'test'
+  ...
+# (node:3072211) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: unfinished search batches expire without retaining or replaying old text
+ok 240 - unfinished search batches expire without retaining or replaying old text
+  ---
+  duration_ms: 26.006397
+  type: 'test'
+  ...
+# Subtest: a provider change discards pending text from the previous registration
+ok 241 - a provider change discards pending text from the previous registration
+  ---
+  duration_ms: 73.466178
+  type: 'test'
+  ...
+# Subtest: evicting a silent renderer invalidates previous matches and pending replies
+ok 242 - evicting a silent renderer invalidates previous matches and pending replies
+  ---
+  duration_ms: 11.130268
+  type: 'test'
+  ...
+# Subtest: a responsive renderer still contributes when another renderer times out
+ok 243 - a responsive renderer still contributes when another renderer times out
+  ---
+  duration_ms: 11.834947
+  type: 'test'
+  ...
+# Subtest: an unresponsive renderer leaves enrichment pending until it answers a recovery probe
+ok 244 - an unresponsive renderer leaves enrichment pending until it answers a recovery probe
+  ---
+  duration_ms: 3515.859783
+  type: 'test'
+  ...
+# Subtest: one HTTPS catalog address identifies the same directory on every platform
+ok 245 - one HTTPS catalog address identifies the same directory on every platform
+  ---
+  duration_ms: 57.878186
+  type: 'test'
+  ...
+# Subtest: web: no catalog requests or installations without a selected server
+ok 246 - web: no catalog requests or installations without a selected server
+  ---
+  duration_ms: 89.01707
+  type: 'test'
+  ...
+# Subtest: web: same catalog selection, approval, removal and reinstall
+ok 247 - web: same catalog selection, approval, removal and reinstall
+  ---
+  duration_ms: 93.40096
+  type: 'test'
+  ...
+# Subtest: mobile: no catalog requests or installations without a selected server
+ok 248 - mobile: no catalog requests or installations without a selected server
+  ---
+  duration_ms: 45.688583
+  type: 'test'
+  ...
+# Subtest: mobile: same catalog selection, approval, removal and reinstall
+ok 249 - mobile: same catalog selection, approval, removal and reinstall
+  ---
+  duration_ms: 93.863744
+  type: 'test'
+  ...
+# Subtest: android: no catalog requests or installations without a selected server
+ok 250 - android: no catalog requests or installations without a selected server
+  ---
+  duration_ms: 47.668994
+  type: 'test'
+  ...
+# Subtest: android: same catalog selection, approval, removal and reinstall
+ok 251 - android: same catalog selection, approval, removal and reinstall
+  ---
+  duration_ms: 67.280674
+  type: 'test'
+  ...
+# Subtest: ios: no catalog requests or installations without a selected server
+ok 252 - ios: no catalog requests or installations without a selected server
+  ---
+  duration_ms: 38.258134
+  type: 'test'
+  ...
+# Subtest: ios: same catalog selection, approval, removal and reinstall
+ok 253 - ios: same catalog selection, approval, removal and reinstall
+  ---
+  duration_ms: 52.568836
+  type: 'test'
+  ...
+# Subtest: desktop: no catalog requests or installations without a selected server
+ok 254 - desktop: no catalog requests or installations without a selected server
+  ---
+  duration_ms: 46.180341
+  type: 'test'
+  ...
+# Subtest: desktop: same catalog selection, approval, removal and reinstall
+ok 255 - desktop: same catalog selection, approval, removal and reinstall
+  ---
+  duration_ms: 61.480643
+  type: 'test'
+  ...
+# Subtest: a disabled installation does not carry over to another HTTPS server
+ok 256 - a disabled installation does not carry over to another HTTPS server
+  ---
+  duration_ms: 39.16203
+  type: 'test'
+  ...
+# Subtest: a web account cannot select another account’s server or save through stale settings
+ok 257 - a web account cannot select another account’s server or save through stale settings
+  ---
+  duration_ms: 55.049099
+  type: 'test'
+  ...
+# Subtest: a session change during a remote catalog read defers all execution
+ok 258 - a session change during a remote catalog read defers all execution
+  ---
+  duration_ms: 40.544243
+  type: 'test'
+  ...
+# Subtest: another settings window cannot overwrite a more recent server choice
+ok 259 - another settings window cannot overwrite a more recent server choice
+  ---
+  duration_ms: 55.149786
+  type: 'test'
+  ...
+# Subtest: disconnecting while a catalog is loading invalidates its pending results
+ok 260 - disconnecting while a catalog is loading invalidates its pending results
+  ---
+  duration_ms: 40.667457
+  type: 'test'
+  ...
+# Subtest: desktop: a stale settings tab cannot approve code after a catalog or session change
+ok 261 - desktop: a stale settings tab cannot approve code after a catalog or session change
+  ---
+  duration_ms: 51.926946
+  type: 'test'
+  ...
+# Subtest: web: a stale settings tab cannot approve code after a catalog or session change
+ok 262 - web: a stale settings tab cannot approve code after a catalog or session change
+  ---
+  duration_ms: 49.813141
+  type: 'test'
+  ...
+# Subtest: revoking approval during download stops import of the verified renderer
+ok 263 - revoking approval during download stops import of the verified renderer
+  ---
+  duration_ms: 54.982706
+  type: 'test'
+  ...
+# Subtest: removing a catalog dependency stops dependents first and preserves unrelated installations
+ok 264 - removing a catalog dependency stops dependents first and preserves unrelated installations
+  ---
+  duration_ms: 6.767954
+  type: 'test'
+  ...
+# Subtest: the Shift helper matches the Forge package even when cross-compiling
+ok 265 - the Shift helper matches the Forge package even when cross-compiling
+  ---
+  duration_ms: 54.643286
+  type: 'test'
+  ...
+1..265
+# tests 265
+# suites 0
+# pass 265
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 18528.513635

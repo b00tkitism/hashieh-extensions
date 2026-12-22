@@ -1,0 +1,6 @@
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.spec.ts:553:30: error unicorn(no-useless-spread): Using a spread operator here creates a new array unnecessarily. help: `for…of` can iterate over iterable, it's unnecessary to convert to an array.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.ts:353:29: error unicorn(no-useless-spread): Using a spread operator here creates a new array unnecessarily. help: `for…of` can iterate over iterable, it's unnecessary to convert to an array.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.ts:440:58: error typescript(no-non-null-assertion): Forbidden non-null assertion.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.ts:497:23: error typescript(no-non-null-assertion): Forbidden non-null assertion.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.ts:536:16: error typescript(no-non-null-assertion): Forbidden non-null assertion.
+packages/frontend/core/src/modules/ai-button/services/ai-pending-storage.ts:247:7: error sonarjs(no-collection-size-mischeck): Fix this expression; size of "image" is always greater or equal to zero.

@@ -1,0 +1,59 @@
+affine/node_modules/next-themes/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/next-themes/dist/index.mjs" was ignored.
+affine/node_modules/react-router/dist/development/index.mjs (11:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/react-router/dist/development/index.mjs" was ignored.
+affine/node_modules/react-router/dist/development/dom-export.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/react-router/dist/development/dom-export.mjs" was ignored.
+affine/node_modules/@radix-ui/react-avatar/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-avatar/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-dialog/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-dialog/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-popover/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-popover/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-progress/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-progress/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-slider/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-slider/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-radio-group/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-radio-group/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-tabs/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-tabs/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-scroll-area/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-scroll-area/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-tooltip/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-tooltip/dist/index.mjs" was ignored.
+affine/node_modules/sonner/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/sonner/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-collapsible/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-collapsible/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-context-menu/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-context-menu/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-dropdown-menu/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-dropdown-menu/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-portal/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-portal/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-presence/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-presence/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-focus-scope/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-focus-scope/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-focus-guards/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-focus-guards/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-popper/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-popper/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-roving-focus/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-roving-focus/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-collection/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-collection/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-menu/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-menu/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-toolbar/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-toolbar/dist/index.mjs" was ignored.
+affine/node_modules/react-error-boundary/dist/react-error-boundary.js (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/react-error-boundary/dist/react-error-boundary.js" was ignored.
+affine/node_modules/swr/dist/_internal/config-context-12s-Dh3trQsc.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/swr/dist/_internal/config-context-12s-Dh3trQsc.mjs" was ignored.
+affine/node_modules/@radix-ui/react-toggle-group/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-toggle-group/dist/index.mjs" was ignored.
+affine/node_modules/cmdk/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/cmdk/dist/index.mjs" was ignored.
+affine/node_modules/@radix-ui/react-toggle/dist/index.mjs (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@radix-ui/react-toggle/dist/index.mjs" was ignored.
+affine/node_modules/@marsidev/react-turnstile/dist/index.js (1:0): Module level directives cause errors when bundled, "use client" in "affine/node_modules/@marsidev/react-turnstile/dist/index.js" was ignored.
+{"fixtureScriptSha256":"c345ea6329a3fce82ab0535ea31e55769d9bb0d73ba6cbe3a10d522a15b32b6e"}
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
+    {
+      id: 'reviewed-document',
+      kind: 'document',
++     name: undefined
+    }
+  ]
+
+    at checkPendingReview (file:///home/null/projects/betteraffine/verification/ai/pending-inbox-browser.mjs:84:10)
+    at async file:///home/null/projects/betteraffine/verification/ai/draft-owner-browser.mjs:296:27 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [ { kind: 'document', id: 'reviewed-document', name: undefined } ],
+  expected: [ { kind: 'document', id: 'reviewed-document' } ],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v22.24.0

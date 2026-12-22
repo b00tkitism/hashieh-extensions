@@ -1,0 +1,4 @@
+base=3dd98c05dc1f04969d5330abf16ddc108459f173
+files=13
+archive=source-20261222T170035Z.tar.gz
+cc80b81099e6a2bfc418380ad469a8599ecc55a622f055213515dff3c28ccc4e  /home/null/projects/betteraffine/verification/ai/source-20261222T170035Z.tar.gz

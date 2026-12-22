@@ -1,0 +1,18 @@
+
+  ✔ generation limits validate finite positive token and bounded tool-step caps (179ms)
+  ✔ tool callback rejects invalid zod args without execution (656ms)
+  ✔ tool callback validates arguments and preserves call identity (821ms)
+  ✔ tool callback reports missing tools and invalid argument JSON (820ms)
+  ✔ tool callback passes transformed args without prototype pollution (820ms)
+  ✔ configured output caps apply to structured generation (1.6s)
+  ✔ invalid configured generation limits fail before provider execution (1.6s)
+  ✔ product event consumer records route activity and real usage (1.5s)
+  ✔ disabled copilot rejects native execution before route access (1.6s)
+  ✔ default generation limits preserve prompt output limits and twenty tool steps (1.6s)
+  ✔ all operation kinds enter the native slot pipeline (1.6s)
+  ✔ configured output caps and tool-step limits reach the native chat request without mutating caller options (1.6s)
+  ✔ chat and structured requests materialize attachments and consume native results (1.6s)
+  ✔ image request builder receives serializable options and materialized attachments (1.6s)
+  ─
+
+  14 tests passed
