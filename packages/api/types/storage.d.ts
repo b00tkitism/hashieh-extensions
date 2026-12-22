@@ -11,7 +11,16 @@ export interface ObservableStorage extends StorageMap {
   entries(): Record<string, Json>;
   onDidChange(fn: (keys: string[]) => void): Disposable;
 }
-/** This plugin's synced data for each block. */
+/**
+ * This plugin's synced data for each block.
+ *
+ * AFFiNE keeps records with their block. Copies get independent records under
+ * the new block ID. Changing a block's type, such as paragraph to list, also
+ * gives it a new ID and moves its records there in the same Undo step. When
+ * several blocks merge into one code block, it keeps the records of the first
+ * block that has any. Restoring a version from Page History restores the
+ * records of that version.
+ */
 export interface DocRecords {
   /** Independent keys even for concurrent first writes. */
   records(
