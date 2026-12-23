@@ -70,7 +70,7 @@ In Node tests without React, import the classes from `@affine-ext/api/errors`.
 
 The host logs every error your code throws once, with the plugin ID, version and phase, such as `activate`, `command:<id>`, `task:<name>` or `event:<name>`. The plugin's row in Settings keeps the last 50 with their stacks. Ask for **Copy errors** in bug reports.
 
-A plugin that throws or times out in `configure` or `activate` stops for this session. After three such starts in a row it stays off until the user enables it. A start that freezes, crashes or reloads the app switches the plugin off after two.
+A plugin that throws or times out in `configure` or `activate` stops for this session. After three such starts in a row it stays off until the user enables it. A start that freezes, crashes or reloads the app switches the plugin off after two. That includes what your code causes in the 10 seconds after it returned, for example in a timer or a promise you did not await.
 
 These do not count as failed starts, so let them reach the host instead of hiding them:
 
