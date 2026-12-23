@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 import { deflateSync } from "node:zlib";
 import { build } from "esbuild";
 
@@ -65,6 +66,15 @@ test("whiteboard messages show no class name for the host's or the addon's error
     "PluginError: quoted",
     "only the class name is removed",
   );
+  // canvas.open() rejects with this. A browser error can have no text.
+  assert.equal(
+    message(new DOMException("Canvas unavailable", "TimeoutError")),
+    "Canvas unavailable",
+  );
+  assert.equal(message(new DOMException("", "AbortError")), "AbortError");
+  assert.equal(message(undefined), "undefined");
+  const foreign = runInNewContext(`new TypeError("Editor failed")`);
+  assert.equal(message(foreign), "Editor failed", "an error of another frame");
   assert.equal(message("Plain text"), "Plain text");
 });
 

@@ -1,6 +1,7 @@
 import type { PluginContext } from "@affine-ext/api";
 import type { BlockIndex } from "../block-index/renderer";
 import { hints, navigateResults, result } from "../../shared/actions";
+import { errorText } from "../../shared/ui";
 
 type PickedBlock = { ref: string; doc?: string };
 
@@ -107,7 +108,7 @@ async function pickBlock(
           const ticket = revision;
           pending = task.catch((e) => {
             if (ticket === revision && el.isConnected) {
-              list.textContent = e.message;
+              list.textContent = errorText(e);
             }
           });
         };

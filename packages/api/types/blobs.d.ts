@@ -96,7 +96,8 @@ export interface Blobs {
   /**
    * Store a file and return its key. Resolves when the file is safe on this
    * device; the upload goes on in the background and can still fail. Follow it
-   * with `watch`, or pass `waitForUpload`.
+   * with `watch`, or pass `waitForUpload`. Rejects with `stale` if a picked
+   * file has changed or gone since.
    *
    * With `ref`, the file stays held for that place even if another device
    * releases it there at the same time.

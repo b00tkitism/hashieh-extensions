@@ -151,7 +151,10 @@ export interface Canvas {
   locked(id: string): boolean;
   /** Axis-aligned outer bounds of elements, including rotated objects. */
   bounds(): { id: string; x: number; y: number; w: number; h: number }[];
-  /** Store image bytes before starting a document transaction. */
+  /**
+   * Store image bytes before starting a document transaction. Rejects with
+   * `stale` if a picked file has changed or gone since.
+   */
   storeImage(doc: DocHandle, image: Blob): Promise<string>;
   /** Image mutations require doc.transact and share its Undo boundary. */
   insertImage(doc: DocHandle, image: CanvasImage): string;
