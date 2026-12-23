@@ -1,13 +1,17 @@
-// The SDK showcase, installed from a catalog into the built web app: open its
-// panel, try every demo, clean up, disable and remove it, without page errors.
+// The SDK showcase. First every demo runs in the packed test kit. Then the
+// plugin is installed from a catalog into the built web app: open its panel,
+// try every demo, clean up, disable and remove it, without page errors.
 //
-//   node test/integration/showcase.mjs ../affine [--only=start,notes] [--mobile]
+//   node test/integration/showcase.mjs ../affine [--kit] [--only=start,notes]
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+
+import { build } from "esbuild";
 
 import { buildCatalog, packagePlugin } from "../../packages/cli/build.mjs";
 
@@ -32,9 +36,207 @@ const site = "http://localhost:33147";
 const feed = "https://showcase.example.test";
 const id = "org.affine.showcase";
 
+// What the test kit cannot do: it has one note of plain paragraphs, no other
+// app service and no screen. Each entry names the message it may stop with.
+const noStore = /reading 'idGenerator'/;
+const noEditor = /reading 'set'/;
+const kitLimits = {
+  "blocks.database": noStore,
+  "databases.read": noStore,
+  "databases.write": noStore,
+  "databases.custom": noStore,
+  // Only the manifest and the code are served, so no schema, asset or worker.
+  "storage.settings": /Undeclared setting/,
+  "storage.assets": /Missing offline asset/,
+  "background.worker": /Missing offline asset/,
+  "developer.plugins": /Undeclared dependency/,
+  "storage.files": noEditor,
+  "developer.embed": noEditor,
+  // Nobody is there to choose a file or answer a question.
+  "files.pick": /Timed out/,
+  "panels.dialogs": /Timed out/,
+};
+
+/** Run every demo in the test kit, as installed from its packed archive. */
+async function inKit(root) {
+  const run = (cwd, ...args) =>
+    execFileSync("npm", args, { cwd, encoding: "utf8", timeout: 120000 });
+  const archives = ["api", "test-kit"].map((name) => {
+    const [archive] = JSON.parse(
+      run(
+        join(sdk, "packages", name),
+        "pack",
+        "--offline",
+        "--ignore-scripts",
+        "--json",
+        "--pack-destination",
+        root,
+      ),
+    );
+    return "./" + archive.filename;
+  });
+  await writeFile(join(root, "package.json"), '{"private":true}');
+  run(
+    root,
+    "install",
+    "--offline",
+    "--no-audit",
+    "--no-fund",
+    "--ignore-scripts",
+    ...archives,
+  );
+  const packed = createRequire(join(root, "package.json"));
+  const { createWorkspace, createAI } = await import(
+    pathToFileURL(join(root, "node_modules/@affine-ext/test-kit/index.mjs"))
+  );
+  assert(packed.resolve("@affine-ext/api"));
+  const source = join(sdk, "examples/showcase");
+  const outfile = join(root, "showcase.mjs");
+  await build({
+    entryPoints: [join(source, "renderer.ts")],
+    outfile,
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    define: { "process.env.NODE_ENV": '"production"' },
+    alias: { "@affine-ext/api": join(sdk, "packages/api/index.js") },
+  });
+  const manifest = JSON.parse(
+    await readFile(join(source, "affine-plugin.json"), "utf8"),
+  );
+  delete manifest.optionalDependencies;
+  // The kit serves the manifest and the code only.
+  delete manifest.contributes.settings;
+  const ai = createAI();
+  ai.setAvailability({ available: true, chat: true });
+  const lab = await createWorkspace({
+    checkout,
+    ai,
+    paragraphs: { first: "A note to try things in." },
+  });
+  try {
+    const editor = await lab.editor("Ada");
+    // The plugin draws, so it needs a DOM. It comes after the host has loaded:
+    // with a `window` already there, the kit stops at "BUILD_CONFIG is not
+    // defined".
+    const { Window } = await import(
+      pathToFileURL(
+        createRequire(join(checkout, "package.json")).resolve("happy-dom"),
+      )
+    );
+    const window = new Window({ url: "https://kit.example.test" });
+    for (const name of [
+      "window",
+      "document",
+      "HTMLElement",
+      "customElements",
+      "Element",
+      "Node",
+      "MutationObserver",
+      "ResizeObserver",
+      "Event",
+      "KeyboardEvent",
+      "DOMRect",
+      "getComputedStyle",
+      "requestAnimationFrame",
+      "cancelAnimationFrame",
+      "matchMedia",
+    ]) {
+      const value = name === "window" ? window : window[name];
+      // Functions of the window need it as `this`; classes keep their names.
+      globalThis[name] =
+        typeof value === "function" && /^[a-z]/.test(name)
+          ? value.bind(window)
+          : value;
+    }
+    const module = await import(pathToFileURL(outfile));
+    // The kit lacks the app's Lit and Yjs views, so some block and viewer
+    // registrations cannot work in it. Leave those out, and say which.
+    const skipped = new Set();
+    const tolerant = (host) =>
+      Object.fromEntries(
+        Object.keys(host).map((name) => [
+          name,
+          (spec) => {
+            try {
+              host[name](spec);
+            } catch (error) {
+              skipped.add(`${name} (${error.message})`);
+            }
+          },
+        ]),
+      );
+    await editor.install({
+      manifest,
+      create: () => ({
+        ...module,
+        configure: (host) => module.configure(tolerant(host)),
+      }),
+    });
+    console.log("kit registrations left out:", [...skipped].join("; ") || "none");
+    editor.permissions.answer(true);
+    const unexpected = [];
+    const counts = { worked: 0, cannot: 0, limited: 0 };
+    const demos = editor.exports.demos();
+    for (const { id: demo } of demos) {
+      if (only && !only.includes(demo.split(".")[0])) {
+        continue;
+      }
+      for (let i = 0; i < 6; i++) {
+        ai.enqueue({ chunks: ["Hello from the test AI."] });
+      }
+      const out = window.document.createElement("div");
+      window.document.body.append(out);
+      const result = await Promise.race([
+        editor.exports.run(demo, out),
+        new Promise((done) =>
+          setTimeout(
+            () => done({ status: "failed", text: "Timed out" }),
+            12000,
+          ).unref(),
+        ),
+      ]);
+      const text = result.text.replace(/\n+/g, " | ");
+      console.log(`kit ${result.status.padEnd(7)} ${demo}: ${text.slice(0, 200)}`);
+      if (result.status !== "failed") {
+        counts[result.status]++;
+      } else if (kitLimits[demo]?.test(text)) {
+        counts.limited++;
+      } else {
+        unexpected.push(`${demo}: ${text}`);
+      }
+    }
+    const tools = editor.tools.list();
+    console.log("kit AI actions:", tools.map((tool) => tool.id).join(", "));
+    const count = tools.find((tool) => tool.id.endsWith("count-blocks"));
+    if (count) {
+      // The kit has no search, which this action also uses.
+      console.log(
+        "kit count-blocks:",
+        await editor.tools.invoke(count, {}).then(
+          JSON.stringify,
+          (error) => `stopped: ${error.message}`,
+        ),
+      );
+    }
+    console.log("kit clean up:", await editor.exports.cleanUp());
+    console.log(
+      `Test kit: ${demos.length} demos, ${counts.worked} worked, ${counts.cannot} cannot run there, ${counts.limited} stopped by a limit of the kit.`,
+    );
+    assert.deepEqual(unexpected, [], "Demos failed in the test kit");
+  } finally {
+    await lab.dispose();
+  }
+}
+
 const root = await mkdtemp(join(tmpdir(), "showcase-e2e-"));
 let browser;
 try {
+  await inKit(await mkdtemp(join(root, "kit-")));
+  if (process.argv.includes("--kit")) {
+    await rm(root, { recursive: true, force: true });
+    process.exit(0);
+  }
   const catalog = join(root, "catalog");
   await buildCatalog(catalog, async (out) => [
     await packagePlugin(join(sdk, "examples/showcase"), out),
@@ -127,7 +329,13 @@ try {
   const panel = page.locator(".ba-show").first();
   const openPanel = async () => {
     if (!(await panel.isVisible())) {
-      await sidebar.first().click();
+      await sidebar
+        .first()
+        .click({ timeout: 8000 })
+        .catch(async (error) => {
+          await page.screenshot({ path: join(tmpdir(), "showcase-fail.png") });
+          throw error;
+        });
     }
     await panel.waitFor();
   };
@@ -145,7 +353,7 @@ try {
   console.log("Areas:", areas.join(", "));
 
   // Permission questions and confirmations that demos open.
-  const answer = async () => {
+  const answer = async (elapsed) => {
     for (const name of ["Allow", "Yes please", "Choose me"]) {
       const button = page.getByRole("button", { name, exact: true });
       if (await button.first().isVisible()) {
@@ -154,6 +362,17 @@ try {
           .click({ timeout: 2000 })
           .catch(() => {});
       }
+    }
+    const choice = page.locator("dialog[open].affine-ext-panel [role=option]");
+    if (await choice.first().isVisible()) {
+      await choice
+        .first()
+        .click({ timeout: 2000 })
+        .catch(() => {});
+    }
+    // Anything else that waits for a person is closed after a while.
+    if (elapsed > 4000) {
+      await page.keyboard.press("Escape");
     }
   };
   const results = [];
@@ -182,7 +401,7 @@ try {
       const started = Date.now();
       let status;
       do {
-        await answer();
+        await answer(Date.now() - started);
         await page.waitForTimeout(150);
         const back = page.getByRole("button", {
           name: "Back to the showcase",
@@ -206,7 +425,9 @@ try {
       results.push({ demo, status, text });
       console.log(`${status.padEnd(7)} ${demo}: ${text.slice(0, 260)}`);
       // Anything a demo left open would cover the next button.
-      await page.keyboard.press("Escape");
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press("Escape");
+      }
     }
   }
   const count = (status) => results.filter((r) => r.status === status).length;
