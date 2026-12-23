@@ -1,7 +1,11 @@
 import type { Disposable } from "./common.js";
 
 export interface BlobState {
-  /** The sync server has the file. Never true in a local workspace. */
+  /**
+   * This device has sent the file to the sync server or received it from there.
+   * Never true in a local workspace. Stays true if the server deletes the file
+   * later because nothing used it: `retry` then sends it again.
+   */
   confirmed?: boolean;
   needUpload: boolean;
   needDownload: boolean;
@@ -45,7 +49,10 @@ export interface BlobPutOptions {
 /** A file that this plugin holds. */
 export interface HeldBlob {
   key: string;
-  /** Bytes. Undefined for a file held with `retain` and not on this device. */
+  /**
+   * Bytes. Undefined only if the file is not on this device and this plugin
+   * held it without ever storing or reading it.
+   */
   size?: number;
   /** Undefined in the same case as `size`. */
   mime?: string;
@@ -71,7 +78,8 @@ export interface Blobs {
   /** Follow the transfer of a file, starting with its current state. */
   watch(key: string, callback: (state: BlobState) => void): Disposable;
   /**
-   * Upload a file now and wait for the server. Rejects like
+   * Make sure that the server has a file, and wait for it. Uploads the file
+   * again if the server has deleted it. Rejects like
    * `BlobPutOptions.waitForUpload`, and with `not_found` if the file is not on
    * this device.
    */
@@ -84,10 +92,23 @@ export interface Blobs {
    * Store a file and return its key. Resolves when the file is safe on this
    * device; the upload goes on in the background and can still fail. Follow it
    * with `watch`, or pass `waitForUpload`.
+   *
+   * With `ref`, the file stays held for that place even if another device
+   * releases it there at the same time.
    */
   put(value: Blob, options?: BlobPutOptions): Promise<string>;
   /**
-   * Hold a stored file for one more place. Holding it twice changes nothing.
+   * Hold a stored file for one more place.
+   *
+   * On its own, a repeated call writes nothing, so you can call it whenever a
+   * page opens. But a release that another device makes at the same time then
+   * wins. When the user adds a file to a block that may already hold it, call
+   * this inside `DocHandle.transact` together with the change to your record.
+   * The hold then outlives such a release. For `'workspace'`, only `put` does
+   * that.
+   *
+   * If nothing held the file for some time, the server can have deleted it. Call
+   * `retry` afterwards to send it again.
    *
    * For a block, first open its document with `docs.get`. Inside
    * `DocHandle.transact` the reference is part of the same Undo step; on its

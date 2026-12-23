@@ -95,13 +95,13 @@ Review the source URL, ID, permissions and fingerprint. Web and mobile web check
 const key = await ctx.storage.blobs.put(file, { ref: { doc, block } });
 ```
 
-`put` resolves when the file is safe on this device, before it is uploaded. Use `watch` for the upload, or `waitForUpload` when another device needs the file at once. Use `retain` and `release` when the file moves to another block, and `list` to see what your plugin holds. [`blobs.d.ts`](packages/api/types/blobs.d.ts) has the exact rules. Plugins from before `retain` keep a file by writing its key as a whole string in a record, in workspace storage or in a property of their block.
+`put` resolves when the file is safe on this device, before it is uploaded. Use `watch` for the upload, or `waitForUpload` when another device needs the file at once. Use `retain` and `release` when the file moves to another block, in the same `transact` as the change to your records, and `list` to see what your plugin holds. After a while the server deletes a file that nothing holds. If you hold one again later, call `retry` to make sure that the server has it. [`blobs.d.ts`](packages/api/types/blobs.d.ts) has the exact rules. Plugins from before `retain` keep a file by writing its key as a whole string in a record, in workspace storage or in a property of their block.
 
 **Credentials.** Keep tokens and API keys in `ctx.secrets`, and sign people in with `ctx.auth.authorize`. `storage.workspace`, workspace settings and records sync to every member of the workspace, so a token there is shared with them. [Credentials and sign-in](docs/credentials.md) has a complete OAuth example.
 
 **Network.** `ctx.net.fetch` reaches the servers in the manifest's `hosts`, without CORS on desktop and Android. [Network and permissions](docs/network.md) covers polling, retries, sockets and webhooks, and [tasks-sync](examples/tasks-sync) is a complete example.
 
-**Backups.** A snapshot ZIP contains the page with its plugin records and the files held for its blocks. It does not include files that only a key in a record refers to. On export, people can add the data that plugins keep for the whole workspace, with the files held for `'workspace'`. On import, AFFiNE asks before it adds that data, and keeps values that already exist. Pages and blocks get new IDs, and the host replaces the old IDs in the keys and strings of workspace values. Device data is never part of a ZIP.
+**Backups.** A snapshot ZIP contains the page with its plugin records and the files held for its blocks. It does not include files that only a key in a record refers to. On export, people can add the data that plugins keep for the whole workspace, with the files held for `'workspace'`. On import, AFFiNE asks before it adds that data, and keeps values that already exist. Pages and blocks get new IDs, and the host replaces the old IDs (of 10 or more characters) wherever they occur in the keys and strings of workspace values. Device data is never part of a ZIP.
 
 ### Building a collaborative editor
 
