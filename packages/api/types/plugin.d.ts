@@ -44,6 +44,10 @@ export interface PluginModule {
    * device, finds its own values. So this can run again with the same values.
    * If it throws, the saved values are used as they are and the error is shown
    * in the plugin's settings.
+   *
+   * If members with different versions change workspace settings at the same
+   * time, it also runs without the settings that the older one changed, to find
+   * what depends on them. An error then is not reported.
    */
   migrateSettings?(
     values: Record<string, Json>,
