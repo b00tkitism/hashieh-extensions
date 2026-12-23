@@ -3,6 +3,7 @@ import { ai } from "./area-ai";
 import { blocks } from "./area-blocks";
 import { canvasArea } from "./area-canvas";
 import { databases } from "./area-databases";
+import { files } from "./area-files";
 import { notes } from "./area-notes";
 import { people } from "./area-people";
 import { search } from "./area-search";
@@ -20,4 +21,5 @@ export const areas: Area[] = [
   search,
   people,
   storage,
+  files,
 ];
