@@ -146,7 +146,9 @@ export interface Canvas {
   removeElements(doc: DocHandle, ids: string[], options?: CanvasRemoval): void;
   removeElement(doc: DocHandle, id: string, options?: CanvasRemoval): void;
   /** Present the listed frames in this order, in the places they hold now.
-   * Frames you leave out keep their places. */
+   * Frames you leave out keep their places. Throws `read_only` if a locked one
+   * among them would have to change for that, which only old or conflicting
+   * notes can need. */
   orderFrames(doc: DocHandle, ids: string[]): void;
   locked(id: string): boolean;
   /** Axis-aligned outer bounds of elements, including rotated objects. */
