@@ -5,7 +5,7 @@ import type { DocHandle } from "./docs.js";
 export interface ReadOptions {
   /** Add the formatting of texts, see `Block.textRuns`. */
   textRuns?: boolean;
-  /** Add this plugin's records, see `Block.records`. */
+  /** Add this plugin's records and shared texts, see `Block.records`. */
   records?: boolean;
   /**
    * Only blocks of these types, such as "affine:list" or your own. Leaves out

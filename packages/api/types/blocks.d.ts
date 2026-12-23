@@ -42,6 +42,9 @@ export interface Block {
   /** This plugin's `DocHandle.records(id).entries()`. Present when the read
    * requested records, and empty without any. */
   records?: Record<string, Json>;
+  /** This plugin's shared texts that are not empty, by key. Present with
+   * `records`, on hosts with `env.supports("shared-text")`. */
+  texts?: Record<string, string>;
   /**
    * What `DocHandle.customBlock(id)` returns, with the fields that this plugin
    * registered. Missing for other blocks, and if the stored fields do not match

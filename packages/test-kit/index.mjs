@@ -456,6 +456,13 @@ export async function createWorkspace({
   };
   const peers = new Set();
   const shared = { doc: new Y.Doc(), root: new Y.Doc() };
+  // What the server keeps for each account and shows to nobody else.
+  const accounts = new Map();
+  const server = ({ name }) => {
+    const user = accounts.get(name) ?? new Y.Doc();
+    accounts.set(name, user);
+    return { ...shared, user };
+  };
   const blocks = shared.doc.getMap("blocks");
   blocks.set(
     "note",
@@ -508,16 +515,19 @@ export async function createWorkspace({
     }
   }
   function copy(from, to) {
-    for (const key of ["doc", "root"]) {
+    for (const key of ["doc", "root", "user"]) {
       Y.applyUpdate(
         to[key],
         Y.encodeStateAsUpdate(from[key], Y.encodeStateVector(to[key])),
+        // Without an origin, Undo takes other people's edits for its own.
+        "sync",
       );
     }
   }
   async function editor(name) {
     const doc = new Y.Doc();
     const root = new Y.Doc();
+    const user = new Y.Doc({ guid: "userdata" });
     // Editors with the same name are tabs of one account.
     const self = { user: { id: name, name } };
     const states = new Map([[doc.clientID, self]]);
@@ -542,6 +552,8 @@ export async function createWorkspace({
     const peer = {
       doc,
       root,
+      user,
+      name,
       self,
       states,
       awareness,
@@ -576,6 +588,10 @@ export async function createWorkspace({
           refresh() {},
           watch: () => () => {},
         };
+        binding.userData = () => ({
+          current: () => user,
+          onDidChange: () => () => {},
+        });
         binding.docReadPermission = async () => peer.readable;
         binding.docPermission = async () => () =>
           peer.readable && !store.readonly;
@@ -598,7 +614,7 @@ export async function createWorkspace({
       },
     };
     peer.check();
-    copy(shared, peer);
+    copy(server(peer), peer);
     // The names that the app's storage and server give these failures.
     const names = {
       quota: "QuotaExceededError",
@@ -696,6 +712,7 @@ export async function createWorkspace({
       history.destroy();
       doc.destroy();
       root.destroy();
+      user.destroy();
       throw error;
     }
     function dispose() {
@@ -710,6 +727,7 @@ export async function createWorkspace({
       peers.delete(peer);
       doc.destroy();
       root.destroy();
+      user.destroy();
     }
     peers.add(peer);
     broadcast(peer, true);
@@ -805,10 +823,10 @@ export async function createWorkspace({
         ({ refused }) => !refused.local && !refused.server,
       );
       for (const peer of accepted) {
-        copy(peer, shared);
+        copy(peer, server(peer));
       }
       for (const peer of online) {
-        copy(shared, peer);
+        copy(server(peer), peer);
       }
       for (const peer of accepted) {
         peer.acknowledge();
@@ -826,6 +844,7 @@ export async function createWorkspace({
         }
         shared.doc.destroy();
         shared.root.destroy();
+        accounts.forEach((user) => user.destroy());
       }
     },
   };

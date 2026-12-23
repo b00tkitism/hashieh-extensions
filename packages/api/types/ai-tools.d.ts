@@ -85,6 +85,7 @@ export interface AIToolDocs
 export interface AIToolStorage {
   device: Pick<PluginStorage["device"], "get" | "entries">;
   workspace: Pick<PluginStorage["workspace"], "get" | "entries">;
+  user: Pick<PluginStorage["user"], "get" | "entries">;
   local: Pick<LocalStorage, "collections"> & {
     /** Pass the options that the rest of the plugin uses, with `migrate`. */
     open(

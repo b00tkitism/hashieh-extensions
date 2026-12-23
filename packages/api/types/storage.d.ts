@@ -9,17 +9,50 @@ export interface StorageMap {
   set(key: string, value: Json): void;
   delete(key: string): void;
 }
+/**
+ * Values by name, with one shape for this device, this account and the whole
+ * workspace. Hosts without `transact`, `clear` and `canWrite` answer false to
+ * `ctx.env.supports("storage-transactions")`.
+ *
+ * In synced storage each key merges on its own, and of two values that people
+ * give the same key at the same time only one stays. So keep one key for each
+ * item, such as `card:<id>`, and not a list of items under one key. If several
+ * people can change one item at once and nothing may be lost, give each writer a
+ * key, such as `vote:<item>:<user>`, and combine them when you read. For text
+ * that several people type in, use `DocHandle.sharedText`.
+ */
 export interface ObservableStorage extends StorageMap {
   entries(): Record<string, Json>;
-  onDidChange(fn: (keys: string[]) => void): Disposable;
-}
-/** `watchDelivery` starts again from zero when another workspace opens. */
-export interface WorkspaceStorage extends ObservableStorage, WatchesDelivery {
-  /** `local` is false for a change from another device or member. */
+  /**
+   * Whether `set` works now. False without the capability, while a member can
+   * only read the workspace, and while there is no such storage, for example
+   * before a workspace opens.
+   */
+  readonly canWrite: boolean;
+  /**
+   * Make several changes as one: with one check, one event and one update, so
+   * nobody sees half of them. Reads inside see what was just written. `fn` must
+   * be synchronous, and calls cannot be nested. If it throws, nothing changes.
+   * Only the storage it is called on takes part.
+   */
+  transact(fn: () => void): void;
+  /** Delete every key of this plugin in this storage, as one change. */
+  clear(): void;
+  /**
+   * `local` is false for a change from another device or member, and for one
+   * from another window.
+   */
   onDidChange(
     fn: (keys: string[], change: { local: boolean }) => void,
   ): Disposable;
 }
+/** `watchDelivery` starts again from zero when another workspace opens. */
+export interface WorkspaceStorage extends ObservableStorage, WatchesDelivery {}
+/**
+ * `watchDelivery` starts again from zero when another workspace opens or
+ * another account signs in.
+ */
+export interface UserStorage extends ObservableStorage, WatchesDelivery {}
 /**
  * This plugin's synced data for each block.
  *
@@ -63,10 +96,67 @@ export interface DocRecords {
     }) => void,
   ): Disposable;
 }
+export interface SharedTextEdit {
+  start: number;
+  /** What is there now. Rejects with `stale` if it is something else. */
+  expected: string;
+  replacement: string;
+}
+export interface SharedTextEvent {
+  /** The whole text after the change. */
+  value: string;
+  /**
+   * What was replaced, from start to end. Every `start` counts from the text
+   * before the event, as in the changes of common code editors. Move your caret
+   * by the changes before it, so that it stays with the text around it.
+   */
+  changes: { start: number; removed: number; inserted: string }[];
+  local: boolean;
+  source: ChangeSource;
+  /** This plugin made the change on this device. */
+  self: boolean;
+}
+/** Text that several people can type in at the same time, see `sharedText`. */
+export interface SharedText {
+  /** Empty if nobody has written anything. */
+  readonly value: string;
+  /** Inside `transact`. All positions refer to the text before these edits. */
+  edit(edits: SharedTextEdit[]): void;
+  /**
+   * Inside `transact`. Change the text to this value by replacing only the part
+   * that differs, for example after each `input` event of a text area.
+   */
+  set(value: string): void;
+  /**
+   * Called after every change, also by Undo and when the block is deleted, which
+   * empties the text, or comes back. Ends when the note closes.
+   */
+  onDidChange(callback: (event: SharedTextEvent) => void): Disposable;
+}
+export interface DocTexts {
+  /**
+   * Plain text beside a block, for example a caption, a formula or a script.
+   * People can edit it at the same time, also offline: everyone's changes are
+   * merged character by character, even the first ones. A record would keep only
+   * one of two versions. Use it for each text and not for lists; keep one record
+   * for each item of a list.
+   *
+   * `key` is a name of up to 256 characters. Do not make up new names for
+   * passing things, because every name stays in the note. The text belongs to
+   * the block like records do: it follows copies, type changes, snapshots and
+   * Page History, takes part in Undo and goes away with the block. When blocks
+   * merge, the result keeps records and texts of the same block.
+   *
+   * Check `ctx.env.supports("shared-text")` on older hosts.
+   */
+  sharedText(blockId: string, key: string): SharedText;
+}
 /**
  * Settings of this plugin. "user" settings, the default, stay on this device
- * and belong to one account, like PluginStorage.device. "workspace" settings
- * sync to everyone in the workspace.
+ * and belong to one account, like PluginStorage.device. They do not follow the
+ * user to other devices; keep what should in PluginStorage.user. "workspace"
+ * settings sync to everyone in the workspace. Members who change different
+ * settings at the same time both keep their change.
  *
  * What you read always fits the `settings` schema of the manifest: a saved value
  * that it rejects reads as its default, and stays saved until that setting
@@ -75,7 +165,10 @@ export interface DocRecords {
 export interface Settings {
   get(key: string, scope?: "user" | "workspace"): Json | undefined;
   set(key: string, value: Json, scope?: "user" | "workspace"): void;
-  /** Also called when a workspace of another account opens with another value. */
+  /**
+   * Also called for changes in other windows of this browser or app, and when a
+   * workspace of another account opens with another value.
+   */
   onDidChange(
     key: string,
     fn: (value: Json | undefined) => void,
@@ -89,13 +182,41 @@ export interface PluginStorage {
    * Android and iOS that is the account of the current workspace's server, and
    * local workspaces share a scope of their own. Opening a workspace of another
    * account switches the scope without a restart: `onDidChange` then reports
-   * the keys whose values differ, so do not keep a copy without listening.
+   * the keys whose values differ, so do not keep a copy without listening. It
+   * also reports what other windows save.
    */
   device: ObservableStorage;
   /**
    * Syncs to every member of the workspace, who can all read it. Never keep a
    * credential here or in "workspace" settings; use PluginContext.secrets.
+   *
+   * Everyone loads all of it with the workspace. Stay below about 1 MB for the
+   * whole plugin, also counting values that were replaced often. Keep data about
+   * a note in its records, large data in `blobs`, and what others do not need in
+   * `user` or `local`.
    */
   workspace: WorkspaceStorage;
+  /**
+   * Syncs to the devices of one account and to nobody else, for example reading
+   * positions, review history or personal pins. The values belong to the open
+   * workspace, so another workspace has its own. They need no write access to
+   * it: members who can only read keep theirs as well. Check
+   * `ctx.env.supports("user-storage")` on older hosts.
+   *
+   * Reads and writes throw `unavailable` on a published page and while nobody is
+   * signed in to the workspace's server, and `closed` without a workspace.
+   * `canWrite` tells before. In a workspace without a server the values belong
+   * to the workspace itself, and move to the account that uploads it.
+   *
+   * On a new device the values arrive after the plugin has started.
+   * `onDidChange` reports them, and `whenSynced()` resolves when this device has
+   * everything that the server has. Wait for it before you treat a missing
+   * value as new, such as when you copy older data here.
+   *
+   * It is private to the account but not encrypted, so credentials still belong
+   * in PluginContext.secrets. The app loads it with the workspace: stay below
+   * about 1 MB. A blob key in here does not keep the file, see `blobs.retain`.
+   */
+  user: UserStorage;
   blobs: Blobs;
 }

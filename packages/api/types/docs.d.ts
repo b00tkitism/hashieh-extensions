@@ -11,7 +11,7 @@ import type { DocMetadata } from "./doc-metadata.js";
 import type { DocContent, DocReads } from "./doc-reads.js";
 import type { Presence } from "./presence.js";
 import type { DocReferences } from "./search.js";
-import type { DocRecords } from "./storage.js";
+import type { DocRecords, DocTexts } from "./storage.js";
 import type { MemberOptions, User } from "./organisation.js";
 
 export interface Docs
@@ -73,6 +73,7 @@ export interface DocHandle
     DocCustomBlocks,
     DocChanges,
     DocRecords,
+    DocTexts,
     DocDelivery,
     DocWriteAccess {
   id: string;
