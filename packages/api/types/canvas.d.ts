@@ -1,4 +1,8 @@
 import type { ChangeSource } from "./changes.js";
+import type {
+  CanvasToolSpec,
+  CanvasViewExtensions,
+} from "./canvas-extensions.js";
 import type { Disposable } from "./common.js";
 import type { DocHandle } from "./docs.js";
 
@@ -377,7 +381,7 @@ export interface CanvasContent {
  * of `mount` and `onViewportChange`, and `readonlyReason`. `"canvas-events"`
  * covers `onDidChangeElements`, and `"doc-canvas"` `DocHandle.canvas`.
  */
-export interface Canvas extends CanvasContent {
+export interface Canvas extends CanvasContent, CanvasViewExtensions {
   readonly docId: string;
   readonly workspaceId: string;
   readonly active: boolean;
@@ -386,7 +390,12 @@ export interface Canvas extends CanvasContent {
   readonly readonlyReason?: CanvasReadonlyReason;
   readonly suspended: boolean;
   viewport(): CanvasViewport;
-  setViewport(center: CanvasPoint, zoom: number): void;
+  /** `animate` moves there smoothly, unless the user prefers less motion. */
+  setViewport(
+    center: CanvasPoint,
+    zoom: number,
+    options?: { animate?: boolean },
+  ): void;
   /** With `throttle: "frame"`, at most once before each frame. Otherwise for
    * every step, at once. */
   onViewportChange(
@@ -420,4 +429,12 @@ export interface CanvasAccess {
   open(options?: { signal?: AbortSignal }): Promise<Canvas>;
   /** Fires when the canvas mounts, unmounts or changes writability. */
   onDidChange(fn: (canvas?: Canvas) => void): Disposable;
+  /**
+   * Put a tool into the toolbar of every canvas, also those that open later. The
+   * tools of all plugins share one button, which opens a menu if there are
+   * several. Disposing it ends what the tool is doing. The features
+   * `"canvas-tools"`, `"canvas-render"` and `"canvas-present"` say whether the
+   * host has this, `Canvas.render` and `Canvas.present`.
+   */
+  registerTool(spec: CanvasToolSpec): Disposable;
 }

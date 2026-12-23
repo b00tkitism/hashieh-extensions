@@ -8,6 +8,7 @@ export * from "./types/auth.js";
 export * from "./types/blobs.js";
 export * from "./types/blocks.js";
 export * from "./types/canvas.js";
+export * from "./types/canvas-extensions.js";
 export * from "./types/changes.js";
 export * from "./types/commands.js";
 export * from "./types/common.js";
