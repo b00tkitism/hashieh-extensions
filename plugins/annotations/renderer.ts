@@ -359,6 +359,9 @@ export function activate(ctx: PluginContext) {
       })
       .catch(ctx.log.error);
     return {
+      // Marks are placed in percent, so another page size changes nothing here.
+      update: (next: Page) =>
+        next.blobId === page.blobId && next.page === page.page,
       dispose() {
         disposed = true;
         reset();
