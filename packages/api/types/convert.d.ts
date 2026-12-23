@@ -23,7 +23,7 @@ export interface DocImport {
   docId: string;
   /** The new blocks directly at the place, in order. */
   blockIds: string[];
-  /** What was left out, in English. */
+  /** What was left out or is not in the note, in English. */
   warnings: string[];
 }
 export interface ExportOptions {
@@ -40,6 +40,10 @@ export interface ImportOptions {
    * blocks, as one Undo step. `parent` is a block that can hold others, usually
    * the "affine:note". Without this there is a new note, for which the account
    * needs the right to create one.
+   *
+   * What a snapshot has on its canvas is left out here, with a warning. A block
+   * that shows a part of a canvas names the original, which AFFiNE looks up in
+   * this note and in others of the workspace.
    */
   into?: { doc: string; parent: string; before?: string };
   /** The title of a new note. By default that of the front matter, of the HTML

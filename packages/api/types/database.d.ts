@@ -146,6 +146,9 @@ export interface Database {
    * `options` replaces the list. An option with a known ID, or without one but
    * with a known name, stays the same option. Another `type` converts the
    * cells, as far as their text makes sense there, and adds missing options.
+   * A column with text or of a type of this plugin keeps every text, also one
+   * that means nothing there. "select" and "multi-select" have the same options,
+   * and "select" keeps the first one of a cell.
    */
   updateColumn(
     id: string,
