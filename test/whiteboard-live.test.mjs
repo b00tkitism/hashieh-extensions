@@ -47,6 +47,7 @@ function fixture(t) {
   };
   const board = { id: "board", caption: "Excalidraw: Test", sourceId: "png" };
   const reads = [];
+  const transactions = [];
   const map = (source) => ({
     get(k) {
       reads.push(k);
@@ -129,7 +130,10 @@ function fixture(t) {
       keys: () => [...new Set([...records.keys(), ...legacy.keys()])],
       get: (k) => map(records.has(k) ? records : legacy).get(k),
     }),
-    transact: (cb) => spaceDoc.transact(cb),
+    transact: (cb, options) => {
+      transactions.push(options);
+      spaceDoc.transact(cb);
+    },
     onDidChange(cb) {
       events.on("change", cb);
       return { dispose: () => events.off("change", cb) };
@@ -200,6 +204,7 @@ function fixture(t) {
     received,
     errors,
     reads,
+    transactions,
     files,
     shapes,
     awareness,
@@ -257,7 +262,7 @@ test("invalid opening records cannot publish presence or start a partial session
 
 test("the first visible point gets the first write; drag updates coalesce and Leave flushes", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const { join, editor, records, events, shapes } = fixture(t);
+  const { join, editor, records, events, shapes, transactions } = fixture(t);
   editor.isEditing = () => true;
   const live = join();
   const move = (version, width, height) => {
@@ -278,6 +283,8 @@ test("the first visible point gets the first write; drag updates coalesce and Le
   await live.pause();
   assert.equal(records.get(key).version, 4);
   assert.equal(records.size, 1);
+  // A long stroke must not push the user's steps out of the note's history.
+  assert.deepEqual(transactions, [{ undo: "none" }, { undo: "none" }]);
 });
 
 test("the final point bypasses the drag timer and leaves no duplicate write", (t) => {

@@ -1,4 +1,5 @@
 import type { Blobs } from "./blobs.js";
+import type { ChangeSource } from "./changes.js";
 import type { Disposable, Json } from "./common.js";
 import type { LocalStorage } from "./local.js";
 
@@ -34,13 +35,23 @@ export interface DocRecords {
   records(
     id: string,
   ): StorageMap & { keys(): string[]; entries(): Record<string, Json> };
-  /** A reset invalidates all keys, for example after restoring a snapshot. */
+  /**
+   * Follows one block until the note closes, also through deletion and Undo.
+   * While the block is gone there are no events. A reset invalidates all keys,
+   * for example when the block comes back or a snapshot was restored.
+   *
+   * Records of a deleted block are cleared with it. If another device wrote one
+   * at the same time, the app removes it later, after at least 30 minutes.
+   */
   watchRecords(
     id: string,
     callback: (event: {
       keys: string[];
       local: boolean;
       reset: boolean;
+      source: ChangeSource;
+      /** This plugin made the change on this device. */
+      self: boolean;
     }) => void,
   ): Disposable;
 }

@@ -209,15 +209,20 @@ export function collaborate(
     }
     writing = true;
     try {
-      doc.transact(() => {
-        for (const [key, file] of files) {
-          records.set(`live:image:${key}`, file);
-        }
-        for (const shape of changes) {
-          // Separate writers keep their versions until the preview is saved.
-          records.set(`live:shape:${session}:${shape.id}`, shape);
-        }
-      });
+      // The drawing has its own Undo. These batches would push the user's
+      // steps out of the note's history.
+      doc.transact(
+        () => {
+          for (const [key, file] of files) {
+            records.set(`live:image:${key}`, file);
+          }
+          for (const shape of changes) {
+            // Separate writers keep their versions until the preview is saved.
+            records.set(`live:shape:${session}:${shape.id}`, shape);
+          }
+        },
+        { undo: "none" },
+      );
       for (const key of files.keys()) {
         knownFiles.add(key);
       }

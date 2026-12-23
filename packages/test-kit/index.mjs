@@ -621,6 +621,8 @@ export async function createWorkspace({
           added: [],
           changed: [],
           removed: [],
+          kind: "access",
+          source: "unknown",
         });
         binding?.accessChanged.emit();
       },

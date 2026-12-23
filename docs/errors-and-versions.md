@@ -98,3 +98,5 @@ if (ctx.env.supports("errors")) {
 | `tasks` | The second argument, `timeoutMs` and `priority` of `tasks.run`, `diagnostics.start` and `measureSync`, and `stalled`, `tasks`, `workers` and `resources` in snapshots |
 | `schedules` | `tasks.every` and `tasks.exclusive` |
 | `worker-calls` | `call` and `dispose` on workers, for `serveWorker` |
+| `transactions` | Rollback when a `transact` callback throws, its `undo` and `mergeKey` options, `inherit` in `replaceText` and `applyTextEdits`, and `setText` that edits only what differs |
+| `change-events` | `kind`, `source`, `self` and `transfers` on changes, `source` and `self` in `watchRecords`, and events for closed notes, titles and tags |

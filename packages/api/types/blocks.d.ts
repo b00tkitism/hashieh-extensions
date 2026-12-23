@@ -37,19 +37,44 @@ export interface Block {
   children: string[];
   props: Record<string, Json>;
 }
+/**
+ * The style of new text, such as bold, a link or a plugin's inline mark.
+ *
+ * - "none", the default: plain text.
+ * - "left": like the character before it, as if the user typed there.
+ * - "replaced": like the first character it replaces, or "left" if it replaces
+ *   nothing.
+ *
+ * Mentions, formulas and footnotes are never copied.
+ */
+export type InheritStyle = "none" | "left" | "replaced";
 export interface TextEdit {
   id: string;
   start: number;
   expected: string;
   replacement: string;
+  inherit?: InheritStyle;
 }
 /** Native blocks and text of one document. */
 export interface DocBlocks {
   blocks(): Block[];
   block(id: string): Block | undefined;
+  /**
+   * Change the text to this value. Only the part that differs is replaced, in
+   * the style of what it replaces, so other people's concurrent edits elsewhere
+   * in the block and all other formatting survive. Two people who replace the
+   * same part at the same time still get both versions. For several small edits
+   * use `applyTextEdits`.
+   */
   setText(block: string, text: string): void;
   textRuns(block: string): TextRun[];
-  replaceText(block: string, start: number, length: number, text: string): void;
+  replaceText(
+    block: string,
+    start: number,
+    length: number,
+    text: string,
+    options?: { inherit?: InheritStyle },
+  ): void;
   /** Inside transact. All offsets refer to the original text. */
   applyTextEdits(edits: TextEdit[]): void;
   formatText(
