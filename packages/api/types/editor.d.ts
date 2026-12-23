@@ -100,7 +100,9 @@ export interface EditorHookOptions {
   /**
    * Only for these kinds of blocks. Without it, input rules, completions and
    * transfers leave out code blocks and everything inside tables and databases,
-   * and key handlers leave out nothing.
+   * and key handlers leave out nothing. Naming "affine:table" or
+   * "affine:database" lets a transfer handler take part there. Input rules and
+   * completions cannot work in cells, and throw "invalid" for these two.
    */
   flavours?: string[];
   /** Higher numbers come first. The default is 0. */
@@ -249,6 +251,11 @@ export interface Editor {
    * that writes. A promise of either can take up to 10 seconds, but holds up the
    * paste, so look at the data first. If the place has changed in the meantime,
    * the host tells the user and pastes nothing.
+   *
+   * What you leave to AFFiNE after a wait still goes to the place of the paste
+   * or drop, also if the user has clicked elsewhere in the note. If the user is
+   * in another field by then, or the place of a drop is out of view, the host
+   * tells the user and inserts nothing.
    *
    * `at` is the selection that a paste replaces, or the place of a drop.
    */
