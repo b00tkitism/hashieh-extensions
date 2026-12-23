@@ -35,16 +35,21 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
     indexedDB: new IDBFactory(),
     IDBKeyRange,
     localStorage,
+    navigator: {
+      get onLine() {
+        return peer.online;
+      },
+    },
     async fetch(url) {
       if (url === "/api/auth/session") {
+        if (!peer.online && !starting) {
+          throw new TypeError("Session offline");
+        }
         return Response.json({
           user: peer.account === "local" ? null : { id: peer.account },
         });
       }
       if (!peer.online) {
-        if (!peer.online && !starting) {
-          throw new TypeError("Session offline");
-        }
         throw new TypeError("Catalog offline");
       }
       if (url === root + "index.json") {
@@ -145,12 +150,12 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
     });
     runtime.server = selected;
     runtime.account = peer.account;
+    runtime.aiAccount = peer.account === "local" ? undefined : peer.account;
     peer.attach(runtime.binding);
     tools.bind(runtime);
     await runtime.load(sources);
     peer.check();
     const entry = runtime.entries.get(id);
-    runtime.aiAccount = peer.account === "local" ? undefined : peer.account;
     if (!entry) {
       throw new Error(runtime.errors.join("; ") || "Invalid manifest");
     }

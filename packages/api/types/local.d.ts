@@ -53,7 +53,15 @@ export interface LocalStorage {
       version?: number;
       /** Prior versions per key, 0 to 20. Deleting a key also removes its history. */
       history?: number;
-      /** Synchronous, atomic upgrade. Prior-format history is discarded on success. */
+      /**
+       * Synchronous, atomic upgrade. Prior-format history is discarded on success.
+       *
+       * It can also run in a collection that already has this version: on
+       * desktop, Android and iOS the user may later assign records from before
+       * accounts were separated. They never replace a record of the account.
+       * One of these that `migrate` throws for stays hidden, and later opens
+       * offer it again. Any other throw fails `open` and changes nothing.
+       */
       migrate?: (
         key: string,
         value: LocalValue,

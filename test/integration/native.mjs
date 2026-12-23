@@ -69,7 +69,9 @@ try {
     ...packages,
     "typescript@5.9.3",
   );
-  await cp(join(sdk, "test/integration/kit.mjs"), join(root, "kit.mjs"));
+  for (const file of ["kit.mjs", "kit-session.mjs", "kit-tools.mjs"]) {
+    await cp(join(sdk, "test/integration", file), join(root, file));
+  }
   console.log(run(root, process.execPath, "kit.mjs", checkout));
   const guide = await readFile(
     join(root, "node_modules/@affine-ext/test-kit/README.md"),
