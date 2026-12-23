@@ -3,7 +3,11 @@ import { test } from "node:test";
 import * as Y from "yjs";
 import { createEmptyCard, fsrs, Rating } from "ts-fsrs";
 import {
+  createCard,
+  openDeck,
   readDeck,
+  removeCard,
+  saveReview,
   writeSchedule,
   scheduleChanged,
 } from "../plugins/flashcards/schedules.ts";
@@ -11,7 +15,9 @@ import {
 const storage = (doc) => {
   const entries = doc.getMap("plugin:ir.abnoos.flashcards");
   return {
+    canWrite: true,
     set: (k, v) => entries.set(k, v),
+    delete: (k) => entries.delete(k),
     entries: () => structuredClone(entries.toJSON()),
   };
 };
@@ -64,4 +70,47 @@ test("removed cards stay removed on late legacy sync and can be recreated", () =
   assert.equal(scheduleChanged(["other", "schedule:d:a"]), true);
   assert.equal(scheduleChanged(["deck"]), true);
   assert.equal(scheduleChanged(["unknown"]), false);
+});
+
+test("members share the cards but not their progress, and nothing old is lost", () => {
+  const shared = storage(new Y.Doc());
+  const reviewed = { ...card("a").state, reps: 4 };
+  writeSchedule(shared, "d:a", { ...card("a"), state: reviewed });
+  writeSchedule(shared, "d:b", card("b"));
+  const before = shared.entries();
+  const [nora, omid] = [1, 2].map(() => ({
+    storage: { workspace: shared, user: storage(new Y.Doc()) },
+  }));
+  // Both start from what the workspace has.
+  assert.equal(openDeck(nora)["d:a"].state.reps, 4);
+  saveReview(nora, "d:a", openDeck(nora)["d:a"], { ...reviewed, reps: 5 });
+  assert.equal(openDeck(nora)["d:a"].state.reps, 5);
+  assert.equal(openDeck(omid)["d:a"].state.reps, 4);
+  assert.deepEqual(shared.entries(), before);
+  assert.equal(scheduleChanged(Object.keys(nora.storage.user.entries())), true);
+  // An older host has one schedule for everyone, as before.
+  const old = { storage: { workspace: shared } };
+  saveReview(old, "d:b", openDeck(old)["d:b"], { ...reviewed, reps: 1 });
+  assert.equal(openDeck(omid)["d:b"].state.reps, 1);
+});
+
+test("a card that is made again starts new for every member", async () => {
+  const shared = storage(new Y.Doc());
+  const [nora, omid] = [1, 2].map(() => ({
+    storage: { workspace: shared, user: storage(new Y.Doc()) },
+  }));
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 5));
+  createCard(nora, "d:a", card("a"));
+  for (const member of [nora, omid]) {
+    const entry = openDeck(member)["d:a"];
+    saveReview(member, "d:a", entry, { ...entry.state, reps: 3 });
+    assert.equal(openDeck(member)["d:a"].state.reps, 3);
+  }
+  removeCard(nora, "d:a");
+  assert.deepEqual(openDeck(omid), Object.create(null));
+  assert.deepEqual(nora.storage.user.entries(), {});
+  await wait();
+  createCard(nora, "d:a", card("a"));
+  assert.equal(openDeck(nora)["d:a"].state.reps, 0);
+  assert.equal(openDeck(omid)["d:a"].state.reps, 0);
 });

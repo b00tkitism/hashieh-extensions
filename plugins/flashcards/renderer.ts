@@ -17,9 +17,11 @@ import { locate, source, target } from "../../shared/blocks";
 import { content, mask } from "./content";
 import { registerAIDrafts } from "./ai";
 import {
-  readDeck,
+  createCard,
+  openDeck,
+  removeCard,
+  saveReview,
   scheduleChanged,
-  writeSchedule,
   type Card,
 } from "./schedules";
 
@@ -74,7 +76,7 @@ export function activate(ctx: PluginContext) {
   );
   const scheduler = fsrs();
   const deck = (): Deck =>
-    ctx.workspaces.current ? readDeck(ctx.storage.workspace) : {};
+    ctx.workspaces.current ? openDeck(ctx) : {};
   const badges = new Set<HTMLElement>();
   const markers = ctx.ui.registerBlockMarkers("flashcards.edit");
   // The host asks for both toolbar labels as the selection moves. Reuse
@@ -175,11 +177,14 @@ export function activate(ctx: PluginContext) {
   ctx.workspaces.onDidOpen(watch);
   ctx.workspaces.onDidClose(update);
   ctx.docs.onDidChangeActive(update);
-  ctx.storage.workspace.onDidChange((keys) => {
+  const saved = (keys: string[]) => {
     if (scheduleChanged(keys)) {
       update();
     }
-  });
+  };
+  ctx.storage.workspace.onDidChange(saved);
+  // Older hosts do not have it.
+  (ctx.storage as Partial<typeof ctx.storage>).user?.onDidChange(saved);
   if (ctx.workspaces.current) {
     watch(ctx.workspaces.current);
   }
@@ -240,7 +245,7 @@ export function activate(ctx: PluginContext) {
           ext.set("children", true);
         }
       });
-      writeSchedule(ctx.storage.workspace, key, {
+      createCard(ctx, key, {
         doc: doc.id,
         block: block.id,
         state: createEmptyCard(),
@@ -447,10 +452,7 @@ export function activate(ctx: PluginContext) {
             if (!cards) {
               return;
             }
-            writeSchedule(ctx.storage.workspace, key, {
-              ...entry,
-              state: createEmptyCard(),
-            });
+            saveReview(ctx, key, entry, createEmptyCard());
             close();
             ctx.ui.notify("Card due now");
           }),
@@ -495,7 +497,7 @@ export function activate(ctx: PluginContext) {
                 }
               });
             }
-            writeSchedule(ctx.storage.workspace, key, null);
+            removeCard(ctx, key);
             close();
             ctx.ui.notify("Card removed");
           },
@@ -720,10 +722,7 @@ export function activate(ctx: PluginContext) {
                       const state = scheduler.repeat(entry.state, new Date())[
                         grade
                       ].card;
-                      writeSchedule(ctx.storage.workspace, key, {
-                        ...entry,
-                        state,
-                      });
+                      saveReview(ctx, key, entry, state);
                       body.replaceChildren();
                       return next(i + 1);
                     },

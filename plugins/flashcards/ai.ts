@@ -2,7 +2,7 @@ import type { Json, PluginContext } from "@affine-ext/api";
 import { createEmptyCard } from "ts-fsrs";
 import { source, target } from "../../shared/blocks";
 import { active } from "../../shared/ui";
-import { readDeck, writeSchedule } from "./schedules";
+import { createCard, openDeck } from "./schedules";
 
 const sourceLimit = 8192;
 const questionLimit = 2000;
@@ -151,7 +151,7 @@ export function registerAIDrafts(ctx: PluginContext) {
       doc.canWrite &&
       doc.block(block.id)?.text === block.text &&
       JSON.stringify(records.entries()) === metadata &&
-      !readDeck(ctx.storage.workspace)[key] &&
+      !openDeck(ctx)[key] &&
       !records.get("question") &&
       selectionMatches();
     if (!unchanged()) {
@@ -332,7 +332,7 @@ export function registerAIDrafts(ctx: PluginContext) {
               records.set("answer", answer.value.trim());
               records.set("answerSource", block.text);
             });
-            writeSchedule(ctx.storage.workspace, key, {
+            createCard(ctx, key, {
               doc: doc.id,
               block: block.id,
               state: createEmptyCard(),
