@@ -60,13 +60,13 @@ Serve the contents over HTTPS and allow cross-origin requests without credential
 
 `dev` rebuilds after each change to your plugin or to a file that it imports from elsewhere. Serve `.affine-dev/` over HTTPS and connect it like a catalog. Reload the app and approve the change after each build.
 
-A mistake in the source does not end `dev`, not even in its first build. It ends when changing the source cannot help: for a missing dependency, an output folder that holds something else, or a lock that an interrupted build left behind. Stop it with Ctrl+C, so that a running build can finish.
+A mistake in the source does not end `dev`, not even in its first build. It ends when changing the source cannot help: for a missing dependency, an output folder that holds something else, or a lock that an interrupted build left behind. Stop it, like every command, with Ctrl+C. The build that is running is then dropped and leaves no lock. If a command does not end, press Ctrl+C again after a second.
 
-You can run `dev` in several plugins that share a source folder. Builds of the same folder wait for each other, for up to a minute. If a lock appears while `dev` runs and nobody holds it, `dev` reports it and goes on when you have removed it.
+You can run `dev` in several plugins that share a source folder. Builds of the same folder wait for each other, for up to a minute. If a lock appears while `dev` runs and nobody holds it, `dev` reports it and goes on when you have removed it. Give each `dev` its own `--out` folder. It can be inside the plugin, because `dev` ignores the catalogs that others write there.
 
 **Debugging.** Builds from `dev` are readable and contain a source map. In the developer tools of a browser or of the desktop app, find `renderer.ts` under `affine-plugin://<your plugin ID>`. For Android, open `chrome://inspect` in Chrome on a computer that is connected to the device; this needs a debug build of the app. Set breakpoints in handlers instead of `activate`, because the app stops a plugin whose activation takes more than ten seconds.
 
-`build`, `pack`, `catalog` and `all` make small code without a map. Libraries that check `process.env.NODE_ENV` get `"production"` there and `"development"` in `dev`. Add `--sourcemap` to include one. It contains your complete source code.
+`build`, `pack`, `catalog` and `all` make small code without a map. Add `--sourcemap` to include one. It contains your complete source code. The result is the same from every folder that you run them in. Libraries that check `process.env.NODE_ENV` get `"production"` there and `"development"` in `dev`.
 
 ## Depend on another plugin
 
@@ -97,4 +97,4 @@ export function activate(ctx: PluginContext): Greeter {
 
 ## In a build script
 
-`create-affine-plugin/build.mjs` exports `compile(folder, options)`, `packagePlugin(folder, out, options)` and `packageCatalog(paths, out, options)`. The options are `sourcemap` and `development`, which makes the readable builds of `dev`.
+`create-affine-plugin/build.mjs` exports `compile(folder, options)`, `packagePlugin(folder, out, options)` and `packageCatalog(paths, out, options)`. The options are `sourcemap`, `development`, which makes the readable builds of `dev`, and `signal`, an `AbortSignal` that stops a build before it replaces anything.

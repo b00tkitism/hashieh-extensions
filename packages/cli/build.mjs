@@ -81,6 +81,19 @@ export function rewrite(tier, renderer = true) {
   };
 }
 
+/** esbuild names files from the plugin's folder. Name them from this one. */
+function fromHere(messages, dir) {
+  const locations = messages.flatMap(({ location, notes }) => [
+    location,
+    ...notes.map((note) => note.location),
+  ]);
+  for (const location of new Set(locations)) {
+    if (location && (location.namespace || "file") === "file") {
+      location.file = relative(process.cwd(), resolve(dir, location.file));
+    }
+  }
+}
+
 /** Show esbuild's list of problems with the source lines they are about. */
 export async function explain(error) {
   if (!error?.errors?.[0]?.text) {
@@ -132,6 +145,24 @@ function recordInputs({ files, wanted }) {
   };
 }
 
+// A CommonJS or lazily imported file in a bundle: __commonJS({ "file"() {} })
+// or, for a file that awaits at the top, __esm({ async "file"() {} })
+const wrapperName =
+  /(\b__(?:commonJS|esm)\d*\(\{\s*(?:async(?![\w$])\s*)?)("(?:[^"\\\n]|\\.)+"|'(?:[^'\\\n]|\\.)+'|[\w$]+)(?=\()/g;
+
+/**
+ * Unless it shortens names itself, esbuild labels such files with their path,
+ * which depends on the computer. The code uses the first key, whatever it is.
+ * Keep the length, because a source map counts columns.
+ */
+function withoutPaths(code) {
+  return code.replace(wrapperName, (_, start, name) => {
+    // A quote also parts the name from `async`.
+    const label = start.endsWith("async") ? " m" : "m";
+    return start + label.padEnd(name.length);
+  });
+}
+
 /**
  * Bundle one entry point. Shortened names of CSS modules would be the same in
  * every plugin, so with modules only the script's names are shortened.
@@ -157,7 +188,7 @@ async function bundle(id, options, inputs) {
     const index = outputFiles.findIndex(({ path }) => path === outfile);
     const script = await build({
       stdin: {
-        contents: outputFiles[index].contents,
+        contents: withoutPaths(outputFiles[index].text),
         resolveDir: dirname(outfile),
         sourcefile: basename(outfile),
       },
@@ -178,7 +209,7 @@ async function bundle(id, options, inputs) {
 /**
  * `development` keeps the code readable. It and `sourcemap` add a source map
  * and a name for the debugger. `inputs` receives what the build reads.
- * `signal` ends only the wait for another build of the same source.
+ * `signal` stops a build that has not been published yet.
  */
 async function compileTo(
   dir,
@@ -197,6 +228,8 @@ async function compileTo(
   }
   await mkdir(dist);
   const opts = {
+    // The same source gives the same bytes, wherever the command runs.
+    absWorkingDir: dir,
     bundle: true,
     target: "es2022",
     minify: !development,
@@ -227,7 +260,7 @@ async function compileTo(
   for (const [name, source] of sources) {
     const file = join(dir, source);
     const outfile = join(dir, "dist", name + ".js");
-    const { metafile, outputFiles, warnings } = await bundle(
+    const building = bundle(
       m.id,
       {
         ...opts,
@@ -244,6 +277,13 @@ async function compileTo(
       },
       inputs,
     );
+    const { metafile, outputFiles, warnings } = await building.catch(
+      (error) => {
+        fromHere(error.errors ?? [], dir);
+        throw error;
+      },
+    );
+    fromHere(warnings, dir);
     const own = warnings.filter(
       (w) => w.pluginName === "affine-shared-modules",
     );
@@ -263,7 +303,7 @@ async function compileTo(
         importedStyles = contents;
         // It is already included if the renderer imports it too.
         ownStyles &&= !Object.keys(metafile.inputs).some(
-          (path) => resolve(path) === join(dir, "style.css"),
+          (path) => resolve(dir, path) === join(dir, "style.css"),
         );
       } else {
         throw Error(`${source} imports CSS, but a worker has no page to style`);
@@ -443,9 +483,12 @@ export async function stagePackages(paths, out, entries, useFirst = false) {
 }
 
 export async function packagePlugin(dir, out, options) {
-  const [entry] = await publish(out, "pack", async (stage) => [
-    await writePackage(dir, stage, options),
-  ]);
+  const [entry] = await publish(
+    out,
+    "pack",
+    async (stage) => [await writePackage(dir, stage, options)],
+    options?.signal,
+  );
   return entry;
 }
 
@@ -469,7 +512,7 @@ export function packageCatalog(
   out,
   { source = false, ...options } = {},
 ) {
-  return buildCatalog(out, async (stage) => {
+  const populate = async (stage) => {
     const entries = [];
     const built = [];
     for (const path of paths) {
@@ -489,11 +532,12 @@ export function packageCatalog(
       console.warn(`Warning: ${problem}`);
     }
     return entries;
-  });
+  };
+  return buildCatalog(out, populate, options.signal);
 }
 
-export function buildCatalog(out, populate) {
-  return publish(out, "all", populate);
+export function buildCatalog(out, populate, signal) {
+  return publish(out, "all", populate, signal);
 }
 
 /** Replace a development catalog. The first entry is the plugin it is for. */

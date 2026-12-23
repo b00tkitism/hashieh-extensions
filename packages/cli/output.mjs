@@ -80,6 +80,7 @@ async function acquire(lock, signal) {
 
 // Keep staging and backups on the destination filesystem. Creating this
 // directory also locks the output until publication or rollback completes.
+// `signal` stops the wait and the build, but not a publication that has begun.
 export async function publishOutput(
   out,
   prepare,
@@ -102,6 +103,7 @@ export async function publishOutput(
     await mkdir(stage);
     await mkdir(backup);
     const { next, replace, commit, result } = await prepare(stage);
+    signal?.throwIfAborted();
     for (const name of replace) {
       await move(join(out, name), join(backup, name));
     }

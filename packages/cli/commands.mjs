@@ -12,13 +12,16 @@ const commands = {
   build: {
     options: { sourcemap },
     single: true,
-    run: ([folder = "."], options) => compile(folder, options),
+    run: ([folder = "."], options, signal) =>
+      compile(folder, { ...options, signal }),
   },
   dev: {
     options: { out, with: { type: "string", multiple: true } },
     single: true,
-    run: ([folder = "."], { with: extras = [], out }) =>
+    endless: true,
+    run: ([folder = "."], { with: extras = [], out }, signal) =>
       develop({
+        signal,
         folder: resolve(folder),
         extras: extras.map((path) => resolve(path)),
         out: resolve(out ?? process.env.AFFINE_PLUGIN_OUTPUT ?? ".affine-dev"),
@@ -27,28 +30,37 @@ const commands = {
   pack: {
     options: { out, sourcemap },
     single: true,
-    async run([folder = "."], { out = "catalog", ...options }) {
-      console.log(await packagePlugin(resolve(folder), resolve(out), options));
+    async run([folder = "."], { out = "catalog", ...options }, signal) {
+      console.log(
+        await packagePlugin(resolve(folder), resolve(out), {
+          ...options,
+          signal,
+        }),
+      );
     },
   },
   catalog: {
     options: { out, sourcemap },
-    async run(paths, { out = "catalog", ...options }) {
+    async run(paths, { out = "catalog", ...options }, signal) {
       const inputs = paths.length ? paths : ["."];
-      await packageCatalog(inputs, resolve(out), options);
+      await packageCatalog(inputs, resolve(out), { ...options, signal });
     },
   },
   all: {
     options: { out, sourcemap },
     none: true,
-    async run(_, { out = "catalog", ...options }) {
+    async run(_, { out = "catalog", ...options }, signal) {
       const root = resolve("plugins");
       const folders = (await readdir(root, { withFileTypes: true }))
         .filter((entry) => entry.isDirectory())
         .map((entry) => entry.name)
         .sort()
         .map((name) => join(root, name));
-      await packageCatalog(folders, resolve(out), { ...options, source: true });
+      await packageCatalog(folders, resolve(out), {
+        ...options,
+        signal,
+        source: true,
+      });
     },
   },
   types: {
@@ -78,6 +90,44 @@ async function writeTypes(paths, out) {
   }
 }
 
+function endWith(name) {
+  process.removeAllListeners(name);
+  process.kill(process.pid, name);
+}
+
+/**
+ * Let a command remove its locks when it is asked to end. Then end with the
+ * same signal, so that a script does not go on with the next command.
+ */
+async function interruptible(command, work) {
+  const stop = new AbortController();
+  let received;
+  let since;
+  // A terminal sends SIGHUP when it is closed.
+  for (const name of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.on(name, () => {
+      if (!received) {
+        received = name;
+        since = Date.now();
+        stop.abort();
+      } else if (Date.now() - since > 1000) {
+        // Not npm, which repeats the signal at once. The user insists.
+        endWith(name);
+      }
+    });
+  }
+  try {
+    await work(stop.signal);
+  } catch (error) {
+    if (!received) {
+      throw error;
+    }
+  }
+  if (received && !command.endless) {
+    endWith(received);
+  }
+}
+
 export async function main([name = "build", ...args]) {
   // Doctor reads its own options, because scripts call it directly.
   if (name === "doctor") {
@@ -100,7 +150,9 @@ export async function main([name = "build", ...args]) {
     throw Error(`Unexpected argument for ${name}: ${positionals[most]}`);
   }
   try {
-    await command.run(positionals, values);
+    await interruptible(command, (signal) =>
+      command.run(positionals, values, signal),
+    );
   } catch (error) {
     throw await explain(error);
   }
