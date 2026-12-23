@@ -77,7 +77,7 @@ function fixture() {
         return docs.get(doc)?.filter((b) => !ids || ids.includes(b.id));
       },
     },
-    search: { query: async () => [{ docId: "other" }] },
+    search: { query: async () => ({ items: [{ docId: "other" }] }) },
     onDispose(fn) {
       dispose = fn;
     },

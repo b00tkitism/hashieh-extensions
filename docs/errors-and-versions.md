@@ -92,3 +92,4 @@ if (ctx.env.supports("errors")) {
 | `open-external` | `ctx.ui.openExternal` |
 | `blob-refs` | `storage.blobs.retain`, `release` and `list`, the options of `put`, and error codes for uploads |
 | `access` | `docs.access`, `DocHandle.onDidChangeWritable`, the `denied` scan status, and `signal` on `docs.get`, `docs.current`, `docs.readBlocks` and `search.query` |
+| `search-index` | `docs.references`, pages, ranges and filters in `search.query`, `search.onDidChangeIndex`, and content providers with an `id`, a `version` and `invalidate` |

@@ -8,9 +8,11 @@ import type { DocDelivery } from "./delivery.js";
 import type { DocMetadata } from "./doc-metadata.js";
 import type { DocReads } from "./doc-reads.js";
 import type { Presence } from "./presence.js";
+import type { DocReferences } from "./search.js";
 import type { DocRecords } from "./storage.js";
 
-export interface Docs extends DocAccess, DocMetadata, DocReads, DocsChanges {
+export interface Docs
+  extends DocAccess, DocMetadata, DocReads, DocReferences, DocsChanges {
   /** The note in the active editor. Undefined if there is none, or if this
    * account may not read it. Waits as `get` does. */
   current(options?: { signal?: AbortSignal }): Promise<DocHandle | undefined>;

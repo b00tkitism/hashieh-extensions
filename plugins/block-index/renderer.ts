@@ -4,6 +4,7 @@ import type {
   Disposable,
   DocHandle,
   PluginContext,
+  SearchHit,
   Workspace,
 } from "@affine-ext/api";
 import { inlineReferences } from "../../shared/references";
@@ -339,9 +340,14 @@ function workspaceIndex(
         }
       }
       if (results.length < 7) {
-        const hits = await ctx.search.query(ws, term, { prefer: "local" });
+        const page = await ctx.search.query(ws, term, {
+          prefer: "local",
+          signal: lifetime.signal,
+        });
+        // Hosts before SDK feature "search-index" return the list itself.
+        const items = page.items ?? (page as unknown as SearchHit[]);
         check();
-        for (const { docId } of hits) {
+        for (const { docId } of items) {
           if (seen.size >= 16 || results.length >= 7) {
             break;
           }

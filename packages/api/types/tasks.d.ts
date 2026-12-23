@@ -19,6 +19,9 @@ export interface Diagnostics {
     running: number;
     queued: number;
     subscriptions: number;
+    /** Calls to your search content providers that rejected or took too long,
+     * and those that gave more text than the index keeps. */
+    searchProviders: { failed: number; truncated: number };
     timings: Timing[];
   };
 }
