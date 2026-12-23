@@ -422,7 +422,8 @@ export declare class Store {
     addSiblingBlocks(targetModel: BlockModel, props: Array<Partial<BlockProps>>, placement?: 'after' | 'before'): string[];
     /**
      * Updates a block's properties or executes a callback in a transaction
-     * @param modelOrId - The block model or block ID to update
+     * @param modelOrId - The block model or block ID to update. A block that the
+     * running transaction has added has no model yet, so it needs the ID.
      * @param callBackOrProps - Either a callback function to execute or properties to update
      * @throws {BlockSuiteError} When the block is not found or schema validation fails
      *
@@ -522,6 +523,14 @@ export declare class Store {
      */
     getMirror(block: BlockModel | string): BlockModel | null;
     /**
+     * The ID of what {@link getMirror} returns. The running transaction can have
+     * added the block, and then neither has a model yet.
+     * @param id - Block ID to find the mirror for
+     *
+     * @category Block CRUD
+     */
+    getMirrorId(id: string): string | null;
+    /**
      * Get the block that is shown in place of a parent. See {@link getMirror}.
      * The text of a parent with a frame is shown, so there it is the parent.
      * @param parent - Block model that can be the mirror of its first child
@@ -580,15 +589,16 @@ export declare class Store {
      */
     hasBlock(id: string): boolean;
     /**
-     * Move blocks to a new parent block
-     * @param blocksToMove - Array of block models to move
-     * @param newParent - The new parent block model
-     * @param targetSibling - Optional target sibling block model
+     * Move blocks to a new parent block. A block that the running transaction has
+     * added has no model yet, so it needs the ID.
+     * @param blocksToMove - Array of block models or block IDs to move
+     * @param newParent - The new parent block model or block ID
+     * @param targetSibling - Optional target sibling block model or block ID
      * @param shouldInsertBeforeSibling - Optional flag to insert before sibling
      *
      * @category Block CRUD
      */
-    moveBlocks(blocksToMove: BlockModel[], newParent: BlockModel, targetSibling?: BlockModel | null, shouldInsertBeforeSibling?: boolean): void;
+    moveBlocks(blocksToMove: (BlockModel | string)[], newParent: BlockModel | string, targetSibling?: BlockModel | string | null, shouldInsertBeforeSibling?: boolean): void;
     /**
      * Creates a new transformer instance for the store
      * @param middlewares - Optional array of transformer middlewares

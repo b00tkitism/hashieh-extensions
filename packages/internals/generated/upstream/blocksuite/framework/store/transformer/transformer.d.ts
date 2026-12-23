@@ -51,9 +51,16 @@ export declare class Transformer {
     /**
      * A block can be selected without the line that it is nested in. If it fits
      * only in a line, such as some plugin blocks, it comes in an empty one. If it
-     * fits only in another block of its plugin, the rest comes without it.
+     * fits only in another block of its plugin, the rest comes without it. So
+     * does a native block, but alone it fails: its text may still fit. If a line
+     * was `merged` before it, a second try would paste that line again.
      */
     private _holdRejected;
+    /**
+     * Other formats nest blocks that do not fit in each other here, such as a
+     * table in a list item of a web page. They come behind the outermost block.
+     */
+    private _liftMisplaced;
     private _insertBlockTree;
     private _rebuildBlockTree;
     private _snapshotToBlock;

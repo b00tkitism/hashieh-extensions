@@ -19,6 +19,8 @@ export declare const transferHooks: {
         }[];
     }>;
 };
+/** A model, or this much of a block that has none until its transaction ends. */
+type Replaced = Pick<BlockModel, 'id' | 'store'>;
 /**
  * Delete blocks whose content already lives in block `newId`, and let
  * embedders carry their metadata over first. Use it instead of `deleteBlock`
@@ -27,7 +29,7 @@ export declare const transferHooks: {
  * Nested blocks are deleted too by default, except the hidden blocks of absent
  * plugins: the user cannot see that they would be lost.
  */
-export declare function deleteReplacedBlocks(models: BlockModel | BlockModel[], newId: string, options?: Parameters<Store['deleteBlock']>[1]): void;
+export declare function deleteReplacedBlocks(models: Replaced | Replaced[], newId: string, options?: Parameters<Store['deleteBlock']>[1]): void;
 /** Whether {@link deleteJoinedBlock} can keep every child of the block. */
 export declare function canKeepChildren(model: BlockModel, target: BlockModel, bringChildrenTo: BlockModel): boolean;
 /**
@@ -51,3 +53,4 @@ export declare function deleteBlankLine(model: BlockModel, newId: string | undef
  * ID of the copy.
  */
 export declare function addBlockCopy(model: BlockModel, props: Parameters<Store['addBlock']>[1], placement?: 'before' | 'after'): string | undefined;
+export {};

@@ -12,6 +12,8 @@ export type BeforeImportBlockPayload = {
 export type BeforeImportPayload = BeforeImportBlockPayload | {
     snapshot: SliceSnapshot;
     type: 'slice';
+    /** Set it if a part of the content is in the document already. */
+    merged?: boolean;
 } | {
     snapshot: DocSnapshot;
     type: 'page';
@@ -64,6 +66,8 @@ export type AfterImportPayload = AfterImportBlockPayload | {
     snapshot: SliceSnapshot;
     type: 'slice';
     slice: Slice;
+    /** Flavours of the blocks that were left out. */
+    skipped: string[];
 } | {
     snapshot: CollectionInfoSnapshot;
     type: 'info';
