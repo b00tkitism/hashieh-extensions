@@ -16,6 +16,9 @@ export declare class RangeBinding {
     private readonly _onStdSelectionChanged;
     private _prevTextSelection;
     isComposing: boolean;
+    private _leavesCaret;
+    /** Change the selection, but not the caret of a user who types in a field. */
+    leaveCaret(change: () => void): void;
     get host(): EditorHost;
     get rangeManager(): RangeManager;
     get selectionManager(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").StoreSelectionExtension;

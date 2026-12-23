@@ -1,14 +1,5 @@
 import type { BlockSnapshot, Slice, Store, TransformerMiddleware } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import { LifeCycleWatcher } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
-import { TextSelection } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/selection/index";
-/**
- * The transformer config with the `PastePlace` of a paste that does not follow
- * the selection.
- */
-export declare const PASTE_PLACE = "pastePlace";
-export type PastePlace = {
-    selection: TextSelection | null;
-};
 export declare class Clipboard extends LifeCycleWatcher {
     static key: string;
     protected get _adapters(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/clipboard/clipboard-adapter").ClipboardAdapterConfig[];
@@ -22,14 +13,15 @@ export declare class Clipboard extends LifeCycleWatcher {
     duplicateSlice: (slice: Slice, doc: Store, parent?: string, index?: number, type?: string) => Promise<void>;
     /**
      * Run `start`, which sends a paste or a drop to the editor, and wait for its
-     * result. What it pastes goes to the place that is selected then, also if something
-     * else is selected before the content is ready. The caret then stays with
-     * the new selection.
+     * result. What it pastes goes to the place that is selected then, also if
+     * something else is selected or the text is edited before the content is
+     * ready. The caret then stays with the new selection.
      */
     follow: (start: () => void) => Promise<void>;
     /** Let `follow` wait for something that a paste or a drop has started. */
     track: <T>(work: Promise<T>) => Promise<T>;
-    private readonly _getPlace;
+    /** Run `paste` with the place that is selected now, if `follow` started it. */
+    private readonly _placed;
     paste: (event: ClipboardEvent, doc: Store, parent?: string, index?: number) => Promise<Slice | null | undefined>;
     private readonly _paste;
     /**

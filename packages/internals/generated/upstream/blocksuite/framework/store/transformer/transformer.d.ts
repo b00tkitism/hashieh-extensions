@@ -48,6 +48,12 @@ export declare class Transformer {
     private _flattenSnapshot;
     private _getSchema;
     private _getTransformer;
+    /**
+     * A block can be selected without the line that it is nested in. If it fits
+     * only in a line, such as some plugin blocks, it comes in an empty one. If it
+     * fits only in another block of its plugin, the rest comes without it.
+     */
+    private _holdRejected;
     private _insertBlockTree;
     private _rebuildBlockTree;
     private _snapshotToBlock;
