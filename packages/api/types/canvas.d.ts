@@ -45,7 +45,11 @@ export interface CanvasTextStyle {
 export interface CanvasShapeStyle extends CanvasLineStyle, CanvasTextStyle {
   /** Below 1, a part of the shorter side. From 1, canvas units. */
   radius?: number;
-  /** Also fills the shape, or not if `transparent`, unless you set `filled`. */
+  /**
+   * Also fills the shape, or not if `transparent`, unless you set `filled`. A
+   * shape that is not filled still has a colour here, so give `filled` as well
+   * if you send its whole style back.
+   */
   fill?: CanvasColor;
 }
 /**

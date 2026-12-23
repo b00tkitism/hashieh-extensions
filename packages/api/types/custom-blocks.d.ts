@@ -144,7 +144,10 @@ export interface ConfigureHost {
     canvas?: {
       /** The least width and height that the user can give it: 24 by default. */
       minSize?: readonly [number, number];
-      /** `aspect` keeps the proportions. The default is `free`. */
+      /**
+       * `aspect` keeps the proportions. The default is `free`. The height never
+       * follows the content, and the toolbar has no size or scale for it.
+       */
       resize?: "free" | "aspect" | "none";
       /** Whether connectors can end at it. The default is `true`. */
       connectable?: boolean;
