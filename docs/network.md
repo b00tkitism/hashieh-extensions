@@ -28,7 +28,9 @@ if (ctx.net.mode === "browser") showRelaySetting();
 
 A browser does not say why a request failed. Both a service that is down and a missing CORS header give `unavailable`.
 
-Read the body of every response, or drop it with `response.body?.cancel()`, also when you need only the status. An unread one keeps its connection. The desktop and Android apps close a response that stays unread for 5 minutes, and the oldest when more than 32 large ones are unread. Reading it then fails with `unavailable`. In a browser, unread responses can hold up your next request to that server.
+Read the body of every response, or drop it with `response.body?.cancel()`, also when you need only the status. An unread one keeps its connection. The desktop and Android apps close a response that stays unread for 5 minutes, and the oldest when more than 32 large ones stay unread for 10 seconds. Reading it then fails with `unavailable`. In a browser, unread responses can hold up your next request to that server.
+
+You can send many requests at once. A browser has at most six open at a time to a server without HTTP/2, and the Android app 64 to any server. The others wait, also for long polls of other plugins, and a timeout that you set runs meanwhile.
 
 AFFiNE's cookies and tokens are never sent, and the apps keep no cookies of other services.
 

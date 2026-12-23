@@ -53,8 +53,8 @@ export interface Network {
    *
    * In `native` mode a request body can hold 100 MB. Responses are streamed.
    * Read or cancel each body: one that stays unread for 5 minutes is closed, as
-   * is the oldest when more than 32 large ones wait. Reading it is then
-   * `unavailable`.
+   * is the oldest when more than 32 large ones wait for over 10 seconds.
+   * Reading it is then `unavailable`.
    * On HTTPS pages and in the mobile apps, plain HTTP addresses do not work,
    * except in the apps for servers on the local network.
    */
