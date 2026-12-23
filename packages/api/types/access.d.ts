@@ -17,10 +17,11 @@ export type Access = "allowed" | "denied" | "unknown";
  * leaves it out. When a note is refused or allowed again, `docs.onDidChange`
  * reports it with three empty lists, so read it again and drop what you kept.
  *
- * A refusal older than a minute is checked again in the background when one of
- * these calls meets it. Right after someone grants access, the first call can
- * therefore still fail. The same applies to a user who was removed from the
- * workspace: every note asked about is refused.
+ * An answer older than a minute is checked again in the background when one of
+ * these calls meets it. So right after someone grants access, the first call
+ * can still fail, and after someone takes it away, the first call can still
+ * succeed. Once the host hears that the user was removed from the workspace,
+ * every note that was used or asked about is refused.
  *
  * Most of these calls use what is already known and never wait for a server,
  * so a scan can include a note whose rights nobody has looked up. Before
@@ -45,8 +46,10 @@ export interface DocAccess {
   ): Promise<{ read: Access; write: Access }>;
   /**
    * The strict form for content that leaves the device. True only if the
-   * server confirms the right to read now. No answer in 5 seconds, a failure,
-   * a shared page and an unknown note all give false.
+   * server confirms the right to read now, also for the owner of a workspace.
+   * No answer in 5 seconds, a failure, a shared page, an unknown note and one
+   * that the server does not have yet all give false. Local workspaces have no
+   * server to ask and give true for every note.
    */
   canRead(
     ws: Workspace,
