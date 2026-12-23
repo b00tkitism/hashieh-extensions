@@ -107,7 +107,8 @@ export interface ContentProvider {
   /**
    * The block types you have text for. Always name them: without a list the
    * function runs for every block that AFFiNE indexes, and never for custom
-   * blocks. Changing the list has the same effect as a new version.
+   * blocks or those without text of their own, such as `affine:callout`.
+   * Changing the list has the same effect as a new version.
    */
   flavours?: string[];
   /**
