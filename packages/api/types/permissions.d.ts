@@ -12,16 +12,18 @@ export type Permission = Capability | `net:${string}`;
  *
  * Answers are kept on this device for one account. An update of the plugin
  * starts over, because the user approved other code. The user can change them
- * at any time under Settings → Plugins → Details. Then running requests and
- * sockets end, and methods fail with `permission_denied`.
+ * at any time under Settings → Plugins → Details, which also lists refused
+ * servers. Taking a permission away ends running requests and sockets, and
+ * methods fail with `permission_denied`.
  */
 export interface Permissions {
   /** Whether the plugin may use this now. Never asks. */
   has(permission: Permission): boolean;
   /**
    * Ask the user, unless it is already allowed. Say why first, and call this
-   * in a click handler: after a refusal the host asks again only then, and
-   * otherwise resolves to false at once.
+   * in a click handler or a command. After a refusal the host asks again only
+   * within 5 seconds of another click, Enter or shortcut, and otherwise
+   * resolves to false at once. Requests of `net` never ask again.
    *
    * Rejects with `missing_capability` if the manifest does not declare it.
    */

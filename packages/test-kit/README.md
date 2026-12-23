@@ -68,7 +68,9 @@ tokens out of tests. The kit runs as the web client, so `net.mode` is `browser`.
 
 When a plugin asks for a permission, the answer is no until
 `editor.permissions.answer(true)`. `asked` lists the questions, and
-`set("storage", false)` changes one as the user can in Settings.
+`set("storage", false)` changes one as the user can in Settings. After a no,
+`net` never asks again. Each call of `permissions.request` does, as if the user
+had just clicked, because Node has no clicks.
 
 ## Leaks
 

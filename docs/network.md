@@ -9,7 +9,7 @@
 "hosts": ["api.example.org"]
 ```
 
-People see these names before they install the plugin and when an update changes them. Any other server fails with `missing_capability`. If people enter the address of their own server, add `"*"`. The host then asks about each server once, and `ctx.permissions.has("net:nas.local:8443")` tells whether it may be used. After a refusal, the host asks again only while handling a click.
+People see these names before they install the plugin and when an update changes them. Any other server fails with `missing_capability`. If people enter the address of their own server, add `"*"`. The host then asks about each server once, and `ctx.permissions.has("net:nas.local:8443")` tells whether it may be used. A refused server stays refused: requests and sockets fail with `permission_denied` and never ask again. The user can allow it under Settings → Plugins → Details, or you offer a button that calls `ctx.permissions.request`.
 
 Plugins run with the rights of the app. These checks tell people what a plugin does and stop mistakes, but they cannot hold back a plugin that wants to go around them.
 
@@ -57,7 +57,13 @@ ctx.storage.device.set(`change:${id}`, { key: crypto.randomUUID(), done, base: t
 headers: { "idempotency-key": change.key, "if-match": String(change.base) }
 ```
 
-The service must remember keys for a while and repeat its first answer. Without such support, read the state first and compare. `if-match` finds changes by someone else: on 412, keep both versions and let the user choose. Put the work in `ctx.tasks.exclusive`, so that a schedule, a command and other tabs do not send it at the same time. Other devices have their own schedule and their own changes.
+The service must remember keys for a while and repeat its first answer. Without such support, read the state first and compare. `if-match` finds changes by someone else: on 412, keep both versions and let the user choose.
+
+One edit that the service refuses must not hold up the rest. On 404 the thing is gone, so drop the edit. On another 4xx status, set it aside and let the user try again or discard it. After a 5xx status, send the others and try that one next time.
+
+Put the work in `ctx.tasks.exclusive`, so that a schedule, a command and other tabs do not send it at the same time. Other devices have their own schedule and their own changes.
+
+Entering or removing a token needs the same lock. Abort the sync that is running, wait for the lock, and only then delete what you stored, or a late answer writes it back. A new token can belong to someone else: ask the service whose it is before you send stored edits or use a stored cursor.
 
 ## Sockets
 
@@ -71,6 +77,9 @@ async function listen(ctx: PluginContext, url: string) {
       await new Promise((resolve) => socket.addEventListener("close", resolve));
     } catch (error) {
       ctx.log.warn(error);
+      // The user said no. Call listen again from permissions.onDidChange.
+      if (error instanceof PluginError && error.code === "permission_denied")
+        return;
     }
     const wait = Math.min(60_000, 1000 * 2 ** failures) * (0.5 + Math.random());
     await new Promise((resolve) => setTimeout(resolve, wait));

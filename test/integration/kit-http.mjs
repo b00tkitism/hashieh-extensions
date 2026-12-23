@@ -92,7 +92,11 @@ test("a test answers permission questions and changes them as in Settings", asyn
   const nas = "https://nas.example/";
   await assert.rejects(net.fetch(nas), { code: "permission_denied" });
   assert.deepEqual(editor.permissions.asked, ["net:nas.example"]);
+  // A request never asks twice. Only the plugin's own button can.
   editor.permissions.answer(true);
+  await assert.rejects(net.fetch(nas), { code: "permission_denied" });
+  assert.equal(editor.permissions.asked.length, 1);
+  assert.equal(await permissions.request("net:nas.example"), true);
   assert.equal((await net.fetch(nas)).status, 200);
   assert.throws(() => storage.device.set("a", 1), {
     code: "permission_denied",

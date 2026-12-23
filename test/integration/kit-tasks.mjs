@@ -14,6 +14,7 @@ const checkout = process.argv[2] ?? "../affine";
 const sdk = resolve(import.meta.dirname, "../..");
 const service = "https://tasks.example.org";
 const token = "not-a-real-token";
+const otherToken = "not-a-real-token-either";
 
 async function setup(context) {
   const root = await mkdtemp(join(tmpdir(), "tasks-sync-"));
@@ -29,6 +30,9 @@ async function setup(context) {
   const { activate } = await import(pathToFileURL(outfile));
 
   const tasks = new Map();
+  const others = new Map([
+    ["x", { id: "x", title: "Rest", done: false, version: 1 }],
+  ]);
   const applied = new Map();
   const seen = [];
   const next = [];
@@ -46,11 +50,19 @@ async function setup(context) {
     const send = (status, value, extra) =>
       response.writeHead(status, extra).end(JSON.stringify(value));
     const special = next.shift();
+    await special?.wait;
     if (special?.status) return send(special.status, {}, special.headers);
-    if (headers.authorization !== `Bearer ${token}`) return send(401, {});
+    const own = {
+      [`Bearer ${token}`]: { id: "alice", tasks },
+      [`Bearer ${otherToken}`]: { id: "bob", tasks: others },
+    }[headers.authorization];
+    if (!own) return send(401, {});
+    if (pathname === "/me") return send(200, { id: own.id });
     if (method === "GET") {
       const after = Number(searchParams.get("after"));
-      const found = [...tasks.values()].filter((task) => task.version > after);
+      const found = [...own.tasks.values()].filter(
+        (task) => task.version > after,
+      );
       const [task] = found.sort((a, b) => a.version - b.version);
       return send(200, {
         tasks: task ? [task] : [],
@@ -60,6 +72,7 @@ async function setup(context) {
     }
     const id = pathname.slice("/tasks/".length);
     const key = headers["idempotency-key"];
+    if (!own.tasks.has(id)) return send(404, {});
     if (!applied.has(key)) {
       if (Number(headers["if-match"]) !== tasks.get(id).version) {
         return send(412, tasks.get(id));
@@ -189,4 +202,86 @@ test("tasks-sync asks when someone else changed the same task", async (context) 
     assert.equal(tasks.get("a").done, done);
     assert.deepEqual(states().a, [done, "saved"]);
   }
+});
+
+test("tasks-sync sends the other edits when the service refuses one", async (context) => {
+  const { editor, tasks, change, next, seen, states } = await setup(context);
+  change("c", { title: "Print", done: false });
+  await editor.exports.connect(token);
+  await editor.exports.sync();
+  for (const id of ["a", "b", "c"]) editor.exports.toggle(id, true);
+  // Someone deleted the first one, and the service does not accept the second.
+  tasks.delete("a");
+  next.push({}, { status: 422 });
+  change("d", { title: "Read", done: false });
+  await editor.exports.sync();
+  assert.equal(tasks.get("c").done, true);
+  assert.deepEqual(states(), {
+    b: [true, "refused"],
+    c: [true, "saved"],
+    d: [false, "saved"],
+  });
+  // It waits for the user instead of being sent again and again.
+  const patches = () => seen.filter(({ method }) => method === "PATCH").length;
+  const before = patches();
+  await editor.exports.sync();
+  assert.equal(patches(), before);
+  editor.exports.resolve("b", "mine");
+  await editor.exports.sync();
+  assert.equal(tasks.get("b").done, true);
+  assert.deepEqual(states().b, [true, "saved"]);
+
+  next.push({ status: 422 });
+  editor.exports.toggle("b", false);
+  await editor.exports.sync();
+  editor.exports.resolve("b", "theirs");
+  assert.deepEqual(states().b, [true, "saved"]);
+
+  // A fault of the service may pass, so that edit is sent again.
+  next.push({ status: 500 });
+  editor.exports.toggle("b", false);
+  editor.exports.toggle("c", false);
+  await assert.rejects(editor.exports.sync(), /500/);
+  assert.equal(tasks.get("c").done, false);
+  assert.deepEqual(states().b, [false, "waiting"]);
+  await editor.exports.sync();
+  assert.equal(tasks.get("b").done, false);
+});
+
+test("tasks-sync keeps nothing after Disconnect, also during a sync", async (context) => {
+  const { editor, next, seen } = await setup(context);
+  const { device } = editor.context.storage;
+  await editor.exports.connect(token);
+  await editor.exports.sync();
+  const answer = Promise.withResolvers();
+  next.push({ wait: answer.promise });
+  const { length } = seen;
+  const running = editor.exports.sync().catch(({ name }) => name);
+  while (seen.length === length) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  await editor.exports.disconnect();
+  answer.resolve();
+  const result = await running;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.deepEqual(device.entries(), {});
+  assert.equal(result, "AbortError");
+  assert.equal(await editor.exports.connected(), false);
+});
+
+test("tasks-sync never mixes two accounts", async (context) => {
+  const { editor, tasks, states } = await setup(context);
+  await editor.exports.connect(token);
+  await editor.exports.sync();
+  // A new token of the same person keeps what was not sent.
+  editor.exports.toggle("a", true);
+  await editor.exports.connect(token);
+  await editor.exports.sync();
+  assert.equal(tasks.get("a").done, true);
+
+  editor.exports.toggle("b", true);
+  await editor.exports.connect(otherToken);
+  await editor.exports.sync();
+  assert.deepEqual(states(), { x: [false, "saved"] });
+  assert.equal(tasks.get("b").done, false);
 });

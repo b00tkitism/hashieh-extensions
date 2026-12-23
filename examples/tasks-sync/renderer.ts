@@ -23,6 +23,8 @@ export function activate(ctx: PluginContext) {
     try {
       await client.sync();
     } catch (error) {
+      // The user has just entered or removed a token.
+      if (error instanceof Error && error.name === "AbortError") return;
       ui.notify(text(error), { kind: "error" });
     }
   }
@@ -46,11 +48,12 @@ export function activate(ctx: PluginContext) {
               };
               row.append(box, ` ${task.title}`);
               if (task.state === "waiting") row.append(" (not sent yet)");
-              if (task.state === "conflict") {
-                row.append(" (changed elsewhere) ");
+              if (task.state === "conflict" || task.state === "refused") {
+                const conflict = task.state === "conflict";
+                row.append(conflict ? " (changed elsewhere) " : " (refused) ");
                 for (const [keep, label] of [
-                  ["mine", "Keep mine"],
-                  ["theirs", "Use the other"],
+                  ["mine", conflict ? "Keep mine" : "Try again"],
+                  ["theirs", conflict ? "Use the other" : "Discard"],
                 ] as const) {
                   const button = document.createElement("button");
                   button.textContent = label;
