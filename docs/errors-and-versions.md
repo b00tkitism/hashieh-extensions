@@ -94,3 +94,6 @@ if (ctx.env.supports("errors")) {
 | `blob-refs` | `storage.blobs.retain`, `release` and `list`, the options of `put`, and error codes for uploads |
 | `access` | `docs.access`, `DocHandle.onDidChangeWritable`, the `denied` scan status, and `signal` on `docs.get`, `docs.current`, `docs.readBlocks` and `search.query` |
 | `search-index` | `docs.references`, pages, ranges and filters in `search.query`, `search.onDidChangeIndex`, and content providers with an `id`, a `version` and `invalidate` |
+| `tasks` | The second argument, `timeoutMs` and `priority` of `tasks.run`, `diagnostics.start` and `measureSync`, and `stalled`, `tasks`, `workers` and `resources` in snapshots |
+| `schedules` | `tasks.every` and `tasks.exclusive` |
+| `worker-calls` | `call` and `dispose` on workers, for `serveWorker` |

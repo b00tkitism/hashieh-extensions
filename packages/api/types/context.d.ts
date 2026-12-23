@@ -42,7 +42,9 @@ export interface PluginContext extends Assets, Workers {
   tasks: Tasks;
   diagnostics: Diagnostics;
   subscriptions: Disposable[];
-  onDispose(fn: () => void): Disposable;
+  /** Run `fn` when the plugin stops, or earlier through the returned object.
+   * `diagnostics.snapshot().resources` counts these by label. */
+  onDispose(fn: () => void, label?: string): Disposable;
   clipboard: ClipboardAccess;
   files: Files;
   commands: Commands;

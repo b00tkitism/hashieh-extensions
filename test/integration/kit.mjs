@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createAI, createWorkspace } from "@affine-ext/test-kit";
+import { createAI, createWorkspace, expectNoLeaks } from "@affine-ext/test-kit";
 import "./kit-session.mjs";
 import "./kit-tools.mjs";
 
@@ -476,4 +476,25 @@ test("approved block upgrade, concurrent legacy edit, stale write rejection and 
   assert.throws(() => old.customBlock(key), /disposed|closed/i);
   assert.deepEqual(a.doc.customBlock(key).props, { count: 46 });
   assert.equal(a.doc.block(key).text, "Revised");
+});
+
+test("repeating an action finds what the plugin does not release", async (context) => {
+  const lab = await createWorkspace({ checkout });
+  context.after(() => lab.dispose());
+  const editor = await lab.editor("Leaks");
+  await editor.install(release());
+  const ctx = editor.context;
+  const open = (forget) => () => {
+    const views = [
+      ctx.workspaces.onDidOpen(() => {}),
+      ctx.docs.onDidChangeActive(() => {}),
+    ];
+    views.slice(forget).forEach((view) => view.dispose());
+  };
+  await expectNoLeaks(ctx, open(0));
+  await expectNoLeaks(ctx, () => ctx.tasks.run("work", () => {}));
+  await assert.rejects(
+    expectNoLeaks(ctx, open(1), { cycles: 5 }),
+    /event:workspaces\.open \+5$/,
+  );
 });

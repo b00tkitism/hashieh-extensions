@@ -6,6 +6,7 @@ import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { bindAI } from "./ai.mjs";
 import { createTools } from "./tools.mjs";
 export { createAI } from "./ai.mjs";
+export { expectNoLeaks } from "./leaks.mjs";
 
 const server = "https://catalog.example.test";
 const root = server + "/plugins/";

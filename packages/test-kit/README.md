@@ -45,6 +45,24 @@ Each editor models one plugin and one document with a separate in-memory Indexed
 
 The fixture uses a minimal paragraph and custom block store. It simulates awareness and transport. Use browser tests for actual rendering, browser storage quotas, Edgeless, module loading and synchronization with a server.
 
+## Leaks
+
+`expectNoLeaks` repeats an action and fails if the plugin keeps more each time.
+The message names the kinds, such as `event:docs.change +10`. Open and close the
+view inside the action:
+
+```js
+await expectNoLeaks(editor.context, async () => {
+  const view = editor.exports.open();
+  await view.ready;
+  view.dispose();
+});
+```
+
+It sees what the plugin registered through its context, not DOM listeners or
+timers of its own. Register those with `ctx.onDispose(cleanup, "timer")` and
+dispose the returned object to include them.
+
 ## Deterministic AI
 
 `setReadable(false)` makes the real host refuse the test document, as the server

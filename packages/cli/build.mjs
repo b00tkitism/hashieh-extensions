@@ -110,11 +110,19 @@ async function compileTo(dir, dist) {
     jsx: "automatic",
     logLevel: "silent",
   };
-  for (const name of ["renderer", "worker"]) {
-    const file = join(dir, name === "renderer" ? renderer : name + ".ts");
-    if (name === "worker" && !(await exists(file))) {
-      continue;
+  const sources = new Map([["renderer", renderer]]);
+  if (await exists(join(dir, "worker.ts"))) {
+    sources.set("worker", "worker.ts");
+  }
+  if ((await statIfPresent(join(dir, "workers")))?.isDirectory()) {
+    for (const file of (await readdir(join(dir, "workers"))).sort()) {
+      if (file.endsWith(".ts") && !file.endsWith(".d.ts")) {
+        sources.set(`workers/${file.slice(0, -3)}`, `workers/${file}`);
+      }
     }
+  }
+  for (const [name, source] of sources) {
+    const file = join(dir, source);
     await build({
       ...opts,
       entryPoints: [file],

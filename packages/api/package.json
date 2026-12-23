@@ -15,6 +15,10 @@
       "types": "./errors.d.ts",
       "default": "./errors.js"
     },
+    "./worker": {
+      "types": "./worker.d.ts",
+      "default": "./worker.js"
+    },
     "./affine-plugin.schema.json": "./affine-plugin.schema.json"
   },
   "peerDependencies": {

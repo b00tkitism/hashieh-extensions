@@ -17,7 +17,8 @@ import type { AIErrorCode } from "./ai.js";
  * - `quota`: storage on this device, or the account's allowance, is full.
  * - `version`: saved data has a different format version.
  * - `busy`: too much is running. Retry later.
- * - `limit`: the input is larger than the host accepts.
+ * - `limit`: the input is larger, or there are more of something, than the
+ *   host accepts.
  * - `timeout`: the work took too long.
  * - `offline`: a connection is needed.
  * - `unavailable`: this client, or its current state, does not support it.

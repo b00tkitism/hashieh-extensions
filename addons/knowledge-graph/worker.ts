@@ -1,3 +1,4 @@
+import { serveWorker } from "@affine-ext/api/worker";
 import {
   forceSimulation,
   forceLink,
@@ -11,45 +12,45 @@ import {
 import type { Edge } from "./model";
 
 type Point = SimulationNodeDatum & { id: string };
-type Request = { version: number; ids: string[]; edges: Edge[] };
-let stop = () => {};
+const steps = 80;
 // Keep layout work and its spatial index off the editor thread. Send only x,y.
-globalThis.onmessage = ({ data }: MessageEvent<Request>) => {
-  stop();
-  const { version, ids, edges } = data;
-  const nodes: Point[] = ids.map((id) => ({ id }));
-  const simulation = forceSimulation(nodes)
-    .stop()
-    .force(
-      "links",
-      forceLink<Point, SimulationLinkDatum<Point>>(
-        edges.map((e) => ({ source: e.from, target: e.to })),
+serveWorker({
+  async layout(
+    [ids, edges]: [ids: string[], edges: Edge[]],
+    { signal, progress },
+  ) {
+    const nodes: Point[] = ids.map((id) => ({ id }));
+    const simulation = forceSimulation(nodes)
+      .stop()
+      .force(
+        "links",
+        forceLink<Point, SimulationLinkDatum<Point>>(
+          edges.map((e) => ({ source: e.from, target: e.to })),
+        )
+          .id((n) => n.id)
+          .distance(84),
       )
-        .id((n) => n.id)
-        .distance(84),
-    )
-    .force("charge", forceManyBody().strength(-460).distanceMax(450))
-    .force("collision", forceCollide(23))
-    .force("x", forceX().strength(0.055))
-    .force("y", forceY().strength(0.085))
-    .alphaDecay(0.065);
-  let step = 0;
-  function layout() {
-    const start = performance.now();
-    do {
-      simulation.tick();
-      step++;
-    } while (step < 80 && performance.now() - start < 24);
-    const xy = new Float32Array(nodes.length * 2);
-    nodes.forEach((p, i) => {
-      xy[i * 2] = p.x!;
-      xy[i * 2 + 1] = p.y!;
-    });
-    postMessage({ version, xy, done: step === 80 }, { transfer: [xy.buffer] });
-    if (step < 80) {
-      const timer = setTimeout(layout, 12);
-      stop = () => clearTimeout(timer);
+      .force("charge", forceManyBody().strength(-460).distanceMax(450))
+      .force("collision", forceCollide(23))
+      .force("x", forceX().strength(0.055))
+      .force("y", forceY().strength(0.085))
+      .alphaDecay(0.065);
+    for (let step = 0; step < steps && !signal.aborted; ) {
+      const start = performance.now();
+      do {
+        simulation.tick();
+        step++;
+      } while (step < steps && performance.now() - start < 24);
+      const xy = new Float32Array(nodes.length * 2);
+      nodes.forEach((p, i) => {
+        xy[i * 2] = p.x!;
+        xy[i * 2 + 1] = p.y!;
+      });
+      progress(xy, [xy.buffer]);
+      if (step < steps) {
+        // A newer layout can cancel this one only while it waits.
+        await new Promise((resolve) => setTimeout(resolve, 12));
+      }
     }
-  }
-  layout();
-};
+  },
+});

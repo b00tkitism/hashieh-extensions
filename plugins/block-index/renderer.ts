@@ -5,6 +5,7 @@ import type {
   DocHandle,
   PluginContext,
   SearchHit,
+  TaskControl,
   Workspace,
 } from "@affine-ext/api";
 import { inlineReferences } from "../../shared/references";
@@ -168,7 +169,7 @@ function workspaceIndex(
       ctx.log.warn("Could not read note", doc, error);
     }
   }
-  async function drain() {
+  async function drain(task: TaskControl) {
     // A user may keep typing throughout a scan. Bound the work per request
     // and leave any unstable documents queued for the next query.
     for (let pass = 0; dirty.size && pass < 3; pass++) {
@@ -230,8 +231,8 @@ function workspaceIndex(
       }
       for (let i = 0; i < partial.length; i += 4) {
         await Promise.all(partial.slice(i, i + 4).map(refresh));
-        if (i + 4 < partial.length) {
-          await new Promise((resolve) => setTimeout(resolve, 0));
+        if (task.shouldYield()) {
+          await task.yield();
         }
       }
     }
@@ -249,9 +250,14 @@ function workspaceIndex(
       }
     }
     if (dirty.size || scan) {
-      scan ??= ctx.diagnostics.measure("index.scan", drain).finally(() => {
-        scan = undefined;
-      });
+      scan ??= ctx.tasks
+        .run("index.scan", (_, task) => drain(task), {
+          priority: "user",
+          signal: lifetime.signal,
+        })
+        .finally(() => {
+          scan = undefined;
+        });
       await scan;
       check();
     }

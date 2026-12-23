@@ -1,4 +1,8 @@
 export const diagnostics = { measure: async (_, run) => run() };
+export const tasks = {
+  run: async (_, run, { signal }) =>
+    run(signal, { shouldYield: () => false, yield: async () => {} }),
+};
 export async function* scan(
   ws,
   { ids, textRuns = false, signal, concurrency = 4 },

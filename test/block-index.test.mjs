@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { diagnostics, scan } from "./scan-fixture.mjs";
+import { diagnostics, scan, tasks } from "./scan-fixture.mjs";
 import { test } from "node:test";
 import { build } from "esbuild";
 
@@ -52,6 +52,7 @@ function fixture() {
     ai: { registerTool: () => ({ dispose() {} }) },
     log: console,
     diagnostics,
+    tasks,
     workspaces: {
       current: { id: "w", activeDocId: "active" },
       onDidOpen(fn) {

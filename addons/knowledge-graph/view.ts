@@ -21,8 +21,8 @@ export function graphView(
     cx = 0,
     cy = 0;
   let frame = 0,
-    version = 0,
     auto = true;
+  let layout = new AbortController();
   const pointers = new Map<number, XY>();
   const screen = (p: XY) => ({
     x: (p.x - cx) * scale + width / 2,
@@ -180,21 +180,31 @@ export function graphView(
     auto ? fit() : paint();
   });
   resize.observe(canvas);
-  worker.onmessage = ({ data }) => {
-    if (data.version !== version) {
-      return;
-    }
-    points.forEach((p, i) => {
-      p.x = data.xy[2 * i];
-      p.y = data.xy[2 * i + 1];
-    });
-    if (data.done) {
+  async function arrange(ids: string[], edges: Edge[]) {
+    layout.abort();
+    layout = new AbortController();
+    const { signal } = layout;
+    try {
+      await worker.call("layout", [ids, edges], {
+        signal,
+        onProgress(xy: Float32Array) {
+          points.forEach((p, i) => {
+            p.x = xy[2 * i];
+            p.y = xy[2 * i + 1];
+          });
+          auto ? fit() : paint();
+        },
+      });
       canvas.dataset.ready = "true";
+    } catch (error) {
+      if (!signal.aborted) {
+        ctx.log.error("Could not lay out the graph", error);
+        hint(
+          "Layout unavailable. Search by title and press Enter to open a note.",
+        );
+      }
     }
-    auto ? fit() : paint();
-  };
-  worker.onerror = () =>
-    hint("Layout unavailable. Search by title and press Enter to open a note.");
+  }
   const local = (e: MouseEvent) => {
     const box = canvas.getBoundingClientRect();
     return { x: e.clientX - box.left, y: e.clientY - box.top };
@@ -346,7 +356,7 @@ export function graphView(
   };
   return {
     pause() {
-      worker.postMessage({ version: ++version, ids: [], edges: [] });
+      layout.abort();
       points = [];
       links = [];
       hover = drag = undefined;
@@ -358,7 +368,6 @@ export function graphView(
       neighbors: Map<string, Set<string>>,
       active?: string,
     ) {
-      version++;
       current = active;
       auto = true;
       hover = drag = undefined;
@@ -373,13 +382,14 @@ export function graphView(
       const byId = new Map(points.map((p) => [p.note.id, p]));
       links = edges.map((e) => [byId.get(e.from)!, byId.get(e.to)!]);
       canvas.dataset.ready = "false";
-      worker.postMessage({ version, ids: [...byId.keys()], edges });
+      void arrange([...byId.keys()], edges);
       fit();
     },
     fit,
     zoom,
     dispose() {
       resize.disconnect();
+      layout.abort();
       worker.terminate();
       cancelAnimationFrame(frame);
     },

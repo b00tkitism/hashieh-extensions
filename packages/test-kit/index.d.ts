@@ -102,6 +102,17 @@ export interface TestWorkspace extends Disposable {
   /** Deliver queued writes and resolve the online sync barriers. */
   sync(): Promise<void>;
 }
+/**
+ * Fails if a plugin holds more each time `action` runs, for example opening
+ * and closing a view, and names what was left by the kinds in
+ * `diagnostics.snapshot().resources`. It runs `action` once to warm up, then
+ * `cycles` more times, 10 by default. Works with any plugin context.
+ */
+export function expectNoLeaks(
+  context: PluginContext,
+  action: () => unknown,
+  options?: { cycles?: number },
+): Promise<void>;
 /** Development only. Requires an installed checkout of the matching AFFiNE fork. */
 export function createWorkspace(options: {
   checkout: string;
