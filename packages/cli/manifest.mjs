@@ -123,6 +123,7 @@ const command = object({
   id: token,
   title: name,
   keybinding: name.optional(),
+  keybindingScope: oneOf("scope", ["editor", "app"]).optional(),
   icon: icon.optional(),
   menus: z
     .array(

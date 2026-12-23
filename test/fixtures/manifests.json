@@ -69,6 +69,7 @@
               "id": "words.count",
               "title": "Count",
               "keybinding": "$mod+Shift+KeyY",
+              "keybindingScope": "app",
               "icon": "M0 0",
               "menus": ["doc.menu"],
               "editor": {
@@ -177,6 +178,22 @@
         }
       },
       "issue": "contributes.commands.0"
+    },
+    {
+      "name": "an unknown shortcut scope",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.count",
+              "title": "Count",
+              "keybinding": "$mod+Shift+KeyY",
+              "keybindingScope": "global"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0.keybindingScope"
     },
     {
       "name": "a misspelled editor field",

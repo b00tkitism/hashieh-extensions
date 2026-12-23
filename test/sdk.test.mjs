@@ -335,7 +335,9 @@ test("doctor explains shortcuts that would never run", () => {
   assert.match(warn("Alt+Alt+F2"), /Repeated modifier/);
   assert.deepEqual(checkShortcut("Alt+Alt+F2").errors, []);
   assert.match(warn("AltGraph+KeyE"), /does not match/);
-  assert.match(warn("Alt+Shift+W"), /Use "KeyW"/);
+  // The host goes by the position of the key if Option changed the letter.
+  assert.equal(warn("Alt+Shift+W"), "");
+  assert.match(warn("Alt+Shift+W", editor), /Add \$mod/);
   assert.match(warn("Alt+KeyW", editor), /Add \$mod/);
   assert.equal(warn("Alt+KeyW"), "");
   assert.equal(warn("$mod+Alt+KeyW", editor), "");

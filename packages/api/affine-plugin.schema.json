@@ -328,6 +328,10 @@
                 "maxLength": 200,
                 "description": "Modifiers, then a character or KeyboardEvent.code, such as $mod+Shift+KeyY."
               },
+              "keybindingScope": {
+                "enum": ["editor", "app"],
+                "description": "Where the shortcut works: only in a note, or everywhere."
+              },
               "icon": {
                 "type": "string",
                 "minLength": 1,

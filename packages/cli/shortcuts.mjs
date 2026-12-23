@@ -128,20 +128,15 @@ export function checkShortcut(keybinding, { editor = false } = {}) {
     if (held.includes("Shift") && /^\d$/.test(key)) {
       warnings.push(`Shift changes the character. Use "Digit${key}"`);
     }
-    if (!held.includes("Alt") || !/^(?:Key)?[A-Z]$/i.test(key)) {
-      continue;
-    }
-    const letter = key.at(-1).toUpperCase();
-    if (key.length === 1) {
-      warnings.push(
-        `Option+${letter} types another character on macOS, so this never matches there. Use "Key${letter}"`,
-      );
-    } else if (
+    if (
       editor &&
+      held.includes("Alt") &&
+      /^(?:Key)?[A-Z]$/i.test(key) &&
       !held.some((name) => ["$mod", "Control", "Meta"].includes(name))
     ) {
+      const letter = key.at(-1).toUpperCase();
       warnings.push(
-        `Option+${letter} types a character on macOS, so this does not run there while the cursor is in text. Add $mod`,
+        `Option+${letter} types a character on macOS, so there the shortcut needs Command too. Add $mod to have the same one everywhere`,
       );
     }
   }

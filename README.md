@@ -175,17 +175,17 @@ export function activate(ctx: PluginContext) {
 }
 ```
 
-The editor supplies a plain snapshot. A palette or keyboard invocation can have no argument. `selection.get()` returns a single target; `getAll()` includes the intervening blocks in a multi-block text range. `offset` and `length` are UTF-16 units. `offset: -1, length: 0` selects the whole block. Subscribe with `onDidChange` and restore with `set`. Use the same command on `slash`, `mobile`, and either `toolbar` or `more`. `aliases` aid discovery. Restrict it by `flavours`, `selection` or `write`. `commands.present` can synchronously return a shorter label, `false` to hide, or `undefined` for the default. `commands.list()` and `has(id)` expose available commands. For a margin button, call `ui.registerBlockMarkers(commandId)` once, then `.set(docId, blockIds)` when the active document or data changes.
+The editor supplies a plain snapshot. A palette or keyboard invocation has no argument when nothing or several blocks are selected. It follows the same `flavours`, `selection` and `write` rules as the menus. `selection.get()` returns a single target; `getAll()` includes the intervening blocks in a multi-block text range. `offset` and `length` are UTF-16 units. `offset: -1, length: 0` selects the whole block. Subscribe with `onDidChange` and restore with `set`. Use the same command on `slash`, `mobile`, and either `toolbar` or `more`. `aliases` aid discovery. Restrict it by `flavours`, `selection` or `write`. `commands.present` can synchronously return a shorter label, `false` to hide, or `undefined` for the default. `commands.list()` and `has(id)` expose available commands. For a margin button, call `ui.registerBlockMarkers(commandId)` once, then `.set(docId, blockIds)` for each open note when its data changes. Every pane that shows the note has them.
 
 ### Editing safely
 
-Request `workspace.write` and set `editor.write` for editing commands. Recheck the target after any asynchronous prompt. For example, to bold the current selection:
+Request `workspace.write` and set `editor.write` for editing commands. Recheck the target with `selection.isValid` after any asynchronous prompt. It notices edits by others and works for hovered blocks, images, canvas blocks and markers. `isCurrent` also asks whether the user still has the same thing selected. For example, to bold the current selection:
 
 ```ts
 async function emphasize(ctx: PluginContext, at: Selection) {
   const doc = await ctx.docs.current();
   if (!doc?.canWrite || doc.id !== at.doc || at.offset < 0 ||
-      !at.length || !ctx.selection.isCurrent([at])) {
+      !at.length || !ctx.selection.isValid([at])) {
     return;
   }
   doc.transact(() => doc.formatText(at.id, at.offset, at.length, { bold: true }));
@@ -202,7 +202,7 @@ Plugins can read the notes stored on this device, except those the server refuse
 
 ### Stable patterns in the seven plugins
 
-- **Commands and editing:** `commands.available("mobile")` filters by the current target. `selection.onDidChangeAll` gives detached snapshots including intervening blocks. After awaiting a prompt, recheck `selection.isCurrent(targets)`. Within a transaction, `applyTextEdits([{id, start, expected, replacement}])` checks the entire batch against the original text before writing. Overlaps and split surrogate pairs are rejected.
+- **Commands and editing:** `commands.available("mobile")` filters by the current target. `selection.onDidChangeAll` gives detached snapshots including intervening blocks. After awaiting a prompt, recheck `selection.isValid(targets)`. Within a transaction, `applyTextEdits([{id, start, expected, replacement}])` checks the entire batch against the original text before writing. Overlaps and split surrogate pairs are rejected.
 - **Search:** `search.query(ws, text, {limit, docIds, flavours, signal})` returns a page. Titles and excerpts are plain text, with the matches in `highlights`, so set them as text and never as HTML. `indexing` tells you that results can still be missing. `search.registerContentProvider({id, version, flavours, provide})` makes the text in your blocks searchable. Raise `version` when the text changes for every note, and call `invalidate(docIds)` when it changes for some.
 - **Links and backlinks:** `docs.references(ws, {to: docId})` reads AFFiNE's index instead of every note. Follow `cursor` for more, and check `complete` before you report that a note has no links. [Graph](addons/knowledge-graph/model.ts) combines it with a scan for tags and `[[titles]]`.
 - **Local scans:** `for await (const result of ctx.docs.scan(ws, {textRuns: true, signal}))` yields `ready`, `changed`, `missing`, `denied` or `error`. Only `ready` contains blocks. Concurrency defaults to four and accepts 1–8. Reconcile the current document list because IDs already in Trash are omitted. See [Graph](addons/knowledge-graph/model.ts) and [Block index](plugins/block-index/renderer.ts).
