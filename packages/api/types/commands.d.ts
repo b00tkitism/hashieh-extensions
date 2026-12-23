@@ -96,7 +96,8 @@ export interface Command {
    * Menus, and what the command needs. `flavours`, `selection` and `write`
    * also hold for shortcuts and the palette: the handler does not run without
    * a match. It gets the Selection, or no argument when nothing or several
-   * blocks are selected. Read those with `selection.getAll()`.
+   * blocks are selected. Read those with `selection.getAll()`. If they change
+   * while the plugin starts, the handler does not run.
    */
   editor?: {
     surfaces: Surface[];
