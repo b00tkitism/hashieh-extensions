@@ -1,4 +1,5 @@
 import type { Disposable, Json } from "./common.js";
+import type { DatabaseColumnSpec, DatabaseViewSpec } from "./database.js";
 import type { Mount } from "./mount.js";
 
 export type CustomProperties = Record<string, string | number | boolean>;
@@ -352,6 +353,13 @@ export interface ConfigureHost {
       | { mimeTypes?: string[]; extensions: string[] }
     ),
   ): void;
+  /**
+   * Adds a type of column for every database. The feature `"database-types"`
+   * says whether the host has this and `registerDatabaseView`.
+   */
+  registerDatabaseColumn<T extends Json>(spec: DatabaseColumnSpec<T>): void;
+  /** Adds a type of view, such as a gallery or a calendar. */
+  registerDatabaseView(spec: DatabaseViewSpec): void;
 }
 /**
  * Blocks and inline fields registered by this plugin. Writing needs the note to
