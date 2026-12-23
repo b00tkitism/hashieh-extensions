@@ -15,6 +15,7 @@ export * from "./types/context.js";
 export * from "./types/controls.js";
 export * from "./types/custom-blocks.js";
 export * from "./types/delivery.js";
+export * from "./types/doc-edits.js";
 export * from "./types/doc-lifecycle.js";
 export * from "./types/doc-links.js";
 export * from "./types/doc-metadata.js";

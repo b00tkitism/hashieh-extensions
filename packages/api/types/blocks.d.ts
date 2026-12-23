@@ -99,7 +99,11 @@ export interface DocBlocks {
     style: TextStyle,
   ): void;
   parent(id: string): string | undefined;
-  /** Structural edits use the active document's native editor. Call inside transact. */
+  /**
+   * Call this and the methods below inside transact. With
+   * `env.supports("doc-edits")` they also work while the note is not open.
+   * Older hosts throw "unavailable" then.
+   */
   insertBlock(parent: string, block: NewBlock, before?: string): string;
   updateBlock(id: string, patch: NonNullable<NewBlock["props"]>): void;
   /**
