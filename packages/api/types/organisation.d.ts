@@ -11,9 +11,9 @@ import type { Disposable, Workspace } from "./common.js";
  */
 export interface Journals {
   /**
-   * The journals of one day, the first made first. There can be several, for
-   * example when two devices made one while offline. It is what this device
-   * knows now; `ensure` waits until the lists are loaded.
+   * The journals of one day, the one that the app opens first. There can be
+   * several, for example when two devices made one while offline. It is what
+   * this device knows now; `ensure` waits until the lists are loaded.
    */
   get(ws: Workspace, date: string): string[];
   /** The day of a journal. Undefined for other notes. */
@@ -25,7 +25,7 @@ export interface Journals {
     range?: { from?: string; to?: string },
   ): { date: string; docIds: string[] }[];
   /**
-   * The journal of the day. If there is none, make it as the app does, with
+   * The journal of the day, the first one of `get`. If there is none, make it as the app does, with
    * the journal or page template of the workspace. It resolves when the
    * template is in the note, so it is safe to write into it, and when the note
    * is stored on this device. Calls for one day give one note.
@@ -246,6 +246,11 @@ export interface NewComment {
  *
  * `list` and `watch` need `comments.read`; the others need `comments.write`.
  * Comments written here notify nobody by mention.
+ *
+ * The marks are part of the note. If the note is not on this device yet, the
+ * calls that have to find them reject with "not_downloaded" and change
+ * nothing: `list`, `create` with a `blockId`, and `resolve` and `remove` of a
+ * comment. `docs.get` with `requireContent` waits for the note.
  */
 export interface Comments {
   list(
@@ -266,8 +271,9 @@ export interface Comments {
   ): Disposable;
   /**
    * Marking a block changes the note, so it also needs the right to edit it.
-   * The mark is not undone by Undo. If the block is removed while the server
-   * answers, the comment is made and marks nothing. Aborting after the request
+   * The mark is not undone by Undo. It stays on the same words if the text
+   * changes while the server answers. If they or the block are removed
+   * meanwhile, the comment is made and marks nothing. Aborting after the request
    * was sent does not take the comment back.
    */
   create(
@@ -291,7 +297,7 @@ export interface Comments {
     resolved?: boolean,
     options?: { signal?: AbortSignal },
   ): Promise<void>;
-  /** Change the words of a comment or a reply. */
+  /** Change the words of a comment or a reply. Its attachments stay. */
   update(
     ws: Workspace,
     docId: string,
