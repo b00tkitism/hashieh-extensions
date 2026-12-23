@@ -16,8 +16,9 @@ export interface Panel extends Disposable {
    * Handle keys while the panel is in use. Call preventDefault() to stop the
    * default action, such as closing on Escape. A popover also receives the
    * keys typed where the focus was when it opened, before the editor does:
-   * preventDefault() keeps ArrowDown or Enter from the editor. Keys that belong
-   * to an input method composition are not reported.
+   * preventDefault() keeps ArrowDown or Enter from the editor. From the rest
+   * of the page it receives only Escape. Keys that belong to an input method
+   * composition are not reported.
    */
   onKeyDown(callback: (event: KeyboardEvent) => void): Disposable;
   /**
@@ -42,9 +43,10 @@ export interface PanelOptions {
    * - "dialog" (default): modal. The page behind it cannot be used.
    * - "popover": the page stays usable and keeps the focus. It closes on
    *   Escape, on a press outside, when another note becomes active and when
-   *   its anchor is gone. To keep it open while the user works in the note,
-   *   return false from onBeforeClose for "backdrop". Without an anchor it
-   *   sits in the bottom corner.
+   *   its anchor is gone. A menu or dialog of the app that opened later, or a
+   *   control that uses Escape itself, takes that key first. To keep it open
+   *   while the user works in the note, return false from onBeforeClose for
+   *   "backdrop". Without an anchor it sits in the bottom corner.
    * - "fullscreen": modal, for large editors.
    * - "auto": a dialog, or a sheet at the bottom edge of a small screen.
    */
@@ -59,12 +61,14 @@ export interface PanelOptions {
    *
    * The callback runs once per frame while the panel is open, so keep it
    * short. The panel closes when it returns undefined, unless the focus is
-   * inside the panel. A rectangle of only zeros leaves the panel in place. A
-   * dialog is centred when there is no room next to its anchor, and a popover
-   * hides while its anchor is outside the window.
+   * inside the panel. If it throws, the panel stays where it is, and closes in
+   * the same way when that goes on for a second. A rectangle of only zeros
+   * leaves the panel in place. A dialog is centred when there is no room next
+   * to its anchor, and a popover hides while its anchor is outside the window.
    */
   anchor?: { blockId: string } | (() => DOMRect | undefined);
-  /** Move the focus into a popover. Other presentations always do. */
+  /** Move the focus into a popover. Other presentations always do. An autofocus
+   * attribute alone does not take the focus from the page. */
   focus?: boolean;
   /** The same as anchor: { blockId }. */
   blockId?: string;
@@ -79,8 +83,8 @@ export interface NotifyOptions {
   /**
    * How long to show the message. null keeps it until the user or the plugin
    * closes it. The default is 6 seconds, or 12 for errors and messages with an
-   * action. The time does not run out while the user points at the message or
-   * the window is hidden.
+   * action. The time does not run out while the user points at the message,
+   * the window is hidden or the message waits for room among many others.
    */
   durationMs?: number | null;
   /** A button such as Undo or Retry. Pressing it closes the message. */
@@ -147,6 +151,8 @@ export interface PanelUI {
   /**
    * Show a message above everything, including dialogs. Messages stack and do
    * not depend on the panel that was open. They close when the plugin stops.
+   * The newest is in view and the others wait, so for work on many items show
+   * one message and update it.
    */
   notify(message: string, options?: NotifyOptions): Notice;
   /**
