@@ -66,7 +66,8 @@ export interface WatchesDelivery {
   /**
    * Counts this plugin's changes from now on, and calls back at once with the
    * current state. Undo and Redo count if they touch something that the plugin
-   * wrote. Changes by others do not count, neither do earlier changes.
+   * wrote, even before this call. Changes by others do not count, neither do
+   * earlier changes.
    */
   watchDelivery(callback: (state: Delivery) => void): Disposable;
   /**
