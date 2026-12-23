@@ -27,6 +27,10 @@ function memory() {
 async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
   const factories = new Map();
   const localStorage = memory();
+  // Only a real web client asks for its session at startup and then stays
+  // without plugins offline. A restart here models the clients that start from
+  // their cache, so only checks made by a running plugin fail offline.
+  let starting = false;
   const globals = {
     indexedDB: new IDBFactory(),
     IDBKeyRange,
@@ -38,6 +42,9 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
         });
       }
       if (!peer.online) {
+        if (!peer.online && !starting) {
+          throw new TypeError("Session offline");
+        }
         throw new TypeError("Catalog offline");
       }
       if (url === root + "index.json") {
@@ -80,7 +87,15 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
       runtime = undefined;
     }
   }
-  async function boot(action = "restart") {
+  async function boot(action) {
+    starting = true;
+    try {
+      await start(action);
+    } finally {
+      starting = false;
+    }
+  }
+  async function start(action = "restart") {
     peer.check();
     const errors = [];
     const { sources, server: selected } = await startup.discoverSources(
@@ -135,6 +150,7 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
     await runtime.load(sources);
     peer.check();
     const entry = runtime.entries.get(id);
+    runtime.aiAccount = peer.account === "local" ? undefined : peer.account;
     if (!entry) {
       throw new Error(runtime.errors.join("; ") || "Invalid manifest");
     }

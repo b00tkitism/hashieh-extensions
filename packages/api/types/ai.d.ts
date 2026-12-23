@@ -10,6 +10,16 @@ import { PluginError } from "./errors.js";
  * - `filtered`: the provider refused, or its content filter withheld text.
  *   The same request will probably fail again.
  * - `provider`: the provider failed, stopped early or sent no text.
+ *
+ * Codes that say nothing about the request, so the same one can be retried:
+ *
+ * - `offline`: this device has no network connection.
+ * - `timeout`: the server or model took too long.
+ * - `transport`: the server could not be reached or the connection broke.
+ *
+ * `permission_denied` is never a network problem: the account, approval or
+ * server changed, or the user has no right to use AI. `unavailable` means that
+ * nobody is signed in to the workspace's server, or that it has no AI.
  */
 export type AIErrorCode =
   | "cancelled"

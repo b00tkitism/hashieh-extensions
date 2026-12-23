@@ -74,6 +74,16 @@ Messages are generic and do not include provider responses. Handle codes; do not
 parse messages or log prompts, answers or provider credentials. Retrying creates
 a new request and requires the current source, permission and installation state.
 
+`offline`, `timeout` and `transport` are network problems. Offer a retry and do not
+ask the user for permission. `permission_denied` means a confirmed refusal: the
+account, approval or server changed, or the user may not use AI.
+
+AI uses the account signed in to the current workspace's server, on web, desktop,
+Android and iOS alike. A local workspace uses the app's default server. Without a
+signed-in account the reason is `unavailable`. Check `availability()` again after
+the user opens another workspace, because its server and account can differ.
+Signing out ends running requests with `stale_context`.
+
 Use the [test kit](packages/test-kit/README.md) to exercise interruption,
 cancellation, malformed events, permission changes and plugin-only upgrades.
 These tests establish host behavior, not provider/server or browser correctness.

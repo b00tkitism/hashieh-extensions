@@ -26,6 +26,7 @@ const manifest = JSON.parse(
 async function setup(context) {
   const runtime = createHost();
   runtime.account = "account";
+  runtime.aiAccount = "account";
   const documents = new Map();
   function document(id, blocks) {
     const doc = new Yjs.Doc();

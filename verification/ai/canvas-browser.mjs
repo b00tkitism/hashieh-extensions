@@ -43,6 +43,7 @@ const storageValues = new Map();
 const storage = { getItem: key => storageValues.get(key) ?? null, setItem: (key, value) => storageValues.set(key, value), removeItem: key => storageValues.delete(key) };
 const host = new Host({ version: '0.27.5', platform: 'web', modules: {}, storage, aiEdits: (...args) => prepareAIEdit(host.binding, 'reviewed-native-ai')(...args), aiReview: presentAIReview });
 host.account = 'account';
+host.aiAccount = 'account';
 const workspace = { id: 'workspace', rootYDoc: native.collection.doc, docCollection: { docs: new Map([['doc', { loaded: true, spaceDoc: native.document.spaceDoc }]]), meta: { getDocMeta: () => ({ title: 'Native diagram fixture' }) }, slots: { docListUpdated: { subscribe: () => ({ unsubscribe() {} }) } } }, engine: { doc: { waitForDocLoaded: async () => {} } } };
 const editor = document.querySelector('#editor'); editor.store = native.store;
 const canvasRoot = document.createElement('affine-edgeless-root'); editor.append(canvasRoot);

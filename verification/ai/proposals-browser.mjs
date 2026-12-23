@@ -20,6 +20,7 @@ const storageValues = new Map();
 const storage = { getItem: key => storageValues.get(key) ?? null, setItem: (key, value) => storageValues.set(key, value), removeItem: key => storageValues.delete(key) };
 const host = new Host({ version: '0.27.5', platform: 'web', modules: {}, storage, aiEdits: (...args) => prepareAIEdit(host.binding, 'reviewed-ai')(...args), aiReview: presentAIReview });
 host.account = 'account';
+host.aiAccount = 'account';
 const doc = new Y.Doc();
 const peer = new Y.Doc();
 const blocks = doc.getMap('blocks');

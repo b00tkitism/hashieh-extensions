@@ -42,6 +42,7 @@ const host = new Host({ version: '0.27.5', platform: 'web', modules: {}, storage
   },
 } });
 host.account = 'account';
+host.aiAccount = 'account';
 const doc = new Y.Doc();
 const rootDoc = new Y.Doc();
 const peer = new Y.Doc();

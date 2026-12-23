@@ -118,7 +118,10 @@ Each `enqueue` supplies one stream. Use `outcome: "interrupted"` for unexplained
 EOF, an AI error code for classified failure, `events` for malformed protocol
 events, or `wait: promise` to hold a request while testing Stop or disposal. The
 wait is abortable. `setAvailability({available: false, reason: "quota"})` tests
-availability failures. `setOnline(false)` prevents new generation. `ai.calls`
+availability failures. `setOnline(false)` makes the host's own session check fail,
+so generation, availability and tool calls report `offline`. A restart while
+offline still starts from the cache, as desktop and Android do; a web client
+needs its session to start plugins. `ai.calls`
 contains detached input/scope snapshots and request signals for test assertions;
 it is test-only and may contain the synthetic source text. No network AI calls
 occur. Pending fixtures are not a substitute for real provider/server round trips.

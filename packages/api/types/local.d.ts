@@ -21,6 +21,21 @@ export interface LocalWriter extends Disposable {
   /** Accepted batches finish in their original scope, including during teardown. */
   commit(changes: LocalChange[]): Promise<void>;
 }
+/**
+ * Collections stay on this device. Each belongs to this plugin, one workspace
+ * and the account it was opened with:
+ *
+ * - On desktop, Android and iOS, the account signed in to the workspace's
+ *   server. A local workspace has collections of its own that do not depend on
+ *   who is signed in.
+ * - On the web, the account of the web app, for every workspace. Visitors who
+ *   are not signed in share one scope.
+ *
+ * Another account on this device cannot see them, and they are there again when
+ * the first one returns. The app reloads when the account of an open workspace
+ * changes. Uninstalling deletes them, on desktop and mobile apps for every
+ * account of the device.
+ */
 export interface LocalStorage {
   /** Total origin usage and quota, when reported by the browser. */
   estimate(): Promise<{ usage?: number; quota?: number }>;
@@ -31,7 +46,7 @@ export interface LocalStorage {
    * browsers cannot guarantee async writes after process termination.
    */
   writer(name: string, onClose: () => LocalChange[] | undefined): LocalWriter;
-  /** Device-local, scoped to this plugin, account and workspace. */
+  /** Open or create a collection of this workspace and account. */
   open(
     name: string,
     options?: {

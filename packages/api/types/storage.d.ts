@@ -38,9 +38,15 @@ export interface DocRecords {
     }) => void,
   ): Disposable;
 }
+/**
+ * Settings of this plugin. "user" settings, the default, stay on this device
+ * and belong to one account, like PluginStorage.device. "workspace" settings
+ * sync to everyone in the workspace.
+ */
 export interface Settings {
   get(key: string, scope?: "user" | "workspace"): Json | undefined;
   set(key: string, value: Json, scope?: "user" | "workspace"): void;
+  /** Also called when a workspace of another account opens with another value. */
   onDidChange(
     key: string,
     fn: (value: Json | undefined) => void,
@@ -49,6 +55,13 @@ export interface Settings {
 }
 export interface PluginStorage {
   local: LocalStorage;
+  /**
+   * Small values that stay on this device and belong to one account. On desktop,
+   * Android and iOS that is the account of the current workspace's server, and
+   * local workspaces share a scope of their own. Opening a workspace of another
+   * account switches the scope without a restart: `onDidChange` then reports
+   * the keys whose values differ, so do not keep a copy without listening.
+   */
   device: ObservableStorage;
   workspace: ObservableStorage;
   blobs: Blobs;
