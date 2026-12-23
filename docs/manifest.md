@@ -65,11 +65,11 @@ ctx.ui.views.register("words.board", (el, { params, view }) => {
 ctx.ui.views.open("words.board", { params: { word: "note" } });
 ```
 
-A `main` view has an address that contains its `params`, so Reload, Back and copied links work. A link to it in a note opens it in place, like a link to a note. A `sidebar` view is a tab beside each note. It receives the next note through `update`, and with `keepMounted` it also stays alive behind other tabs, so drafts and streams go on. On mobile, the Plugins button on every page lists main views, and in a note also sidebar views. See [the view types](../packages/api/types/views.d.ts).
+A `main` view has an address that contains its `params`, so Reload, Back and copied links work. A link to it in a note opens it in place, like a link to a note. So does a `target="_blank"` link in your own interface, unless your code calls `preventDefault()`. A `sidebar` view is a tab beside each note, and each pane of a split view has its own. It receives the next note through `update`, and with `keepMounted` it also stays alive behind other tabs, so drafts and streams go on. On mobile, the Plugins button on every page lists main views, and in a note also sidebar views. See [the view types](../packages/api/types/views.d.ts).
 
 ## Menus for notes
 
-`menus` puts a command in AFFiNE's own menus: `doc.header`, `doc.menu`, `docs.context` and `app.export`. The handler gets the notes the menu was opened for.
+`menus` puts a command in AFFiNE's own menus: `doc.header`, `doc.menu`, `docs.context` and `app.export`. The handler gets the notes the menu was opened for. On small screens one menu stands for several of these places. It lists a command once, with the first of them as `menu`.
 
 ```json
 { "id": "words.report", "title": "Word report", "menus": ["docs.context"], "docs": { "multiple": true } }

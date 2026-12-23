@@ -69,7 +69,10 @@ export interface ViewHandle {
    * the view starts over. Pass it to requests that serve only this view.
    */
   readonly signal: AbortSignal;
-  /** False while a kept sidebar view is behind another tab or closed. */
+  /**
+   * False while a sidebar view stays alive out of sight: behind another tab, in
+   * a closed sidebar, or in a pane of a split view that is not in use.
+   */
   readonly visible: boolean;
   onDidChangeVisibility(fn: (visible: boolean) => void): Disposable;
   /**
@@ -124,8 +127,10 @@ export interface ViewProps {
  * A main view has an address, so Reload, Back, links and tabs work as for a
  * note, on every platform. If the plugin is missing, off, waiting for approval
  * or broken, the page says so and leads to the settings. A sidebar view is a
- * tab beside each note, and part of the Plugins sheet on mobile. The user can
- * open every declared view; that starts the plugin.
+ * tab beside each note, and part of the Plugins sheet on mobile. Each pane of a
+ * split view has its own, with its own parameters and title, so one view can be
+ * mounted more than once. The user can open every declared view; that starts
+ * the plugin.
  *
  * The element fills its place and scrolls. For an app-like view, give the
  * content `height: 100%` and scroll inside it.
@@ -143,9 +148,15 @@ export interface Views {
    * block it. On mobile every view opens in place. A sidebar view opens beside
    * the note in use, and keeps its parameters if you pass none.
    *
-   * Throws "unavailable" for a sidebar view when no note is open or a preview
-   * covers the page, and for every view on a published page. "invalid" and
-   * "limit" are as for `setParams`. A main view closes the preview.
+   * Opening a view closes the settings, and a main view also closes a preview
+   * or the Plugins sheet, so that the user sees it. Throws "unavailable" and
+   * changes nothing while another dialog covers the page, such as one of
+   * `ui.openPanel`: close it first. Also for a sidebar view when no note is open
+   * or a preview covers the sidebar, and for every view on a published page.
+   * "invalid" and "limit" are as for `setParams`.
+   *
+   * A link with `target="_blank"` to the address of a main view opens it in
+   * place as well, unless your code calls `preventDefault()` on the click.
    */
   open(
     id: string,
