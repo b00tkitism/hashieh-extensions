@@ -1,6 +1,7 @@
 import type { ConfigureHost, PluginContext } from "@affine-ext/api";
 
 import { areas } from "./areas";
+import { reset } from "./area-commands";
 import { COMMAND, SIDEBAR, VIEW } from "./common";
 import { registerAll } from "./configure";
 import { mountPanel } from "./panel";
@@ -22,6 +23,7 @@ export function activate(ctx: PluginContext) {
     el.append(button);
     return { dispose: () => button.remove() };
   });
+  ctx.onDispose(reset, "editor hooks");
   // What other plugins (and the tests) get from this one.
   return {
     demos: () =>
