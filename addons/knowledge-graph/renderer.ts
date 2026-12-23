@@ -28,7 +28,6 @@ export function activate(ctx: PluginContext) {
         <div class="ba-graph-tools">
           <label class="ba-graph-search">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-            <input type="search" class="ext-field" aria-label="Search documents" placeholder="Search title or #tag" autocomplete="off" autofocus>
           </label>
           <select aria-label="Filter documents">
             <option value="all">All notes</option>
@@ -43,7 +42,7 @@ export function activate(ctx: PluginContext) {
             <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><path d="M20 5v6h-6m6 0a8 8 0 1 0-2 6"/></svg>
           </button>
         </div>
-        <div class="ba-graph-list ext-options" hidden></div>
+        <div class="ba-graph-list" hidden></div>
         <div class="ba-graph-stage">
           <canvas tabindex="0" aria-label="Document graph. Arrow keys select notes. Enter opens a note. Plus and minus zoom; zero fits the graph."></canvas>
           <div class="ba-graph-empty"></div>
@@ -56,8 +55,14 @@ export function activate(ctx: PluginContext) {
           </div>
         </div>
         <div class="ba-graph-info"><span role="status"></span><span aria-live="polite"></span></div>`;
-        const input = el.querySelector("input")!,
-          mode = el.querySelector("select")!;
+        const input = ctx.ui.controls.field("Search documents", {
+          type: "search",
+        });
+        input.placeholder = "Search title or #tag";
+        input.autocomplete = "off";
+        input.autofocus = true;
+        el.querySelector(".ba-graph-search")!.append(input);
+        const mode = el.querySelector("select")!;
         const canvas = el.querySelector("canvas")!,
           empty = el.querySelector<HTMLElement>(".ba-graph-empty")!;
         const [stats, tip] = el.querySelectorAll("span");

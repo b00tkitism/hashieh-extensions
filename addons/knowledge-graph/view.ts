@@ -42,7 +42,8 @@ export function graphView(
     frame = 0;
     g.clearRect(0, 0, width, height);
     const style = getComputedStyle(canvas);
-    const accent = style.getPropertyValue("--ext-accent").trim() || "#1e96eb";
+    const accent =
+      style.getPropertyValue("--affine-ext-accent").trim() || "#1e96eb";
     const text = style.color;
     const focus = hover ?? points.find((n) => n.note.id === current);
     const around = new Set<Point>();

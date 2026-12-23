@@ -67,6 +67,11 @@ export interface Controls {
     actions: ControlAction[],
     empty: string,
   ): HTMLDivElement & ControlList;
+  /**
+   * The buttons at the end of a form or panel, aligned as the app aligns them.
+   * Put the main action last.
+   */
+  footer(children: HTMLElement[]): HTMLDivElement;
   /** Auto-fit columns collapse to the width of the containing pane. */
   layout(
     children: HTMLElement[],

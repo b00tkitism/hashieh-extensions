@@ -33,23 +33,23 @@ button.ba-graph-link:hover {
   position: absolute;
   inset-inline-start: 10px;
   top: calc(50% - 9px);
-  color: var(--ext-muted);
+  color: var(--affine-ext-muted);
   pointer-events: none;
 }
-.ba-graph-search input.ext-field {
+.ba-graph-tools .ba-graph-search input {
   padding-inline-start: 34px;
 }
 .ba-graph-tools input::placeholder {
-  color: var(--ext-muted);
+  color: var(--affine-ext-muted);
   opacity: 1;
 }
 .ba-graph-tools select {
   max-width: 40%;
   font: inherit;
   color: inherit;
-  background: var(--ext-surface);
+  background: var(--affine-ext-surface);
   padding: 8px;
-  border: 1px solid var(--ext-line);
+  border: 1px solid var(--affine-ext-line);
   border-radius: 7px;
 }
 .ba-graph button {
@@ -62,13 +62,25 @@ button.ba-graph-link:hover {
   padding: 0;
 }
 .ba-graph-tools button[aria-pressed="true"] {
-  background: var(--ext-hover);
-  color: var(--ext-accent);
+  background: var(--affine-ext-hover);
+  color: var(--affine-ext-accent);
 }
 .ba-graph .ba-graph-list {
   margin: 10px 0;
   min-height: 50px;
   max-height: 56dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ba-graph .ba-graph-list button:not([hidden]) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 .ba-graph .ba-graph-list button bdi {
   overflow: hidden;
@@ -76,8 +88,8 @@ button.ba-graph-link:hover {
   text-overflow: ellipsis;
 }
 .ba-graph-list button[aria-current="page"] {
-  color: var(--ext-accent);
-  background: var(--ext-hover);
+  color: var(--affine-ext-accent);
+  background: var(--affine-ext-hover);
 }
 .ba-graph .ba-graph-list button small {
   flex: none;
@@ -90,10 +102,10 @@ button.ba-graph-link:hover {
   margin: 12px 0 8px;
   height: clamp(180px, calc(85dvh - 194px), 604px);
   border-radius: 10px;
-  border: 1px solid var(--ext-line);
+  border: 1px solid var(--affine-ext-line);
   background:
     radial-gradient(circle, #8882 0.8px, transparent 0.9px) center / 20px 20px,
-    var(--ext-surface);
+    var(--affine-ext-surface);
 }
 .ba-graph canvas {
   display: block;
@@ -104,7 +116,7 @@ button.ba-graph-link:hover {
   color: inherit;
 }
 .ba-graph canvas:focus-visible {
-  outline: 2px solid var(--ext-accent);
+  outline: 2px solid var(--affine-ext-accent);
   border-radius: inherit;
 }
 .ba-graph-empty {
@@ -112,7 +124,7 @@ button.ba-graph-link:hover {
   inset: 0;
   display: grid;
   place-items: center;
-  color: var(--ext-muted);
+  color: var(--affine-ext-muted);
   pointer-events: none;
 }
 .ba-graph-zoom {
@@ -121,8 +133,8 @@ button.ba-graph-link:hover {
   right: 12px;
   display: flex;
   align-items: center;
-  background: var(--ext-surface);
-  border: 1px solid var(--ext-line);
+  background: var(--affine-ext-surface);
+  border: 1px solid var(--affine-ext-line);
   padding: 2px;
   border-radius: 9px;
   box-shadow: 0 2px 6px #0001;
@@ -134,7 +146,7 @@ button.ba-graph-link:hover {
 .ba-graph-info {
   justify-content: space-between;
   font-size: 12px;
-  color: var(--ext-muted);
+  color: var(--affine-ext-muted);
   font-variant-numeric: tabular-nums;
 }
 .ba-graph-info span {

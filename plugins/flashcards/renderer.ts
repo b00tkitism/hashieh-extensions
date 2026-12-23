@@ -53,20 +53,20 @@ export function activate(ctx: PluginContext) {
     .hsh-study p { white-space:pre-wrap; font-size:15px; line-height:1.6; margin:0 }
     .hsh-study .hsh-answer { padding:12px 14px; border-radius:9px; background:var(--affine-v2-layer-background-secondary,#8881); user-select:text }
     .hsh-study .hsh-controls { gap:6px; justify-content:space-between }
-    .hsh-study .hsh-grades button.hsh-action { flex:1; padding:8px 4px; display:grid; gap:2px; border:1px solid var(--ext-line); text-align:center; font-weight:500 }
+    .hsh-study .hsh-grades button.hsh-action { flex:1; padding:8px 4px; display:grid; gap:2px; border:1px solid var(--affine-ext-line); text-align:center; font-weight:500 }
     .hsh-study .hsh-grades small { opacity:.8; font-size:12px }
-    .hsh-study .hsh-progress { height:3px; border-radius:3px; background:var(--ext-hover); overflow:hidden }
-    .hsh-progress div { background:var(--ext-accent); height:100% }
-    .hsh-study .hsh-tab { border:none; font-size:13px; color:var(--ext-muted); padding-inline:7px }
+    .hsh-study .hsh-progress { height:3px; border-radius:3px; background:var(--affine-ext-hover); overflow:hidden }
+    .hsh-progress div { background:var(--affine-ext-accent); height:100% }
+    .hsh-study .hsh-tab { border:none; font-size:13px; color:var(--affine-ext-muted); padding-inline:7px }
     .hsh-study .hsh-segment { display:inline-flex; background:var(--affine-v2-layer-background-secondary,#8881); border-radius:8px; padding:3px; gap:2px }
     .hsh-study .hsh-segment .hsh-tab { background:none; min-height:26px; padding:3px 9px }
-    .hsh-study .hsh-segment .hsh-tab[aria-pressed=true] { color:inherit; background:var(--ext-surface); box-shadow:0 1px 3px #0002 }
+    .hsh-study .hsh-segment .hsh-tab[aria-pressed=true] { color:inherit; background:var(--affine-ext-surface); box-shadow:0 1px 3px #0002 }
     .hsh-study .hsh-hints { margin-top:0; border:0; padding:0; justify-content:center }
     .hsh-study .hsh-review { min-height:110px; display:grid; align-content:center; padding:12px 0; user-select:text }
     .hsh-study .hsh-review h4 { font-size:21px; line-height:1.5 }
     .hsh-study button[data-reveal] { padding-block:8px }
     .hsh-study .hsh-count { margin-inline-end:auto }
-    .hsh-study .hsh-source { border-inline-start:2px solid var(--ext-line); padding-inline-start:12px; max-height:24vh; overflow:auto }
+    .hsh-study .hsh-source { border-inline-start:2px solid var(--affine-ext-line); padding-inline-start:12px; max-height:24vh; overflow:auto }
     .hsh-due:not(:empty) { margin-inline-start:auto; font-size:12px; color:var(--affine-v2-text-secondary,#777); font-variant-numeric:tabular-nums; background:var(--affine-v2-layer-background-hoverOverlay,#8881); border-radius:5px; padding:0 6px }
     @media (pointer:coarse), (max-width:600px) {
       .hsh-study .hsh-segment .hsh-tab { min-height:36px; padding-inline:6px }
@@ -583,7 +583,7 @@ export function activate(ctx: PluginContext) {
             type: "search",
           });
           search.placeholder = "Find a card…";
-          const list = element("div", "", "ext-options hsh-results");
+          const list = element("div", "", "hsh-results");
           body.append(search, list);
           let seq = 0;
           const draw = async () => {
@@ -626,7 +626,7 @@ export function activate(ctx: PluginContext) {
               }
             }
             if (!count) {
-              list.append(element("div", "No matching cards", "ext-empty"));
+              list.append(element("div", "No matching cards", "hsh-empty"));
             }
           };
           const refresh = () => {

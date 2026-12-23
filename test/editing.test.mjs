@@ -123,6 +123,12 @@ async function fixture(t, plugin) {
         Object.assign(new Element("textarea"), { "aria-label": label, value }),
       button: (textContent, options) =>
         Object.assign(new Element("button"), { textContent }, options),
+      footer: (children) => {
+        const footer = new Element("div");
+        footer.classList?.add("footer");
+        footer.append(...children);
+        return footer;
+      },
     },
     dismiss(element) {
       element.close();

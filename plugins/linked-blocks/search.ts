@@ -46,7 +46,7 @@ async function pickBlock(
           ? "Find a block by text or paste its link…"
           : "Find a block or paste a block or PDF reference…";
         const list = document.createElement("div");
-        list.className = "ext-options hsh-results";
+        list.className = "hsh-results";
         const shortcuts = hints([
           ["↑ ↓", "Navigate"],
           ["Enter", embed ? "Embed" : "Insert"],
@@ -94,7 +94,7 @@ async function pickBlock(
           }
           if (!rows.length) {
             const empty = document.createElement("div");
-            empty.className = "ext-empty";
+            empty.className = "hsh-empty";
             empty.textContent = term
               ? "No matching blocks"
               : "Type to search other documents";

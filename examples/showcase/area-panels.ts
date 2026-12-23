@@ -229,6 +229,7 @@ export const panels: Area = {
       covers: [
         "Controls.formField",
         "FormField.setError",
+        "Controls.footer",
       ],
       run(t) {
         const { controls } = t.ctx.ui;
@@ -240,10 +241,13 @@ export const panels: Area = {
         });
         box(t).append(
           row,
-          controls.button("Check", {
-            onClick: () =>
-              row.setError(name.value ? undefined : "Type a name first."),
-          }),
+          controls.footer([
+            controls.button("Check", {
+              kind: "primary",
+              onClick: () =>
+                row.setError(name.value ? undefined : "Type a name first."),
+            }),
+          ]),
         );
         return "Drew a small form below.";
       },

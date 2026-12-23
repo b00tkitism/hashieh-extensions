@@ -62,9 +62,9 @@ export function activate(ctx: PluginContext) {
     .hsh-annotation p { user-select:text; white-space:pre-wrap; border-inline-start:3px solid #ffd35a;
       padding:10px 14px; margin:2px 0 16px; background:var(--affine-v2-layer-background-secondary,#8881); border-radius:4px 8px 8px 4px; line-height:1.6 }
     .hsh-annotation .hsh-controls { justify-content:space-between; flex-wrap:wrap }
-    .hsh-annotation-form textarea.ext-field { display:block; line-height:1.55; resize:vertical; min-height:86px; max-height:40dvh; padding:10px 12px }
+    .hsh-annotation-form textarea { display:block; line-height:1.55; resize:vertical; min-height:86px; max-height:40dvh; padding:10px 12px }
     .hsh-annotation-form [role=alert]:not(:empty) { display:block; color:var(--affine-v2-input-border-error,#c64a4a); font-size:13px; margin-top:10px }
-    .hsh-annotation-form .ext-footer { align-items:center; flex-wrap:wrap; margin-top:14px; gap:6px }
+    .hsh-annotation-form .hsh-footer { align-items:center; flex-wrap:wrap; margin-top:14px; gap:6px }
     .hsh-colors { display:flex; gap:2px; margin-inline-end:auto }
     .hsh-colors button[type=button] { width:34px; min-height:34px; padding:0; display:grid; place-items:center; background:none }
     .hsh-colors button::before { content:""; width:21px; height:21px; border-radius:50%; background:var(--mark); box-shadow:inset 0 0 0 1px #0001 }
@@ -96,8 +96,6 @@ export function activate(ctx: PluginContext) {
       field.rows = 4;
       field.autofocus = true;
       field.placeholder = "Add a note to this highlight…";
-      const footer = document.createElement("div");
-      footer.className = "ext-footer";
       const submit = ctx.ui.controls.button("Save note", {
         kind: "primary",
         submit: true,
@@ -138,11 +136,12 @@ export function activate(ctx: PluginContext) {
         },
       );
       palette.append(...choices);
-      footer.append(
+      const footer = ctx.ui.controls.footer([
         palette,
         action("Cancel", () => ctx.ui.dismiss(body)),
         submit,
-      );
+      ]);
+      footer.classList.add("hsh-footer");
       form.append(field, error, footer);
       form.onsubmit = (event) => {
         event.preventDefault();

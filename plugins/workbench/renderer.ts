@@ -19,45 +19,45 @@ export function activate(ctx: PluginContext) {
       `
     .hsh-tag-list { max-height:46dvh; overflow:auto; margin:12px 0 }
     .hsh-tag-list table { width:100%; border-collapse:collapse; text-align:start; font-size:14px }
-    .hsh-tag-list tr:not(:last-child) { border-bottom:1px solid var(--ext-line) }
+    .hsh-tag-list tr:not(:last-child) { border-bottom:1px solid var(--affine-ext-line) }
     .hsh-tag-list td { padding:3px 0; overflow-wrap:anywhere }
-    .hsh-tag-list td:last-child { text-align:end; color:var(--ext-muted); padding-inline-end:8px; font-size:13px }
+    .hsh-tag-list td:last-child { text-align:end; color:var(--affine-ext-muted); padding-inline-end:8px; font-size:13px }
     .hsh-tag-list .hsh-nav svg { color:var(--affine-v2-icon-fileIconColors-blue,#1e96eb); width:17px }
     .hsh-tag-list p { padding:10px 0; white-space:pre-wrap }
-    .hsh-tag-list p + p { border-top:1px solid var(--ext-line) }
+    .hsh-tag-list p + p { border-top:1px solid var(--affine-ext-line) }
     .hsh-tag-list mark { color:var(--affine-v2-text-highlight-fg-blue,#003c67); background:var(--affine-v2-text-highlight-bg-blue,#daf0ff); border-radius:3px }
     .hsh-tools .hsh-sections { display:grid; gap:12px; margin-top:8px; min-width:0 }
-    .hsh-tools .hsh-sections section { padding:10px 0 0; border-top:1px solid var(--ext-line); min-width:0; overflow-wrap:anywhere }
+    .hsh-tools .hsh-sections section { padding:10px 0 0; border-top:1px solid var(--affine-ext-line); min-width:0; overflow-wrap:anywhere }
     .hsh-tools .hsh-controls .hsh-action:first-child { flex:1; font-weight:500 }
-    .hsh-tools .hsh-controls .hsh-action:last-child { color:var(--ext-muted); font-size:13px; background:none; border:none }
-    .hsh-tools .hsh-controls .hsh-action:last-child:hover { background:var(--ext-hover) }
-    .hsh-tools .hsh-controls .hsh-action:first-child svg { color:var(--ext-accent) }
+    .hsh-tools .hsh-controls .hsh-action:last-child { color:var(--affine-ext-muted); font-size:13px; background:none; border:none }
+    .hsh-tools .hsh-controls .hsh-action:last-child:hover { background:var(--affine-ext-hover) }
+    .hsh-tools .hsh-controls .hsh-action:first-child svg { color:var(--affine-ext-accent) }
     .hsh-tools > .hsh-action { align-self:flex-start }
     .hsh-tag-list h4 { font-size:14px; font-weight:500; margin:4px 6px }
-    .hsh-tag-list p small { display:block; font-size:12px; color:var(--ext-muted); margin-bottom:3px }
-    .hsh-tag-list tr:hover { background:var(--ext-hover) }
+    .hsh-tag-list p small { display:block; font-size:12px; color:var(--affine-ext-muted); margin-bottom:3px }
+    .hsh-tag-list tr:hover { background:var(--affine-ext-hover) }
     .hsh-tag-list tr .hsh-action:hover { background:none }
     .hsh-block-info { display:grid; gap:12px }
-    .hsh-block-info h4 { font-weight:500; font-size:12px; color:var(--ext-muted); margin:4px 0 0 }
-    .hsh-block-info .hsh-preview { padding:4px 10px; border-inline-start:2px solid var(--ext-accent); margin:0; max-height:5em; overflow:auto; user-select:text }
+    .hsh-block-info h4 { font-weight:500; font-size:12px; color:var(--affine-ext-muted); margin:4px 0 0 }
+    .hsh-block-info .hsh-preview { padding:4px 10px; border-inline-start:2px solid var(--affine-ext-accent); margin:0; max-height:5em; overflow:auto; user-select:text }
     .hsh-block-info .hsh-preview-wrap { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:9px; border-radius:8px; background:var(--affine-v2-layer-background-secondary,#8881) }
-    .hsh-block-info button.hsh-copy { padding:6px; flex:none; border:none; color:var(--ext-muted) }
-    .hsh-block-info .hsh-backlinks { font-size:13px; color:var(--ext-muted) }
+    .hsh-block-info button.hsh-copy { padding:6px; flex:none; border:none; color:var(--affine-ext-muted) }
+    .hsh-block-info .hsh-backlinks { font-size:13px; color:var(--affine-ext-muted) }
     .hsh-block-info .hsh-backlinks table { width:100% }
-    .hsh-block-info .hsh-controls button.hsh-action { padding:2px 6px; border:none; color:var(--ext-muted) }
+    .hsh-block-info .hsh-controls button.hsh-action { padding:2px 6px; border:none; color:var(--affine-ext-muted) }
     .hsh-block-info .hsh-controls button:last-child:hover { color:var(--affine-v2-input-border-error,#c64a4a) }
-    .hsh-block-info .hsh-controls { padding:6px 0; border-top:1px solid var(--ext-line) }
+    .hsh-block-info .hsh-controls { padding:6px 0; border-top:1px solid var(--affine-ext-line) }
     .hsh-block-info .hsh-controls span { min-width:64px; flex:1; overflow-wrap:anywhere; user-select:text }
-    .hsh-block-info .hsh-controls span:first-child { color:var(--ext-muted); font-size:13px; flex:0 1 28% }
+    .hsh-block-info .hsh-controls span:first-child { color:var(--affine-ext-muted); font-size:13px; flex:0 1 28% }
     .hsh-block-info .hsh-controls span:nth-child(2) { white-space:pre-wrap }
     .hsh-block-info button.hsh-action { font-size:13px }
     .hsh-tag-list p[role=link] { cursor:pointer; padding-inline:6px; border-radius:6px }
-    .hsh-tag-list p[role=link]:is(:focus-visible,:hover) { background:var(--ext-hover) }
+    .hsh-tag-list p[role=link]:is(:focus-visible,:hover) { background:var(--affine-ext-hover) }
     .hsh-properties { display:grid; gap:12px }
-    .hsh-properties label { display:grid; gap:6px; color:var(--ext-muted); font-size:13px }
-    .hsh-properties input.ext-field { color:var(--affine-v2-text-primary,CanvasText); font-size:14px }
-    .hsh-properties input[readonly] { background:var(--ext-hover) }
-    .hsh-properties .ext-footer { margin-top:2px }
+    .hsh-properties label { display:grid; gap:6px; color:var(--affine-ext-muted); font-size:13px }
+    .hsh-properties input { color:var(--affine-ext-text); font-size:14px }
+    .hsh-properties input[readonly] { background:var(--affine-ext-hover) }
+    .hsh-properties .hsh-footer { margin-top:2px }
     .hsh-properties .hsh-controls { justify-content:end }
     .hsh-properties [role=alert] { color:var(--affine-v2-input-border-error,#c64a4a) }
     .hsh-properties [role=alert]:empty { display:none }
@@ -124,12 +124,11 @@ export function activate(ctx: PluginContext) {
         undefined,
         "hsh-primary",
       );
-      const footer = document.createElement("div");
-      footer.className = "ext-footer";
-      footer.append(
+      const footer = ctx.ui.controls.footer([
         button("Cancel", () => ctx.ui.dismiss(el)),
         save,
-      );
+      ]);
+      footer.classList.add("hsh-footer");
       form.append(error, footer);
       form.onkeydown = (e) => {
         if (
@@ -548,7 +547,7 @@ export function activate(ctx: PluginContext) {
       const ticket = ++revision;
       const list = pins();
       if (!list.length) {
-        sections.className = "ext-empty";
+        sections.className = "hsh-empty";
         sections.textContent =
           "Open a tag and pin it here to follow matching blocks.";
         return;
