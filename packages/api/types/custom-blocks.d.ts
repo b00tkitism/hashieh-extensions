@@ -75,6 +75,16 @@ export interface InlineProps {
    */
   range(): { start: number; length: number } | undefined;
 }
+/** What a file viewer gets. A file that is replaced gets a new view. */
+export interface FileViewerProps {
+  file: Blob;
+  name: string;
+  /** The attachment, for example for `doc.records`. */
+  docId: string;
+  blockId: string;
+  /** Aborted when the view is removed. */
+  signal: AbortSignal;
+}
 /** Only available inside synchronous configure(). Views may mount before activation. */
 export interface ConfigureHost {
   /**
@@ -175,6 +185,65 @@ export interface ConfigureHost {
            */
           mount: Mount<InlineProps>;
         }
+    ),
+  ): void;
+  /**
+   * Shows links to a site in a frame. The user picks "Embed view" for a link,
+   * as for the sites that AFFiNE knows. The note only stores the link and the
+   * address of the frame, so other clients show the link in their own way.
+   *
+   * ```ts
+   * host.registerEmbed({
+   *   name: "design",
+   *   match: (url) => new URL(url).hostname === "design.example.org",
+   *   src: (url) => url.replace("/file/", "/embed/"),
+   * });
+   * ```
+   */
+  registerEmbed(spec: {
+    /** Unique in this plugin. */
+    name: string;
+    /** Whether this is a link for the embed. Links of any kind come here. */
+    match(url: string): boolean;
+    /**
+     * The address for the frame. It must be https, without a user name, and
+     * neither in a local network nor of AFFiNE itself. Otherwise, and for
+     * undefined, the block says that it cannot show the link.
+     *
+     * Notes keep the address. It stays valid while its origin is the same as
+     * that of the address you return now.
+     */
+    src(url: string): string | undefined;
+    /** What the page in the frame may use. The sandbox is up to the host. */
+    allow?: (
+      | "autoplay"
+      | "clipboard-write"
+      | "encrypted-media"
+      | "fullscreen"
+      | "picture-in-picture"
+    )[];
+    /** The size on a canvas, in pixels. In a note, the frame is as wide as the text. */
+    width?: number;
+    height?: number;
+  }): void;
+  /**
+   * Shows attached files of a type inside the note. The user picks "Embed view"
+   * for the attachment. Without the plugin, its card is back.
+   *
+   * AFFiNE shows images, PDF, audio and video itself, so those types are not
+   * accepted.
+   */
+  registerFileViewer(
+    spec: {
+      /** Unique in this plugin. */
+      name: string;
+      /** Larger files keep their card. The app has a limit of its own too. */
+      maxBytes: number;
+      mount: Mount<FileViewerProps>;
+    } & (
+      | { mimeTypes: string[]; extensions?: string[] }
+      /** Without a dot, such as "csv". Many files have no useful type. */
+      | { mimeTypes?: string[]; extensions: string[] }
     ),
   ): void;
 }
