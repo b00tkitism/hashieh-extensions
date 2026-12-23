@@ -4,6 +4,7 @@
 !packages/**
 !plugins/**
 !addons/**
+!examples/showcase/**
 !shared/**
 !scripts/flashcards-notices.mjs
 !marketplace/build.mjs
