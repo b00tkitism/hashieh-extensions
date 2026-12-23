@@ -33,6 +33,11 @@ type ViewInteractionHandleContext<T extends GfxBlockComponent | GfxElementModelV
 export type GfxViewInteractionConfig<T extends GfxBlockComponent | GfxElementModelView = GfxBlockComponent | GfxElementModelView> = {
     readonly resizeConstraint?: ResizeConstraint;
     /**
+     * Whether commands that give several elements the same size leave this one,
+     * and what contains it, at its own size. Its handles are not affected.
+     */
+    readonly keepsSize?: (model: T['model']) => boolean;
+    /**
      * The function that will be called when the view is resized.
      * You can add or delete the resize element before resize starts in this function.,
      * And return handlers to customize the resize behavior.
