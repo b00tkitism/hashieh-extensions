@@ -9,6 +9,15 @@ const describe = (error) => ({
   retryAfterMs: error?.retryAfterMs,
 });
 
+let serving = false;
+// An error while the worker starts reaches the host by itself. In WebKit a
+// rejected top-level await does not, and calls would wait forever.
+addEventListener("unhandledrejection", ({ reason }) => {
+  if (!serving) {
+    postMessage({ affineExt: "failed", error: describe(reason) });
+  }
+});
+
 export function serveWorker(handlers) {
   const running = new Map();
 
@@ -52,5 +61,6 @@ export function serveWorker(handlers) {
       running.get(data.id)?.abort();
     }
   });
+  serving = true;
   postMessage({ affineExt: "ready" });
 }

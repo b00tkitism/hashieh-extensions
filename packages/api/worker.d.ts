@@ -13,8 +13,8 @@ export interface WorkerCall {
 }
 
 /**
- * Answer `PluginWorker.call()` from a worker. Call it once, at the top level
- * of worker.ts or workers/*.ts:
+ * Answer `PluginWorker.call()` from a worker. Call it once in worker.ts or
+ * workers/*.ts:
  *
  * ```ts
  * import { serveWorker } from "@affine-ext/api/worker";
@@ -30,6 +30,12 @@ export interface WorkerCall {
  * asynchronous. What it throws reaches the caller with the same name, message
  * and `code`. Several calls can run at once. Other messages still reach your
  * own `message` listeners.
+ *
+ * Calls wait until `serveWorker` runs, so the worker can load something first,
+ * for example with `await init()` for WebAssembly. If that fails and nothing
+ * catches the error, the calls fail with `unavailable`. So does any other
+ * uncaught error before `serveWorker`; later calls work if it still runs.
+ * Import this module before modules of your own that use a top-level `await`.
  */
 export function serveWorker(
   // The caller decides what it sends, so each method declares its arguments.

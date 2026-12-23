@@ -6,9 +6,14 @@ import { test } from "node:test";
 import { compile } from "../packages/cli/build.mjs";
 
 const listeners = new Set();
+let rejected;
 let sent = [];
 let notify = () => {};
 globalThis.addEventListener = (type, listener) => {
+  if (type === "unhandledrejection") {
+    rejected = listener;
+    return;
+  }
   assert.equal(type, "message");
   listeners.add(listener);
 };
@@ -33,6 +38,10 @@ async function replies(count) {
   return sent.splice(0);
 }
 
+// WebKit reports a failed top-level await only to the worker itself.
+rejected({ reason: new TypeError("no engine") });
+const early = sent.splice(0);
+
 const wait = Promise.withResolvers();
 let reason;
 serveWorker({
@@ -54,6 +63,18 @@ serveWorker({
     reason = signal.reason;
     return 1;
   },
+});
+
+test("a worker reports that it could not start, but only before it serves", async () => {
+  assert.equal(early.length, 1);
+  assert.equal(early[0].affineExt, "failed");
+  assert.equal(early[0].error.name, "TypeError");
+  assert.equal(early[0].error.message, "no engine");
+  rejected({ reason: new Error("later") });
+  assert.deepEqual(
+    sent.map((message) => message.affineExt),
+    ["ready"],
+  );
 });
 
 test("a worker announces itself and answers calls by name", async () => {

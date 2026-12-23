@@ -64,7 +64,8 @@ export interface Schedule {
   minutes: number;
   /**
    * Also run when the plugin starts or a workspace opens, even if not due.
-   * After a failure the next start does not run it any earlier.
+   * After a failure the next start does not run it any earlier. A run that was
+   * cut off because the app closed or the page was reloaded did not fail.
    */
   runOnStart?: boolean;
   /** Wait while the device knows that it is offline. */
@@ -120,6 +121,9 @@ export interface Tasks {
    * counts as done, so do not return early. Runs with the same name never
    * overlap: until `fn` settles, also after an abort, no window starts the
    * next one. Pass the signal to everything it awaits.
+   *
+   * If the page is reloaded or the app is closed during a run, it is tried
+   * again after at most 5 minutes, or at the next start with `runOnStart`.
    *
    * A run starts when the browser is idle. It does not use one of the two
    * places for tasks, so it can wait for `tasks.run`.
@@ -221,9 +225,9 @@ export interface PluginWorker extends Worker, Disposable {
   /**
    * Call a method of the worker. Rejects with what the method threw, with
    * `not_found` for an unknown method, with `unavailable` if the worker's
-   * script fails, and with `closed` once it is terminated. Without
-   * `serveWorker` on the other side nothing answers, so the call waits until
-   * it is cancelled.
+   * script fails, and with `closed` once it is terminated. The arguments are
+   * copied at once, but the call waits until the worker runs `serveWorker`. If
+   * that never happens, it waits until it is cancelled.
    */
   call<T = unknown>(
     method: string,
