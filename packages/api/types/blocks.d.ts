@@ -185,6 +185,10 @@ export interface DocBlocks {
    * Call this and the methods below inside transact. With
    * `env.supports("doc-edits")` they also work while the note is not open.
    * Older hosts throw "unavailable" then.
+   *
+   * You can go on with a new block at once: every method of this handle takes
+   * its ID in the same transaction, also as a parent or as the place for
+   * another block. Older hosts throw "unavailable" or "not_found" for some.
    */
   insertBlock(parent: string, block: NewBlock, before?: string): string;
   /** Changes the given props. The others stay as they are. */

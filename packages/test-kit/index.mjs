@@ -377,6 +377,9 @@ function createStore(Y, spaceDoc, awareness, getSchema) {
         ? parent
         : null;
     },
+    getMirrorId(id) {
+      return this.getMirror(id)?.id ?? null;
+    },
     framesOf: ({ flavour }) => getSchema(flavour)?.model.frames ?? [],
     // Lines below a custom block stay when it is moved or deleted, unless they
     // belong to it.
@@ -399,9 +402,10 @@ function createStore(Y, spaceDoc, awareness, getSchema) {
       return id;
     },
     moveBlocks([target], parent, before) {
-      const next = before && (this.getMirror(before) ?? before).id;
+      const beside = before?.id ?? before;
+      const next = beside && (this.getMirrorId(beside) ?? beside);
       const id = this.detach(target);
-      const list = blocks.get(parent.id).get("sys:children");
+      const list = blocks.get(parent.id ?? parent).get("sys:children");
       const index = next ? list.toArray().indexOf(next) : list.length;
       list.insert(index, [id]);
     },

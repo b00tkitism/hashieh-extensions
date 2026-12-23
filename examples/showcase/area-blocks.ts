@@ -61,15 +61,13 @@ export const blocks: Area = {
         const doc = await playground(ctx);
         const first = line(doc, "Written by the showcase");
         const second = line(doc, "To be removed");
-        const heading = change(doc, () => {
+        change(doc, () => {
           doc.setText(first, "Rewritten by the showcase");
-          return doc.insertBlock(noteBlock(doc), {
+          const heading = doc.insertBlock(noteBlock(doc), {
             flavour: "affine:paragraph",
             text: "A heading",
           });
-        });
-        // A block just added can only be updated after that step is done.
-        change(doc, () => {
+          // It can be changed and moved at once, in the same step.
           doc.updateBlock(heading, { type: "h3" });
           doc.moveBlock(heading, noteBlock(doc), first);
           doc.deleteBlock(second);

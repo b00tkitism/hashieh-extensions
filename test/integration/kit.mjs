@@ -631,6 +631,19 @@ test("approved block upgrade, concurrent legacy edit, stale write rejection and 
   assert.equal(order()[1], a.doc.parent(other));
   a.doc.transact(() => a.doc.deleteBlock(other));
   assert(!texts().includes("Other"));
+  // A new block can be changed and moved before the transaction ends.
+  a.doc.transact(() => {
+    const line = a.doc.insertBlock(a.doc.parent("first"), {
+      flavour: "affine:paragraph",
+      text: "New",
+    });
+    a.doc.updateBlock(line, { type: "h3" });
+    a.doc.moveBlock(line, { before: key });
+    assert.equal(order()[0], line);
+    assert.equal(a.doc.block(line).props.type, "h3");
+    a.doc.deleteBlock(line);
+  });
+  assert(!texts().includes("New"));
   const old = a.doc;
   a.setOnline(false);
   await a.rollback();
