@@ -191,6 +191,22 @@ export const migrateSettings: PluginModule["migrateSettings"] = (values, previou
   typeof values.size === "string" ? { ...values, size: Number(values.size) } : values;
 ```
 
+**The settings form.** The host draws a form from the schema, checks what people enter and shows a message at each field that is wrong. Besides JSON Schema's own keywords it understands:
+
+| In a property | Effect |
+| --- | --- |
+| `title`, `description` | The label and the help below the field |
+| `enum` with `enumNames` | A menu. `enumNames` has the text for each value, in the same order |
+| `minimum`, `maximum`, `minLength`, `maxLength`, `pattern` | Checked, with a readable message. Describe a `pattern` in `description` |
+| `"format": "multiline"` | A text area. Other strings have a single line |
+| `"format": "date"` | A date picker. The value is `YYYY-MM-DD` |
+| `"format": "color"` | A color picker. The value is `#rrggbb` |
+| `"format": "secret"` | A masked field, for example for an API key |
+
+A secret needs the `storage` capability, `"type": "string"` and no `default`. The form never shows the saved value. Read it with `await ctx.secrets.get("apiKey")`, where `apiKey` is the name of the property, and use `ctx.secrets.onDidChange` to hear about a new one. It is never synced, not offered in the workspace settings, and `ctx.settings` does not have it. Of the other keywords only `required` applies to it. If a string of an older version becomes a secret, ask for it again: the old text is hidden and removed with the next save.
+
+Older hosts show every string as plain text and save a secret like other settings. Check `ctx.env.supports("settings-formats")` before you ask for one there.
+
 For records, use the `migrate` function of [local storage](../README.md#stable-patterns-in-the-seven-plugins). Check `ctx.env.supports("update-lifecycle")` if older hosts matter to you.
 
 ## Accepted, but without effect yet

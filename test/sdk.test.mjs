@@ -388,11 +388,20 @@ test("doctor compares the manifest with the plugin's files and covers every fold
     ["[]", /JSON object/],
     ['{"type":"array"}', /"type": "object"/],
     ['{"type":"object","required":["size"]}', /not described: size/],
+    ['{"type":"object","properties":{"key":{"format":"secret"}}}', /must be a string/],
   ]) {
     await writeFile(join(dir, "settings.json"), text);
     assert.equal(inspect().errors.length, 1);
     assert.match(inspect().errors[0], message);
   }
+  await writeFile(
+    join(dir, "settings.json"),
+    '{"type":"object","properties":{"key":{"type":"string","format":"secret"}}}',
+  );
+  const { errors } = inspectFiles(dir, { ...changed, capabilities: [] });
+  assert.match(errors[0], /storage capability/);
+  changed.capabilities = ["storage"];
+  assert.deepEqual(inspect().errors, []);
   await writeFile(join(dir, "settings.json"), '{"type":"object"}');
   assert.deepEqual(inspect().errors, []);
   // A presenter that starts too late to change the first menu.

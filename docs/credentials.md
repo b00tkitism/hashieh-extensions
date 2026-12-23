@@ -8,9 +8,14 @@
 | ------------------------------------------ | -------------------------------------------- | ----------- |
 | `ctx.secrets`                              | This plugin, for one account on this device  | Yes         |
 | `ctx.storage.device`, "user" settings      | Anyone with access to the browser profile    | No          |
+| `ctx.storage.user`                         | This account on all its devices, and the server | No       |
 | `ctx.storage.workspace`, "workspace" settings, records | Every member of the workspace    | Never       |
 
 On desktop and Android, secrets are encrypted with a key from the operating system. In browsers, on iOS and on Linux without a keyring they are not; `ctx.secrets.protection` is then `"browser"`. Neither protects them from another installed plugin, because plugins share the app's rights.
+
+## Ask for an API key
+
+Give the setting `"format": "secret"` and the host's settings form asks for it in a masked field. `await ctx.secrets.get("apiKey")` reads it. See [the settings form](manifest.md).
 
 ## Sign in with OAuth
 

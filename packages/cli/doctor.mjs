@@ -188,6 +188,17 @@ export function inspectFiles(dir, m) {
       if (unknown.length) {
         throw Error(`Required but not described: ${unknown.join(", ")}`);
       }
+      for (const [key, field] of Object.entries(value.properties ?? {})) {
+        if (field?.format !== "secret") {
+          continue;
+        }
+        if (field.type !== "string" || "default" in field || "enum" in field) {
+          throw Error(`The secret setting ${key} must be a string without a default`);
+        }
+        if (!m.capabilities?.includes("storage")) {
+          throw Error(`The secret setting ${key} needs the storage capability`);
+        }
+      }
     } catch (error) {
       errors.push(
         `${m.id}: ${path}: ${error.code === "ENOENT" ? "File not found" : error.message}`,

@@ -161,6 +161,10 @@ export interface DocTexts {
  * What you read always fits the `settings` schema of the manifest: a saved value
  * that it rejects reads as its default, and stays saved until that setting
  * changes. `PluginModule.migrateSettings` can convert values of older versions.
+ *
+ * `set` rejects with `invalid` if the schema does not allow the value. A setting
+ * with `format: "secret"` is not here but in PluginContext.secrets, under its
+ * name, and `get`, `set` and `onDidChange` reject its name with `invalid`.
  */
 export interface Settings {
   get(key: string, scope?: "user" | "workspace"): Json | undefined;
