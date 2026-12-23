@@ -45,7 +45,8 @@ approval before applying an edit.
 
 There are at most 16 context items, labels of 200 UTF-16 code units, and
 `availability().maxInputChars` combined input code units (prompt, labels and text),
-or 32,768 if the server does not say. `maxOutputChars` defaults to 8,192 and cannot
+or 32,768 if the server does not say. Very long text that consists almost only of quotes,
+line breaks or control characters can be refused earlier. `maxOutputChars` defaults to 8,192 and cannot
 exceed 32,768. Limits reject; they never silently truncate. At most two
 operations per plugin and four per host may run, including availability checks.
 
