@@ -1,0 +1,58 @@
+# The SDK showcase
+
+`examples/showcase` is a plugin that lists every feature of the plugin SDK in
+plain words. Each entry has a **Try it** button that really does it and shows
+the result, or says why it cannot run here (no AI provider, no internet, no
+second person, a phone or a desktop only). It changes only a note called
+"Showcase playground" that it makes itself, and **Clean up everything** removes
+what it made. The SDK cannot delete notes for good, so those end up in the
+trash.
+
+It is an example. It is never installed by default.
+
+## Offer it in a catalog
+
+```sh
+BA_SHOWCASE=1 node marketplace/build.mjs
+```
+
+Without `BA_SHOWCASE=1` the catalog is the same, byte for byte, as before. Then
+install "SDK showcase" from **Settings > Plugins** and open it with the button
+in the sidebar, or with the command "SDK showcase".
+
+## Adding an SDK feature
+
+`npm test` fails when the SDK has a feature that no demo covers, and names it.
+Add one entry to the area file that fits (`examples/showcase/area-*.ts`):
+
+```ts
+{
+  id: "notes.pin",
+  title: "Pin a note",
+  sentence: "A plugin can keep a note at the top of the list.",
+  needs: ["workspace.write", "storage"],
+  covers: ["Docs.pin"],
+  async run({ ctx }) {
+    // Call the new member here, only on the playground.
+    return "What happened, in plain words.";
+  },
+}
+```
+
+- `covers` holds the names the test prints: the declaring type and the member.
+  The test checks that the demo's code, or the code it calls, really uses each.
+- `needs` lists the permissions that are asked for before `run`.
+- Return a sentence, or call `say`. Call `cannot("why")` when it cannot run here.
+- A new permission, slot, menu or contribution also belongs in the manifest.
+- A new area is a new file and one line in `examples/showcase/areas.ts`.
+- A feature that no demo can show goes into `exceptions.ts` with its reason. The
+  panel lists it.
+
+## Checks
+
+```sh
+node --test test/showcase.test.mjs            # coverage and the catalog option
+node test/integration/showcase.mjs ../affine  # the test kit and Chromium
+```
+
+The second one needs the built web app of the AFFiNE checkout.
