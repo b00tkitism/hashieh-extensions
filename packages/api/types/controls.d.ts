@@ -43,7 +43,28 @@ export interface Controls {
       onClick?: () => unknown;
     },
   ): HTMLButtonElement;
+  /**
+   * A visible label, a description and an error around a control. The label
+   * names the control, whose aria-label it replaces. Give any element: a field,
+   * a list, or a widget of your own, which becomes a named group.
+   */
+  formField(
+    label: string,
+    control: HTMLElement,
+    options?: FormFieldOptions,
+  ): FormField;
 }
+export interface FormFieldOptions {
+  description?: string;
+  /** Shown from the start, as after FormField.setError. */
+  error?: string;
+  /** Marks the label and the control. Checking the value stays yours. */
+  required?: boolean;
+}
+export type FormField = HTMLDivElement & {
+  /** Show an error and announce it, or take it away without an argument. */
+  setError(message?: string): void;
+};
 export interface AppearanceUI {
   appearance(): Appearance;
   onAppearanceChange(callback: (appearance: Appearance) => void): Disposable;

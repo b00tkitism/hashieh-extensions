@@ -222,6 +222,33 @@ export const panels: Area = {
       },
     },
     {
+      id: "panels.form",
+      title: "Make a form",
+      sentence:
+        "A form can have captions and can say what is wrong with an answer.",
+      covers: [
+        "Controls.formField",
+        "FormField.setError",
+      ],
+      run(t) {
+        const { controls } = t.ctx.ui;
+        const name = controls.field("Name");
+        const row = controls.formField("Your name", name, {
+          description: "Type it and press Check.",
+          error: "",
+          required: true,
+        });
+        box(t).append(
+          row,
+          controls.button("Check", {
+            onClick: () =>
+              row.setError(name.value ? undefined : "Type a name first."),
+          }),
+        );
+        return "Drew a small form below.";
+      },
+    },
+    {
       id: "panels.looks",
       title: "Follow the app's looks",
       sentence:
