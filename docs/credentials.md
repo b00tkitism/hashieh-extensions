@@ -62,7 +62,7 @@ export async function connect(ctx: PluginContext) {
 }
 ```
 
-The provider's token endpoint must allow requests from the app's origin (CORS).
+The provider's token endpoint must allow requests from the app's origin (CORS). Every web server, the desktop app and the mobile apps have their own origin. Without CORS the request fails with a `TypeError`; exchange the code through a server of yours instead. An AFFiNE page on HTTPS cannot call plain HTTP addresses.
 
 Register `ctx.auth.redirectUri` with the provider:
 
