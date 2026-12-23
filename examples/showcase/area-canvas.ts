@@ -289,8 +289,6 @@ export const canvasArea: Area = {
         const at = slides.current === two ? "slide two" : "slide one";
         slides.previous();
         slides.goTo(two);
-        // Ending it at once leaves AFFiNE without its sidebar and header.
-        await wait(2000);
         slides.dispose();
         return `Made a picture of ${file.size} bytes and showed two slides (Next led to ${at}).`;
       },
