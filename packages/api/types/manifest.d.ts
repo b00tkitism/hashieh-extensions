@@ -36,15 +36,23 @@ export interface SlotDeclaration {
   title: string;
 }
 
-/** @experimental Accepted, but no host opens views yet. */
+/** A page or tab of the plugin's own. See {@link Views}. */
 export interface ViewDeclaration {
   id: string;
   title: string;
   /** SVG path data, 24 by 24 view box. */
   icon?: string;
-  /** "main" opens a tab. "sidebar" adds one beside the document. */
+  /**
+   * "main", the default, fills a page with an address of its own. "sidebar"
+   * adds a named tab beside every note.
+   */
   location?: "main" | "sidebar";
-  /** Keep the view alive while another tab is visible. */
+  /**
+   * Keep a sidebar view alive after its first visit, while the user looks at
+   * another tab, closes the sidebar or goes to another note. Pause expensive
+   * work while `view.visible` is false. A main view is always removed when the
+   * user leaves its page.
+   */
   keepMounted?: boolean;
 }
 
@@ -113,8 +121,8 @@ export interface Manifest {
   /**
    * When to activate. Running a declared command always activates its owner.
    * onSlot takes a slot name or one of this plugin's slot IDs. onCommand and
-   * onBlock can name something that a dependency or AFFiNE provides. onView
-   * and onAITool have no effect yet.
+   * onBlock can name something that a dependency or AFFiNE provides. Showing
+   * a view starts its plugin without an entry here. onAITool has no effect yet.
    */
   activation?: (
     | "onStartup"

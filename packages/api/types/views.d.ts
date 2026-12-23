@@ -8,9 +8,14 @@ import type { Mount } from "./mount.js";
  * editor commands, canvas or ui.openPanel there.
  */
 export interface SlotProps {
-  /** The main sidebar. On mobile, the Plugins sheet of an open note. */
+  /** The main sidebar. On mobile, the Plugins sheet of every page. */
   "app.sidebar": {};
-  /** The Plugins tab beside a note. On mobile, that note's Plugins sheet. */
+  /**
+   * A tab beside a note, named after the declaration. On mobile, a section in
+   * that note's Plugins sheet. The next note arrives through `update`. The tab
+   * is removed when the user picks another one; declare a sidebar view with
+   * `keepMounted` for work that has to go on.
+   */
   "doc.sidebar": { docId: string; workspaceId: string };
   /** This plugin's section in Settings → Plugins, on every platform. */
   settings: {};
@@ -55,4 +60,98 @@ export interface Slots {
     id: string,
     mount: Mount<SlotProps[K]>,
   ): Disposable;
+}
+
+/** What a view can ask of the page or tab that shows it. */
+export interface ViewHandle {
+  /**
+   * Aborts when this view is removed: the user left it, the plugin stopped, or
+   * the view starts over. Pass it to requests that serve only this view.
+   */
+  readonly signal: AbortSignal;
+  /** False while a kept sidebar view is behind another tab or closed. */
+  readonly visible: boolean;
+  onDidChangeVisibility(fn: (visible: boolean) => void): Disposable;
+  /**
+   * Name the page or tab after its content, up to 200 characters. An empty
+   * title brings back the one in the manifest.
+   */
+  setTitle(title: string): void;
+  /**
+   * Record where the user is, so that Reload, Back and a copied link lead here
+   * again. Replaces all parameters; the view gets them through `update` too.
+   *
+   * "push" adds a step for Back, for example on opening an item. The default,
+   * "replace", does not. Sidebar views have no address and ignore it.
+   *
+   * Throws "invalid" for values that are not strings, and "limit" above about
+   * 4,000 encoded characters. After the view was removed, this and `setTitle`
+   * do nothing.
+   */
+  setParams(
+    params: Record<string, string>,
+    options?: { history?: "replace" | "push" },
+  ): void;
+}
+
+export interface ViewProps {
+  /**
+   * What the view was opened with. A main view reads them from its address,
+   * which can be old or made by anyone: check them.
+   */
+  params: Record<string, string>;
+  workspaceId: string;
+  /**
+   * The note beside a sidebar view, once the plugin can use it. While the next
+   * note loads, this is still the previous one. Main views get none.
+   */
+  docId?: string;
+  /** The same object until the view starts over. */
+  view: ViewHandle;
+}
+
+/**
+ * Pages and tabs of the plugin's own, declared in `contributes.views`.
+ *
+ * ```json
+ * "views": [
+ *   { "id": "words.board", "title": "Word board" },
+ *   { "id": "words.chat", "title": "Word chat", "location": "sidebar",
+ *     "keepMounted": true }
+ * ]
+ * ```
+ *
+ * A main view has an address, so Reload, Back, links and tabs work as for a
+ * note, on every platform. If the plugin is missing, off, waiting for approval
+ * or broken, the page says so and leads to the settings. A sidebar view is a
+ * tab beside each note, and part of the Plugins sheet on mobile. The user can
+ * open every declared view; that starts the plugin.
+ *
+ * The element fills its place and scrolls. For an app-like view, give the
+ * content `height: 100%` and scroll inside it.
+ *
+ * Available with `env.supports("views")`.
+ */
+export interface Views {
+  /** Call this while activating, or the page reports an unknown view. */
+  register(id: string, mount: Mount<ViewProps>): Disposable;
+  /**
+   * Show one of this plugin's views.
+   *
+   * `at` applies to main views. "beside" is the split view of the desktop app
+   * and a new tab in browsers. "new-tab" needs a click in browsers, or they
+   * block it. On mobile every view opens in place. A sidebar view opens beside
+   * the note in use, and keeps its parameters if you pass none.
+   *
+   * Throws "unavailable" for a sidebar view when no note is open, and for
+   * every view on a published page. "invalid" and "limit" are as for
+   * `setParams`.
+   */
+  open(
+    id: string,
+    options?: {
+      params?: Record<string, string>;
+      at?: "active" | "beside" | "new-tab";
+    },
+  ): void;
 }

@@ -20,8 +20,8 @@ Renaming a command after a release breaks plugins that call it with `ctx.command
 
 | `slot` | Where | On mobile | Props |
 |---|---|---|---|
-| `app.sidebar` | Main sidebar, above Favorites | Plugins sheet of an open note | None |
-| `doc.sidebar` | Plugins tab beside a note | Plugins sheet of that note | `docId`, `workspaceId` |
+| `app.sidebar` | Main sidebar, above Favorites | Plugins sheet | None |
+| `doc.sidebar` | A tab beside a note, named by `title` | Plugins sheet of that note | `docId`, `workspaceId` |
 | `settings` | The plugin's section in Settings → Plugins | Same | None |
 | `viewer.pdf.overlay` | Over each rendered page of a PDF | Same | `blobId`, `page` (from 0), `width`, `height`, `transform` |
 
@@ -43,9 +43,56 @@ ctx.ui.slots.register("doc.sidebar", (el, { docId, workspaceId }) => {
 
 Registering by slot name gives the mount typed props from `SlotProps`. If you declare several entries for one slot, register each by its `id` and name the slot as a type argument: `register<"doc.sidebar">("words.panel", …)`. The slot stays empty until the plugin is active, so declare `onSlot`, `onDoc` or another event. When a prop changes, the host calls the view's `update` with all props, and the view keeps its state. Without `update`, it disposes the view and mounts it again. `mountReact` and `mountLit` implement `update`. See [the mount types](../packages/api/types/mount.d.ts).
 
+## Views
+
+A view is a page or tab of your own, with a title and icon. Slots suit small additions; use a view for anything with its own state.
+
+```json
+"contributes": {
+  "views": [
+    { "id": "words.board", "title": "Word board" },
+    { "id": "words.chat", "title": "Word chat", "location": "sidebar", "keepMounted": true }
+  ]
+}
+```
+
+```ts
+ctx.ui.views.register("words.board", (el, { params, view }) => {
+  el.textContent = params.word ?? "All words";
+  view.setTitle(params.word ?? "");
+  return { dispose: () => el.replaceChildren() };
+});
+ctx.ui.views.open("words.board", { params: { word: "note" } });
+```
+
+A `main` view has an address that contains its `params`, so Reload, Back and copied links work. A `sidebar` view is a tab beside each note. It receives the next note through `update`, and with `keepMounted` it also stays alive behind other tabs, so drafts and streams go on. On mobile, the Plugins button on every page lists main views, and in a note also sidebar views. See [the view types](../packages/api/types/views.d.ts).
+
+## Menus for notes
+
+`menus` puts a command in AFFiNE's own menus: `doc.header`, `doc.menu`, `docs.context` and `app.export`. The handler gets the notes the menu was opened for.
+
+```json
+{ "id": "words.report", "title": "Word report", "menus": ["docs.context"], "docs": { "multiple": true } }
+```
+
+```ts
+ctx.commands.register("words.report", async (arg) => {
+  const target = arg as DocsTarget | undefined;
+  for (const id of target?.docIds ?? []) {
+    const doc = await ctx.docs.get({ id: target!.workspace }, id);
+  }
+});
+```
+
+Without `docs.multiple`, the command is left out when several notes are selected. With `docs.write`, it is disabled when the user cannot edit one of them. `commands.presentMenu` changes the label or leaves the command out. The palette runs the same command without a target. See [the command types](../packages/api/types/commands.d.ts).
+
+## Published pages
+
+Plugins that a reader has installed also run on published notes, read-only. Other readers see the fallback text of custom blocks. `ctx.env.shared` tells the two apart. See [the context types](../packages/api/types/context.d.ts).
+
 ## Activation
 
-Running a declared command always activates its plugin. Other events are `onStartup`, `onWorkspace`, `onDoc`, `onSlot:<slot name or own slot ID>`, `onBlock:<flavour>` and `onCommand:<command ID>`. To follow a command or block of another plugin, declare that plugin as a dependency. AFFiNE's own names, such as `affine:paragraph`, need no declaration.
+Running a declared command or showing a declared view always activates its plugin. Other events are `onStartup`, `onWorkspace`, `onDoc`, `onSlot:<slot name or own slot ID>`, `onBlock:<flavour>` and `onCommand:<command ID>`. To follow a command or block of another plugin, declare that plugin as a dependency. AFFiNE's own names, such as `affine:paragraph`, need no declaration.
 
 ## Shortcuts
 
@@ -86,4 +133,4 @@ With a list, an update shows only the entries after the version the user approve
 
 ## Accepted, but without effect yet
 
-These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `author`, `homepage`, `repository`, `license`, `publisherKey`, `locales`, `lazyAssets`, `contributes.views`, `contributes.aiTools`, `menus` on a command, and `multiple`, `group`, `order` and `description` on its `editor`.
+These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `author`, `homepage`, `repository`, `license`, `publisherKey`, `locales`, `lazyAssets`, `contributes.aiTools`, and `multiple`, `group`, `order` and `description` on its `editor`.

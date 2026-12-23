@@ -16,11 +16,12 @@ import type { Search } from "./search.js";
 import type { Secrets } from "./secrets.js";
 import type { PluginStorage, Settings } from "./storage.js";
 import type { Diagnostics, Tasks, Workers } from "./tasks.js";
-import type { Slots } from "./views.js";
+import type { Slots, Views } from "./views.js";
 
 export interface PluginUI extends AppearanceUI, PanelUI, EditorUI, ExternalUI {
   controls: Controls;
   slots: Slots;
+  views: Views;
 }
 /** Passed to activate(). */
 export interface PluginContext extends Assets, Workers {
@@ -36,6 +37,18 @@ export interface PluginContext extends Assets, Workers {
     /** Whether this host has a named addition. Each addition documents its
      * name; unknown names return false. "errors": PluginError codes. */
     supports(feature: string): boolean;
+    /**
+     * The app shows a published note, to its owner or to anyone else. Plugins
+     * draw their blocks, inline tokens and block actions there. They can read
+     * the published notes of that workspace and change nothing: writes reject
+     * with "read_only". Menus, slots and views do not appear, and
+     * `ui.views.open` throws "unavailable". A reader who has not installed the
+     * plugin sees the fallback text of its blocks.
+     *
+     * It is `false` until the note has loaded and can change, so read it when
+     * you need it. A host without `supports("published-pages")` leaves it out.
+     */
+    readonly shared: boolean;
     /** The version behind each module that a renderer can import from the
      * app, by import path: `env.modules["react-dom"]`. SDK 1.0.0 promises at
      * least the versions in docs/shared-modules.md and the same major. A host

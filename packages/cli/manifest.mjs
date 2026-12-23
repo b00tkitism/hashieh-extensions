@@ -132,6 +132,10 @@ const command = object({
     .nonempty()
     .refine(isUnique, "Duplicate menu")
     .optional(),
+  docs: object({
+    write: z.boolean().optional(),
+    multiple: z.boolean().optional(),
+  }).optional(),
   editor: object({
     surfaces,
     title: name.optional(),
@@ -316,13 +320,21 @@ function relations(input, report) {
     report(["hosts"], "hosts requires the net capability");
   }
   list(contributes.commands).forEach((item, index) => {
-    if (
-      fields(fields(item).editor).write &&
-      !capabilities.includes("workspace.write")
-    ) {
+    for (const key of ["editor", "docs"]) {
+      if (
+        fields(fields(item)[key]).write &&
+        !capabilities.includes("workspace.write")
+      ) {
+        report(
+          ["contributes", "commands", index, key, "write"],
+          `${item.id} requires workspace.write`,
+        );
+      }
+    }
+    if (fields(item).docs && !fields(item).menus) {
       report(
-        ["contributes", "commands", index, "editor", "write"],
-        `${item.id} requires workspace.write`,
+        ["contributes", "commands", index, "docs"],
+        `${item.id} needs menus for its docs rules`,
       );
     }
   });
@@ -503,19 +515,10 @@ const pending = [
   ["publisherKey", (m) => m.publisherKey],
   ["locales", (m) => m.locales],
   ["lazyAssets", (m) => m.lazyAssets],
-  ["contributes.views", (m) => m.contributes?.views?.length],
   ["contributes.aiTools", (m) => m.contributes?.aiTools?.length],
-  [
-    "activation onView",
-    (m) => m.activation?.some((event) => event.startsWith("onView:")),
-  ],
   [
     "activation onAITool",
     (m) => m.activation?.some((event) => event.startsWith("onAITool:")),
-  ],
-  [
-    "contributes.commands menus",
-    (m) => m.contributes?.commands?.some((item) => item.menus),
   ],
   ...["multiple", "group", "order", "description"].map((key) => [
     `contributes.commands editor.${key}`,

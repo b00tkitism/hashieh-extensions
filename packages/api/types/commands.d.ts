@@ -22,11 +22,32 @@ export type Selection = {
    */
   readonly revision: string;
 };
+/**
+ * AFFiNE's menus for notes. `env.supports("doc-menus")` tells whether the app
+ * shows plugin commands there.
+ *
+ * - `doc.header`: a button above the open note. In a narrow window and on
+ *   mobile, an entry in the note's … menu.
+ * - `doc.menu`: the … menu of the open note.
+ * - `docs.context`: the menu of a note in lists and in the sidebar, and the
+ *   bar for several selected notes.
+ * - `app.export`: beside AFFiNE's own exports of the open note.
+ *
+ * None of them appears for a note in the trash.
+ */
 export type CommandMenu =
   | "doc.header"
   | "doc.menu"
   | "docs.context"
   | "app.export";
+/** The notes a menu was opened for. The handler's only argument. */
+export type DocsTarget = {
+  menu: CommandMenu;
+  /** The ID of the current workspace: `docs.get({ id: workspace }, docId)`. */
+  workspace: string;
+  /** At least one. More than one only with `docs.multiple`. */
+  docIds: string[];
+};
 export interface Command {
   /** Starts with the plugin ID or its last segment, then a dot. */
   id: string;
@@ -52,8 +73,25 @@ export interface Command {
   keybindingScope?: "editor" | "app";
   /** SVG path data, 24 by 24 view box. */
   icon?: string;
-  /** Other menus that show the command. No effect yet. */
+  /**
+   * AFFiNE's menus for notes that show the command. No editor has to be open.
+   * The handler gets a {@link DocsTarget}. The palette also lists the command
+   * and runs it without one.
+   */
   menus?: CommandMenu[];
+  /** What the command needs from the notes in `menus`. */
+  docs?: {
+    /**
+     * Disable the entry unless the user can edit every note. An unknown right,
+     * for example offline, does not disable it, so writes can still fail.
+     */
+    write?: boolean;
+    /**
+     * Also offer the command when several notes are selected. Without it the
+     * handler always gets exactly one.
+     */
+    multiple?: boolean;
+  };
   /**
    * Menus, and what the command needs. `flavours`, `selection` and `write`
    * also hold for shortcuts and the palette: the handler does not run without
@@ -95,6 +133,15 @@ export interface Commands {
       selection: Selection,
       source: Surface | "palette" | "shortcut",
     ) => string | false | undefined,
+  ): Disposable;
+  /**
+   * Refine a command in `menus`: return its label, `false` to leave it out, or
+   * `undefined` for the title in the manifest. Called each time a menu opens,
+   * so answer at once. Before the plugin has started, the menu shows the title.
+   */
+  presentMenu(
+    id: string,
+    fn: (target: DocsTarget) => string | false | undefined,
   ): Disposable;
   register(id: string, fn: (...args: Json[]) => unknown): Disposable;
   execute(id: string, ...args: Json[]): Promise<unknown>;

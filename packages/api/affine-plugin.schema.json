@@ -351,7 +351,22 @@
                     "app.export"
                   ]
                 },
-                "description": "Other menus that show the command. No effect yet."
+                "description": "AFFiNE's menus for notes that show the command."
+              },
+              "docs": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "write": {
+                    "type": "boolean",
+                    "description": "Disabled in menus unless the user can edit every note. Requires workspace.write."
+                  },
+                  "multiple": {
+                    "type": "boolean",
+                    "description": "Also offered when several notes are selected."
+                  }
+                },
+                "description": "What the command needs from the notes in its menus."
               },
               "editor": {
                 "type": "object",
@@ -489,15 +504,16 @@
                 "description": "SVG path data, 24 by 24 view box."
               },
               "location": {
-                "enum": ["main", "sidebar"]
+                "enum": ["main", "sidebar"],
+                "description": "main, the default, fills a page. sidebar adds a tab beside the note."
               },
               "keepMounted": {
                 "type": "boolean",
-                "description": "Keep the view alive while another tab is visible."
+                "description": "Keep a sidebar view alive behind other tabs and across notes."
               }
             }
           },
-          "description": "Full tabs and sidebar tabs. No effect yet."
+          "description": "Full pages and tabs beside a note."
         },
         "aiTools": {
           "type": "array",

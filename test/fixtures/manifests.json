@@ -72,6 +72,7 @@
               "keybindingScope": "app",
               "icon": "M0 0",
               "menus": ["doc.menu"],
+              "docs": { "write": true, "multiple": true },
               "editor": {
                 "surfaces": ["slash", "more", "mobile"],
                 "title": "Count",
@@ -443,6 +444,39 @@
         }
       },
       "issue": "contributes.commands.0.editor.write",
+      "schema": false
+    },
+    {
+      "name": "a menu command that writes without the capability",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.count",
+              "title": "Count",
+              "menus": ["doc.menu"],
+              "docs": { "write": true }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0.docs.write",
+      "schema": false
+    },
+    {
+      "name": "rules for notes without a menu",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.count",
+              "title": "Count",
+              "docs": { "multiple": true }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0.docs",
       "schema": false
     },
     {

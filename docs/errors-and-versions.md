@@ -114,6 +114,9 @@ if (ctx.env.supports("errors")) {
 | `worker-calls` | `call` and `dispose` on workers, for `serveWorker` |
 | `local-collections` | In `storage.local`: `collections`, `drop`, `persist`, `persisted` and options for `writer`. In a collection: `entries` and `onDidChange`. On a writer: `close` and revisions from `commit`. Rollback of a migration, and commits that never reject after saving |
 | `unsaved-work` | `ctx.ui.unsavedWork` |
+| `views` | `ctx.ui.views`, `contributes.views`, `onView` events, and a named tab for each `doc.sidebar` slot |
+| `doc-menus` | `menus` and `docs` on commands, and `commands.presentMenu` |
+| `published-pages` | `env.shared`, and a read-only context on published notes |
 | `transactions` | Rollback when a `transact` callback throws, its `undo` and `mergeKey` options, `inherit` in `replaceText` and `applyTextEdits`, and `setText` that edits only what differs |
 | `change-events` | `kind`, `source`, `self` and `transfers` on changes, `source` and `self` in `watchRecords`, and events for closed notes, titles and tags |
 | `canvas-structure` | Frame `children`, partial canvas updates with `expected`, `canvas.removeElements`, the removal options and `canvas.orderFrames` |
