@@ -66,6 +66,19 @@ In Node tests without React, import the classes from `@affine-ext/api/errors`.
 
 `ctx.log` is the browser console with the plugin's ID before each message.
 
+## When your plugin fails
+
+The host logs every error your code throws once, with the plugin ID, version and phase, such as `activate`, `command:<id>`, `task:<name>` or `event:<name>`. The plugin's row in Settings keeps the last 50 with their stacks. Ask for **Copy errors** in bug reports.
+
+A plugin that throws or times out in `configure` or `activate` stops for this session. After three such starts in a row it stays off until the user enables it. A start that freezes, crashes or reloads the app switches the plugin off after two.
+
+These do not count as failed starts, so let them reach the host instead of hiding them:
+
+- A `PluginError` for a missing connection, permission, space or service, such as `offline`, `timeout` or `unavailable`, and an `AbortError`. A `timeout` counts if your own code ran for too long.
+- A plugin you depend on that failed or is off. Yours waits, and starts when that plugin works again.
+
+The user can disable, remove or update a plugin in another window. `ctx.signal` then aborts here too, at any moment.
+
 ## Versions
 
 A manifest names one exact `sdkVersion`. Ranges are rejected. The host keeps an explicit list of the exact versions it supports, currently `1.0.0` only.
