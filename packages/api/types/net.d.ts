@@ -40,6 +40,13 @@ export interface Network {
    * not allow this origin, which the browser does not tell apart. A bad address
    * or option is `invalid`. An HTTP status such as 404 is not a failure.
    *
+   * It is `stale` if a file in the body cannot be read, because it changed or
+   * was deleted after the user picked it. Ask for the file again. Browsers
+   * differ: some send the changed file instead, so do not rely on it to find
+   * changes. If the body is a stream that fails, `fetch` rejects with the
+   * stream's own error, and not with a PluginError. Send a file itself, not
+   * its `stream()`, to get `stale`.
+   *
    * A redirect to a server that is not allowed fails. In `native` mode nothing
    * is sent to it. A browser follows redirects by itself, so there the request
    * has already been made.
