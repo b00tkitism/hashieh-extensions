@@ -1,27 +1,202 @@
 import type { Disposable } from "./common.js";
 
+/** How the user tried to close a panel. "backdrop" is a press outside it,
+ * "back" is Android Back. */
+export type PanelCloseReason = "escape" | "backdrop" | "button" | "back";
+
 export interface Panel extends Disposable {
+  /** Aborts when the panel closes. */
   readonly signal: AbortSignal;
+  /** Close without asking. Callbacks of onBeforeClose do not run. */
   close(): void;
+  /** Move the focus into the panel, to an [autofocus] element if it has one. */
   focus(): void;
   setTitle(title: string): void;
+  /**
+   * Handle keys while the panel is in use. Call preventDefault() to stop the
+   * default action, such as closing on Escape. A popover also receives the
+   * keys typed where the focus was when it opened, before the editor does:
+   * preventDefault() keeps ArrowDown or Enter from the editor. Keys that belong
+   * to an input method composition are not reported.
+   */
   onKeyDown(callback: (event: KeyboardEvent) => void): Disposable;
+  /**
+   * Decide whether the user may close the panel, for example to keep a draft.
+   * Return false to keep it open, or a promise to ask first:
+   *
+   *     panel.onBeforeClose(() => !dirty || ctx.ui.confirm({
+   *       title: "Discard this card?", danger: true, signal: panel.signal,
+   *     }));
+   *
+   * While a promise is pending, further attempts are ignored, so put a limit on
+   * any work you wait for. The panel closes if a callback fails. close(),
+   * dispose(), navigation away from a popover and the end of the plugin do not
+   * ask: save what must survive those in the dispose() of your mount.
+   */
+  onBeforeClose(
+    callback: (reason: PanelCloseReason) => boolean | Promise<boolean>,
+  ): Disposable;
+}
+export interface PanelOptions {
+  /**
+   * - "dialog" (default): modal. The page behind it cannot be used.
+   * - "popover": the page stays usable and keeps the focus. It closes on
+   *   Escape, on a press outside, when another note becomes active and when
+   *   its anchor is gone. To keep it open while the user works in the note,
+   *   return false from onBeforeClose for "backdrop". Without an anchor it
+   *   sits in the bottom corner.
+   * - "fullscreen": modal, for large editors.
+   * - "auto": a dialog, or a sheet at the bottom edge of a small screen.
+   */
+  presentation?: "dialog" | "popover" | "fullscreen" | "auto";
+  /**
+   * Keep a dialog or popover next to a block or any other rectangle in window
+   * coordinates, such as the caret:
+   *
+   *     () => getSelection()?.rangeCount
+   *       ? getSelection()!.getRangeAt(0).getBoundingClientRect()
+   *       : undefined
+   *
+   * The callback runs once per frame while the panel is open, so keep it
+   * short. The panel closes when it returns undefined, unless the focus is
+   * inside the panel. A rectangle of only zeros leaves the panel in place. A
+   * dialog is centred when there is no room next to its anchor, and a popover
+   * hides while its anchor is outside the window.
+   */
+  anchor?: { blockId: string } | (() => DOMRect | undefined);
+  /** Move the focus into a popover. Other presentations always do. */
+  focus?: boolean;
+  /** The same as anchor: { blockId }. */
+  blockId?: string;
+  /** In CSS pixels, at least 260. Narrow windows limit it. */
+  width?: number;
+  /** Always use a sheet at the bottom edge. "auto" does so when it fits. */
+  sheet?: boolean;
+}
+export interface NotifyOptions {
+  /** "error" is announced at once by screen readers. Default: "info". */
+  kind?: "info" | "success" | "warning" | "error";
+  /**
+   * How long to show the message. null keeps it until the user or the plugin
+   * closes it. The default is 6 seconds, or 12 for errors and messages with an
+   * action. The time does not run out while the user points at the message or
+   * the window is hidden.
+   */
+  durationMs?: number | null;
+  /** A button such as Undo or Retry. Pressing it closes the message. */
+  action?: { label: string; run(): unknown };
+}
+export interface Notice extends Disposable {
+  /**
+   * Replace the text and start its time again. Without options the kind, time
+   * and action stay as they are; options replace all of them. Does nothing
+   * once the message is closed.
+   */
+  update(message: string, options?: NotifyOptions): void;
+}
+export interface ConfirmOptions {
+  title: string;
+  message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  /** For actions that lose data: marks the button and focuses Cancel. */
+  danger?: boolean;
+  /** Close the question and resolve to false. */
+  signal?: AbortSignal;
+}
+export interface QuickPickItem<T> {
+  label: string;
+  detail?: string;
+  value: T;
+  disabled?: boolean;
+}
+export interface QuickPickOptions {
+  title?: string;
+  /** Shown in the search field, which appears above five items. */
+  placeholder?: string;
+  /** Close the picker and resolve to undefined. */
+  signal?: AbortSignal;
+}
+export interface SandboxOptions {
+  /** The document to show, such as untrusted HTML. */
+  html: string;
+  /** A Permissions Policy for the frame, such as "fullscreen". */
+  allow?: string;
+}
+export interface Sandbox extends Disposable {
+  /** Add this to the page. It loads then, and reloads if you move it. */
+  readonly frame: HTMLIFrameElement;
+  /** Messages posted before the frame is ready are kept for it. */
+  readonly port: MessagePort;
+  /** Resolves when the document has loaded and has been sent its port.
+   * Rejects with "disposed" if the sandbox ends first. */
+  readonly ready: Promise<void>;
 }
 export interface PanelUI {
+  /**
+   * Open a panel owned by the plugin. It closes when the plugin stops. mount
+   * runs before the panel is shown and must be synchronous.
+   */
   openPanel(
     title: string,
     mount: (el: HTMLElement, panel: Panel) => Disposable,
-    options?: {
-      /** Anchor to an active block on desktop; fall back to a centered dialog. */
-      blockId?: string;
-      width?: number;
-      sheet?: boolean;
-    },
+    options?: PanelOptions,
   ): Panel;
   /** Close the host panel or mobile sheet containing a plugin mount. */
   dismiss(element: HTMLElement): boolean;
-  notify(message: string): void;
-  confirm(message: string): Promise<boolean>;
+  /**
+   * Show a message above everything, including dialogs. Messages stack and do
+   * not depend on the panel that was open. They close when the plugin stops.
+   */
+  notify(message: string, options?: NotifyOptions): Notice;
+  /**
+   * Ask a question. Resolves to false when the user cancels or closes it, or
+   * the plugin stops. The first line of a plain string is its title.
+   */
+  confirm(question: string | ConfirmOptions): Promise<boolean>;
   input(label: string, initial?: string): Promise<string | null>;
-  quickPick(options: string[]): Promise<string | undefined>;
+  /**
+   * Choose one of a few strings. Text after the last " · " is shown as a
+   * detail. Use items instead when labels can repeat or contain that sign.
+   */
+  quickPick(
+    options: readonly string[],
+    settings?: QuickPickOptions,
+  ): Promise<string | undefined>;
+  /**
+   * Choose an item and resolve to its value. The list shows 100 items at a
+   * time, so its length does not matter. For results that depend on the query,
+   * pass a function. It runs once with "" and again shortly after typing stops,
+   * and its signal aborts when the query changes or the picker closes. The
+   * picker does not filter those results. It shows the message of an error and
+   * offers to try again.
+   */
+  quickPick<T>(
+    items:
+      | readonly QuickPickItem<T>[]
+      | ((
+          query: string,
+          signal: AbortSignal,
+        ) =>
+          | Promise<readonly QuickPickItem<T>[]>
+          | readonly QuickPickItem<T>[]),
+    options?: QuickPickOptions,
+  ): Promise<T | undefined>;
+  /**
+   * Show untrusted HTML in a frame with an origin of its own. Its scripts run,
+   * but cannot reach the app, its storage or its cookies. When the document has
+   * loaded, it receives one message with the other end of the port:
+   *
+   *     addEventListener("message", ({ data, ports }) => {
+   *       if (data?.type === "connect") ports[0].onmessage = receive;
+   *     });
+   *
+   * Treat what arrives on the port as untrusted. Only the first document gets
+   * a port. Dispose the sandbox with the panel that shows it. To allow more,
+   * such as forms, add to frame.sandbox before you attach the frame, but never
+   * "allow-same-origin".
+   *
+   * Without options, set frame.srcdoc or frame.src yourself.
+   */
+  createSandbox(options?: SandboxOptions): Sandbox;
 }

@@ -18,10 +18,6 @@ import type { Slots } from "./views.js";
 export interface PluginUI extends AppearanceUI, PanelUI, EditorUI {
   controls: Controls;
   slots: Slots;
-  createSandbox(): Disposable & {
-    frame: HTMLIFrameElement;
-    port: MessagePort;
-  };
 }
 /** Passed to activate(). */
 export interface PluginContext extends Assets, Workers {
