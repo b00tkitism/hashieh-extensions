@@ -94,8 +94,8 @@ export interface LocalCollectionOptions {
    * accounts were separated, and a local workspace may become a cloud
    * workspace whose collection has another version. They never replace a record
    * of the account. One of these that `migrate` throws for stays hidden, and
-   * later opens offer it again. Any other throw fails `open` and changes
-   * nothing.
+   * later opens offer it again until the plugin deletes that key. Any other
+   * throw fails `open` and changes nothing.
    */
   migrate?: (
     key: string,
