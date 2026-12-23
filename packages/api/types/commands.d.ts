@@ -59,8 +59,8 @@ export interface Command {
    *
    * A letter also works while the keyboard types another alphabet, by its
    * position. Nothing runs while an input method composes text. On Apple
-   * devices, Option with a character key types text, so "editor" shortcuts
-   * with Alt alone get Command added there. The palette shows the result.
+   * devices, Option with a character key types text, so shortcuts with Alt
+   * alone get Command added there. The palette shows the result.
    */
   keybinding?: string;
   /**

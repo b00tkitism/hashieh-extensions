@@ -116,11 +116,9 @@ function inspectManifest(m, packages) {
     }
   }
   for (const command of m.contributes?.commands ?? []) {
-    const { id, keybinding, keybindingScope, editor } = command;
+    const { id, keybinding } = command;
     if (keybinding) {
-      const limited = editor?.write || editor?.flavours || editor?.selection;
-      const scope = keybindingScope ?? (limited ? "editor" : "app");
-      const found = checkShortcut(keybinding, { editor: scope === "editor" });
+      const found = checkShortcut(keybinding);
       const label = (text) => `${m.id}: shortcut of ${id}: ${text}`;
       errors.push(...found.errors.map(label));
       warnings.push(...found.warnings.map(label));

@@ -100,7 +100,7 @@ Write modifiers first, then a character or other [`KeyboardEvent.key`](https://d
 
 A shortcut works only in a note if its command declares `editor.write`, `editor.flavours` or `editor.selection`, and everywhere otherwise. `keybindingScope` (`editor` or `app`) overrides this. The command's rules hold either way.
 
-On macOS, Option with a letter types another character. An editor shortcut such as `Alt+KeyW` needs Command as well there, and the palette shows it so. Write `$mod+Alt+KeyW` to have one combination everywhere.
+On macOS, Option with a letter, digit or punctuation key types another character. A shortcut such as `Alt+KeyW` needs Command as well there, in either scope, and the palette shows it so. Write `$mod+Alt+KeyW` to have one combination everywhere. Name punctuation keys by their code, such as `$mod+Alt+Slash`.
 
 ## Permissions
 
