@@ -64,7 +64,9 @@ export interface Auth {
    * restarted while people were at the provider. Android does this when memory
    * is short. Register one handler in `activate()` and add `onStartup` to
    * `activation`, then save the tokens there as after `authorize()`. Each
-   * answer arrives once.
+   * answer arrives once. On desktop, Android and iOS it waits until a workspace
+   * of the account that started the sign-in is open, for at most 15 minutes
+   * after the start.
    */
   onDidResume(fn: (result: AuthorizeResult) => void): Disposable;
 }
