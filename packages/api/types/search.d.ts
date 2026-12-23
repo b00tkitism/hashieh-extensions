@@ -67,6 +67,23 @@ export interface SearchPage {
   indexing: boolean;
 }
 
+export interface SemanticSearchOptions {
+  /** From 1 to 20. The default is 10. */
+  limit?: number;
+  signal?: AbortSignal;
+}
+
+/** A passage of a note. One note can have several. All strings are plain text. */
+export interface SemanticSearchHit {
+  docId: string;
+  /** Missing if the server does not know the block. */
+  blockId?: string;
+  title: string;
+  excerpt: string;
+  /** Higher is better. Compare it only within one search. */
+  score: number;
+}
+
 export interface ContentRequest {
   workspace: string;
   docId: string;
@@ -157,6 +174,21 @@ export interface Search {
     text: string,
     options?: SearchOptions,
   ): Promise<SearchPage>;
+  /**
+   * Notes that mean something like the text, best first, also if they use other
+   * words. The server compares the text with its AI, so this needs `ai.generate`,
+   * a connection and a server that has indexed the workspace for AI. Otherwise
+   * it rejects with an `AIError`, mostly `unavailable`. Use `query` then.
+   *
+   * It finds only notes that this account can read. A new edit takes a while to
+   * be found, and text from content providers never is. It takes one of the
+   * places for running AI requests. Check `env.supports("semantic-search")`.
+   */
+  semantic(
+    ws: Workspace,
+    text: string,
+    options?: SemanticSearchOptions,
+  ): Promise<SemanticSearchHit[]>;
   /**
    * Fires at most once a second while notes are being indexed, and when that
    * ends. Repeat a query or `docs.references` then. `docs.onDidChange` is too

@@ -172,7 +172,14 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
       version: peer.version,
       storage,
       modules: peer.modules,
-      ai: bindAI(peer.ai, () => peer.online),
+      ai: bindAI(
+        peer.ai,
+        () => peer.online,
+        (listener) => {
+          peer.onlineListeners.add(listener);
+          return () => peer.onlineListeners.delete(listener);
+        },
+      ),
       askPermission: async ({ permission }) => {
         asked.push(permission);
         return answer;
@@ -547,6 +554,7 @@ export async function createWorkspace({
       http,
       account: ai ? "test-account" : "local",
       online: true,
+      onlineListeners: new Set(),
       readable: true,
       refused: {},
       closed: false,
@@ -742,6 +750,7 @@ export async function createWorkspace({
           client.tools.cancel();
         }
         peer.online = value;
+        for (const listener of peer.onlineListeners) listener();
         broadcast(peer, true);
         report();
       },

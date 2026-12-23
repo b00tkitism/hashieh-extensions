@@ -14,8 +14,12 @@ Declare `ai.generate` to send text to AFFiNE AI. It is separate from `net`,
 require approval of the exact package revision. `ai.tools` permits registering
 actions for AFFiNE chat; it does not grant generation or document writes.
 
-`ctx.ai.availability()` resolves to `{available: true}` or
+`ctx.ai.availability()` resolves to `{available: true, ...}` or
 `{available: false, reason}`. Do not remove non-AI features when unavailable.
+`ctx.ai.onDidChangeAvailability(fn)` fires when signing in or out, the connection or
+the open workspace may have changed the answer. `ctx.ai.quota()` tells how many
+requests of the allowance the account has used. That allowance never starts again
+at some date, so there is no such date to show.
 `ctx.ai.generate(request)` collects the same text deltas returned by
 `ctx.ai.stream(request)`. Supply `prompt` and an explicit `context` array of
 `{label, text}`; use `[]` for no source content. No workspace contents are added by
@@ -39,15 +43,22 @@ provider-adapter completion. Rejection, Stop and stale source state must not sav
 a draft or modify a schedule. Revalidate the source and request explicit user
 approval before applying an edit.
 
-There are at most 16 context items, labels of 200 UTF-16 code units, and 32,768
-combined input code units (prompt, labels and text). `maxOutputChars` defaults to
-8,192 and cannot exceed 32,768. `timeoutMs` defaults to 30,000 and must be an integer
-from 1 through 60,000. Limits reject; they never silently truncate. At most two
+There are at most 16 context items, labels of 200 UTF-16 code units, and
+`availability().maxInputChars` combined input code units (prompt, labels and text),
+or 32,768 if the server does not say. `maxOutputChars` defaults to 8,192 and cannot
+exceed 32,768. Limits reject; they never silently truncate. At most two
 operations per plugin and four per host may run, including availability checks.
 
+Two times limit a request. `timeoutMs` (default 30,000, at most 60,000) is the longest
+silence: each sign of life starts it again, also while the model thinks or calls
+tools, and so does taking the next chunk. `maxDurationMs` (default 120,000, at most
+300,000) limits the whole request. A loop that stops reading a stream therefore gives
+its place back after `timeoutMs`.
+
 Stop with `controller.abort()`, iterator `return()` or a `break` from `for await`.
-Closing an iterator cancels a pending `next()`. Disposal, navigation, account,
-installation or approval changes and timeout cancel outstanding work. Approval
+Closing an iterator cancels a pending `next()`. Disposal, account,
+installation or approval changes and timeout cancel outstanding work. So does
+opening another note, unless the request has `scope: "workspace"`. Approval
 is checked before and after each asynchronous boundary and while a stream is
 idle. Failed generation never resolves with partial text. Discard old drafts
 after document edits even if the request itself already completed.
@@ -68,8 +79,11 @@ look complete, so have the user check the whole draft. Empty answers reject on
 every server.
 
 Failures have `name: "AIError"` and a stable `code`: `cancelled`, `offline`,
-`unavailable`, `permission_denied`, `quota`, `timeout`, `transport`, `provider`,
-`filtered`, `invalid_request`, `limit_exceeded`, `stale_context` or `busy`.
+`unavailable`, `permission_denied`, `quota`, `rate_limited`, `timeout`, `transport`,
+`provider`, `filtered`, `invalid_output`, `invalid_request`, `limit_exceeded`,
+`stale_context` or `busy`. `quota` means that the allowance is used up.
+`rate_limited` means too many requests at the moment: try again after `retryAfterMs`,
+if the server gave it.
 Messages are generic and do not include provider responses. Handle codes; do not
 parse messages or log prompts, answers or provider credentials. Retrying creates
 a new request and requires the current source, permission and installation state.
@@ -91,6 +105,57 @@ These tests establish host behavior, not provider/server or browser correctness.
 To test a cut-off or refused answer, queue
 `{chunks: ["Half an"], outcome: "limit_exceeded"}` or `{outcome: "filtered"}`.
 
+## Conversations, tools and structured output
+
+`ctx.ai.chat(request)` takes whole conversations with tool results, files and an
+answer schema. It needs a server that supports it: check `availability().chat`.
+`generate` and `stream` remain for text and work with older servers too.
+
+```ts
+import type { AIMessage, AIToolCall } from "@affine-ext/api";
+
+const messages: AIMessage[] = [{ role: "user", content: question }];
+for (let step = 0; step < 8; step++) {
+  const toolCalls: AIToolCall[] = [];
+  let content = "";
+  for await (const event of ctx.ai.chat({ messages, instructions, tools })) {
+    if (event.type === "text") content += event.text;
+    if (event.type === "tool-call") {
+      toolCalls.push({ id: event.id, name: event.name, input: event.input });
+    }
+  }
+  if (!toolCalls.length) return content;
+  messages.push({ role: "assistant", content, toolCalls });
+  for (const { id, name, input } of toolCalls) {
+    messages.push({ role: "tool", toolCallId: id, content: await run(name, input) });
+  }
+}
+```
+
+Your plugin runs the tools, with its own permissions, and decides what to ask the
+user before. The host checks all calls of a step against their schemas before it
+gives you the first. By then the request is over, so tools can take their time. These
+tools are only for this request; `registerTool` below offers one to AFFiNE chat. Always
+limit the number of steps, because each is a request that counts.
+
+With `responseSchema` you get one `object` event with a value that fits the schema,
+and no text. Schemas have the form and limits described under Chat tools; the answer
+can also be an array or a single value. Not every model can be forced into a schema,
+so one that does not follow it ends in `invalid_output`. Trying again often helps.
+
+The model gets your `instructions` and `messages` after one neutral sentence of the
+server, which tells it that notes and files are data, not instructions. The character
+and format of AFFiNE's own chat are not part of it. A server without `chat` still
+adds them to `generate` and `stream`.
+
+## Search by meaning
+
+`ctx.search.semantic(workspace, text)` finds passages that mean something similar, for
+notes that the account can read. It needs `ai.generate` and a server that has indexed
+the workspace for AI; it rejects with `unavailable` otherwise. Use
+`ctx.search.query` then, which always works. The text goes to the server, and to the
+AI provider that compares it.
+
 ## What the server keeps
 
 Tell users what your plugin sends. One generation is one request to the AI
@@ -99,7 +164,11 @@ AI allowance, just before sending it, unless it uses the user's own key. A reque
 that is cancelled or fails after that still counts. One that ends earlier does not.
 The provider's own retention rules apply to that request.
 
-The AFFiNE server needs the prompt and context while it answers:
+A server with `availability().chat` stores nothing of what you send or get, whether
+with `chat`, `generate` or `stream`. Only an empty record stays, with the account,
+workspace, time and usage.
+
+An older server needs the prompt and context while it answers:
 
 - It stores them for that one request and deletes them when the answer ends, fails
   or loses its connection. It does not store the answer.
@@ -110,7 +179,7 @@ The AFFiNE server needs the prompt and context while it answers:
 - An empty record stays, with the account, workspace, time and usage but no text.
 - These requests never appear in the user's AI chats and get no generated title.
 
-A server from before this behavior keeps the request as an ordinary chat until the
+A server from before that behavior keeps the request as an ordinary chat until the
 app deletes it. If the app closes first, the chat stays in the user's history, with
 a title from a second provider request. Database backups follow the operator's own
 schedule.

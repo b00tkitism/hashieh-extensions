@@ -170,12 +170,27 @@ const lab = await createWorkspace({ checkout: "../affine", ai });
 ai.enqueue({ chunks: ["Draft ", "answer"] });
 ```
 
-Each `enqueue` supplies one stream. Use `outcome: "interrupted"` for unexplained
+Each `enqueue` supplies one stream or one step of `ctx.ai.chat`. For chat, first
+call `ai.setAvailability({ available: true, chat: true })`: the default is an older
+server without it. `toolCalls`, `object` and `usage` are what the model returned.
+The real host checks them, so input that does not fit the schema tests
+`invalid_output`:
+
+```js
+ai.enqueue({ toolCalls: [{ id: "c1", name: "notes.find", input: { word: "plan" } }] });
+ai.enqueue({ chunks: ["It is on Friday."] });
+```
+
+`setQuota` and `setSearchHits` supply `ai.quota()` and `search.semantic()`. For
+`rate_limited`, `retryAfterMs` sets the waiting time.
+
+Use `outcome: "interrupted"` for unexplained
 EOF, an AI error code for classified failure, `events` for malformed protocol
 events, or `wait: promise` to hold a request while testing Stop or disposal. The
 wait is abortable. `setAvailability({available: false, reason: "quota"})` tests
 availability failures. `setOnline(false)` makes the host's own session check fail,
-so generation, availability and tool calls report `offline`. A restart while
+so generation, availability and tool calls report `offline`. It also fires
+`ai.onDidChangeAvailability`, as `setAvailability` does if AI starts or stops to work. A restart while
 offline still starts from the cache, as desktop and Android do; a web client
 needs its session to start plugins. `ai.calls`
 contains detached input/scope snapshots and request signals for test assertions;

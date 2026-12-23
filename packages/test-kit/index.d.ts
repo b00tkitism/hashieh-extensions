@@ -1,29 +1,53 @@
 import type {
   AIAvailability,
+  AIChatRequest,
   AIErrorCode,
+  AIQuota,
   AIRequest,
   AITool,
+  AIUsage,
   Disposable,
   DocHandle,
   Manifest,
   Json,
   PluginContext,
   PluginModule,
+  SemanticSearchHit,
 } from "@affine-ext/api";
 
+/** Answers one `stream`, `generate` or `chat`. */
 export interface TestAIResponse {
+  /** The text, in pieces. */
   chunks?: string[];
+  /** For `chat`. Input that does not fit the schema tests `invalid_output`. */
+  toolCalls?: { id: string; name: string; input?: unknown }[];
+  /** For `chat` with a `responseSchema`. */
+  object?: unknown;
+  usage?: AIUsage;
+  /** Instead of all of the above: what the host gets from its AI adapter. */
   events?: unknown[];
   outcome?: "complete" | "interrupted" | AIErrorCode;
+  /** With the outcome `rate_limited`. */
+  retryAfterMs?: number;
   wait?: Promise<void>;
 }
 export interface TestAI {
-  readonly calls: readonly (Pick<AIRequest, "prompt" | "context"> & {
-    signal: AbortSignal;
-    scope: { account: string; workspaceId: string; docId?: string };
-  })[];
+  /** What the host sent: `prompt` and `context`, or the parts of a chat. */
+  readonly calls: readonly (Pick<AIRequest, "prompt" | "context"> &
+    Pick<AIChatRequest, "instructions" | "messages" | "tools" | "responseSchema"> & {
+      signal: AbortSignal;
+      scope: { account: string; workspaceId: string; docId?: string };
+    })[];
   enqueue(response: TestAIResponse): void;
+  /**
+   * The default is `{ available: true }`, an older server without `chat`. Set
+   * `chat: true` to test it. Changes reach `ai.onDidChangeAvailability`.
+   */
   setAvailability(value: AIAvailability): void;
+  /** What `ai.quota()` returns. Undefined at first. */
+  setQuota(value: AIQuota | undefined): void;
+  /** For `search.semantic`, which is unavailable until you set them. */
+  setSearchHits(value: SemanticSearchHit[] | undefined): void;
 }
 export function createAI(): TestAI;
 

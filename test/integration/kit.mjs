@@ -129,6 +129,82 @@ test("AI fixtures use real approvals, exact revisions, streaming, errors and off
   });
 });
 
+test("AI fixture runs a tool loop, structured output, quota and search by meaning", async (context) => {
+  const ai = createAI();
+  const lab = await createWorkspace({ checkout, ai });
+  context.after(() => lab.dispose());
+  const editor = await lab.editor("AI");
+  await editor.install({
+    ...release(),
+    manifest: { ...manifest, capabilities: [...manifest.capabilities, "ai.generate"] },
+  });
+  const { ai: api, search, workspaces } = editor.context;
+  const messages = [{ role: "user", content: "Find the plan" }];
+  const inputSchema = {
+    type: "object",
+    properties: { word: { type: "string", maxLength: 20 } },
+    required: ["word"],
+    additionalProperties: false,
+  };
+  const tools = [{ id: "notes.find", description: "Find notes.", inputSchema }];
+  const collect = async (request) => {
+    const events = [];
+    for await (const event of api.chat({ messages, ...request })) events.push(event);
+    return events;
+  };
+  ai.enqueue({ chunks: ["Unused"] });
+  await assert.rejects(collect(), { code: "unavailable" });
+  let changes = 0;
+  const subscription = api.onDidChangeAvailability(() => changes++);
+  ai.setAvailability({ available: true, chat: true });
+  assert.equal(await api.generate(aiRequest()), "Unused");
+
+  const call = { id: "c1", name: "notes.find", input: { word: "plan" } };
+  const usage = { inputTokens: 5, outputTokens: 2 };
+  ai.enqueue({ chunks: ["Let me look."], toolCalls: [call], usage });
+  assert.deepEqual(await collect({ tools }), [
+    { type: "text", text: "Let me look." },
+    { type: "tool-call", ...call },
+    { type: "finish", reason: "tool-calls", usage },
+  ]);
+  messages.push(
+    { role: "assistant", content: "Let me look.", toolCalls: [call] },
+    { role: "tool", toolCallId: "c1", content: "Friday" },
+  );
+  ai.enqueue({ chunks: ["Friday."] });
+  assert.equal((await collect({ tools })).at(-1).reason, "stop");
+  assert.deepEqual(ai.calls.at(-1).messages, messages);
+  ai.enqueue({ toolCalls: [{ ...call, input: {} }] });
+  await assert.rejects(collect({ tools }), { code: "invalid_output" });
+  ai.enqueue({ object: { word: "plan" } });
+  assert.deepEqual((await collect({ responseSchema: inputSchema }))[0], {
+    type: "object",
+    value: { word: "plan" },
+  });
+  ai.enqueue({ outcome: "rate_limited", retryAfterMs: 500 });
+  await assert.rejects(collect(), { code: "rate_limited", retryAfterMs: 500 });
+
+  assert.equal(await api.quota(), undefined);
+  ai.setQuota({ used: 1, limit: null });
+  assert.deepEqual(await api.quota(), { used: 1, limit: null });
+  const workspace = workspaces.current;
+  await assert.rejects(search.semantic(workspace, "plan"), { code: "unavailable" });
+  const hit = { docId: "doc", title: "Doc", excerpt: "The plan", score: 1 };
+  ai.setSearchHits([hit, { ...hit, docId: "deleted" }]);
+  assert.deepEqual(await search.semantic(workspace, "plan"), [hit]);
+
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(changes, 0);
+  editor.setOnline(false);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(changes, 1);
+  await assert.rejects(api.quota(), { code: "offline" });
+  editor.setOnline(true);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(changes, 2);
+  subscription.dispose();
+});
+
 test("AI fixture waits stop promptly on cancellation, timeout, disposal and plugin-only updates", async (context) => {
   const ai = createAI();
   const lab = await createWorkspace({ checkout, ai });
