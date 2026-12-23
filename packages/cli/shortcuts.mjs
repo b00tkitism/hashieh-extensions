@@ -1,4 +1,4 @@
-// The host passes a keybinding to tinykeys, which compares the last part with
+// The host reads a keybinding as tinykeys does: it compares the last part with
 // event.key in any case, and with event.code exactly. It ignores what it does
 // not know: a wrong name is a shortcut that never runs.
 const modifiers = ["$mod", "Shift", "Alt", "Control", "Meta"];
@@ -78,6 +78,9 @@ export const codes = new Set([
     Resume Semicolon ShiftLeft ShiftRight Slash Sleep Space Suspend Turbo
   `),
 ]);
+// Keys that type a character, also with Option on macOS.
+const character =
+  /^(?:.|(?:Key|Digit|Bracket|Intl).+|Numpad(?:\d|Add|Comma|Decimal|Divide|Equal|Multiply|Subtract)|Backquote|Minus|Equal|Backslash|Semicolon|Quote|Comma|Period|Slash|Space)$/u;
 const lowerKeys = new Set([...keys].map((key) => key.toLowerCase()));
 const isKey = (key) =>
   /^\S$/u.test(key) || codes.has(key) || lowerKeys.has(key.toLowerCase());
@@ -89,11 +92,24 @@ function hint(key) {
   return code ? ` Did you mean "${code}"?` : "";
 }
 
+// A modifier is already held when its own press arrives. The host overlooks
+// that only if the last part is its exact event.key, such as "Shift".
+const ownModifier = (key) =>
+  modifiers
+    .slice(1)
+    .find(
+      (name) =>
+        key !== name &&
+        (key.toLowerCase() === name.toLowerCase() ||
+          key === `${name}Left` ||
+          key === `${name}Right`),
+    );
+
 /**
  * Problems in one keybinding, such as "$mod+Shift+KeyY" or "g KeyI". Presses
  * in a sequence are separated by one space.
  */
-export function checkShortcut(keybinding, { editor = false } = {}) {
+export function checkShortcut(keybinding) {
   const errors = [];
   const warnings = [];
   for (const press of keybinding.trim().split(" ")) {
@@ -112,7 +128,10 @@ export function checkShortcut(keybinding, { editor = false } = {}) {
     if (new Set(held).size !== held.length) {
       warnings.push(`Repeated modifier in "${press}"`);
     }
-    if (held.includes("AltGraph") && !held.includes("Alt")) {
+    if (
+      (held.includes("AltGraph") || key.toLowerCase() === "altgraph") &&
+      !held.includes("Alt")
+    ) {
       warnings.push(
         `AltGraph counts as Control+Alt on Windows and as Alt on macOS, so "${press}" does not match there`,
       );
@@ -125,18 +144,42 @@ export function checkShortcut(keybinding, { editor = false } = {}) {
       );
       continue;
     }
+    const own = ownModifier(key);
+    if (own && !held.includes(own)) {
+      const write = [own, `${own}+${key}`]
+        .slice(0, codes.has(key) ? 2 : 1)
+        .map((end) => `"${[...held, end].join("+")}"`)
+        .join(" or ");
+      if (held.includes("$mod") && ["Control", "Meta"].includes(own)) {
+        warnings.push(
+          `"${press}" runs ${own === "Meta" ? "only" : "not"} on Apple devices, where $mod is Meta. Write ${write}`,
+        );
+      } else if (key === "AltRight") {
+        warnings.push(
+          `"${press}" runs only where that key is AltGr. Write ${write}`,
+        );
+      } else {
+        errors.push(
+          `"${press}" never runs, because ${own} counts as held once it is pressed. Write ${write}`,
+        );
+      }
+    }
     if (held.includes("Shift") && /^\d$/.test(key)) {
       warnings.push(`Shift changes the character. Use "Digit${key}"`);
     }
+    if (held.includes("Alt") && /^[^a-z\d]$/iu.test(key)) {
+      warnings.push(
+        `Option changes the character on macOS, so "${press}" never matches there. Use a KeyboardEvent.code such as "Slash"`,
+      );
+    }
     if (
-      editor &&
       held.includes("Alt") &&
-      /^(?:Key)?[A-Z]$/i.test(key) &&
+      character.test(key) &&
       !held.some((name) => ["$mod", "Control", "Meta"].includes(name))
     ) {
-      const letter = key.at(-1).toUpperCase();
+      const name = key.replace(/^(?:Key|Digit)/, "").toUpperCase();
       warnings.push(
-        `Option+${letter} types a character on macOS, so there the shortcut needs Command too. Add $mod to have the same one everywhere`,
+        `Option+${name} types a character on macOS, so there the shortcut needs Command too. Add $mod to have the same one everywhere`,
       );
     }
   }

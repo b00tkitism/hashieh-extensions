@@ -157,6 +157,56 @@ test("one command may belong to plugins that never run on the same client", asyn
   assert(error.includes(android) && !error.includes(web), error);
 });
 
+test("plugins that meet only on iOS cannot define the same command", async (t) => {
+  const commands = [{ id: "tasks.add", title: "Add a task" }];
+  const make = (id, platforms, more) => ({
+    id,
+    platforms,
+    contributes: { commands },
+    ...more,
+  });
+  const web = "org.first.tasks";
+  const desktop = "org.second.tasks";
+  const mobile = "org.third.tasks";
+  const android = "org.fourth.tasks";
+  const phone = "org.example.phone";
+  const needsPhone = "org.fifth.tasks";
+  const { change, close, data, selection, start } = await setup(
+    t,
+    await extraCatalog(t, [
+      make(web, ["web", "ios"]),
+      make(desktop, ["desktop", "ios"]),
+      make(mobile, ["mobile"]),
+      make(android, ["android"]),
+      { id: phone, platforms: ["ios"] },
+      // Its dependency leaves only iOS.
+      make(needsPhone, ["mobile"], { dependencies: { [phone]: "^1" } }),
+    ]),
+  );
+  for (const id of [web, android, phone]) {
+    assert.equal((await change(id, "enabled")).status, 200, id);
+  }
+  for (const id of [desktop, mobile, needsPhone]) {
+    const refused = await change(id, "enabled");
+    assert.equal(refused.status, 409, id);
+    const { error } = await refused.json();
+    assert(error.includes(web) && error.includes("tasks.add"), error);
+  }
+  assert.equal((await change(web, "disabled")).status, 200);
+  assert.equal((await change(needsPhone, "enabled")).status, 200);
+  assert.equal((await change(needsPhone, "disabled")).status, 200);
+  assert.equal((await change(web, "enabled")).status, 200);
+  const { state } = await selection();
+  await close();
+  state.web[desktop] = "enabled";
+  await writeFile(join(data, "selection.json"), JSON.stringify(state));
+  const warn = t.mock.method(console, "warn", () => {});
+  await start();
+  const messages = warn.mock.calls.map(({ arguments: [text] }) => text);
+  assert.equal(messages.length, 1);
+  assert(messages[0].includes(web) && messages[0].includes(desktop));
+});
+
 test("a saved selection with a command conflict still starts and can be changed", async (t) => {
   const ids = ["org.first.tasks", "org.second.tasks"];
   const { change, close, data, selection, start } = await setup(
@@ -217,11 +267,13 @@ test("one verified descriptor serves the same revision on every route", async (t
   );
 });
 
-test("one catalog publishes desktop, mobile, Android and web renderers", async (t) => {
-  const plugins = ["desktop", "mobile", "android", "web"].map((platform) => ({
-    id: `org.example.${platform}`,
-    platforms: [platform],
-  }));
+test("one catalog publishes desktop, mobile, Android, iOS and web renderers", async (t) => {
+  const plugins = ["desktop", "mobile", "android", "ios", "web"].map(
+    (platform) => ({
+      id: `org.example.${platform}`,
+      platforms: [platform],
+    }),
+  );
   const { get, selection, change, close, start } = await setup(
     t,
     await extraCatalog(t, plugins),

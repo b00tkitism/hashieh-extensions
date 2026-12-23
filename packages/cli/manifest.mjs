@@ -447,8 +447,11 @@ export function referencedFiles(manifest) {
   ];
 }
 
-// "mobile" is every phone and tablet, including the native apps.
-const clients = ({ platforms }) =>
+/**
+ * The clients that `platforms` stands for. "mobile" is every phone and tablet,
+ * including the native apps.
+ */
+export const clients = ({ platforms }) =>
   new Set(
     platforms.flatMap((platform) =>
       platform === "mobile" ? ["mobile", "ios", "android"] : platform,

@@ -17,6 +17,7 @@ import {
 } from "create-affine-plugin/catalog.mjs";
 import {
   changelogText,
+  clients,
   conflictsBetween,
   findConflicts,
 } from "create-affine-plugin/manifest.mjs";
@@ -41,13 +42,6 @@ const mime = {
   ".zip": "application/zip",
   ".wasm": "application/wasm",
 };
-function platforms(manifest) {
-  return ["web", "desktop", "mobile", "android"].filter(
-    (platform) =>
-      manifest.platforms.includes(platform) ||
-      (platform === "android" && manifest.platforms.includes("mobile")),
-  );
-}
 
 // Read trusted, operator-supplied catalogs once. Requests access only verified
 // bytes held in the map. No HTTP endpoint can upload, replace or evaluate code.
@@ -101,7 +95,7 @@ function validate(packages, state) {
     }
     visiting.add(id);
     const { manifest: m } = packages.get(id);
-    let available = platforms(m);
+    let available = clients(m);
     for (const [dep, range] of Object.entries(m.dependencies ?? {})) {
       const p = packages.get(dep);
       if (
@@ -111,9 +105,8 @@ function validate(packages, state) {
       ) {
         throw Error(`${m.name} requires ${dep} ${range} in this catalog.`);
       }
-      const supported = check(dep);
-      available = available.filter((platform) => supported.includes(platform));
-      if (!available.length) {
+      available = available.intersection(check(dep));
+      if (!available.size) {
         throw Error(`${m.name} and its dependencies have no common platform.`);
       }
     }
@@ -123,11 +116,7 @@ function validate(packages, state) {
   }
   for (const [id, status] of Object.entries(selection)) {
     const p = packages.get(id);
-    if (
-      !p ||
-      !["enabled", "disabled"].includes(status) ||
-      !platforms(p.manifest).length
-    ) {
+    if (!p || !["enabled", "disabled"].includes(status)) {
       throw Error(
         `Invalid web selection: ${id}. Uninstall before deleting a package.`,
       );
@@ -140,7 +129,7 @@ function validate(packages, state) {
   return new Map(
     [...compatible].map(([id, available]) => [
       id,
-      { ...packages.get(id).manifest, platforms: available },
+      { ...packages.get(id).manifest, platforms: [...available] },
     ]),
   );
 }
@@ -163,7 +152,7 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
   mkdirSync(data, { recursive: true, mode: 0o700 });
   const initial = { web: {} };
   for (const { manifest } of packages.values()) {
-    if (publishedByDefault.has(manifest.id) && platforms(manifest).length) {
+    if (publishedByDefault.has(manifest.id)) {
       initial.web[manifest.id] = "enabled";
     }
   }
@@ -260,7 +249,6 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
         if (
           !item ||
           target !== "web" ||
-          !platforms(item.manifest).length ||
           !["enabled", "disabled", "removed"].includes(status)
         ) {
           return fail(400, "Unsupported selection.");

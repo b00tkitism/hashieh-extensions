@@ -297,7 +297,6 @@ test("doctor names both plugins that define one command, and fields without effe
 });
 
 test("doctor explains shortcuts that would never run", () => {
-  const editor = { editor: true };
   for (const value of [
     "$mod+Shift+KeyY",
     "$mod+k",
@@ -313,11 +312,14 @@ test("doctor explains shortcuts that would never run", () => {
     "Pause",
     "MediaPlayPause",
     "$mod+NumpadAdd",
-    "MetaLeft",
     "CapsLock+F2",
+    "Shift",
+    "$mod+Shift",
+    "Shift+ShiftLeft",
+    "Alt+AltRight",
   ]) {
     assert.deepEqual(
-      checkShortcut(value, editor),
+      checkShortcut(value),
       { errors: [], warnings: [] },
       value,
     );
@@ -332,21 +334,33 @@ test("doctor explains shortcuts that would never run", () => {
     ["$mod+keyk", /Unknown key "keyk".*Did you mean "KeyK"/],
     ["$mod+space", /Unknown key "space".*Did you mean "Space"/],
     ["NumpadPlus", /Unknown key/],
+    // The browser reports a modifier as held when it is pressed itself.
+    ["MetaLeft", /Write "Meta" or "Meta\+MetaLeft"/],
+    ["$mod+ShiftRight", /Write "\$mod\+Shift" or "\$mod\+Shift\+ShiftRight"/],
+    ["ControlLeft", /"Control"/],
+    ["AltLeft", /"Alt"/],
+    ["shift", /Write "Shift"/],
   ]) {
     assert.match(checkShortcut(value).errors.join("\n"), message, value);
   }
-  const warn = (value, options) =>
-    checkShortcut(value, options).warnings.join("\n");
+  const warn = (value) => checkShortcut(value).warnings.join("\n");
   // This one runs, so it cannot be an error.
   assert.match(warn("Alt+Alt+F2"), /Repeated modifier/);
   assert.deepEqual(checkShortcut("Alt+Alt+F2").errors, []);
   assert.match(warn("AltGraph+KeyE"), /does not match/);
-  // The host goes by the position of the key if Option changed the letter.
-  assert.equal(warn("Alt+Shift+W"), "");
-  assert.match(warn("Alt+Shift+W", editor), /Add \$mod/);
-  assert.match(warn("Alt+KeyW", editor), /Add \$mod/);
-  assert.equal(warn("Alt+KeyW"), "");
-  assert.equal(warn("$mod+Alt+KeyW", editor), "");
+  assert.match(warn("AltGraph"), /does not match/);
+  // On many keyboards this key is AltGr, which can run it.
+  assert.match(warn("AltRight"), /AltGr/);
+  assert.match(warn("$mod+ControlLeft"), /not on Apple devices/);
+  assert.match(warn("$mod+MetaLeft"), /only on Apple devices/);
+  // The host adds Command on macOS, where Option with these types text.
+  for (const value of ["Alt+Shift+W", "Alt+KeyW", "Alt+1", "Alt+Slash"]) {
+    assert.match(warn(value), /Add \$mod/, value);
+  }
+  for (const value of ["$mod+Alt+W", "$mod+Alt+KeyW", "$mod+Alt+Slash"]) {
+    assert.equal(warn(value), "", value);
+  }
+  assert.match(warn("$mod+Alt+/"), /never matches there.*"Slash"/);
   assert.match(warn("$mod+Shift+1"), /Digit1/);
 });
 
