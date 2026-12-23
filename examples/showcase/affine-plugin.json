@@ -19,18 +19,79 @@
     "comments.write"
   ],
   "hosts": ["example.com", "echo.websocket.org"],
+  "optionalDependencies": { "org.example.live-counter": "^1.0.0" },
   "contributes": {
     "commands": [
       { "id": "showcase.open", "title": "SDK showcase" },
-      { "id": "showcase.hello", "title": "Showcase: say hello" }
+      { "id": "showcase.hello", "title": "Showcase: say hello" },
+      {
+        "id": "showcase.header",
+        "title": "Showcase: in the header",
+        "menus": ["doc.header"]
+      },
+      {
+        "id": "showcase.note-menu",
+        "title": "Showcase: in the note menu",
+        "menus": ["doc.menu"],
+        "docs": { "multiple": true }
+      },
+      {
+        "id": "showcase.list-menu",
+        "title": "Showcase: in the list of notes",
+        "menus": ["docs.context"],
+        "docs": { "multiple": true }
+      },
+      {
+        "id": "showcase.more",
+        "title": "Showcase: in the more menu",
+        "editor": { "surfaces": ["more"] }
+      },
+      {
+        "id": "showcase.export",
+        "title": "Showcase: in the export menu",
+        "menus": ["app.export"]
+      }
     ],
     "slots": [
       { "id": "showcase.sidebar", "slot": "app.sidebar", "title": "SDK showcase" },
-      { "id": "showcase.doc", "slot": "doc.sidebar", "title": "Showcase" }
+      { "id": "showcase.doc", "slot": "doc.sidebar", "title": "Showcase" },
+      { "id": "showcase.settings", "slot": "settings", "title": "Showcase" },
+      {
+        "id": "showcase.pdf",
+        "slot": "viewer.pdf.overlay",
+        "title": "Showcase"
+      }
     ],
     "views": [
       { "id": "showcase.home", "title": "SDK showcase" },
       { "id": "showcase.note", "title": "Showcase", "location": "sidebar" }
+    ],
+    "aiTools": [
+      {
+        "id": "showcase.count-blocks",
+        "description": "Count the blocks of the open note",
+        "kind": "read",
+        "editor": "page",
+        "network": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "showcase.propose-line",
+        "description": "Propose a new first line for the open note",
+        "kind": "propose-edit",
+        "editor": "page",
+        "inputSchema": {
+          "type": "object",
+          "properties": { "text": { "type": "string", "maxLength": 200 } },
+          "required": ["text"],
+          "additionalProperties": false
+        }
+      }
     ],
     "blockFlavours": ["org.affine.showcase:card", "org.affine.showcase:board"],
     "inlineAttributes": ["showcaseHighlight", "showcaseChip", "showcaseTone"]

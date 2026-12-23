@@ -29,6 +29,10 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+let current: ViewProps | undefined;
+/** What the panel's page was given, for the demo that uses it. */
+export const home = () => current;
+
 /** Areas that stay open when the panel is shown again. */
 const opened = new Set<string>();
 
@@ -66,7 +70,8 @@ function entry(ctx: PluginContext, demo: Demo) {
 }
 
 export function mountPanel(ctx: PluginContext): Mount<ViewProps> {
-  return (el, { view }) => {
+  return (el, props) => {
+    const { view } = (current = props);
     view.setTitle("SDK showcase");
     const root = element("div", "ba-show");
     const search = ctx.ui.controls.field("Search features", { type: "search" });

@@ -39,6 +39,8 @@ let stop = new AbortController();
 export const shownBy = (id: string) => outputs.get(id);
 
 const left = new Set<string>();
+/** The last "back to the showcase" message, gone when the next demo starts. */
+let notice: Disposable | undefined;
 
 export function findDemo(id: string): Demo | undefined {
   return areas.flatMap((area) => area.demos).find((demo) => demo.id === id);
@@ -78,6 +80,7 @@ export async function runDemo(
   if (!demo) {
     return { status: "failed", text: `There is no demo "${id}".` };
   }
+  notice?.dispose();
   const lines: string[] = [];
   const log = document.createElement("div");
   const extra = document.createElement("div");
@@ -111,7 +114,14 @@ export async function runDemo(
       say(show(answer));
     }
   } catch (error) {
-    if (error instanceof CannotRun) {
+    // What a browser refuses, or what you closed yourself.
+    const refused =
+      error instanceof DOMException &&
+      ["AbortError", "NotAllowedError", "SecurityError"].includes(error.name);
+    if (refused) {
+      status = "cannot";
+      say(`Cannot run here: ${(error as Error).message}`);
+    } else if (error instanceof CannotRun) {
       status = "cannot";
       say(`Cannot run here: ${error.message}`);
     } else if (error instanceof PluginError && notHere.has(error.code)) {
@@ -127,7 +137,7 @@ export async function runDemo(
   mark(ctx, id, status);
   // The demo showed a note instead of the panel: say how it went there.
   if (left.delete(id)) {
-    ctx.ui.notify(`${demo.title}: ${lines.at(-1) ?? "done"}`, {
+    notice = ctx.ui.notify(`${demo.title}: ${lines.at(-1) ?? "done"}`, {
       durationMs: null,
       action: {
         label: "Back to the showcase",
