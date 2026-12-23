@@ -1303,6 +1303,23 @@ test("changed files need a higher version than in the last catalog", async (t) =
   assert.doesNotMatch(succeed(plugin(root, "all")).stderr, /differs/);
 });
 
+test("a new release keeps the list of revoked ones", async (t) => {
+  const root = await workspace(t);
+  const dir = await scaffold(root, provider);
+  const index = join(root, "catalog/index.json");
+  const read = async () => JSON.parse(await readFile(index, "utf8"));
+  succeed(plugin(root, "catalog", dir));
+  const [entry] = await read();
+  assert.equal("revoked" in entry, false);
+  const revoked = [entry.files["dist/renderer.js"]];
+  await writeFile(index, JSON.stringify([{ ...entry, revoked }]));
+  await change(dir, { version: "1.0.1" });
+  succeed(plugin(root, "catalog", dir));
+  const [next] = await read();
+  assert.equal(next.version, "1.0.1");
+  assert.deepEqual(next.revoked, revoked);
+});
+
 test("doctor and types need only the package of a dependency", async (t) => {
   const root = await workspace(t);
   const dir = await scaffold(root, provider);

@@ -640,6 +640,13 @@ async function preparePublication(out, stage, mode, populate) {
       }
     }
   } else {
+    // A new release must not make an unsafe one valid again.
+    for (const entry of entries) {
+      const { revoked } = previous.find(({ id }) => id === entry.id) ?? {};
+      if (revoked) {
+        entry.revoked ??= revoked;
+      }
+    }
     await writeFile(join(stage, "index.json"), encodeCatalog(entries, true));
     // A catalog can also contain packages copied from a separate build.
     // Verify the staged bytes before moving any part of the old catalog.

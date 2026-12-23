@@ -62,7 +62,7 @@ It warns when a required plugin is missing or when two plugins define the same c
 [{ "id": "org.example.hello", "revoked": ["<SHA-256>"], "...": "..." }]
 ```
 
-Each entry is the SHA-256 of one file of the bad release, such as `files["dist/renderer.js"]` in its old `index.json`, as 64 lowercase hexadecimal digits. Apps that see this stop the release, also in open windows when they next look for updates, and never offer it for a rollback. A device that is offline finds out when it is online again. Add `revoked` to the published file yourself, because the commands do not write it. To withdraw a plugin completely, remove its entry: it stops everywhere, and users can then delete its data.
+Each entry is the SHA-256 of one file of the bad release, such as `files["dist/renderer.js"]` in its old `index.json`, as 64 lowercase hexadecimal digits. Apps that see this stop the release, also in open windows when they next look for updates, and never offer it for a rollback. A device that is offline finds out when it is online again. Add `revoked` to the file yourself. Later builds into the same folder keep it. To withdraw a plugin completely, remove its entry: it stops everywhere, and users can then delete its data.
 
 Serve the contents over HTTPS and allow cross-origin requests without credentials. Then enter the address in **Settings → Plugins → Add plugin**.
 
