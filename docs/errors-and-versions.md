@@ -116,3 +116,4 @@ if (ctx.env.supports("errors")) {
 | `unsaved-work` | `ctx.ui.unsavedWork` |
 | `transactions` | Rollback when a `transact` callback throws, its `undo` and `mergeKey` options, `inherit` in `replaceText` and `applyTextEdits`, and `setText` that edits only what differs |
 | `change-events` | `kind`, `source`, `self` and `transfers` on changes, `source` and `self` in `watchRecords`, and events for closed notes, titles and tags |
+| `canvas-structure` | Frame `children`, partial canvas updates with `expected`, `canvas.removeElements`, the removal options and `canvas.orderFrames` |

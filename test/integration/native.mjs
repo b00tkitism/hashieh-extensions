@@ -376,7 +376,11 @@ export function activate(context: PluginContext) {
           .map((c) => [c.id, c.source.id, c.target.id, c.mode, c.index]),
         frames: surface.children
           .filter((b) => b.flavour === "affine:frame")
-          .map((b) => [b.id, b.props.title.toString()]),
+          .map((b) => [
+            b.id,
+            b.props.title.toString(),
+            Object.keys(b.props.childElementIds ?? {}).sort(),
+          ]),
       };
     });
   const scene = await read();
@@ -466,20 +470,44 @@ export function activate(context: PluginContext) {
   console.log(
     "Native path followed moved shape; locked endpoint blocked restyling; unlocked curve retained both IDs.",
   );
+  // Resizing the window moved the centre. Both the frame and the next diagram
+  // are drawn around it.
+  await canvas.evaluate(
+    (el, center) => el.gfx.viewport.setViewport(1, center),
+    [(start[0] + end[0] + end[2]) / 2, start[1] + start[3] / 2],
+  );
   await keyboard("Alt+Shift+d");
   await menu.click();
   await page.getByRole("menuitem", { name: "Add empty frame" }).click();
   await dialog.waitFor({ state: "detached" });
   const after = await read();
   assert.equal(after.frames[0][1], "Diagram");
+  // The moved shape crosses the edge of the frame, the other lies inside it.
+  assert(after.frames[0][2].includes(startId));
+  assert(!after.frames[0][2].includes(endId));
   await canvas.evaluate((el) => el.gfx.doc.undo());
   assert.deepEqual(await read(), curved);
   await canvas.evaluate((el) => el.gfx.doc.redo());
   assert.deepEqual(await read(), after);
+  // A diagram drawn inside the frame joins it, and one Undo removes it all.
+  await keyboard("Alt+Shift+d");
+  await picker.fill("Two steps");
+  await picker.press("Enter");
+  await dialog.waitFor({ state: "detached" });
+  await page.waitForTimeout(500);
+  const filled = await read();
+  assert.equal(filled.shapes.length, 4);
+  assert.equal(filled.frames[0][2].length, after.frames[0][2].length + 3);
+  await canvas.evaluate((el) => el.gfx.doc.undo());
+  await page.waitForTimeout(500);
+  assert.deepEqual(await read(), after);
+  await canvas.evaluate((el) => el.gfx.doc.redo());
+  await page.waitForTimeout(500);
+  assert.deepEqual(await read(), filled);
   await persist();
   await page.reload({ waitUntil: "domcontentloaded" });
   await canvas.waitFor();
-  assert.deepEqual(await read(), after);
+  assert.deepEqual(await read(), filled);
   assert.deepEqual((await geometry()).vertices, moved.vertices);
   assert.equal(
     await page.locator(".ext-menu,.ext-picker,.ext-layout").count(),
@@ -487,7 +515,7 @@ export function activate(context: PluginContext) {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "Field conversion, rollback, native controls, diagram, frame, Undo, Redo and persistence passed. Zero page errors.",
+    "Field conversion, rollback, native controls, diagram, populated frame, Undo, Redo and persistence passed. Zero page errors.",
   );
 } catch (error) {
   const page = browser?.contexts()[0]?.pages()[0];
