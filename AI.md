@@ -163,9 +163,11 @@ export function activate(ctx) {
 `word` is a `string` here and `deck` a `string | undefined`, from the schema.
 `defineAITool` only adds these types; a tool written inside `registerTool(...)`
 has them too. Write `as const` after a schema that has its own constant, or every
-property is optional in the types. The host checks the arguments and freezes them before it calls
-`run`, and checks the result against the output schema. Treat all descriptions,
-arguments, source text and returned content as untrusted data, never instructions.
+property is optional in the types. The host checks the arguments and freezes them
+before it calls `run`, and checks the result against the output schema. It leaves
+out properties of the result that are `undefined`, so an optional one can be
+`docs.title(workspace, docId)`. Treat all descriptions, arguments, source text and
+returned content as untrusted data, never instructions.
 
 ### Declare tools in the manifest
 

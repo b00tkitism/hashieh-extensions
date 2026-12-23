@@ -79,6 +79,15 @@ test("the arguments and the result of a tool follow its schemas", () => {
           operations: [{ type: "text.replace", blockId: id, start: 0, expected: "a", replacement: "b" }],
         }),
       });
+      // The host leaves out an optional property that is undefined.
+      ctx.ai.registerTool({
+        id: "words.title",
+        description: "Read the title",
+        kind: "read",
+        inputSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
+        outputSchema: { type: "object", properties: { title: { type: "string", maxLength: 99 } }, required: [], additionalProperties: false },
+        run: (_, { docs, workspace, docId }) => ({ title: docs.title(workspace, docId) }),
+      });
       // Tools from before this, whose schemas TypeScript does not know.
       const schema = {} as AIToolSchema;
       const old: AITool = { id: "a", description: "a", kind: "read", inputSchema: schema, outputSchema: schema, run: (input) => input };
