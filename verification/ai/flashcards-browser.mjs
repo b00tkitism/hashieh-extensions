@@ -12,6 +12,8 @@ const { build } = require('esbuild');
 const { chromium, webkit } = require('playwright');
 const english = JSON.parse(await readFile(join(root, 'packages/frontend/i18n/src/resources/en.json'), 'utf8'));
 const packed = process.argv.includes('--packed');
+// A server that takes whole chats. Without it, the plugin asks for text.
+const chat = process.argv.includes('--chat');
 const manifest = JSON.parse(await readFile(join(sdk, packed ? 'catalog/ir.abnoos.flashcards/affine-plugin.json' : 'plugins/flashcards/affine-plugin.json'), 'utf8'));
 const packedCode = packed ? await readFile(join(sdk, 'catalog/ir.abnoos.flashcards/dist/renderer.js'), 'utf8') : undefined;
 await mkdir(output, { recursive: true });
@@ -23,12 +25,25 @@ import * as Y from 'yjs';
 const values = new Map();
 const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
 let mode = 'complete';
-let provider = { available: true };
+let provider = { available: true${chat ? ', chat: true' : ''} };
 const requests = [];
 let aborted = 0;
 const host = new Host({ version: '0.27.5', platform: 'web', modules: {}, storage, ai: {
   availability: async () => provider,
+  async *chat(input, _scope, signal) {
+    if (!input.responseSchema) throw new Error('No schema');
+    requests.push({ context: [{ label: 'Selected flashcard source', text: input.messages[0].content }] });
+    signal.addEventListener('abort', () => aborted++, { once: true });
+    if (mode === 'wait') {
+      await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
+      return;
+    }
+    yield { type: 'object', value: { question: 'Which city is named?', answer: 'Paris' } };
+    if (mode === 'interrupted') return;
+    yield { type: 'complete', reason: 'stop' };
+  },
   async *stream(input, _scope, signal) {
+    if (provider.chat) throw new Error('The text request is for older servers');
     requests.push(input);
     signal.addEventListener('abort', () => aborted++, { once: true });
     if (mode === 'wait') {
@@ -228,7 +243,7 @@ for (const engine of process.argv.includes('--webkit') ? [webkit] : [chromium, w
     assert.deepEqual(peers.peerRoot, peers.root);
     assert.deepEqual(await page.evaluate(() => window.flashcards.card()), { question: 'پایتخت فرانسه چیست؟', answer: 'پاریس', invalid: false });
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ engine: engine.name(), actualHostAndPlugin: true, packedRenderer: packed, localBlobRequests, explicitContextOnly: true, trustedApproval: true, rejectedAndInterruptedInert: true, sourceAndSchedulesPreserved: true, manualWithoutAI: true, peerConvergence: true, narrowRTL: true, pageErrors: errors.length }));
+    console.log(JSON.stringify({ engine: engine.name(), actualHostAndPlugin: true, packedRenderer: packed, serverChat: chat, localBlobRequests, explicitContextOnly: true, trustedApproval: true, rejectedAndInterruptedInert: true, sourceAndSchedulesPreserved: true, manualWithoutAI: true, peerConvergence: true, narrowRTL: true, pageErrors: errors.length }));
   } finally {
     await browser.close();
   }

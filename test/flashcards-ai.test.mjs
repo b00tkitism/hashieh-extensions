@@ -78,6 +78,11 @@ async function fixture(context, options = {}) {
       yield '{"question":"Which city?",';
       yield '"answer":"Paris"}';
     },
+    async *chat(request) {
+      calls.push(request);
+      yield { type: "object", value: { question: "Which city?", answer: "Paris" } };
+      yield { type: "finish", reason: "stop" };
+    },
   };
   let mount;
   let closed = false;
@@ -322,3 +327,55 @@ for (const action of ["Stop", "Discard", "source invalidation"]) {
     assert.equal(state.schedules.size, 0);
   });
 }
+
+test("a newer server returns the card as one checked value", async (context) => {
+  const state = await fixture(context);
+  state.ai.availability = async () => ({ available: true, chat: true });
+  state.ai.stream = () => assert.fail("The text request is for older servers");
+  await state.click("Generate draft");
+  const [{ messages, instructions, responseSchema, signal }] = state.calls;
+  // The source is not mixed with the instructions.
+  assert.deepEqual(messages, [{ role: "user", content: "Paris" }]);
+  assert.equal(instructions.includes("Paris"), false);
+  assert.deepEqual(responseSchema.required, ["question", "answer"]);
+  assert.equal(signal.aborted, false);
+  assert.equal(state.controls.get("Question").value, "Which city?");
+  assert.equal(state.controls.get("Answer").value, "Paris");
+  assert.equal(state.controls.get("Save card").disabled, false);
+});
+
+test("a newer server's failure or blank card can be retried", async (context) => {
+  const state = await fixture(context);
+  state.ai.availability = async () => ({ available: true, chat: true });
+  const valid = state.ai.chat;
+  for (const [events, status] of [
+    [[{ type: "object", value: { question: " ", answer: "Paris" } }], /invalid draft/],
+    [[], /invalid draft/],
+    [{ code: "invalid_output" }, /invalid draft/],
+    [{ code: "rate_limited" }, /Try again shortly/],
+  ]) {
+    state.ai.chat = async function* () {
+      if (!Array.isArray(events)) throw Object.assign(new Error("private data"), events);
+      yield* events;
+    };
+    await state.click("Generate draft");
+    assert.match(state.status, status);
+    assert.equal(state.controls.get("Save card").disabled, true);
+  }
+  state.ai.chat = valid;
+  await state.click("Generate draft");
+  assert.equal(state.controls.get("Save card").disabled, false);
+});
+
+test("a change of the source stops a request to a newer server", async (context) => {
+  const state = await fixture(context);
+  state.ai.availability = async () => ({ available: true, chat: true });
+  state.ai.chat = async function* () {
+    state.block.text = "Changed source";
+    yield { type: "object", value: { question: "Late?", answer: "Late" } };
+  };
+  await state.click("Generate draft");
+  assert.match(state.status, /Source or permissions changed/);
+  assert.equal(state.controls.get("Question").value, "");
+  assert.equal(state.controls.get("Save card").disabled, true);
+});
