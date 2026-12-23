@@ -66,6 +66,34 @@ Each entry is the SHA-256 of one file of the bad release, such as `files["dist/r
 
 Serve the contents over HTTPS and allow cross-origin requests without credentials. Then enter the address in **Settings → Plugins → Add plugin**.
 
+### Earlier releases
+
+A catalog holds one release of each plugin unless you keep more:
+
+```sh
+affine-plugin catalog --out release --keep 3
+```
+
+`--keep` moves the releases of the catalog that is replaced to `release/releases/<id>/<version>/` and lists them in the entry, at most five per plugin. Once a catalog lists some, `catalog` and `all` keep up to five without the option; `--keep 0` drops them. Each client runs the newest release that fits its AFFiNE version, its platform and its SDK, so clients of different versions can share one address. Publishing a lower version than the previous one drops the newer releases, which takes them back. A revoked release is not kept, and a plugin that you no longer name loses its releases with it.
+
+Releases of catalogs that you pass as inputs are not copied. Keep releasing into the same `--out` folder.
+
+A static server must serve the whole folder, `releases/` included. It cannot serve the earlier bytes of the current paths to a tab that still holds the old index; reloading solves that. The marketplace server can, because it picks files by the `sha256` in the request.
+
+### Sign releases
+
+Signing lets the app notice when an update does not come from the holder of the same key, for example after someone else took over the server.
+
+```sh
+affine-plugin keygen ~/keys/publisher.pem   # once; prints "publisherKey"
+affine-plugin catalog --out release         # with publisherKey in the manifest
+affine-plugin sign release --key ~/keys/publisher.pem
+```
+
+`sign` adds a signature to each release whose manifest names your key. A rebuild of the same bytes keeps it; a new release must be signed again before you upload the folder. The CLI never stores the key. Set `AFFINE_PLUGIN_KEY_PASSPHRASE` to protect a new key with a passphrase, or to use one that has it. Ed25519 keys from `openssl genpkey -algorithm ed25519` work too.
+
+A signature covers the plugin ID, the version and the SHA-256 of every file. It does not say who you are: the app shows it only as "the same key as before". If you lose the key or change it, every user has to trust the new one by hand, and until then the release they approved keeps running.
+
 ## Test while you write
 
 `dev` rebuilds after each change to your plugin or to a file that it imports from elsewhere. Serve `.affine-dev/` over HTTPS and connect it like a catalog. Reload the app and approve the change after each build. The version can stay the same here.

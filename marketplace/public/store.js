@@ -118,6 +118,15 @@ function render() {
           .map(([id, v]) => `${id} ${v}`)
           .join(", "),
       ],
+      [
+        "Earlier releases",
+        item.releases
+          ?.map(({ version, affine }) =>
+            affine ? `${version} (AFFiNE ${affine})` : version,
+          )
+          .join(", "),
+      ],
+      ["Signed with key", item.publisherKey],
       ["ZIP SHA-256", item.zipSha256],
     ]) {
       if (!text) {

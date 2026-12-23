@@ -1,14 +1,17 @@
-import { createHash } from "node:crypto";
+import { createHash, createPublicKey, verify } from "node:crypto";
 import {
   existsSync,
   lstatSync,
+  mkdirSync,
   opendirSync,
   readFileSync,
   realpathSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, sep } from "node:path";
 import { unzipSync } from "fflate";
+import semver from "semver";
 import {
   packagePath,
   referencedFiles,
@@ -27,6 +30,201 @@ export const limits = {
   asset: 32 * 1024 * 1024,
   package: 128 * 1024 * 1024,
 };
+
+/** How many releases besides the current one a catalog entry can list. */
+export const maxReleases = 5;
+
+const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+/**
+ * The bytes that a publisher signs. Keep this equal to `signedMessage` in the
+ * host's signature.ts.
+ */
+export function signedMessage(id, version, files) {
+  const sorted = Object.keys(files)
+    .sort()
+    .map((file) => [file, files[file]]);
+  return Buffer.from(
+    JSON.stringify(["affine-plugin-signature", 1, id, version, sorted]),
+  );
+}
+
+/** Throw unless a signature, if there is one, matches the manifest's key. */
+export function verifySignature({ id, version, publisherKey }, entry) {
+  const { files, signature } = entry;
+  if (signature === undefined) {
+    return;
+  }
+  const x = Buffer.from(publisherKey ?? "", "base64").toString("base64url");
+  if (
+    !publisherKey ||
+    typeof signature !== "string" ||
+    !verify(
+      null,
+      signedMessage(id, version, files),
+      createPublicKey({
+        key: { kty: "OKP", crv: "Ed25519", x },
+        format: "jwk",
+      }),
+      Buffer.from(signature, "base64"),
+    )
+  ) {
+    throw Error(
+      `Publisher signature of ${id} ${version} does not match its files. Sign the catalog again`,
+    );
+  }
+}
+
+export function releasesOf({ id, releases = [] }) {
+  if (!Array.isArray(releases) || releases.length > maxReleases) {
+    throw Error(`${id} lists more than ${maxReleases} other releases`);
+  }
+  return releases;
+}
+
+/** Where a catalog keeps the files of an earlier release, below its root. */
+export const releaseFolder = (id, version) =>
+  `releases/${id}/${version.replace(/[^\w.-]/g, "_")}/`;
+
+/** Read a release from `dir` and check it against what the catalog says. */
+function readReleaseFiles(dir, id, release) {
+  const { version, files } = release;
+  if (!files || typeof files !== "object" || Array.isArray(files)) {
+    throw Error(`Missing file digests: ${id}`);
+  }
+  const bytes = readPackage(dir, Object.keys(files));
+  for (const [file, body] of bytes) {
+    if (sha(body) !== files[file]) {
+      throw Error(`Integrity mismatch: ${id}/${file}`);
+    }
+  }
+  if (!bytes.has("affine-plugin.json")) {
+    throw Error(`Missing manifest: ${id}`);
+  }
+  const manifest = JSON.parse(bytes.get("affine-plugin.json"));
+  validateManifest(manifest);
+  if (
+    manifest.id !== id ||
+    manifest.version !== version ||
+    !bytes.has(manifest.main) ||
+    (release.sha256 !== undefined && release.sha256 !== files[manifest.main]) ||
+    referencedFiles(manifest).some((name) => !bytes.has(name))
+  ) {
+    throw Error(`Manifest disagrees with catalog: ${id}`);
+  }
+  verifySignature(manifest, release);
+  return { manifest, bytes };
+}
+
+/** One entry of `releases` in the catalog at `root`, checked. */
+export function readRelease(root, id, release) {
+  const { version, sdkVersion, path } = release ?? {};
+  if (!semver.valid(version) || path !== releaseFolder(id, version)) {
+    throw Error(`Invalid release of ${id}`);
+  }
+  const { manifest, bytes } = readReleaseFiles(join(root, path), id, release);
+  if (manifest.sdkVersion !== sdkVersion) {
+    throw Error(`Manifest disagrees with catalog: ${id} ${version}`);
+  }
+  return { entry: release, manifest, bytes };
+}
+
+/**
+ * Keep earlier releases of a catalog that is replaced, so that clients which
+ * cannot run the new ones, or which still hold the old index, find their files.
+ * Changes `entries` and writes their releases below `stage`. An entry can bring
+ * releases that are staged already.
+ */
+export function keepReleases({ out, stage, previous, entries, keep }) {
+  for (const entry of entries) {
+    const old = previous.find(({ id }) => id === entry.id);
+    const { id, version } = entry;
+    const current = JSON.parse(
+      readBounded(join(stage, id, "affine-plugin.json"), limits.manifest),
+    );
+    // A rebuild of the same bytes is still signed.
+    if (
+      !entry.signature &&
+      old?.signature &&
+      JSON.stringify(signedMessage(id, version, entry.files)) ===
+        JSON.stringify(signedMessage(id, old.version, old.files))
+    ) {
+      entry.signature = old.signature;
+    }
+    const cap = keep ?? (entry.releases || old?.releases ? maxReleases : 0);
+    const revoked = new Set(entry.revoked ?? old?.revoked ?? []);
+    const candidates = releasesOf(entry).map((release) => ({
+      release,
+      dir: join(stage, release.path),
+    }));
+    if (old) {
+      candidates.push({ release: old, dir: join(out, id) });
+      for (const release of releasesOf(old)) {
+        candidates.push({ release, dir: join(out, release.path) });
+      }
+    }
+    const found = new Map();
+    for (const { release, dir } of candidates) {
+      const other = release.version;
+      if (
+        !semver.valid(other) ||
+        other === version ||
+        found.has(other) ||
+        Object.values(release.files ?? {}).some((hash) => revoked.has(hash))
+      ) {
+        continue;
+      }
+      // Publishing an older version again takes the newer one back.
+      if (semver.gt(other, version)) {
+        console.warn(
+          `Warning: not keeping ${id} ${other}, which is newer than ${version}`,
+        );
+        continue;
+      }
+      found.set(other, { release, dir });
+    }
+    const kept = [];
+    const newestFirst = [...found.keys()].sort(semver.rcompare);
+    for (const other of newestFirst.slice(0, cap)) {
+      const { release, dir } = found.get(other);
+      const path = releaseFolder(id, other);
+      let read;
+      try {
+        read = readReleaseFiles(dir, id, release);
+      } catch (error) {
+        console.warn(`Warning: not keeping ${id} ${other}: ${error.message}`);
+        continue;
+      }
+      if (dir !== join(stage, path)) {
+        for (const [name, body] of read.bytes) {
+          const file = join(stage, path, name);
+          mkdirSync(dirname(file), { recursive: true });
+          writeFileSync(file, body);
+        }
+      }
+      const { sdkVersion, engines, platforms } = read.manifest;
+      const { sha256, files, signature } = release;
+      kept.push({
+        version: other,
+        sdkVersion,
+        engines,
+        platforms,
+        sha256,
+        files,
+        signature,
+        path,
+      });
+    }
+    delete entry.releases;
+    if (kept.length) {
+      // Hosts choose a release by these.
+      const { sdkVersion, engines, platforms } = current;
+      Object.assign(entry, { sdkVersion, engines, platforms, releases: kept });
+    } else if (old?.releases?.length) {
+      console.warn(`Warning: ${id} keeps no earlier releases`);
+    }
+  }
+}
 
 /** Optional types of a plugin's exports, for the authors of other plugins. */
 export const typesFile = "exports.d.ts";
@@ -169,7 +367,6 @@ export function readIndexedPackage(root, entry) {
   if (!files || typeof files !== "object" || Array.isArray(files)) {
     throw Error(`Missing file digests: ${id}`);
   }
-  const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
   const bytes = readPackage(join(root, id), Object.keys(files));
   for (const [file, body] of bytes) {
     if (sha(body) !== files[file]) {
@@ -195,7 +392,11 @@ export function readIndexedPackage(root, entry) {
     throw Error(`ZIP integrity mismatch: ${id}`);
   }
   verifyArchive(id, zip, bytes);
-  return { entry, manifest, bytes, zip };
+  verifySignature(manifest, entry);
+  const releases = releasesOf(entry).map((release) =>
+    readRelease(root, id, release),
+  );
+  return { entry, manifest, bytes, zip, releases };
 }
 
 // The marketplace offers a ZIP download of the files served to every client.
@@ -324,7 +525,7 @@ export function findPackages(path) {
       id: entry?.id,
       read() {
         const { manifest, bytes, zip } = readIndexedPackage(root, entry);
-        return { manifest, files: bytes, zip };
+        return { manifest, files: bytes, zip, signature: entry.signature };
       },
     }));
 }

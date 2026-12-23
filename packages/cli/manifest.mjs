@@ -671,11 +671,6 @@ export function changelogText({ changelog }) {
 // Accepted now so that adding the feature later cannot make a manifest
 // invalid. Delete an entry in the change that makes the host act on it.
 const pending = [
-  ["author", (m) => m.author],
-  ["homepage", (m) => m.homepage],
-  ["repository", (m) => m.repository],
-  ["license", (m) => m.license],
-  ["publisherKey", (m) => m.publisherKey],
   ["locales", (m) => m.locales],
 ];
 

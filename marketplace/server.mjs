@@ -174,7 +174,7 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
   if (state === initial) {
     save(state);
   }
-  const listing = [...packages.values()].map(({ manifest: m, entry }) => ({
+  const listing = [...packages.values()].map(({ manifest: m, ...plugin }) => ({
     id: m.id,
     name: m.name,
     version: m.version,
@@ -187,7 +187,13 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
     affine: m.engines?.affine,
     changelog: changelogText(m),
     tier: m.tier,
-    zipSha256: entry.zipSha256,
+    zipSha256: plugin.entry.zipSha256,
+    // Says only which key signed, not who holds it.
+    publisherKey: plugin.entry.signature ? m.publisherKey : undefined,
+    releases: plugin.releases.map(({ manifest }) => ({
+      version: manifest.version,
+      affine: manifest.engines?.affine,
+    })),
   }));
   const revision = () => sha(JSON.stringify([state, listing]));
   const expected = Buffer.from(sha("Bearer " + token));
@@ -303,14 +309,26 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
             entries.filter((entry) => enabled[entry.id] === "enabled"),
           );
         }
-        const [id, ...parts] = route[1].split("/");
-        const name = parts.join("/");
+        const parts = route[1].split("/");
+        // A release folder, or the plugin's own, which the digest can widen
+        // to every release: old and new indexes then both find their files.
+        const earlier = parts[0] === "releases";
+        const id = parts[earlier ? 1 : 0];
+        const folder = earlier && parts.splice(0, 3).join("/") + "/";
+        const name = (earlier ? parts : parts.slice(1)).join("/");
         const digest = new URLSearchParams(req.url.split("?")[1]).get("sha256");
         const selected = packages.get(id);
-        const bytes =
+        const releases = !selected
+          ? []
+          : earlier
+            ? selected.releases.filter(({ entry }) => entry.path === folder)
+            : [selected, ...(digest === null ? [] : selected.releases)];
+        const found =
           enabled[id] === "enabled" &&
-          (digest === null || selected?.entry.files[name] === digest) &&
-          selected?.bytes.get(name);
+          releases.find(
+            ({ entry }) => digest === null || entry.files[name] === digest,
+          );
+        const bytes = found && found.bytes.get(name);
         if (bytes) {
           return send(
             200,

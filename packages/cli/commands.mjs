@@ -2,12 +2,25 @@ import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { compile, explain, packageCatalog, packagePlugin } from "./build.mjs";
-import { findPackages, typesFile } from "./catalog.mjs";
+import { findPackages, maxReleases, typesFile } from "./catalog.mjs";
 import { develop } from "./dev.mjs";
 import { doctor } from "./doctor.mjs";
+import { generateKey, signCatalogs } from "./sign.mjs";
 
 const out = { type: "string" };
 const sourcemap = { type: "boolean" };
+const keep = { type: "string" };
+
+function releaseCount(value) {
+  if (value === undefined) {
+    return undefined;
+  }
+  const count = Number(value);
+  if (!/^\d+$/.test(value) || count > maxReleases) {
+    throw Error(`--keep takes a number from 0 to ${maxReleases}`);
+  }
+  return count;
+}
 const commands = {
   build: {
     options: { sourcemap },
@@ -40,20 +53,30 @@ const commands = {
     },
   },
   catalog: {
-    options: { out, sourcemap },
-    async run(paths, { out = "catalog", ...options }, signal) {
+    options: { out, sourcemap, keep },
+    async run(paths, { out = "catalog", keep, ...options }, signal) {
       const inputs = paths.length ? paths : ["."];
-      await packageCatalog(inputs, resolve(out), { ...options, signal });
+      await packageCatalog(inputs, resolve(out), {
+        ...options,
+        keep: releaseCount(keep),
+        signal,
+      });
     },
   },
   all: {
-    options: { out, sourcemap, "allow-same-version": { type: "boolean" } },
+    options: {
+      out,
+      sourcemap,
+      keep,
+      "allow-same-version": { type: "boolean" },
+    },
     none: true,
     async run(
       _,
       {
         out = "catalog",
         "allow-same-version": sameVersion = false,
+        keep,
         ...options
       },
       signal,
@@ -69,7 +92,27 @@ const commands = {
         signal,
         source: true,
         sameVersion,
+        keep: releaseCount(keep),
       });
+    },
+  },
+  sign: {
+    options: { key: { type: "string" } },
+    run(paths, { key }, signal) {
+      if (!key) {
+        throw Error("Pass the private key with --key <file>");
+      }
+      return signCatalogs(paths.length ? paths : ["catalog"], { key, signal });
+    },
+  },
+  keygen: {
+    options: {},
+    single: true,
+    run([file]) {
+      if (!file) {
+        throw Error("Name the new key file, for example: publisher.pem");
+      }
+      return generateKey(resolve(file));
     },
   },
   types: {

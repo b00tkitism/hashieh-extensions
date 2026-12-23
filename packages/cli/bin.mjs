@@ -13,6 +13,8 @@ const usage = `Usage: affine-plugin <command> [options]
   doctor [folder...]          Check manifests, dependencies and files
   types <package...>          Copy the types that other plugins publish for
                               their exports
+  keygen <file>               Write a new private key for signing releases
+  sign [catalog...]           Sign the releases in a catalog with --key
 
 Options
   --out <folder>              Where to write. Default: .affine-dev for dev,
@@ -26,6 +28,9 @@ Options
   --allow-same-version        For all: accept plugins whose files changed since
                               the last catalog in this folder without a higher
                               version
+  --keep <number>             For catalog and all: keep up to this many
+                              earlier releases of each plugin, at most 5
+  --key <file>                For sign: your Ed25519 private key
   --sourcemap                 Include a source map with your source code in a
                               build. The dev command always does
   --verbose                   Print the stack of an error

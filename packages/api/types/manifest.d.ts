@@ -111,15 +111,24 @@ export interface Manifest {
   changelog?: string | ChangelogEntry[];
   /** SVG path data, 24 by 24 view box. */
   icon?: string;
-  /** No effect yet. */
+  /**
+   * Shown to users as what the publisher says, not as checked. `author`,
+   * `homepage`, `repository` and `license` appear in the approval dialog and
+   * in the plugin's details.
+   */
   author?: { name: string; url?: string };
-  /** An HTTPS address. No effect yet. */
+  /** An HTTPS address. */
   homepage?: string;
-  /** An HTTPS address. No effect yet. */
+  /** An HTTPS address. */
   repository?: string;
-  /** An SPDX expression such as "MIT". No effect yet. */
+  /** An SPDX expression such as "MIT". */
   license?: string;
-  /** Raw 32-byte Ed25519 public key in base64. No effect yet. */
+  /**
+   * Raw 32-byte Ed25519 public key in base64. Sign releases with
+   * `affine-plugin sign`. Once a user approves a signed release, the app
+   * expects later ones to be signed with this key. It does not prove who you
+   * are. A key without a signature has no effect.
+   */
   publisherKey?: string;
   version: string;
   sdkVersion: "1.0.0";

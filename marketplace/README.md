@@ -73,6 +73,6 @@ Run `node --test marketplace/test/*.test.mjs` from the SDK root after `npm run m
 
 ## Release checks
 
-Each ID has one descriptor. The service validates the exact SDK version and rejects duplicate IDs and multiple revisions in one catalog. Keep the `sha256` query parameter through the proxy. Use `doctor --affine` with the target client version for plugins declaring an AFFiNE engine range. Each host checks its actual version before enabling a package.
+Each ID has one descriptor, which can list up to five earlier releases in `releases` (see [earlier releases](../docs/command-line.md#earlier-releases)). The service checks the files and signature of each, serves them by their `sha256`, and rejects duplicate IDs. `node marketplace/build.mjs` keeps two earlier releases of each plugin; set `MARKET_KEEP` to another number. Keep the `sha256` query parameter through the proxy. Use `doctor --affine` with the target client version for plugins declaring an AFFiNE engine range. Each host checks its actual version before enabling a package.
 
 Back up the image, catalog, proxy configuration and selection volume together. Test on a copy before switching clients. Verify approvals, an offline restart and a rollback between two plugin releases built for SDK 1.0.0. A rollback restores cached plugin code while that revision remains available locally. It leaves document and device data in place.

@@ -195,4 +195,4 @@ For records, use the `migrate` function of [local storage](../README.md#stable-p
 
 ## Accepted, but without effect yet
 
-These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `author`, `homepage`, `repository`, `license`, `publisherKey`, `locales`, and `multiple`, `group`, `order` and `description` on its `editor`.
+These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `locales`, and `multiple`, `group`, `order` and `description` on its `editor`.

@@ -13,6 +13,7 @@ import {
   limits,
   localReference,
   readBounded,
+  keepReleases,
   readIndexedPackage,
   readPackage,
   typesFile,
@@ -414,7 +415,7 @@ async function stagePackage(dir, out, m, generated) {
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 
 /** Write a package and its ZIP, and return its entry for the index. */
-async function stageFiles(out, m, files, zip) {
+async function stageFiles(out, m, files, zip, signature) {
   // DOS timestamps in ZIPs use local time. Use the same calendar date in
   // every timezone and a fixed entry order so identical builds hash equally.
   const bytes =
@@ -430,6 +431,7 @@ async function stageFiles(out, m, files, zip) {
     files: Object.fromEntries(
       [...files].map(([name, body]) => [name, sha(body)]),
     ),
+    ...(signature && { signature }),
   };
   // Validate before replacing the previous build. Publish the exact bytes
   // used for the archive and its hashes, even if a source changes meanwhile.
@@ -460,10 +462,10 @@ export async function stagePackages(paths, out, entries, useFirst = false) {
       if (useFirst && built.has(id)) {
         continue;
       }
-      const { manifest, files, zip } = read();
+      const { manifest, files, zip, signature } = read();
       const first = entries.find((entry) => entry.id === id);
       if (!first) {
-        entries.push(await stageFiles(out, manifest, files, zip));
+        entries.push(await stageFiles(out, manifest, files, zip, signature));
         continue;
       }
       const digests = Object.fromEntries(
@@ -528,7 +530,7 @@ export function checkTogether(stage, entries) {
 export function packageCatalog(
   paths,
   out,
-  { source = false, sameVersion = true, ...options } = {},
+  { source = false, sameVersion = true, keep, ...options } = {},
 ) {
   const populate = async (stage, previous) => {
     const entries = [];
@@ -557,11 +559,15 @@ export function packageCatalog(
     }
     return entries;
   };
-  return buildCatalog(out, populate, options.signal);
+  return buildCatalog(out, populate, options.signal, { keep });
 }
 
-export function buildCatalog(out, populate, signal) {
-  return publish(out, "all", populate, signal);
+/**
+ * `keep` limits how many earlier releases of each plugin the catalog retains.
+ * A catalog that has some keeps the newest five if it is not given.
+ */
+export function buildCatalog(out, populate, signal, { keep } = {}) {
+  return publish(out, "all", populate, signal, keep);
 }
 
 /** Replace a development catalog. The first entry is the plugin it is for. */
@@ -607,7 +613,7 @@ async function checkDestination(out, id) {
 }
 
 // A standalone pack has no index. Only a full build may retire indexed IDs.
-async function preparePublication(out, stage, mode, populate) {
+async function preparePublication(out, stage, mode, populate, keep) {
   const index = join(out, "index.json");
   const revision = join(out, "revision.json");
   const development = await exists(revision);
@@ -646,6 +652,9 @@ async function preparePublication(out, stage, mode, populate) {
       if (revoked) {
         entry.revoked ??= revoked;
       }
+    }
+    if (mode === "all") {
+      keepReleases({ out, stage, previous, entries, keep });
     }
     await writeFile(join(stage, "index.json"), encodeCatalog(entries, true));
     // A catalog can also contain packages copied from a separate build.
@@ -686,6 +695,20 @@ async function preparePublication(out, stage, mode, populate) {
       replace.add(id + ".zip");
     }
   }
+  // All earlier releases are in one folder, which is replaced as a whole.
+  if (mode === "all") {
+    const releases = join(out, "releases");
+    const owned = previous.some((entry) => entry.releases?.length);
+    if (await exists(join(stage, "releases"))) {
+      if (!owned && (await exists(releases))) {
+        throw Error(`Plugin output collision: ${releases}`);
+      }
+      next.add("releases");
+    }
+    if (owned && (await exists(releases))) {
+      replace.add("releases");
+    }
+  }
   return {
     result: entries,
     next,
@@ -694,10 +717,10 @@ async function preparePublication(out, stage, mode, populate) {
   };
 }
 
-function publish(out, mode, populate, signal) {
+function publish(out, mode, populate, signal, keep) {
   return publishOutput(
     out,
-    (stage) => preparePublication(out, stage, mode, populate),
+    (stage) => preparePublication(out, stage, mode, populate, keep),
     { signal },
   );
 }
