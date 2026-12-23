@@ -8,6 +8,7 @@ import type {
   TaskControl,
   Workspace,
 } from "@affine-ext/api";
+import { blockLink } from "../../shared/links";
 import { inlineReferences } from "../../shared/references";
 import { tagMatches } from "../../shared/tags";
 import { isBacklink } from "./backlinks";
@@ -18,25 +19,6 @@ type Row = Block & { doc: string };
 type Summary = { ids: string[]; matches: Map<string, string[]> };
 const transclusion = "ir.abnoos.linked:transclusion";
 const backlinkBatch = 64;
-
-// A copied URL names a specific workspace and note. A cache hit for
-// the same block ID in a duplicate note is not a substitute.
-function pastedLink(term: string, workspace: string) {
-  try {
-    const url = new URL(term, "https://local.invalid");
-    const id = url.searchParams.get("blockIds")?.split(",")[0];
-    if (!id || !/^[\w-]+$/.test(id)) {
-      return;
-    }
-    const path = url.pathname.match(/\/workspace\/([^/]+)\/([^/]+)\/?$/);
-    if (!path || decodeURIComponent(path[1]) !== workspace) {
-      return;
-    }
-    return { id, doc: decodeURIComponent(path[2]) };
-  } catch {
-    return;
-  }
-}
 
 // Keep identifiers, never the workspace's text, block trees or properties.
 function update(summary: Summary, blocks: Block[], dirty?: Set<string>) {
@@ -300,11 +282,12 @@ function workspaceIndex(
   async function search(term: string, exclude?: string) {
     const active = ctx.workspaces.current?.activeDocId;
     if (/[?&]blockIds=/.test(term)) {
-      const link = pastedLink(term, ws.id);
-      if (!link || (link.id === exclude && link.doc === active)) {
+      // It names one note. The same block ID in a copy of that note is not it.
+      const link = blockLink(ctx.docs, term);
+      if (link?.workspace !== ws.id || (link.block === exclude && link.doc === active)) {
         return [];
       }
-      const row = await get(link.id, link.doc);
+      const row = await get(link.block, link.doc);
       return row ? [row] : [];
     }
     const ref = term.match(/^\(\(([\w-]+)(?:#[\w-]+)?\)\)$/)?.[1];

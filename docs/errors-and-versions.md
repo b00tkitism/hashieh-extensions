@@ -122,3 +122,7 @@ if (ctx.env.supports("errors")) {
 | `transactions` | Rollback when a `transact` callback throws, its `undo` and `mergeKey` options, `inherit` in `replaceText` and `applyTextEdits`, and `setText` that edits only what differs |
 | `change-events` | `kind`, `source`, `self` and `transfers` on changes, `source` and `self` in `watchRecords`, and events for closed notes, titles and tags |
 | `canvas-structure` | Frame `children`, partial canvas updates with `expected`, `canvas.removeElements`, the removal options and `canvas.orderFrames` |
+| `doc-lifecycle` | `docs.create`, `duplicate`, `trash` and `restore`, and `docs.list` of Trash |
+| `doc-metadata` | `docs.meta`, `docs.updateMeta`, `ctx.tags` and `ctx.properties`, and change events for all of these fields |
+| `doc-links` | `docs.link`, `docs.parseLink`, and a place and mode in `docs.open` |
+| `workspace-info` | Name, kind, `open`, `shared` and `writable` on workspaces, and `workspaces.onDidChange` |

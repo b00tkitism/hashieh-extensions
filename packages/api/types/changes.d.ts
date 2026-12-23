@@ -29,7 +29,8 @@ export interface TransactOptions {
  *   This includes AI edits that the user confirmed.
  * - "undo", "redo": Undo or Redo on this device, whoever made the change that
  *   it reverts.
- * - "plugin": `DocHandle.transact` on this device. See `origin` and `self`.
+ * - "plugin": `DocHandle.transact` on this device, or a method of `docs` or
+ *   `tags` that changes notes. See `origin` and `self`.
  * - "remote": another device or person. In an open note, this also covers other
  *   tabs of this browser and the first load of its content.
  * - "unknown": the app cannot tell, for example for a note that is closed here
@@ -53,9 +54,10 @@ export type ChangeSource =
  * - "created", "deleted": the note is new in this workspace, or gone for good.
  * - "trashed", "restored": moved to Trash or back. Handles from before end.
  * - "replaced": another document took over the ID. Handles from before end.
- * - "metadata": a new title in the note list, or other tags. The blocks are the
- *   same. Read the title with `docs.title`. While a workspace is still loading,
- *   its existing notes arrive with this kind too, not with "created".
+ * - "metadata": another title, tag, property, favorite or anything else in
+ *   `DocMeta` except its dates and accounts. The blocks are the same. Read it
+ *   with `docs.meta`. While a workspace is still loading, its existing notes
+ *   arrive with this kind too, not with "created".
  * - "access": this account may or may no longer read the note.
  */
 export type ChangeKind =

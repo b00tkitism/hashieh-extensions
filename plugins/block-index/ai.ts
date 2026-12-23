@@ -154,7 +154,11 @@ async function backlinks(
         blockId: candidate.block.id,
         title: excerpt(ctx.docs.title(workspace, candidate.doc) ?? "", 200),
         text: candidate.block.text,
-        url: `/workspace/${encodeURIComponent(workspaceId)}/${encodeURIComponent(candidate.doc)}?mode=page&blockIds=${encodeURIComponent(candidate.block.id)}`,
+        url: ctx.docs.link(workspace, {
+          doc: candidate.doc,
+          block: candidate.block.id,
+          mode: "page",
+        }),
       };
       const size = new TextEncoder().encode(JSON.stringify(result)).length;
       if (

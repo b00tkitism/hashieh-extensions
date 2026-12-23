@@ -5,13 +5,13 @@ import type { CanvasAccess } from "./canvas.js";
 import type { Commands, SelectionAccess } from "./commands.js";
 import type { Disposable, Platform } from "./common.js";
 import type { AppearanceUI, Controls } from "./controls.js";
+import type { Properties, Tags } from "./doc-metadata.js";
 import type { Docs, Workspaces } from "./docs.js";
 import type { EditorUI } from "./editor.js";
 import type { ClipboardAccess, Files } from "./files.js";
 import type { Network } from "./net.js";
 import type { Permissions } from "./permissions.js";
 import type { PanelUI } from "./panels.js";
-import type { PluginInfo } from "./plugin.js";
 import type { PluginServices } from "./plugins.js";
 import type { Search } from "./search.js";
 import type { Secrets } from "./secrets.js";
@@ -26,7 +26,7 @@ export interface PluginUI extends AppearanceUI, PanelUI, EditorUI, ExternalUI {
 }
 /** Passed to activate(). */
 export interface PluginContext extends Assets, Workers {
-  plugin: PluginInfo;
+  plugin: { id: string; version: string };
   readonly ai: AI;
   readonly signal: AbortSignal;
   readonly env: Readonly<{
@@ -76,6 +76,8 @@ export interface PluginContext extends Assets, Workers {
   auth: Auth;
   workspaces: Workspaces;
   docs: Docs;
+  tags: Tags;
+  properties: Properties;
   search: Search;
   ui: PluginUI;
   net: Network;

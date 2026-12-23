@@ -2,9 +2,11 @@ import type { DocAccess, DocWriteAccess } from "./access.js";
 import type { DocBlocks } from "./blocks.js";
 import type { CanvasImage } from "./canvas.js";
 import type { DocChanges, DocsChanges } from "./changes.js";
-import type { Disposable, Workspace } from "./common.js";
+import type { Disposable, Workspace, WorkspaceInfo } from "./common.js";
 import type { DocCustomBlocks } from "./custom-blocks.js";
 import type { DocDelivery } from "./delivery.js";
+import type { DocLifecycle } from "./doc-lifecycle.js";
+import type { DocLinks, OpenTarget } from "./doc-links.js";
 import type { DocMetadata } from "./doc-metadata.js";
 import type { DocReads } from "./doc-reads.js";
 import type { Presence } from "./presence.js";
@@ -12,7 +14,14 @@ import type { DocReferences } from "./search.js";
 import type { DocRecords } from "./storage.js";
 
 export interface Docs
-  extends DocAccess, DocMetadata, DocReads, DocReferences, DocsChanges {
+  extends
+    DocAccess,
+    DocLifecycle,
+    DocLinks,
+    DocMetadata,
+    DocReads,
+    DocReferences,
+    DocsChanges {
   /** The note in the active editor. Undefined if there is none, or if this
    * account may not read it. Waits as `get` does. */
   current(options?: { signal?: AbortSignal }): Promise<DocHandle | undefined>;
@@ -20,15 +29,32 @@ export interface Docs
    * Show a note, at this block if you pass one. This closes the settings, the
    * command palette and a preview. Behind any other dialog the note opens
    * unseen. On a published page it leads to that published note, like a link.
+   *
+   * With `env.supports("doc-links")`, `target` can also be an object that says
+   * where and how the note opens.
    */
-  open(ws: Workspace, id: string, blockId?: string): void;
+  open(ws: Workspace, id: string, target?: string | OpenTarget): void;
   onDidChangeActive(fn: (ws: Workspace | undefined) => void): Disposable;
 }
+/**
+ * The workspaces of this account. A plugin works in one at a time: only the
+ * open one can be passed to `docs`, `search` or `storage`. With another one
+ * they fail with "closed", because the app has not loaded its notes. Work for a
+ * workspace therefore stops when the user leaves it; go on in `onDidOpen`.
+ */
 export interface Workspaces {
-  readonly current?: Workspace;
-  list(): Workspace[];
-  onDidOpen(fn: (ws: Workspace) => void): Disposable;
+  /** The open workspace. */
+  readonly current?: WorkspaceInfo;
+  /** All of them, for example for a choice. Only one has `open`. */
+  list(): WorkspaceInfo[];
+  onDidOpen(fn: (ws: WorkspaceInfo) => void): Disposable;
   onDidClose(fn: (ws: Workspace) => void): Disposable;
+  /**
+   * What `list` gives has changed: a workspace was added, removed, renamed,
+   * opened or closed, or `writable` is different. Available with
+   * `env.supports("workspace-info")`.
+   */
+  onDidChange(fn: () => void): Disposable;
 }
 /** One loaded document. Acquire it from docs.current() or docs.get(). */
 export interface DocHandle

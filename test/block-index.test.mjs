@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { diagnostics, scan, tasks } from "./scan-fixture.mjs";
 import { test } from "node:test";
 import { build } from "esbuild";
+import { links } from "./links.mjs";
 
 const { outputFiles } = await build({
   entryPoints: ["plugins/block-index/renderer.ts"],
@@ -63,6 +64,7 @@ function fixture() {
       },
     },
     docs: {
+      ...links,
       scan,
       list: () => [...docs.keys()],
       onDidChange(_, fn) {

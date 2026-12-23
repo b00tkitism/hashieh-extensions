@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
 import { scan } from "./scan-fixture.mjs";
+import { links } from "./links.mjs";
 
 const { outputFiles } = await build({
   entryPoints: ["plugins/block-index/ai.ts"],
@@ -47,6 +48,7 @@ function fixture() {
     },
     workspaces: { current: { id: "workspace", activeDocId: "focused" } },
     docs: {
+      ...links,
       canRead: async (_workspace, id, { signal }) => {
         signal.throwIfAborted();
         permissions.push(id);
@@ -103,7 +105,10 @@ test("backlink tools are read-only and return only matching excerpts with encode
     result.results.map((item) => item.blockId),
     ["linked", "legacy"],
   );
-  assert.equal(result.results[0].url, "/workspace/workspace/source?mode=page&blockIds=linked");
+  assert.equal(
+    result.results[0].url,
+    "https://app.test/workspace/workspace/source?mode=page&blockIds=linked",
+  );
   const serialized = JSON.stringify(result);
   assert.equal(serialized.includes("Private unrelated"), false);
   assert.equal(serialized.includes("Do not send this"), false);

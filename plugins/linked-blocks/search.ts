@@ -1,6 +1,7 @@
 import type { PluginContext } from "@affine-ext/api";
 import type { BlockIndex } from "../block-index/renderer";
 import { hints, navigateResults, result } from "../../shared/actions";
+import { blockLink } from "../../shared/links";
 import { errorText } from "../../shared/ui";
 
 type PickedBlock = { ref: string; doc?: string };
@@ -66,7 +67,7 @@ async function pickBlock(
           }
           const ref =
             term.match(/^\(\(([\w-]+(?:#[\w-]+)?)\)\)$/)?.[1] ??
-            term.match(/[?&]blockIds=([\w-]+)/)?.[1] ??
+            blockLink(ctx.docs, term)?.block ??
             term;
           const id = ref.split("#")[0];
           const rows = await index.search(term, exclude);

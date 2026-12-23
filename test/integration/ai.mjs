@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { links } from "../links.mjs";
 
 const checkout = resolve(process.argv[2] ?? "../affine");
 const tests = resolve(checkout, "packages/frontend/plugin-host/test");
@@ -63,6 +64,7 @@ async function setup(context) {
   };
   const denied = new Set(["denied"]);
   runtime.binding.docReadPermission = async (_workspace, id) => !denied.has(id);
+  runtime.binding.documents = (ws) => ({ link: (target) => links.link(ws, target) });
   runtime.binding.set(workspace, "focused");
   const source = fixture(manifest.id, manifest, { activate });
   await runtime.load([source]);
@@ -115,7 +117,10 @@ test(`actual ${packed ? "packed" : "source"} Block index exposes schema-validate
     result.results.map((item) => item.blockId),
     ["backlink"],
   );
-  assert.equal(result.results[0].url, "/workspace/workspace/linked?mode=page&blockIds=backlink");
+  assert.equal(
+    result.results[0].url,
+    "https://app.test/workspace/workspace/linked?mode=page&blockIds=backlink",
+  );
   assert.equal(result.complete, false);
   assert.equal(JSON.stringify(result).includes("Denied content"), false);
   assert.equal(JSON.stringify(result).includes("Unrelated private"), false);
