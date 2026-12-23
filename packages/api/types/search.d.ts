@@ -41,7 +41,11 @@ export interface SearchOptions {
   limit?: number;
   /** From the previous page, with the same text and options. */
   cursor?: string;
-  /** Search only these notes. */
+  /**
+   * Search only these notes. A server gets at most 40 of them, or fewer with
+   * many `flavours`. A longer list is applied on this device to all matching
+   * notes, which can take dozens of requests.
+   */
   docIds?: string[];
   /**
    * Match only blocks of these types. `affine:page` is the title. At most 80
