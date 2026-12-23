@@ -2,6 +2,7 @@ import type {
   Block,
   DocHandle,
   PluginContext,
+  Reference,
   Workspace,
 } from "@affine-ext/api";
 import { tagMatches } from "../../shared/tags";
@@ -123,6 +124,14 @@ export function summarize(
   };
 }
 
+const addLinks = (note: Note, items: Reference[]): Note => ({
+  ...note,
+  targets: new Set([
+    ...note.targets,
+    ...items.map(({ targetDocId }) => targetDocId),
+  ]),
+});
+
 // Resolve by unique title or block ID only. Duplicated documents may share both.
 export function connect(notes: Note[]): Graph {
   const neighbors = new Map(notes.map((n) => [n.id, new Set<string>()]));
@@ -198,6 +207,11 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
     dirty = new Set<string>();
   const invalidated = new Set<string>();
   const retries = new Map<string, number>();
+  // Links from AFFiNE's index, by note. They show before a note is read, and
+  // include table and database cells, whose links a scan does not see.
+  let linked: Map<string, Reference[]> | undefined;
+  let linkedText: string | undefined;
+  let looking: AbortController | undefined;
   type Listener = (data: Graph, remaining: number) => void;
   let listener: Listener | undefined,
     scanning = false,
@@ -230,6 +244,73 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
     }
     schedule();
   });
+  const indexed = ctx.search?.onDidChangeIndex?.(ws, ({ indexing }) => {
+    if (!indexing && active()) {
+      void lookUp();
+    }
+  });
+  async function lookUp() {
+    // Hosts before SDK feature "search-index" only have the scan.
+    if (!ctx.docs.references) {
+      return;
+    }
+    looking?.abort();
+    const { signal } = (looking = new AbortController());
+    const found = new Map<string, Reference[]>();
+    try {
+      let cursor: string | undefined;
+      do {
+        const page = await ctx.docs.references(ws, {
+          limit: 1000,
+          cursor,
+          signal,
+        });
+        for (const item of page.items) {
+          const items = found.get(item.docId);
+          items ? items.push(item) : found.set(item.docId, [item]);
+        }
+        ({ cursor } = page);
+      } while (cursor);
+      signal.throwIfAborted();
+      const text = JSON.stringify([...found]);
+      if (text !== linkedText) {
+        linked = found;
+        linkedText = text;
+        publish();
+      }
+    } catch (error) {
+      // The scan still finds the links in text and embeds.
+      if (!signal.aborted) {
+        ctx.log.warn("Could not look up links in the index", error);
+      }
+    }
+  }
+  function withLinks() {
+    const all = [...notes.values()].map((note) => {
+      // What was read is newer than the index, except for cells.
+      const cells = linked
+        ?.get(note.id)
+        ?.filter(({ kind }) => kind === "cell" || note.missing);
+      return cells?.length ? addLinks(note, cells) : note;
+    });
+    for (const id of linked ? dirty : []) {
+      if (!notes.has(id)) {
+        const note = summarize(ws.id, id, ctx.docs.title(ws, id), []);
+        all.push(addLinks(note, linked?.get(id) ?? []));
+      }
+    }
+    return all;
+  }
+  function publish() {
+    if (active() && !reading?.signal.aborted) {
+      // A storage update also sends a whole-document invalidation.
+      // Reconcile before publishing without abandoning unrelated reads.
+      if (listChanged) {
+        reconcile();
+      }
+      listener?.(connect(withLinks()), dirty.size);
+    }
+  }
   function reconcile() {
     listChanged = false;
     const ids = new Set(ctx.docs.list(ws));
@@ -279,16 +360,6 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
     invalidated.clear();
     try {
       reconcile();
-      const publish = () => {
-        if (active() && !request.signal.aborted) {
-          // A storage update also sends a whole-document invalidation.
-          // Reconcile before publishing without abandoning unrelated reads.
-          if (listChanged) {
-            reconcile();
-          }
-          listener?.(connect([...notes.values()]), dirty.size);
-        }
-      };
       publish();
       if (!dirty.size || !active() || request.signal.aborted) {
         return;
@@ -354,9 +425,11 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
         }
       }
       void scan().catch(ctx.log.error);
+      void lookUp();
       return () => {
         if (listener === update) {
           listener = undefined;
+          looking?.abort();
           reading?.abort();
           clearTimeout(timer);
           timer = undefined;
@@ -370,12 +443,16 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
         dirty.add(id);
       }
       schedule();
+      void lookUp();
     },
     dispose() {
       disposed = true;
+      looking?.abort();
       reading?.abort();
       clearTimeout(timer);
       events.dispose();
+      indexed?.dispose();
+      linked = undefined;
       listener = undefined;
       notes.clear();
       dirty.clear();

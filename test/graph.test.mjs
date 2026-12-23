@@ -466,3 +466,88 @@ test("closing mid-scan prevents more reads; stale workspace results are discarde
   assert.equal(reads, 4);
   assert.equal(updates, 1);
 });
+
+test("indexed links show before notes are read, add table cells and follow the index", async (t) => {
+  const gate = Promise.withResolvers();
+  const titles = { a: "A", b: "B", c: "C" };
+  const link = (docId, targetDocId, kind = "link") => ({
+    docId,
+    blockId: "x",
+    targetDocId,
+    kind,
+  });
+  let pages = [[link("a", "b"), link("a", "gone")], [link("b", "c", "cell")]];
+  let changed;
+  let stopped = false;
+  let failing = false;
+  const queries = [];
+  const warnings = [];
+  const cache = watchGraph(
+    {
+      signal: new AbortController().signal,
+      log: { error: assert.fail, warn: (...args) => warnings.push(args) },
+      search: {
+        onDidChangeIndex(_, fn) {
+          changed = fn;
+          return { dispose: () => (stopped = true) };
+        },
+      },
+      docs: {
+        list: () => Object.keys(titles),
+        title: (_, id) => titles[id],
+        onDidChange: () => ({ dispose() {} }),
+        async *scan(_, { ids }) {
+          await gate.promise;
+          // The link from A to B has been removed since it was indexed.
+          for (const id of ids) {
+            yield { id, status: "ready", blocks: [block("x", "#read")] };
+          }
+        },
+        async references(_, { cursor, signal }) {
+          assert(signal instanceof AbortSignal);
+          queries.push(cursor);
+          if (failing) throw new Error("no index");
+          const at = Number(cursor ?? 0);
+          return {
+            items: pages[at] ?? [],
+            cursor: at + 1 < pages.length ? String(at + 1) : undefined,
+            complete: true,
+          };
+        },
+      },
+    },
+    { id: "ws" },
+  );
+  t.after(() => cache.dispose());
+  assert.deepEqual(queries, []);
+  const seen = [];
+  cache.show((graph, remaining) =>
+    seen.push([graph.edges.map(({ from, to }) => from + to).sort(), remaining]),
+  );
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  await settle();
+  assert.deepEqual(queries, [undefined, "1"]);
+  assert.deepEqual(seen.at(-1), [["ab", "bc"], 3]);
+
+  gate.resolve();
+  await settle();
+  assert.deepEqual(seen.at(-1), [["bc"], 0]);
+
+  const count = seen.length;
+  changed({ indexing: true });
+  changed({ indexing: false });
+  await settle();
+  assert.equal(seen.length, count);
+  pages = [[link("c", "a", "cell")]];
+  changed({ indexing: false });
+  await settle();
+  assert.deepEqual(seen.at(-1), [["ca"], 0]);
+
+  failing = true;
+  changed({ indexing: false });
+  await settle();
+  assert.equal(warnings.length, 1);
+  assert.deepEqual(seen.at(-1), [["ca"], 0]);
+  cache.dispose();
+  assert(stopped);
+});
