@@ -4,6 +4,7 @@ import { blocks } from "./area-blocks";
 import { canvasArea } from "./area-canvas";
 import { databases } from "./area-databases";
 import { notes } from "./area-notes";
+import { search } from "./area-search";
 import { start } from "./area-start";
 
 /** Every area of the panel. A new area is one file and one line here. */
@@ -14,4 +15,5 @@ export const areas: Area[] = [
   databases,
   canvasArea,
   ai,
+  search,
 ];
