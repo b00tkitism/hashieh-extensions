@@ -2,6 +2,15 @@ import type { AITool } from "./ai-tools.js";
 import type { Disposable } from "./common.js";
 import { PluginError } from "./errors.js";
 
+/**
+ * Codes that end `generate()` and `stream()` although the model answered:
+ *
+ * - `limit_exceeded`: the answer passed `maxOutputChars`, or a token limit of
+ *   the server or model cut it off. Ask for less.
+ * - `filtered`: the provider refused, or its content filter withheld text.
+ *   The same request will probably fail again.
+ * - `provider`: the provider failed, stopped early or sent no text.
+ */
 export type AIErrorCode =
   | "cancelled"
   | "offline"
@@ -11,6 +20,7 @@ export type AIErrorCode =
   | "timeout"
   | "transport"
   | "provider"
+  | "filtered"
   | "invalid_request"
   | "limit_exceeded"
   | "stale_context"
@@ -32,7 +42,12 @@ export class AIError extends PluginError {
   readonly code: AIErrorCode;
 }
 export type AIAvailability =
-  | { available: true }
+  /**
+   * `finishReason` is present only for a server that cannot report why an
+   * answer ended. A cut-off answer then looks complete, so ask the user to
+   * check the end of it.
+   */
+  | { available: true; finishReason?: "unknown" }
   | { available: false; reason: AIErrorCode };
 export interface AIRequest {
   prompt: string;
@@ -43,7 +58,9 @@ export interface AIRequest {
 }
 export interface AI {
   availability(): Promise<AIAvailability>;
+  /** Text is provisional until the iteration ends without an error. */
   stream(request: AIRequest): AsyncIterableIterator<string>;
+  /** Resolves with a whole answer that is never empty, or rejects. */
   generate(request: AIRequest): Promise<string>;
   registerTool(tool: AITool): Disposable;
 }

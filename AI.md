@@ -52,16 +52,57 @@ is checked before and after each asynchronous boundary and while a stream is
 idle. Failed generation never resolves with partial text. Discard old drafts
 after document edits even if the request itself already completed.
 
+An answer counts as complete only if the provider finished it. A stream may
+already have delivered text when it rejects:
+
+| What happened | Code |
+| --- | --- |
+| A token limit of the server, the operator or the model cut the answer off | `limit_exceeded` |
+| The provider refused, or its content filter withheld the answer | `filtered` |
+| The provider stopped early, failed or sent no text at all | `provider` |
+
+A server from before this check cannot say why an answer ended. Generation still
+works there, and `availability()` returns
+`{available: true, finishReason: "unknown"}`. A cut-off or refused answer can then
+look complete, so have the user check the whole draft. Empty answers reject on
+every server.
+
 Failures have `name: "AIError"` and a stable `code`: `cancelled`, `offline`,
 `unavailable`, `permission_denied`, `quota`, `timeout`, `transport`, `provider`,
-`invalid_request`, `limit_exceeded`, `stale_context` or `busy`. Messages are generic
-and do not include provider responses. Handle codes; do not parse messages or
-log prompts, answers or provider credentials. Retrying creates a new request and
-requires the current source, permission and installation state.
+`filtered`, `invalid_request`, `limit_exceeded`, `stale_context` or `busy`.
+Messages are generic and do not include provider responses. Handle codes; do not
+parse messages or log prompts, answers or provider credentials. Retrying creates
+a new request and requires the current source, permission and installation state.
 
 Use the [test kit](packages/test-kit/README.md) to exercise interruption,
 cancellation, malformed events, permission changes and plugin-only upgrades.
 These tests establish host behavior, not provider/server or browser correctness.
+
+To test a cut-off or refused answer, queue
+`{chunks: ["Half an"], outcome: "limit_exceeded"}` or `{outcome: "filtered"}`.
+
+## What the server keeps
+
+Tell users what your plugin sends. One generation is one request to the AI
+provider they or their server operator chose, and it counts once against the AI
+allowance unless it used the user's own key. The provider's own retention rules
+apply to that request.
+
+The AFFiNE server needs the prompt and context while it answers:
+
+- It stores them for that one request and deletes them when the answer ends, fails
+  or loses its connection. It does not store the answer.
+- A server that stops in the middle deletes the text within about 70 minutes of its
+  next start.
+- A request that never reached the provider can stay in the server's cache for up
+  to 24 hours.
+- An empty record stays, with the account, workspace, time and usage but no text.
+- These requests never appear in the user's AI chats and get no generated title.
+
+A server from before this behavior keeps the request as an ordinary chat until the
+app deletes it. If the app closes first, the chat stays in the user's history, with
+a title from a second provider request. Database backups follow the operator's own
+schedule.
 
 ## Chat tools
 

@@ -78,6 +78,9 @@ test("AI fixtures use real approvals, exact revisions, streaming, errors and off
     [{ chunks: ["Partial"], outcome: "interrupted" }, "transport"],
     [{ events: [{ type: "text", text: 5 }] }, "provider"],
     [{ outcome: "quota" }, "quota"],
+    [{ chunks: ["Half an"], outcome: "limit_exceeded" }, "limit_exceeded"],
+    [{ outcome: "filtered" }, "filtered"],
+    [{}, "provider"],
   ]) {
     ai.enqueue(response);
     await assert.rejects(editor.context.ai.generate(aiRequest()), {
@@ -89,6 +92,11 @@ test("AI fixtures use real approvals, exact revisions, streaming, errors and off
   assert.deepEqual(await editor.context.ai.availability(), {
     available: false,
     reason: "unavailable",
+  });
+  ai.setAvailability({ available: true, finishReason: "unknown" });
+  assert.deepEqual(await editor.context.ai.availability(), {
+    available: true,
+    finishReason: "unknown",
   });
   ai.setAvailability({ available: true });
   editor.setOnline(false);
