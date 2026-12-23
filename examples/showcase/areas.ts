@@ -1,4 +1,5 @@
 import type { Area } from "./common";
+import { ai } from "./area-ai";
 import { blocks } from "./area-blocks";
 import { canvasArea } from "./area-canvas";
 import { databases } from "./area-databases";
@@ -12,4 +13,5 @@ export const areas: Area[] = [
   blocks,
   databases,
   canvasArea,
+  ai,
 ];
