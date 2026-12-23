@@ -11,7 +11,12 @@ export interface TransactOptions {
    * - "none": no step, and Redo stays available. Use it for background writes
    *   such as a status, a timestamp or a sync. If the user later undoes the
    *   creation of a block, its records from such writes go with the block and
-   *   return with Redo.
+   *   return with Redo. It is also the best choice for data that you derive
+   *   from the note, or Undo first takes back only that data.
+   *
+   * What a change listener writes directly in answer to Undo or Redo is always
+   * "none", so that the user can still go back and forth. Later, for example
+   * after a microtask, any other write is a new step and clears Redo.
    */
   undo?: "step" | "merge" | "none";
   mergeKey?: string;
@@ -28,7 +33,9 @@ export interface TransactOptions {
  * - "remote": another device or person. In an open note, this also covers other
  *   tabs of this browser and the first load of its content.
  * - "unknown": the app cannot tell, for example for a note that is closed here
- *   and was changed in another tab.
+ *   and was changed in another tab. If the server keeps the list of notes, this
+ *   covers every change to that list except notes that the user creates here: a
+ *   note of a colleague, or one that goes to Trash, comes back or is deleted.
  */
 export type ChangeSource =
   | "user"
@@ -117,20 +124,17 @@ export interface DocChanges {
    * Group writes into one transaction and, unless `undo` says otherwise, one
    * Undo step. The callback must be synchronous and cannot nest.
    *
-   * All or nothing: if the callback throws, all its writes to text, records,
-   * blocks and the canvas are reverted, Undo and Redo stay as they were, and the
-   * error is rethrown. Values that only existed in a failed callback never reach
-   * listeners or other devices. Added, removed or moved blocks and canvas
-   * elements are the exception: they are put back right after, so listeners and
-   * devices can see them come and go. To keep earlier writes after an error,
-   * catch it inside the callback.
+   * All or nothing: if the callback throws, the note is as if it had never run,
+   * and the error is rethrown. This covers text, records, blocks, the canvas,
+   * Undo and Redo. No listener and no other device learns of the attempt, and it
+   * does not affect what others write at the same time. To keep earlier writes
+   * after an error, catch it inside the callback.
    *
    * A change listener may call this directly. Its writes are a transaction and
-   * an Undo step of their own. If it throws there, blocks and canvas elements
-   * are put back once all listeners have run. Listeners that keep answering
-   * each other are stopped after 1000 rounds, and all listeners together can
-   * start about 2000 transactions in answer to one change. After that, this
-   * throws the code "limit". Write many values in one transaction.
+   * an Undo step of their own, except in answer to Undo or Redo. Listeners that
+   * keep answering each other are stopped after 1000 rounds, and all listeners
+   * together can start about 2000 transactions in answer to one change. After
+   * that, this throws the code "limit". Write many values in one transaction.
    *
    * The user's caret and selection stay with the text around them. If a
    * listener writes in the paragraph the user is typing in, wait for a microtask
