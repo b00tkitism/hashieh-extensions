@@ -6,6 +6,7 @@ import { databases } from "./area-databases";
 import { files } from "./area-files";
 import { network } from "./area-network";
 import { notes } from "./area-notes";
+import { panels } from "./area-panels";
 import { people } from "./area-people";
 import { search } from "./area-search";
 import { start } from "./area-start";
@@ -24,4 +25,5 @@ export const areas: Area[] = [
   storage,
   files,
   network,
+  panels,
 ];

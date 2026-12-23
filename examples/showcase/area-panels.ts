@@ -1,0 +1,317 @@
+import { defineElement, mountLit, mountReact } from "@affine-ext/api";
+import type {
+  ControlAction,
+  MountedView,
+  ViewProps,
+} from "@affine-ext/api";
+import { createElement } from "react";
+
+import { home } from "./panel";
+import { cannot, show, wait, type Area, type Tools } from "./common";
+
+class Hello extends HTMLElement {
+  connectedCallback() {
+    this.textContent = `Hello ${this.getAttribute("name") ?? "from a web component"}`;
+  }
+}
+
+const Greeting = ({ name }: { name: string }) =>
+  createElement("span", null, `Hello ${name} from React`);
+
+/** An element of the demo's output, to mount things into. */
+function box(t: Tools) {
+  return t.out.appendChild(document.createElement("div"));
+}
+
+let added = false;
+
+export const panels: Area = {
+  id: "panels",
+  title: "Windows, messages and looks",
+  demos: [
+    {
+      id: "panels.messages",
+      title: "Show messages",
+      sentence: "A plugin can show a short message with a button on it.",
+      covers: [
+        "PanelUI.notify",
+        "Notice.update",
+        "NotifyOptions.kind",
+        "NotifyOptions.durationMs",
+        "NotifyOptions.action",
+        "NotifyOptions.action.label",
+        "NotifyOptions.action.run",
+      ],
+      async run({ ctx, keep }) {
+        const notice = keep(
+          ctx.ui.notify("The showcase says hello", {
+            kind: "info",
+            durationMs: 8000,
+            action: {
+              label: "Wave back",
+              run: () => ctx.ui.notify("Hello!", { kind: "success" }),
+            },
+          }),
+        );
+        await wait(500);
+        notice.update("The message changed", {
+          kind: "success",
+          durationMs: 5000,
+        });
+        return "Showed a message and changed it. Look at the corner of the screen.";
+      },
+    },
+    {
+      id: "panels.dialogs",
+      title: "Ask you questions",
+      sentence:
+        "A plugin can ask yes or no, ask for a few words, or offer a list to pick from.",
+      covers: ["PanelUI.confirm", "PanelUI.input", "PanelUI.quickPick"],
+      async run({ ctx, say, signal }) {
+        const yes = await ctx.ui.confirm({
+          title: "Does this work?",
+          message: "Answer either way.",
+          confirmLabel: "Yes please",
+          cancelLabel: "Not really",
+          signal,
+        });
+        say(`You answered: ${yes ? "yes" : "no"}.`);
+        const word = await ctx.ui.input("Type a word", "showcase");
+        say(`You typed: ${word ?? "nothing"}.`);
+        const fruit = await ctx.ui.quickPick(["Apple", "Pear"], {
+          title: "Pick one",
+          signal,
+        });
+        const found = await ctx.ui.quickPick(
+          (query) => [{ label: "Choose me", detail: query, value: "chosen" }],
+          { title: "A searched list", placeholder: "Type to search" },
+        );
+        return `Picked ${fruit ?? "no fruit"}, and ${found ?? "nothing"} from the searched list.`;
+      },
+    },
+    {
+      id: "panels.panel",
+      title: "Open a window of its own",
+      sentence:
+        "A plugin can open its own window, name it, watch its keys and ask before it closes.",
+      covers: [
+        "PanelUI.openPanel",
+        "PanelUI.dismiss",
+        "PanelUI.unsavedWork",
+        "Panel.signal",
+        "Panel.close",
+        "Panel.focus",
+        "Panel.setTitle",
+        "Panel.onKeyDown",
+        "Panel.onBeforeClose",
+      ],
+      async run({ ctx, keep }) {
+        const inside = document.createElement("p");
+        const panel = keep(
+          ctx.ui.openPanel(
+            "Showcase window",
+            (el) => {
+              inside.textContent = "This closes by itself in a moment.";
+              el.append(inside);
+              return { dispose: () => inside.remove() };
+            },
+            { presentation: "dialog", width: 360, focus: true },
+          ),
+        );
+        keep(panel.onKeyDown((event) => ctx.log.info(event.key)));
+        keep(panel.onBeforeClose(() => true));
+        const unsaved = keep(ctx.ui.unsavedWork("The showcase draft"));
+        panel.setTitle("Showcase window, renamed");
+        panel.focus();
+        await wait(1500);
+        unsaved.dispose();
+        const dismissed = ctx.ui.dismiss(inside);
+        panel.close();
+        return `Opened and closed a window (closed by element: ${dismissed}, now gone: ${panel.signal.aborted}).`;
+      },
+    },
+    {
+      id: "panels.text",
+      title: "Show formatted text and a web frame",
+      sentence:
+        "A plugin can draw formatted text with links, and run a page in a locked box.",
+      covers: [
+        "PanelUI.renderMarkdown",
+        "PanelUI.renderMarkdown().onLink",
+        "MarkdownView.update",
+        "PanelUI.createSandbox",
+        "Sandbox.frame",
+        "Sandbox.port",
+        "Sandbox.ready",
+      ],
+      async run(t) {
+        const { ctx, keep } = t;
+        const view = keep(
+          ctx.ui.renderMarkdown(box(t), "**Bold** and a [link](https://example.com/)", {
+            onLink: (link) => ctx.ui.notify(show(link)),
+          }),
+        );
+        view.update("**Updated** text with a [link](https://example.com/)");
+        const sandbox = keep(
+          ctx.ui.createSandbox({
+            html: "<p>Inside a locked box</p>",
+          }),
+        );
+        sandbox.frame.style.height = "48px";
+        sandbox.frame.title = "Showcase sandbox";
+        box(t).append(sandbox.frame);
+        await Promise.race([
+          sandbox.ready,
+          wait(5000).then(() => cannot("The box did not load here.")),
+        ]);
+        sandbox.port.postMessage("hello");
+        return "Drew formatted text and a locked box below.";
+      },
+    },
+    {
+      id: "panels.controls",
+      title: "Ready-made buttons and lists",
+      sentence:
+        "A plugin can use buttons, fields, menus and lists that look like the app.",
+      covers: [
+        "PluginUI.controls",
+        "Controls.button",
+        "Controls.button().kind",
+        "Controls.button().submit",
+        "Controls.button().onClick",
+        "Controls.field",
+        "Controls.textarea",
+        "Controls.menu",
+        "Controls.toolbar",
+        "Controls.searchableList",
+        "Controls.layout",
+        "ControlAction.label",
+        "ControlAction.detail",
+        "ControlAction.disabled",
+        "ControlAction.onClick",
+      ],
+      run(t) {
+        const { ctx } = t;
+        const { controls } = ctx.ui;
+        const actions: ControlAction[] = [
+          {
+            label: "Say hi",
+            detail: "Shows a message",
+            disabled: false,
+            onClick: () => ctx.ui.notify("Hi"),
+          },
+        ];
+        box(t).append(
+          controls.layout(
+            [
+              controls.button("A button", {
+                kind: "primary",
+                submit: false,
+                onClick: () => ctx.ui.notify("Pressed"),
+              }),
+              controls.field("A field", { value: "text", type: "text" }),
+              controls.textarea("A larger field", "More text"),
+              controls.menu("A menu", actions),
+              controls.toolbar("A toolbar", actions),
+              controls.searchableList("A list", actions, "Nothing found"),
+            ],
+            { minColumnWidth: 180 },
+          ),
+        );
+        return "Drew one of each below.";
+      },
+    },
+    {
+      id: "panels.looks",
+      title: "Follow the app's looks",
+      sentence:
+        "A plugin can follow light and dark mode, the language and reading direction, and add styles.",
+      covers: [
+        "AppearanceUI.appearance",
+        "AppearanceUI.onAppearanceChange",
+        "AppearanceUI.injectStyle",
+      ],
+      run({ ctx, keep }) {
+        const look = ctx.ui.appearance();
+        keep(ctx.ui.onAppearanceChange((next) => ctx.log.info(next.theme)));
+        keep(ctx.ui.injectStyle(".ba-show-marked { background: #ffe58f }"));
+        return `Theme ${look.theme}, language ${look.locale}, direction ${look.direction}, less motion: ${look.reducedMotion}, touch: ${look.coarsePointer}.`;
+      },
+    },
+    {
+      id: "panels.components",
+      title: "Use React or web components",
+      sentence:
+        "A plugin author can build screens with React, Lit or plain web components.",
+      covers: [
+        "function mountReact",
+        "function mountLit",
+        "function defineElement",
+      ],
+      run(t) {
+        const reactView = t.keep(mountReact(Greeting)(box(t), { name: "there" }));
+        reactView.update?.({ name: "again" });
+        const tag = defineElement(Hello);
+        const element = document.createElement(tag);
+        element.setAttribute("name", `from <${tag}>`);
+        box(t).append(element);
+        t.keep(mountLit(tag)(box(t), {}) as MountedView);
+        return "Drew a React part and two web components below.";
+      },
+    },
+    {
+      id: "panels.places",
+      title: "Appear inside the app",
+      sentence:
+        "A plugin can add its own part to Settings and lay items over PDF pages.",
+      covers: ["slot settings", "slot viewer.pdf.overlay", "Slots.register"],
+      run({ ctx }) {
+        if (!added) {
+          added = true;
+          ctx.subscriptions.push(
+            ctx.ui.slots.register<"settings">("showcase.settings", (el) => {
+              el.textContent = "The showcase added this to Settings.";
+              return { dispose: () => el.replaceChildren() };
+            }),
+            ctx.ui.slots.register<"viewer.pdf.overlay">(
+              "showcase.pdf",
+              (el, page) => {
+                el.textContent = `Page ${page.page + 1}`;
+                return { dispose: () => el.replaceChildren() };
+              },
+            ),
+          );
+        }
+        return 'Added "showcase.settings" to Settings > Plugins and "showcase.pdf" over PDF pages: open either to see it.';
+      },
+    },
+    {
+      id: "panels.page",
+      title: "Control its own page",
+      sentence:
+        "A plugin page can change its title and address and knows when it is hidden.",
+      covers: [
+        "ViewHandle.setTitle",
+        "ViewHandle.setParams",
+        "ViewHandle.signal",
+        "ViewHandle.visible",
+        "ViewHandle.onDidChangeVisibility",
+        "ViewProps.view",
+        "ViewProps.params",
+        "ViewProps.docId",
+        "ViewProps.workspaceId",
+      ],
+      run({ keep }) {
+        const page: ViewProps = home() ?? cannot("Open the panel first.");
+        const { view } = page;
+        const about = `address ${show(page.params)}, workspace ${page.workspaceId}, note ${page.docId ?? "none"}`;
+        keep(view.onDidChangeVisibility(() => {}));
+        view.setTitle("SDK showcase (renamed)");
+        view.setParams({ tried: "yes" }, { history: "replace" });
+        const state = `visible: ${view.visible}, open: ${!view.signal.aborted}`;
+        setTimeout(() => view.setTitle("SDK showcase"), 4000);
+        return `Renamed this tab for a moment (${state}; ${about}).`;
+      },
+    },
+  ],
+};
