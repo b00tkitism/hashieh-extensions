@@ -119,6 +119,7 @@ function recordInputs({ files, wanted }) {
         if (/^\.{0,2}\//.test(path) || /^\.{1,2}$/.test(path) || css) {
           if (!/^(?:[a-z][a-z\d+.-]+:|\/\/|#)/i.test(path)) {
             wanted.add(resolve(resolveDir, path));
+            wanted.add(resolve(resolveDir, path.replace(/[?#].*$/, "")));
           }
         }
         return undefined;
@@ -140,7 +141,7 @@ async function bundle(id, options, inputs) {
     ...options,
     plugins: [...(inputs ? [recordInputs(inputs)] : []), ...options.plugins],
   });
-  if (!usesModules(Object.keys(result.metafile.inputs))) {
+  if (!usesModules(result.metafile.inputs)) {
     return result;
   }
   const { minify, footer, plugins, outfile, target, sourcemap } = options;
@@ -177,6 +178,7 @@ async function bundle(id, options, inputs) {
 /**
  * `development` keeps the code readable. It and `sourcemap` add a source map
  * and a name for the debugger. `inputs` receives what the build reads.
+ * `signal` ends only the wait for another build of the same source.
  */
 async function compileTo(
   dir,
@@ -202,6 +204,10 @@ async function compileTo(
     jsx: "automatic",
     logLevel: "silent",
     loader,
+    // esbuild would choose from its minify options, which differ per step.
+    define: {
+      "process.env.NODE_ENV": development ? '"development"' : '"production"',
+    },
     // The app imports verified bytes, so a map in its own file has no URL.
     sourcemap: sourcemap && "inline",
   };
@@ -288,7 +294,7 @@ async function buildPlugin(dir, consume, options) {
         result: await consume(manifest, stage),
       };
     },
-    ".dist-lock",
+    { lockName: ".dist-lock", signal: options?.signal },
   );
 }
 
@@ -491,8 +497,8 @@ export function buildCatalog(out, populate) {
 }
 
 /** Replace a development catalog. The first entry is the plugin it is for. */
-export function publishFeed(out, populate) {
-  return publish(out, "dev", populate);
+export function publishFeed(out, populate, signal) {
+  return publish(out, "dev", populate, signal);
 }
 
 function packagePaths(entries) {
@@ -613,9 +619,11 @@ async function preparePublication(out, stage, mode, populate) {
   };
 }
 
-function publish(out, mode, populate) {
-  return publishOutput(out, (stage) =>
-    preparePublication(out, stage, mode, populate),
+function publish(out, mode, populate, signal) {
+  return publishOutput(
+    out,
+    (stage) => preparePublication(out, stage, mode, populate),
+    { signal },
   );
 }
 

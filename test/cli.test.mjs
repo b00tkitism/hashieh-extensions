@@ -12,12 +12,14 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { unzipSync, zipSync } from "fflate";
 import { compile, packagePlugin } from "../packages/cli/build.mjs";
 import { findPackages } from "../packages/cli/catalog.mjs";
+import { publishOutput } from "../packages/cli/output.mjs";
 
 const cli = resolve("packages/cli/bin.mjs");
 const creator = resolve("packages/cli/create.mjs");
@@ -427,6 +429,151 @@ test("dev ends when changing the source cannot help", async (t) => {
   fail(plugin(dir, "dev"), /already in progress or recovery needed/);
 });
 
+test("dev finds what completes a folder that it imports", async (t) => {
+  const root = await workspace(t);
+  const dir = await scaffold(root, provider);
+  await mkdir(join(root, "shared"));
+  await mkdir(join(root, "library"));
+  await mkdir(join(root, "elsewhere"));
+  await symlink(join(root, "elsewhere"), join(dir, "linked"));
+  await writeFile(
+    join(root, "library/package.json"),
+    JSON.stringify({ main: "./code/main.js" }),
+  );
+  let dev;
+  for (const [path, file] of [
+    ["../shared", "shared/index.ts"],
+    ["../library", "library/code/main.js"],
+    ["./linked", "elsewhere/index.ts"],
+    ["../late.js?raw", "late.js"],
+  ]) {
+    await writeFile(
+      join(dir, "renderer.ts"),
+      `import { value } from "${path}"; export const read = () => value;`,
+    );
+    dev ??= startDev(t, dir);
+    await dev.until(/Could not resolve/);
+    await mkdir(dirname(join(root, file)), { recursive: true });
+    await writeFile(join(root, file), `export const value = "in ${file}";`);
+    const built = join(dir, ".affine-dev", provider, "dist/renderer.js");
+    do {
+      await dev.until(/Rebuilt/, 10000);
+    } while (!(await readFile(built, "utf8")).includes(`in ${file}`));
+  }
+  assert.equal(await dev.stop(), 0);
+});
+
+/** Hold a lock like another build that is running. */
+async function holdLock(folder, name) {
+  const held = Promise.withResolvers();
+  const end = Promise.withResolvers();
+  const build = publishOutput(
+    folder,
+    async () => {
+      held.resolve();
+      await end.promise;
+      return { next: [], replace: [] };
+    },
+    { lockName: name },
+  );
+  await Promise.race([held.promise, build]);
+  return () => {
+    end.resolve();
+    return build;
+  };
+}
+
+test("dev waits while another build uses the same source", async (t) => {
+  const root = await workspace(t);
+  const dir = await scaffold(root, provider);
+  const other = await scaffold(root, consumer);
+  const file = join(other, ".affine-dev", provider, "dist/renderer.js");
+  const lock = join(dir, ".dist-lock");
+  let release = await holdLock(dir, ".dist-lock");
+  const dev = startDev(t, other, "--with", "../provider");
+  await dev.until(/Waiting for another build/);
+  await release();
+  await dev.until(/Rebuilt/);
+  const edit = (value) =>
+    writeFile(join(dir, "renderer.ts"), `export const value = "${value}";`);
+  release = await holdLock(dir, ".dist-lock");
+  await edit("second");
+  await dev.until(/Waiting for another build/);
+  await release();
+  await dev.until(/Rebuilt/);
+  assert.match(await readFile(file, "utf8"), /second/);
+  assert.doesNotMatch(dev.output(), /recovery/);
+  // Nobody holds this one. dev goes on when the author has removed it.
+  await mkdir(lock);
+  await edit("third");
+  await dev.until(/recovery needed/);
+  await rm(lock, { recursive: true });
+  await dev.until(/Rebuilt/);
+  assert.match(await readFile(file, "utf8"), /third/);
+  // Waiting does not keep it from ending, and it leaves no lock of its own.
+  release = await holdLock(dir, ".dist-lock");
+  await edit("fourth");
+  await dev.until(/Waiting for another build/);
+  assert.equal(await dev.stop(), 0);
+  assert.ok(
+    !(await readdir(join(other, ".affine-dev"))).includes(".build-lock"),
+  );
+  await release();
+});
+
+test("a lock of a build that was killed is reported at once", async (t) => {
+  const root = await workspace(t);
+  const dir = await scaffold(root, provider);
+  const script = `import { publishOutput } from ${JSON.stringify(
+    pathToFileURL(resolve("packages/cli/output.mjs")),
+  )};
+await publishOutput(${JSON.stringify(dir)}, () => process.kill(process.pid, "SIGKILL"), { lockName: ".dist-lock" });`;
+  const killed = run(root, "--input-type=module", "--eval", script);
+  assert.equal(killed.signal, "SIGKILL");
+  for (const command of ["build", "dev"]) {
+    const result = plugin(dir, command);
+    fail(result, /interrupted build left .*\.dist-lock.*recovery needed/);
+    assert.doesNotMatch(result.stderr, /Waiting/);
+  }
+});
+
+test("two dev processes keep a shared source up to date", async (t) => {
+  const root = await workspace(t);
+  const dir = await scaffold(root, provider);
+  const other = await scaffold(root, consumer);
+  const running = [
+    startDev(t, dir),
+    startDev(t, other, "--with", "../provider"),
+    // The same plugin and output as the first.
+    startDev(t, dir),
+  ];
+  for (const dev of running) {
+    await dev.until(/Rebuilt/);
+  }
+  const files = [dir, other].map((folder) =>
+    join(folder, ".affine-dev", provider, "dist/renderer.js"),
+  );
+  for (let count = 1; count <= 6; count++) {
+    await writeFile(
+      join(dir, "renderer.ts"),
+      `export const value = "edit ${count}";`,
+    );
+    for (const file of files) {
+      const end = Date.now() + 20000;
+      // A build that replaces the file can be running.
+      const read = () => readFile(file, "utf8").catch(() => "");
+      while (!(await read()).includes(`edit ${count}`)) {
+        assert.ok(Date.now() < end, `${file} is older than edit ${count}`);
+        await setTimeout(20);
+      }
+    }
+  }
+  for (const dev of running) {
+    assert.equal(await dev.stop(), 0);
+    assert.doesNotMatch(dev.output(), /recovery|in progress/);
+  }
+});
+
 test("dev follows sources that share a folder with its output", async (t) => {
   const root = await workspace(t);
   const dir = await scaffold(root, provider);
@@ -573,6 +720,71 @@ export function activate(context: unknown) {
   for (const [release, ...others] of names) {
     assert.deepEqual(others, [release, release]);
   }
+});
+
+test("a CSS module does not change which code a build contains", async (t) => {
+  const root = await workspace(t);
+  const dir = await scaffold(root, provider);
+  const lib = join(dir, "node_modules/lib");
+  await mkdir(lib, { recursive: true });
+  await writeFile(join(lib, "package.json"), '{ "name": "lib" }');
+  await writeFile(
+    join(lib, "index.js"),
+    `if (process.env.NODE_ENV !== "production") module.exports = "code for development";
+else module.exports = "code for production";`,
+  );
+  await writeFile(join(dir, "panel.module.css"), ".panel { color: red }");
+  for (const styles of ["", 'export { default } from "./panel.module.css";']) {
+    await writeFile(
+      join(dir, "renderer.ts"),
+      `export { default as lib } from "lib"; ${styles}`,
+    );
+    for (const [options, wanted] of [
+      [{}, "production"],
+      [{ sourcemap: true }, "production"],
+      [{ development: true }, "development"],
+    ]) {
+      await compile(dir, options);
+      const file = join(dir, "dist/renderer.js");
+      const { lib } = await import(`${pathToFileURL(file)}?${Math.random()}`);
+      assert.equal(lib, `code for ${wanted}`);
+      if (!options.development) {
+        const code = await readFile(file, "utf8");
+        assert.doesNotMatch(code.replace(/\/\/# .*/g, ""), /for development/);
+      }
+    }
+  }
+});
+
+test("CSS modules keep their meaning with a query or an import type", async (t) => {
+  const root = await workspace(t);
+  const dir = await scaffold(root, provider);
+  const css = ".panel { color: red }";
+  await writeFile(join(dir, "panel.module.css"), css);
+  const build = async (code) => {
+    await writeFile(join(dir, "renderer.ts"), code);
+    await compile(dir);
+    const file = pathToFileURL(join(dir, "dist/renderer.js"));
+    return import(`${file}?${Math.random()}`);
+  };
+  const sheet = () => readFile(join(dir, "dist/style.css"), "utf8");
+  for (const suffix of ["", "?inline", "?url=/a/b", "#part"]) {
+    const { default: names } = await build(
+      `export { default } from "./panel.module.css${suffix}";`,
+    );
+    assert.match(names.panel, /^p[0-9a-f]{10}_panel_panel$/, suffix);
+    assert.ok((await sheet()).includes(`.${names.panel}{`), suffix);
+  }
+  const text = 'import text from "./panel.module.css" with { type: "text" };';
+  const alone = await build(`${text} export { text };`);
+  assert.equal(alone.text, css);
+  assert.deepEqual(await readdir(join(dir, "dist")), ["renderer.js"]);
+  const both = await build(
+    `${text} import names from "./panel.module.css"; export { text, names };`,
+  );
+  assert.equal(both.text, css);
+  assert.match(both.names.panel, /^p[0-9a-f]{10}_/);
+  assert.equal((await sheet()).match(/red/g).length, 1);
 });
 
 test("exports.d.ts may mention files but not import them", async (t) => {

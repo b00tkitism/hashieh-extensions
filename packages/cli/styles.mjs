@@ -3,8 +3,11 @@ import { createHash } from "node:crypto";
 import { cp, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
-export const usesModules = (files) =>
-  files.some((file) => file.endsWith(".module.css"));
+/** Whether a build read a CSS module, also as `./a.module.css?query`. */
+export const usesModules = (inputs) =>
+  Object.entries(inputs).some(
+    ([file, input]) => !input.with && /\.module\.css(?:[?#].*)?$/.test(file),
+  );
 
 /**
  * The page is shared with other plugins, and esbuild names the classes and
@@ -20,7 +23,12 @@ export function scopeModules(id) {
     setup(builder) {
       // A package can export a module under any name, so resolve everything.
       builder.onResolve({ filter: /.*/ }, async ({ path, ...options }) => {
-        if (options.kind === "entry-point" || options.pluginData === nested) {
+        if (
+          options.kind === "entry-point" ||
+          options.pluginData === nested ||
+          // Imported as text or bytes, so it is no style sheet.
+          Object.keys(options.with).length
+        ) {
           return;
         }
         const found = await builder.resolve(path, {
@@ -31,23 +39,25 @@ export function scopeModules(id) {
           found.errors.length ||
           found.external ||
           found.namespace !== "file" ||
-          !usesModules([found.path])
+          !found.path.endsWith(".module.css")
         ) {
           return;
         }
         return {
           path: join(dirname(found.path), prefix + basename(found.path)),
+          suffix: found.suffix,
           pluginData: { file: found.path },
           sideEffects: found.sideEffects,
         };
       });
       builder.onLoad(
         { filter: /\.module\.css$/ },
-        async ({ pluginData: { file } }) => ({
-          contents: await readFile(file),
-          loader: "local-css",
-          resolveDir: dirname(file),
-        }),
+        async ({ pluginData }) =>
+          pluginData?.file && {
+            contents: await readFile(pluginData.file),
+            loader: "local-css",
+            resolveDir: dirname(pluginData.file),
+          },
       );
     },
   };

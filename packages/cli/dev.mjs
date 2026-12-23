@@ -1,5 +1,13 @@
-import { existsSync, readdirSync, statSync, watch } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  watch,
+} from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   checkOutput,
   checkTogether,
@@ -15,10 +23,40 @@ const generated =
   /^(?:dist|catalog|node_modules|\.git|\.affine-dev|\.dist-lock)(?:[\\/]|$)|(?:^|[\\/])\.build-lock(?:[\\/]|$)/;
 const isInside = (path, folder) => path.startsWith(folder + sep);
 
-/** The first part of a path that exists or could be created next. */
+/**
+ * The first part of a path that exists or could be created next, in the real
+ * folder, because a watcher does not look behind links.
+ */
 function nearest(path) {
   const parent = dirname(path);
-  return existsSync(parent) ? path : nearest(parent);
+  return existsSync(parent)
+    ? join(realpathSync(parent), basename(path))
+    : nearest(parent);
+}
+
+/** Also the files that an import of this path means if it is a folder. */
+function candidates(path, seen = new Set()) {
+  if (
+    seen.has(path) ||
+    !statSync(path, { throwIfNoEntry: false })?.isDirectory()
+  ) {
+    return [path];
+  }
+  seen.add(path);
+  const manifest = join(path, "package.json");
+  let main = [];
+  try {
+    const { browser, module, main: file } = JSON.parse(readFileSync(manifest));
+    main = [browser, module, file].filter((name) => typeof name === "string");
+  } catch {
+    // It is missing or incomplete, and a change to it counts.
+  }
+  return [
+    path,
+    manifest,
+    join(path, "index"),
+    ...main.flatMap((name) => candidates(join(path, name), seen)),
+  ];
 }
 
 /**
@@ -54,44 +92,69 @@ export async function develop({ folder, extras, out }) {
     const started = Date.now() - 20;
     const inputs = { files: new Set(), wanted: new Set() };
     try {
-      const [own, ...others] = await publishFeed(out, async (stage) => {
-        const entries = [];
-        for (const source of sources.keys()) {
-          entries.push(
-            await writePackage(source, stage, { development: true, inputs }),
-          );
-        }
-        const packages = extras.filter((path) => !sources.has(path));
-        await stagePackages(packages, stage, entries, true);
-        const { dependencyErrors, conflicts } = checkTogether(stage, entries);
-        if (dependencyErrors.length) {
-          throw Error(
-            `${dependencyErrors.join("\n")}\nAdd a required plugin with --with <folder|zip|catalog>`,
-          );
-        }
-        for (const conflict of conflicts) {
-          console.warn(`Warning: ${conflict}`);
-        }
-        for (const { id } of entries) {
-          written.add(id).add(id + ".zip");
-        }
-        return entries;
-      });
+      const [own, ...others] = await publishFeed(
+        out,
+        async (stage) => {
+          const entries = [];
+          for (const source of sources.keys()) {
+            entries.push(
+              await writePackage(source, stage, {
+                development: true,
+                inputs,
+                signal: stop.signal,
+              }),
+            );
+          }
+          const packages = extras.filter((path) => !sources.has(path));
+          await stagePackages(packages, stage, entries, true);
+          const { dependencyErrors, conflicts } = checkTogether(stage, entries);
+          if (dependencyErrors.length) {
+            throw Error(
+              `${dependencyErrors.join("\n")}\nAdd a required plugin with --with <folder|zip|catalog>`,
+            );
+          }
+          for (const conflict of conflicts) {
+            console.warn(`Warning: ${conflict}`);
+          }
+          for (const { id } of entries) {
+            written.add(id).add(id + ".zip");
+          }
+          return entries;
+        },
+        stop.signal,
+      );
       const more = others.length
         ? ` with ${others.map(({ id }) => id).join(", ")}`
         : "";
       console.log(`Rebuilt ${own.id}${more} in ${out}`);
       follow(inputs.files, started);
     } catch (error) {
-      follow([...inputs.files, ...inputs.wanted], started);
+      const wanted = [...inputs.wanted].flatMap((path) => candidates(path));
+      follow([...inputs.files, ...wanted], started);
       throw error;
     }
   }
-  const report = async (error) => console.error((await explain(error)).message);
+  async function report(error) {
+    if (!stop.signal.aborted) {
+      console.error((await explain(error)).message);
+    }
+  }
+  // Nothing changes in the source when a lock is gone, so look for that.
+  async function recover({ lock }) {
+    while (lock && existsSync(lock) && !stop.signal.aborted) {
+      await sleep(200);
+    }
+    if (lock) {
+      change();
+    }
+  }
   function change() {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      queue = queue.then(rebuild).catch(report);
+      queue = queue.then(rebuild).catch(async (error) => {
+        await report(error);
+        await recover(error);
+      });
     }, 120);
   }
   function listen(path, options, listener) {
@@ -141,13 +204,13 @@ export async function develop({ folder, extras, out }) {
     }
     const added = new Set();
     for (const file of files) {
+      const path = nearest(file);
       if (
-        [...sources.values()].some((dir) => isInside(file, dir)) ||
+        [...sources.values()].some((dir) => isInside(path, dir)) ||
         file.includes(`${sep}node_modules${sep}`)
       ) {
         continue;
       }
-      const path = nearest(file);
       const parent = dirname(path);
       // TypeScript lets "./a.js" stand for a.ts.
       const name = existsSync(path)
@@ -199,6 +262,9 @@ export async function develop({ folder, extras, out }) {
   try {
     await first;
   } catch (error) {
+    if (stop.signal.aborted) {
+      return;
+    }
     if (!sourceErrors.has(error)) {
       finish();
       throw error;

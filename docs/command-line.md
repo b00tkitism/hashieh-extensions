@@ -62,9 +62,11 @@ Serve the contents over HTTPS and allow cross-origin requests without credential
 
 A mistake in the source does not end `dev`, not even in its first build. It ends when changing the source cannot help: for a missing dependency, an output folder that holds something else, or a lock that an interrupted build left behind. Stop it with Ctrl+C, so that a running build can finish.
 
+You can run `dev` in several plugins that share a source folder. Builds of the same folder wait for each other, for up to a minute. If a lock appears while `dev` runs and nobody holds it, `dev` reports it and goes on when you have removed it.
+
 **Debugging.** Builds from `dev` are readable and contain a source map. In the developer tools of a browser or of the desktop app, find `renderer.ts` under `affine-plugin://<your plugin ID>`. For Android, open `chrome://inspect` in Chrome on a computer that is connected to the device; this needs a debug build of the app. Set breakpoints in handlers instead of `activate`, because the app stops a plugin whose activation takes more than ten seconds.
 
-`build`, `pack`, `catalog` and `all` make small code without a map. Add `--sourcemap` to include one. It contains your complete source code.
+`build`, `pack`, `catalog` and `all` make small code without a map. Libraries that check `process.env.NODE_ENV` get `"production"` there and `"development"` in `dev`. Add `--sourcemap` to include one. It contains your complete source code.
 
 ## Depend on another plugin
 
