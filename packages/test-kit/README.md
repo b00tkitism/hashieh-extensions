@@ -45,6 +45,31 @@ Each editor models one plugin and one document with a separate in-memory Indexed
 
 The fixture uses a minimal paragraph and custom block store. It simulates awareness and transport. Use browser tests for actual rendering, browser storage quotas, Edgeless, module loading and synchronization with a server.
 
+## Services
+
+Pass `http: createHTTP()` to answer `ctx.net.fetch`. Without it every request
+fails, so a test never reaches a real service. The host still checks `hosts`.
+
+```js
+const http = createHTTP();
+const lab = await createWorkspace({ checkout: "../affine", http });
+http.enqueue({ status: 429, headers: { "retry-after": "2" } });
+http.enqueue({ url: "https://api.example.org/items", body: [{ id: 1 }] });
+```
+
+Each response answers one request, the first in line that matches its `url` and
+`method`. `wait: promise` holds it back, `cors: false` fails as a service without
+CORS does, and a `location` header is followed as in a browser. After
+`setOnline(false)` requests fail with `offline`. `handle(callback)` answers the
+rest, for example `http.handle((request) => fetch(request))` for a server of your
+own. `calls` lists every request with its headers, body and signal; keep real
+tokens out of tests. The kit runs as the web client, so `net.mode` is `browser`.
+`net.connect` uses Node's own WebSocket: start a server on this machine for it.
+
+When a plugin asks for a permission, the answer is no until
+`editor.permissions.answer(true)`. `asked` lists the questions, and
+`set("storage", false)` changes one as the user can in Settings.
+
 ## Leaks
 
 `expectNoLeaks` repeats an action and fails if the plugin keeps more each time.

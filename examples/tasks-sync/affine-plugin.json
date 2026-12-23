@@ -1,0 +1,22 @@
+{
+  "id": "org.example.tasks-sync",
+  "name": "Tasks sync",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "tier": "stable",
+  "main": "dist/renderer.js",
+  "platforms": ["web", "desktop", "mobile", "android", "ios"],
+  "capabilities": ["net", "storage"],
+  "hosts": ["tasks.example.org", "*"],
+  "activation": ["onStartup"],
+  "contributes": {
+    "commands": [
+      { "id": "tasks-sync.open", "title": "Tasks" },
+      { "id": "tasks-sync.sync", "title": "Sync tasks now" }
+    ],
+    "slots": [
+      { "id": "tasks-sync.account", "slot": "settings", "title": "Account" }
+    ],
+    "settings": { "$ref": "settings.schema.json" }
+  }
+}

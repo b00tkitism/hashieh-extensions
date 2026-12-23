@@ -4,8 +4,10 @@ import { pathToFileURL } from "node:url";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 
 import { bindAI } from "./ai.mjs";
+import { bindHTTP } from "./http.mjs";
 import { createTools } from "./tools.mjs";
 export { createAI } from "./ai.mjs";
+export { createHTTP } from "./http.mjs";
 export { expectNoLeaks } from "./leaks.mjs";
 
 const server = "https://catalog.example.test";
@@ -32,6 +34,7 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
   // without plugins offline. A restart here models the clients that start from
   // their cache, so only checks made by a running plugin fail offline.
   let starting = false;
+  const request = bindHTTP(peer.http, () => peer.online);
   const globals = {
     indexedDB: new IDBFactory(),
     IDBKeyRange,
@@ -41,7 +44,11 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
         return peer.online;
       },
     },
-    async fetch(url) {
+    async fetch(url, init) {
+      // The host itself passes addresses, and ctx.net.fetch a Request.
+      if (url instanceof Request) {
+        return request(url, init);
+      }
       if (url === "/api/auth/session") {
         if (!peer.online && !starting) {
           throw new TypeError("Session offline");
@@ -77,6 +84,24 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
   let catalog;
   let runtime;
   let installed;
+  let answer = false;
+  const asked = [];
+  const permissions = {
+    get asked() {
+      return [...asked];
+    },
+    answer(value) {
+      answer = value;
+    },
+    set(permission, allowed) {
+      peer.check();
+      const [entry] = runtime?.entries.values() ?? [];
+      if (!entry) {
+        throw new Error("No active test release");
+      }
+      runtime.grants.set(entry, [permission], allowed);
+    },
+  };
   function close() {
     tools.detach();
     installed = undefined;
@@ -146,6 +171,10 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
       storage,
       modules: peer.modules,
       ai: bindAI(peer.ai, () => peer.online),
+      askPermission: async ({ permission }) => {
+        asked.push(permission);
+        return answer;
+      },
       ...tools.options,
       setEnabled: (...args) => startup.setSourceEnabled(storage, ...args),
     });
@@ -208,6 +237,7 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
   }
   return {
     tools: tools.api,
+    permissions,
     get context() {
       return current().context;
     },
@@ -338,6 +368,7 @@ export async function createWorkspace({
   checkout,
   paragraphs = { first: "" },
   ai,
+  http,
 }) {
   const host = resolve(checkout, "packages/frontend/plugin-host/test");
   const load = (name) => import(pathToFileURL(resolve(host, name)));
@@ -444,6 +475,7 @@ export async function createWorkspace({
       version,
       modules,
       ai,
+      http,
       account: ai ? "test-account" : "local",
       online: true,
       readable: true,
@@ -579,6 +611,7 @@ export async function createWorkspace({
       restart: client.restart,
       rollback: client.rollback,
       tools: client.tools,
+      permissions: client.permissions,
       undo() {
         peer.check();
         if (store.readonly || !peer.readable) {

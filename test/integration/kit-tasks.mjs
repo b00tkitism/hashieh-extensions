@@ -1,0 +1,192 @@
+// examples/tasks-sync against a real server on this machine.
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { createHTTP, createWorkspace } from "@affine-ext/test-kit";
+import { build } from "esbuild";
+
+const checkout = process.argv[2] ?? "../affine";
+const sdk = resolve(import.meta.dirname, "../..");
+const service = "https://tasks.example.org";
+const token = "not-a-real-token";
+
+async function setup(context) {
+  const root = await mkdtemp(join(tmpdir(), "tasks-sync-"));
+  context.after(() => rm(root, { recursive: true }));
+  const outfile = join(root, "renderer.mjs");
+  await build({
+    entryPoints: [join(sdk, "examples/tasks-sync/renderer.ts")],
+    outfile,
+    bundle: true,
+    format: "esm",
+    alias: { "@affine-ext/api": join(sdk, "packages/api/errors.js") },
+  });
+  const { activate } = await import(pathToFileURL(outfile));
+
+  const tasks = new Map();
+  const applied = new Map();
+  const seen = [];
+  const next = [];
+  let version = 0;
+  const change = (id, fields) =>
+    tasks.set(id, { ...tasks.get(id), id, ...fields, version: ++version });
+  change("a", { title: "Write", done: false });
+  change("b", { title: "Send", done: false });
+  const server = createServer(async (request, response) => {
+    let body = "";
+    for await (const part of request) body += part;
+    const { pathname, searchParams } = new URL(request.url, service);
+    const { headers, method } = request;
+    seen.push({ method, pathname, key: headers["idempotency-key"] });
+    const send = (status, value, extra) =>
+      response.writeHead(status, extra).end(JSON.stringify(value));
+    const special = next.shift();
+    if (special?.status) return send(special.status, {}, special.headers);
+    if (headers.authorization !== `Bearer ${token}`) return send(401, {});
+    if (method === "GET") {
+      const after = Number(searchParams.get("after"));
+      const found = [...tasks.values()].filter((task) => task.version > after);
+      const [task] = found.sort((a, b) => a.version - b.version);
+      return send(200, {
+        tasks: task ? [task] : [],
+        cursor: String(task?.version ?? after),
+        more: found.length > 1,
+      });
+    }
+    const id = pathname.slice("/tasks/".length);
+    const key = headers["idempotency-key"];
+    if (!applied.has(key)) {
+      if (Number(headers["if-match"]) !== tasks.get(id).version) {
+        return send(412, tasks.get(id));
+      }
+      change(id, JSON.parse(body));
+      applied.set(key, tasks.get(id));
+    }
+    // The change is saved, but its answer is lost.
+    if (special?.drop) return request.socket.destroy();
+    send(200, applied.get(key));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  context.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const local = `http://127.0.0.1:${server.address().port}`;
+
+  const http = createHTTP();
+  http.handle((request) =>
+    fetch(new Request(request.url.replace(service, local), request)),
+  );
+  const lab = await createWorkspace({ checkout, http });
+  context.after(() => lab.dispose());
+  const editor = await lab.editor("A");
+  // The kit installs no settings file. The example works without one.
+  const manifest = JSON.parse(
+    await readFile(join(sdk, "examples/tasks-sync/affine-plugin.json")),
+  );
+  delete manifest.contributes.settings;
+  await editor.install({
+    manifest,
+    create: () => ({ activate }),
+  });
+  // The first scheduled run finds no token. Later ones are minutes away.
+  const ran = () =>
+    editor.context.diagnostics
+      .snapshot()
+      .timings.some(({ name, count }) => name === "task:sync" && count);
+  while (!ran()) await new Promise((resolve) => setTimeout(resolve, 5));
+  const states = () =>
+    Object.fromEntries(
+      editor.exports.list().map(({ id, done, state }) => [id, [done, state]]),
+    );
+  return { editor, tasks, change, seen, next, states };
+}
+
+test("tasks-sync keeps its token secret, polls in pages and sends edits made offline", async (context) => {
+  const { editor, tasks, change, seen, states } = await setup(context);
+  await assert.rejects(editor.exports.sync(), { code: "permission_denied" });
+  assert.equal(seen.length, 0);
+  await editor.exports.connect("wrong");
+  await assert.rejects(editor.exports.sync(), /refused the access token/);
+  await editor.exports.connect(` ${token}\n`);
+  await editor.exports.sync();
+  assert.deepEqual(states(), { a: [false, "saved"], b: [false, "saved"] });
+  assert.doesNotMatch(
+    JSON.stringify(editor.context.storage.device.entries()),
+    new RegExp(token),
+  );
+
+  change("b", { done: true });
+  editor.setOnline(false);
+  editor.exports.toggle("a", true);
+  await assert.rejects(editor.exports.sync(), { code: "offline" });
+  assert.deepEqual(states().a, [true, "waiting"]);
+  await editor.restart();
+  assert.deepEqual(states().a, [true, "waiting"]);
+  editor.setOnline(true);
+  await editor.exports.sync();
+  assert.equal(tasks.get("a").done, true);
+  assert.deepEqual(states(), { a: [true, "saved"], b: [true, "saved"] });
+  // The host asked nothing: the manifest names this server.
+  assert.deepEqual(editor.permissions.asked, []);
+});
+
+test("tasks-sync waits as long as a busy service asks", async (context) => {
+  const { editor, next, seen } = await setup(context);
+  await editor.exports.connect(token);
+  next.push({ status: 429, headers: { "retry-after": "1" } });
+  await assert.rejects(editor.exports.sync(), {
+    code: "busy",
+    retryAfterMs: 1000,
+  });
+  await assert.rejects(editor.exports.sync(), { code: "busy" });
+  assert.equal(seen.length, 1);
+  await new Promise((resolve) => setTimeout(resolve, 1050));
+  await editor.exports.sync();
+  assert.equal(editor.exports.list().length, 2);
+});
+
+test("tasks-sync applies a retried edit once", async (context) => {
+  const { editor, next, seen, tasks, states } = await setup(context);
+  await editor.exports.connect(token);
+  await editor.exports.sync();
+  editor.exports.toggle("a", true);
+  next.push({ drop: true });
+  await assert.rejects(editor.exports.sync(), { code: "unavailable" });
+  const { version } = tasks.get("a");
+  assert.deepEqual(states().a, [true, "waiting"]);
+  await editor.exports.sync();
+  assert.equal(tasks.get("a").version, version);
+  assert.deepEqual(states().a, [true, "saved"]);
+  const keys = seen.flatMap(({ key }) => (key ? [key] : []));
+  assert(keys.length >= 2);
+  assert.equal(new Set(keys).size, 1);
+});
+
+test("tasks-sync asks when someone else changed the same task", async (context) => {
+  const { editor, tasks, change, states } = await setup(context);
+  await editor.exports.connect(token);
+  await editor.exports.sync();
+  for (const [keep, done] of [
+    ["theirs", false],
+    ["mine", true],
+  ]) {
+    change("a", { done: false });
+    await editor.exports.sync();
+    editor.exports.toggle("a", true);
+    change("a", { title: "Write more" });
+    await editor.exports.sync();
+    assert.deepEqual(states().a, [true, "conflict"]);
+    assert.equal(tasks.get("a").done, false);
+    editor.exports.resolve("a", keep);
+    await editor.exports.sync();
+    assert.equal(tasks.get("a").done, done);
+    assert.deepEqual(states().a, [done, "saved"]);
+  }
+});

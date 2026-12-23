@@ -27,6 +27,50 @@ export interface TestAI {
 }
 export function createAI(): TestAI;
 
+export interface TestHTTPResponse {
+  /** Answer only a request to this address. Default: any address. */
+  url?: string;
+  /** Answer only this method. Default: any method. */
+  method?: string;
+  /** Default: 200. */
+  status?: number;
+  headers?: Record<string, string>;
+  /** Text, bytes, or a value that is sent as JSON. */
+  body?: string | Uint8Array<ArrayBuffer> | ReadableStream | Json;
+  /** Answer once this settles, for example to test aborts and timeouts. */
+  wait?: Promise<unknown>;
+  /** `false` fails as a service that does not allow the app's origin does. */
+  cors?: boolean;
+}
+export interface TestHTTPCall {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string;
+  signal: AbortSignal;
+}
+export interface TestHTTP {
+  /** Every request that reached the network, redirects included. */
+  readonly calls: readonly TestHTTPCall[];
+  /** Each response answers one request: the first in line that matches. */
+  enqueue(response: TestHTTPResponse): void;
+  /** Answers requests without a queued response. For a server of your own on
+   * this machine, pass `(request) => fetch(request)`. */
+  handle(callback: (request: Request) => Response | Promise<Response>): void;
+}
+/** Services for `ctx.net.fetch`. Without this, every request fails. */
+export function createHTTP(): TestHTTP;
+
+/** The user's side of permissions that a plugin asks for while it runs. */
+export interface TestPermissions {
+  /** The questions so far, such as "storage" or "net:api.example.org". */
+  readonly asked: readonly string[];
+  /** The answer to later questions. Default: false. */
+  answer(allow: boolean): void;
+  /** Change a permission as the user can in Settings. */
+  set(permission: string, allowed: boolean): void;
+}
+
 export type TestTool = Omit<AITool, "run"> & {
   revision: string;
   owner: { id: string; name: string; version: string };
@@ -85,6 +129,7 @@ export interface TestEditor extends Disposable {
   readonly doc: DocHandle;
   readonly exports: unknown;
   readonly tools: TestTools;
+  readonly permissions: TestPermissions;
   /** Explicit approval of the fixture revision. Requires a reachable catalog. */
   install(release: TestRelease, options?: { corrupt?: boolean }): Promise<void>;
   /** Recreate the host while retaining this profile's storage and document. */
@@ -118,4 +163,5 @@ export function createWorkspace(options: {
   checkout: string;
   paragraphs?: Record<string, string>;
   ai?: TestAI;
+  http?: TestHTTP;
 }): Promise<TestWorkspace>;

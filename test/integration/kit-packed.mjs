@@ -27,7 +27,7 @@ try {
       run(join(sdk, "packages", name), "npm", ["pack", "--json", "--pack-destination", packages]),
     );
     if (name === "test-kit") {
-      for (const path of ["index.mjs", "index.d.ts", "ai.mjs", "tools.mjs"]) {
+      for (const path of ["index.mjs", "index.d.ts", "ai.mjs", "http.mjs", "tools.mjs"]) {
         assert(packed.files.some((file) => file.path === path));
       }
     }
@@ -53,15 +53,23 @@ try {
       ...(process.argv.includes("--offline") ? ["--offline"] : []),
     ]),
   );
-  await copyFile(join(sdk, "test/integration/kit-tools.mjs"), join(author, "check.mjs"));
+  const checks = ["kit-tools.mjs", "kit-http.mjs"];
+  for (const name of checks) {
+    await copyFile(join(sdk, "test/integration", name), join(author, name));
+  }
   await writeFile(
     join(author, "types.ts"),
     `
-import { createAI, createWorkspace, type TestTool, type TestReview } from '@affine-ext/test-kit';
+import { createAI, createHTTP, createWorkspace, type TestTool, type TestReview } from '@affine-ext/test-kit';
 import type { AIEditPlan, Json } from '@affine-ext/api';
 export async function author(checkout: string, plan: AIEditPlan, input: Json) {
-  const workspace = await createWorkspace({ checkout, ai: createAI() });
+  const http = createHTTP();
+  http.enqueue({ url: 'https://api.example.org/', method: 'GET', status: 429, headers: { 'retry-after': '1' }, body: { ok: false }, wait: Promise.resolve() });
+  const workspace = await createWorkspace({ checkout, ai: createAI(), http });
   const editor = await workspace.editor('Author');
+  editor.permissions.answer(true); editor.permissions.set('net:api.example.org', false);
+  const calls: string[] = http.calls.map(({ url }) => url).concat(editor.permissions.asked);
+  if (calls.length) return plan;
   const tool: TestTool | undefined = editor.tools.list()[0];
   if (!tool) return plan;
   const result = await editor.tools.invoke(tool, input, { requestId: 'explicit-id', signal: new AbortController().signal });
@@ -90,7 +98,9 @@ export async function author(checkout: string, plan: AIEditPlan, input: Json) {
     "ES2023,DOM",
     "types.ts",
   ]);
-  process.stdout.write(run(author, process.execPath, [join(author, "check.mjs"), checkout]));
+  for (const name of checks) {
+    process.stdout.write(run(author, process.execPath, [join(author, name), checkout]));
+  }
   console.log(
     JSON.stringify({
       packedPackages: [...tarballs.keys()],

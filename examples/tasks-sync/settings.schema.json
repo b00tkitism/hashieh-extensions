@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "string",
+      "title": "Server",
+      "description": "The address of your own server. Leave it empty for tasks.example.org."
+    }
+  }
+}

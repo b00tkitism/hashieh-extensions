@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAI, createWorkspace, expectNoLeaks } from "@affine-ext/test-kit";
+import "./kit-http.mjs";
 import "./kit-session.mjs";
+import "./kit-tasks.mjs";
 import "./kit-tools.mjs";
 
 const checkout = process.argv[2] ?? "../affine";
