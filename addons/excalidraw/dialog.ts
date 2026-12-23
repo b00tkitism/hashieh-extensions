@@ -13,6 +13,7 @@ import { autosave, type Recovery } from "./drafts";
 import { history, prepareRevision, replay, type Basis } from "./history";
 import { collaborate, hasLiveChanges, hasLivePeers } from "./live";
 import { message } from "./recovery";
+import { deliveryStatus } from "./status";
 
 const scripts = new WeakMap<PluginContext, Promise<string>>();
 
@@ -343,7 +344,8 @@ export function editBoard(
     };
     const subscription = doc.watchDelivery((state) => {
       pending = state.pending;
-      if (pending && !state.error) {
+      const settled = deliveryStatus(state);
+      if (!settled) {
         timer ??= setTimeout(showPending, 750);
         if (delivery) {
           showPending();
@@ -352,12 +354,8 @@ export function editBoard(
       }
       clearTimeout(timer);
       timer = undefined;
-      delivery = state.error ? " · Sync retrying" : "";
-      timing = state.error
-        ? ` ${state.error}`
-        : state.lastBatchMs === null
-          ? ""
-          : ` Last document sync: ${Math.round(state.lastBatchMs)} ms.`;
+      delivery = settled.label;
+      timing = settled.detail;
       renderPresence();
     });
     signal.addEventListener(

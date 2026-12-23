@@ -1,6 +1,7 @@
 import type { Blobs } from "./blobs.js";
 import type { ChangeSource } from "./changes.js";
 import type { Disposable, Json } from "./common.js";
+import type { WatchesDelivery } from "./delivery.js";
 import type { LocalStorage } from "./local.js";
 
 export interface StorageMap {
@@ -11,6 +12,13 @@ export interface StorageMap {
 export interface ObservableStorage extends StorageMap {
   entries(): Record<string, Json>;
   onDidChange(fn: (keys: string[]) => void): Disposable;
+}
+/** `watchDelivery` starts again from zero when another workspace opens. */
+export interface WorkspaceStorage extends ObservableStorage, WatchesDelivery {
+  /** `local` is false for a change from another device or member. */
+  onDidChange(
+    fn: (keys: string[], change: { local: boolean }) => void,
+  ): Disposable;
 }
 /**
  * This plugin's synced data for each block.
@@ -84,6 +92,6 @@ export interface PluginStorage {
    * Syncs to every member of the workspace, who can all read it. Never keep a
    * credential here or in "workspace" settings; use PluginContext.secrets.
    */
-  workspace: ObservableStorage;
+  workspace: WorkspaceStorage;
   blobs: Blobs;
 }

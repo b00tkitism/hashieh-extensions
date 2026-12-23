@@ -479,6 +479,7 @@ export async function createWorkspace({
       account: ai ? "test-account" : "local",
       online: true,
       readable: true,
+      refused: {},
       closed: false,
       check() {
         if (closed || peer.closed) {
@@ -515,23 +516,65 @@ export async function createWorkspace({
         for (const finish of waits) {
           finish();
         }
-        events.emit("sync", {
-          ready: true,
-          loaded: true,
-          updating: false,
-          synced: true,
-          syncing: false,
-          syncRetrying: false,
-          syncErrorMessage: null,
-        });
+        report({ synced: true });
       },
     };
     peer.check();
     copy(shared, peer);
+    // The names that the app's storage and server give these failures.
+    const names = {
+      quota: "QuotaExceededError",
+      permission_denied: "DOC_ACTION_DENIED",
+      limit: "DOC_UPDATE_TOO_LARGE",
+      unavailable: "Error",
+    };
+    let syncState;
+    const report = ({ synced = false } = {}) => {
+      const { online } = peer;
+      const { local, server } = peer.refused;
+      syncState = {
+        ready: true,
+        loaded: true,
+        updating: !!local,
+        synced: synced && online && !local && !server,
+        syncing: online && !synced && !server,
+        syncRetrying: !online,
+        syncErrorMessage: online
+          ? server
+            ? `Test failure: ${server}`
+            : null
+          : "Offline",
+        syncErrorName: online && server ? names[server] : null,
+        syncRemoved: false,
+        localError: local
+          ? { name: names[local], message: `Test failure: ${local}` }
+          : null,
+      };
+      events.emit("sync", syncState);
+    };
+    report({ synced: true });
     const listen = (fn) => {
       events.on("sync", fn);
+      fn(syncState);
       return { unsubscribe: () => events.off("sync", fn) };
     };
+    const saves = new Set();
+    // Resolves when somebody calls what it adds to the set.
+    const wait = (set, signal) =>
+      new Promise((resolve, reject) => {
+        signal?.throwIfAborted();
+        function finish() {
+          set.delete(finish);
+          signal?.removeEventListener("abort", finish);
+          if (signal?.aborted) {
+            reject(signal.reason);
+          } else {
+            resolve();
+          }
+        }
+        set.add(finish);
+        signal?.addEventListener("abort", finish, { once: true });
+      });
     const workspace = {
       id: "workspace",
       rootYDoc: root,
@@ -543,21 +586,12 @@ export async function createWorkspace({
         doc: {
           waitForDocLoaded: async () => {},
           docState$: () => ({ subscribe: listen }),
-          waitForSynced: (_, signal) =>
-            new Promise((resolve, reject) => {
-              signal.throwIfAborted();
-              function finish() {
-                waits.delete(finish);
-                signal.removeEventListener("abort", finish);
-                if (signal.aborted) {
-                  reject(signal.reason);
-                } else {
-                  resolve();
-                }
-              }
-              waits.add(finish);
-              signal.addEventListener("abort", finish, { once: true });
-            }),
+          waitForSynced: (_, signal) => wait(waits, signal),
+          waitForUpdated: async (_, signal) => {
+            if (peer.refused.local) {
+              await wait(saves, signal);
+            }
+          },
         },
       },
     };
@@ -633,15 +667,18 @@ export async function createWorkspace({
         }
         peer.online = value;
         broadcast(peer, true);
-        events.emit("sync", {
-          ready: true,
-          loaded: true,
-          updating: false,
-          synced: false,
-          syncing: value,
-          syncRetrying: !value,
-          syncErrorMessage: value ? null : "Offline",
-        });
+        report();
+      },
+      failDelivery(stage, code) {
+        peer.check();
+        if (code !== undefined && !names[code]) {
+          throw new Error("Unknown delivery failure");
+        }
+        peer.refused = { ...peer.refused, [stage]: code };
+        if (!peer.refused.local) {
+          saves.forEach((finish) => finish());
+        }
+        report();
       },
       setReadable(value) {
         peer.check();
@@ -679,14 +716,22 @@ export async function createWorkspace({
         throw new Error("Test workspace disposed");
       }
       const online = [...peers].filter((peer) => peer.online);
-      for (const peer of online) {
+      const accepted = online.filter(
+        ({ refused }) => !refused.local && !refused.server,
+      );
+      for (const peer of accepted) {
         copy(peer, shared);
       }
       for (const peer of online) {
         copy(shared, peer);
+      }
+      for (const peer of accepted) {
         peer.acknowledge();
       }
-      await Promise.resolve();
+      // Let plugins hear about it.
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
     },
     dispose() {
       if (!closed) {

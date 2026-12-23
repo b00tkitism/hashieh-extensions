@@ -138,6 +138,15 @@ export interface TestEditor extends Disposable {
   undo(): void;
   redo(): void;
   setOnline(value: boolean): void;
+  /**
+   * Let this device ("local") or the server refuse what this editor changes,
+   * until you call it again without a code. The changes are kept, and
+   * `watchDelivery` reports a PluginError with this code.
+   */
+  failDelivery(
+    stage: "local" | "server",
+    code?: "quota" | "permission_denied" | "limit" | "unavailable",
+  ): void;
   setReadable(value: boolean): void;
   setWritable(value: boolean): void;
 }

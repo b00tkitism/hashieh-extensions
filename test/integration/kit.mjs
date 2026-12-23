@@ -394,6 +394,68 @@ test("a second write during sync needs its own acknowledgement", async (t) => {
   assert.equal(b.exports.all().n, 3);
 });
 
+test("delivery separates this device from the server and names what refuses a change", async (t) => {
+  const lab = await setup(t);
+  const a = await lab.editor("Writer");
+  const b = await lab.editor("Reader");
+  await Promise.all([a.install(release()), b.install(release())]);
+  const states = [];
+  a.doc.watchDelivery((state) => states.push(state));
+  const last = () => {
+    const { status, savedLocally, completed, error } = states.at(-1);
+    return [status, savedLocally, completed, error?.code];
+  };
+  a.exports.record("n", 1);
+  assert.deepEqual(last(), ["saving", 0, 0, undefined]);
+  await a.doc.whenSynced({ stage: "local" });
+  assert.deepEqual(last(), ["syncing", 1, 0, undefined]);
+  a.setOnline(false);
+  assert.deepEqual(last(), ["offline", 1, 0, "offline"]);
+  a.setOnline(true);
+  const delivered = a.doc.whenSynced();
+  await lab.sync();
+  await delivered;
+  assert.deepEqual(last(), ["idle", 1, 1, undefined]);
+
+  a.failDelivery("server", "permission_denied");
+  a.exports.record("n", 2);
+  assert.deepEqual(last().slice(0, 1), ["failed"]);
+  await assert.rejects(a.doc.whenSynced(), { code: "permission_denied" });
+  await lab.sync();
+  assert.equal(b.exports.all().n, 1);
+  a.failDelivery("server");
+  await lab.sync();
+  await a.doc.whenSynced({ stage: "local" });
+  assert.deepEqual(last(), ["idle", 2, 2, undefined]);
+  assert.equal(b.exports.all().n, 2);
+
+  const sync = [];
+  a.doc.watchSync((state) => sync.push(state));
+  a.failDelivery("local", "quota");
+  a.exports.record("n", 3);
+  assert.deepEqual(last(), ["failed", 2, 2, "quota"]);
+  assert(sync.at(-1).updating && sync.at(-1).localErrorMessage);
+  await assert.rejects(a.doc.whenSynced({ stage: "local" }), { code: "quota" });
+  a.failDelivery("local");
+  await a.doc.whenSynced({ stage: "local" });
+  assert.deepEqual(last(), ["syncing", 3, 2, undefined]);
+  await lab.sync();
+  a.undo();
+  assert.equal(states.at(-1).pending, 1, "Undo has to reach the server too");
+  await lab.sync();
+  assert.equal(states.at(-1).status, "idle");
+
+  const shared = [];
+  a.context.storage.workspace.watchDelivery((state) => shared.push(state));
+  a.context.storage.workspace.set("cards", 1);
+  assert.equal(shared.at(-1).status, "saving");
+  const stored = a.context.storage.workspace.whenSynced();
+  await lab.sync();
+  await stored;
+  assert.equal(shared.at(-1).completed, 1);
+  assert.equal(states.at(-1).pending, 0);
+});
+
 test("approved block upgrade, concurrent legacy edit, stale write rejection and offline rollback", async (t) => {
   const lab = await setup(t);
   const a = await lab.editor("Current");
