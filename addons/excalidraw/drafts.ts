@@ -97,14 +97,11 @@ export async function drafts(ctx: PluginContext, doc: string) {
   return {
     async list() {
       const result: Draft[] = [];
-      for (const key of await db.keys()) {
-        if (!key.startsWith("meta:")) {
-          continue;
-        }
-        const item = await db.get(key);
-        const value = item?.value as Metadata | undefined;
-        if (item && value && key === `meta:${value.id}`) {
-          result.push({ ...value, revision: item.revision });
+      const saved = await db.entries({ prefix: "meta:" });
+      for (const { key, revision, value } of saved) {
+        const item = value as Metadata;
+        if (key === `meta:${item?.id}`) {
+          result.push({ ...item, revision });
         }
       }
       if (previous) {
@@ -118,8 +115,11 @@ export async function drafts(ctx: PluginContext, doc: string) {
       if (draft.revision === null) {
         return (await previous?.(draft))?.scene;
       }
-      const item = await db.get(`scene:${draft.id}`);
-      const meta = await db.get(`meta:${draft.id}`);
+      const keys = [`meta:${draft.id}`, `scene:${draft.id}`];
+      const items = await db.entries({ keys });
+      const [meta, item] = keys.map((key) =>
+        items.find((entry) => entry.key === key),
+      );
       if (meta?.revision !== draft.revision) {
         throw Error("Draft changed. Reopen Whiteboards.");
       }

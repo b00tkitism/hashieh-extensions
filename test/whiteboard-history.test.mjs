@@ -185,6 +185,13 @@ function draftFixture() {
         async get(key) {
           return structuredClone(items.get(key));
         },
+        async entries({ prefix, keys = [...items.keys()] }) {
+          // Like the host, let accepted writes finish first.
+          await new Promise(setImmediate);
+          return keys
+            .filter((key) => items.has(key) && key.startsWith(prefix ?? ""))
+            .map((key) => ({ key, ...structuredClone(items.get(key)) }));
+        },
         async commit(changes) {
           for (const { key, expected } of changes) {
             if (

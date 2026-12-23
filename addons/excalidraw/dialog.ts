@@ -1,4 +1,4 @@
-import type { DocHandle, PluginContext } from "@affine-ext/api";
+import type { Disposable, DocHandle, PluginContext } from "@affine-ext/api";
 import {
   needsRepair,
   reveal,
@@ -230,6 +230,7 @@ export function editBoard(
   let reviewPreview = false;
   let savedSettings: string;
   let dirty = !!file || !!recovery;
+  let unsaved: Disposable | undefined;
   let edits = 0;
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
   let previewTask: Promise<void> | undefined;
@@ -255,6 +256,7 @@ export function editBoard(
     }
     clearTimeout(previewTimer);
     draft?.close(discard);
+    unsaved?.dispose();
     live?.dispose();
     dialog.close();
     inputLock.dispose();
@@ -268,6 +270,14 @@ export function editBoard(
       editor = undefined;
       dialog.remove();
       onClose();
+    }
+  }
+  function warnBeforeLeaving() {
+    if (dirty && alive()) {
+      unsaved ??= ctx.ui.unsavedWork(name.value.trim() || "Whiteboard");
+    } else {
+      unsaved?.dispose();
+      unsaved = undefined;
     }
   }
   function error(reason: unknown) {
@@ -434,6 +444,7 @@ export function editBoard(
       }
       if (alive() && edits === version) {
         dirty = false;
+        warnBeforeLeaving();
         savedSettings = source.settings();
         draft?.saved({
           id: board.id,
@@ -586,6 +597,9 @@ export function editBoard(
               signal,
             }))
           ) {
+            // The draft is now the only copy. Not every browser can promise
+            // to keep it.
+            ctx.storage.local.persist().catch(console.warn);
             dispose();
           }
           return;
@@ -620,16 +634,6 @@ export function editBoard(
     event.preventDefault();
     void close();
   };
-  window.addEventListener(
-    "beforeunload",
-    (event) => {
-      if (editor && dirty && alive()) {
-        event.preventDefault();
-        event.returnValue = true;
-      }
-    },
-    { signal },
-  );
   cancel.onclick = close;
   save.onclick = () => commit(false);
   copy.onclick = () => commit(true);
@@ -756,6 +760,7 @@ export function editBoard(
     const changed = () => {
       edits++;
       dirty = true;
+      warnBeforeLeaving();
       if (draft && !draftStatus.classList.contains("ba-error")) {
         report("Saving draft…");
       }
@@ -786,6 +791,7 @@ export function editBoard(
       window.addEventListener("pagehide", draft.flush, { signal });
       document.addEventListener("visibilitychange", draft.flush, { signal });
       if (dirty) {
+        warnBeforeLeaving();
         draft.changed();
         draft.flush();
       }

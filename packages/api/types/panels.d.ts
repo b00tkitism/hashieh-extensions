@@ -154,6 +154,18 @@ export interface PanelUI {
    * the plugin stops. The first line of a plain string is its title.
    */
   confirm(question: string | ConfirmOptions): Promise<boolean>;
+  /**
+   * Hold on to work that is saved nowhere yet. While any plugin does, the app
+   * asks before the page or its window closes or reloads, and before the user
+   * disables or removes this plugin. The question shows the plugin's name and
+   * the label, such as "Drawing “Plan”". Dispose it once the work is saved
+   * or given up. It ends when the plugin stops.
+   *
+   * It does not cover your own panels, which have onBeforeClose, or a phone
+   * that ends the app, so also keep a draft in storage.local. Check
+   * `ctx.env.supports("unsaved-work")` on older hosts.
+   */
+  unsavedWork(label: string): Disposable;
   input(label: string, initial?: string): Promise<string | null>;
   /**
    * Choose one of a few strings. Text after the last " · " is shown as a
