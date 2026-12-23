@@ -329,7 +329,10 @@ function createStore(Y, spaceDoc, awareness) {
     awarenessStore: { awareness },
     schema: {
       validate(type, parent) {
-        if (type !== "affine:paragraph" || parent !== "affine:note") {
+        if (
+          type !== "affine:paragraph" ||
+          !["affine:note", "affine:paragraph"].includes(parent)
+        ) {
           throw new Error("Unsupported test block structure");
         }
       },
@@ -337,12 +340,52 @@ function createStore(Y, spaceDoc, awareness) {
     getModelsByFlavour: (type) =>
       [...blocks.keys()].map(model).filter((m) => m.flavour === type),
     getBlock: (id) => ({ model: model(id) }),
-    getParent(id) {
+    getParent(target) {
+      const id = target.id ?? target;
       for (const [key, block] of blocks) {
         if (block.get("sys:children").toArray().includes(id)) {
           return model(key);
         }
       }
+    },
+    // The paragraph around a custom block, while it repeats the block's text.
+    getMirror(target) {
+      const block = model(target.id ?? target);
+      const parent = block && this.getParent(block);
+      return parent?.flavour === "affine:paragraph" &&
+        /^(?!affine:).+:/.test(block.flavour) &&
+        parent.children[0].id === block.id &&
+        parent.text.toString() === block.text.toString()
+        ? parent
+        : null;
+    },
+    // Lines below a custom block stay when it is moved or deleted.
+    detach(target) {
+      const mirror = this.getMirror(target);
+      const id = mirror?.id ?? target.id ?? target;
+      const list = blocks.get(this.getParent(id).id).get("sys:children");
+      const index = list.toArray().indexOf(id);
+      const others = mirror?.children.slice(1).map((child) => child.id) ?? [];
+      if (others.length) {
+        blocks.get(id).get("sys:children").delete(1, others.length);
+      }
+      list.delete(index, 1);
+      list.insert(index, others);
+      return id;
+    },
+    moveBlocks([target], parent, before) {
+      const next = before && (this.getMirror(before) ?? before).id;
+      const id = this.detach(target);
+      const list = blocks.get(parent.id).get("sys:children");
+      const index = next ? list.toArray().indexOf(next) : list.length;
+      list.insert(index, [id]);
+    },
+    deleteBlock(target) {
+      const remove = (id) => {
+        blocks.get(id).get("sys:children").forEach(remove);
+        blocks.delete(id);
+      };
+      remove(this.detach(target));
     },
     addBlock(type, props, parent, index) {
       const id = crypto.randomUUID();

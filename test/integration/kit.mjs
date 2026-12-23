@@ -535,6 +535,24 @@ test("approved block upgrade, concurrent legacy edit, stale write rejection and 
     });
     assert.equal(editor.doc.block(editor.doc.parent(key)).text, "Revised");
   }
+  // A card counts as one block with the paragraph around it.
+  const texts = () => a.doc.blocks().map((block) => block.text);
+  const holder = a.doc.parent(key);
+  const order = () => a.doc.block(a.doc.parent("first")).children;
+  a.doc.transact(() => a.doc.moveBlock(key, { before: "first" }));
+  assert.deepEqual(order().slice(0, 2), [holder, "first"]);
+  let other;
+  a.doc.transact(() => {
+    other = a.doc.insertCustomBlock(
+      { flavour, text: "Other", props: { amount: "1" } },
+      { after: key },
+    );
+    a.doc.updateCustomBlock(other, { props: { amount: "2" } });
+  });
+  assert.equal(a.doc.readCustomBlock(other).block.props.amount, "2");
+  assert.equal(order()[1], a.doc.parent(other));
+  a.doc.transact(() => a.doc.deleteBlock(other));
+  assert(!texts().includes("Other"));
   const old = a.doc;
   a.setOnline(false);
   await a.rollback();

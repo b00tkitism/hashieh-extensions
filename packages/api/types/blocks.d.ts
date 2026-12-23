@@ -1,4 +1,5 @@
 import type { Json } from "./common.js";
+import type { BlockPosition, CustomBlock } from "./custom-blocks.js";
 
 export type TextStyle = {
   bold?: boolean;
@@ -35,7 +36,18 @@ export interface Block {
   /** Present when the read requested textRuns. */
   textRuns?: TextRun[];
   children: string[];
+  /** The stored fields. After a rename, those of your own blocks still have the
+   * old names and types, so read `custom` for them. */
   props: Record<string, Json>;
+  /** This plugin's `DocHandle.records(id).entries()`. Present when the read
+   * requested records, and empty without any. */
+  records?: Record<string, Json>;
+  /**
+   * What `DocHandle.customBlock(id)` returns, with the fields that this plugin
+   * registered. Missing for other blocks, and if the stored fields do not match
+   * the spec. Available with `env.supports("doc-reads")`.
+   */
+  custom?: CustomBlock;
 }
 /**
  * The style of new text, such as bold, a link or a plugin's inline mark.
@@ -87,6 +99,20 @@ export interface DocBlocks {
   /** Structural edits use the active document's native editor. Call inside transact. */
   insertBlock(parent: string, block: NewBlock, before?: string): string;
   updateBlock(id: string, patch: NonNullable<NewBlock["props"]>): void;
+  /**
+   * Moves a native block, or a custom one of this plugin, with everything in
+   * it. Lines that the user indented below a custom block stay where they are.
+   */
   moveBlock(id: string, parent: string, before?: string): void;
-  deleteBlock(id: string, options?: { recursive?: boolean }): void;
+  moveBlock(id: string, to: BlockPosition): void;
+  /**
+   * Deletes a native block, or a custom one of this plugin. Lines that the user
+   * indented below a custom block stay. A block with blocks in it needs
+   * `recursive`. With `expected`, a custom block from customBlock(), it throws
+   * `stale` if the block changed since.
+   */
+  deleteBlock(
+    id: string,
+    options?: { recursive?: boolean; expected?: CustomBlock },
+  ): void;
 }
