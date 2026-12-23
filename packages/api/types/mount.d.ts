@@ -45,11 +45,21 @@ export interface MountedView<
  * them changes nothing else. If the mount throws, the host shows the plain text
  * of a block, or the error in a slot, and tries again when the props change.
  *
- * In a note, a field in the view has its keys, input method and clipboard to
- * itself, and focusing it ends the selection in the note. Undo and Redo keys
- * still act on the document. Selecting text in the view ends a text selection
- * in the note too. Clicking a button does not, so it can work on the text that
- * the user selected before.
+ * In a note, the view and the note take turns, and the one that the user turned
+ * to last gets the keys, the input method and the clipboard:
+ *
+ * - Focusing anything in the view, such as a field, a link or a canvas with a
+ *   `tabindex`, ends the selection in the note. So does selecting text in the
+ *   view.
+ * - A `<button>`, a `<summary>` and an element with `role="button"` leave the
+ *   selection alone, so they can work on what the user selected before. Enter
+ *   and Space only press them. Other keys still act on that selection.
+ * - Selecting blocks, or objects on a canvas, takes the focus and the selected
+ *   text away from the view.
+ *
+ * Undo and Redo keys act on the document wherever the focus is. To use them or
+ * any other key in the view alone, call `preventDefault()` on the `keydown`
+ * event.
  *
  * The host can also dispose a view and mount it again with the same props, for
  * example when its block moves or scrolls away. Keep what must survive that in
