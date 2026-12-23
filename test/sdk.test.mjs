@@ -283,7 +283,13 @@ test("doctor names both plugins that define one command, and fields without effe
   for (const field of pendingFields(complete)) {
     assert(warnings.some((line) => line.includes(`${field} is accepted`)));
   }
-  assert(pendingFields(complete).includes("hosts"));
+  assert(!pendingFields(complete).includes("hosts"));
+  const silent = { ...table.base, capabilities: ["net"] };
+  assert.match(diagnose([silent]).warnings.join(), /net without hosts/);
+  assert.doesNotMatch(
+    diagnose([{ ...silent, hosts: ["*"] }]).warnings.join(),
+    /net without hosts/,
+  );
   assert.match(
     diagnose([{ ...complete, version: "1.1.0" }]).warnings.join("\n"),
     /changelog has no entry for 1\.1\.0/,

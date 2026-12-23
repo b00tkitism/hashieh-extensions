@@ -1,0 +1,31 @@
+import type { Disposable } from "./common.js";
+import type { Capability } from "./manifest.js";
+
+/** A capability, or a server such as "net:api.example.org" or
+ * "net:localhost:8080", without a scheme. */
+export type Permission = Capability | `net:${string}`;
+
+/**
+ * What the user allows beyond the installation: `optionalCapabilities` of the
+ * manifest, and servers if its `hosts` contains "*" or is missing. Available
+ * with `env.supports("permissions")`.
+ *
+ * Answers are kept on this device for one account. An update of the plugin
+ * starts over, because the user approved other code. The user can change them
+ * at any time under Settings → Plugins → Details. Then running requests and
+ * sockets end, and methods fail with `permission_denied`.
+ */
+export interface Permissions {
+  /** Whether the plugin may use this now. Never asks. */
+  has(permission: Permission): boolean;
+  /**
+   * Ask the user, unless it is already allowed. Say why first, and call this
+   * in a click handler: after a refusal the host asks again only then, and
+   * otherwise resolves to false at once.
+   *
+   * Rejects with `missing_capability` if the manifest does not declare it.
+   */
+  request(permission: Permission): Promise<boolean>;
+  /** Called with the names that changed, also from another tab. */
+  onDidChange(fn: (permissions: Permission[]) => void): Disposable;
+}

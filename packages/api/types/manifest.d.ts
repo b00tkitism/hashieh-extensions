@@ -11,7 +11,7 @@ export type Capability =
   | "workspace.write"
   /** Use storage.device, storage.local, storage.workspace and storage.blobs. */
   | "storage"
-  /** Call net.fetch. */
+  /** Contact servers with net.fetch and net.connect. See `hosts`. */
   | "net"
   /** Send text to AFFiNE AI. */
   | "ai.generate"
@@ -97,13 +97,17 @@ export interface Manifest {
   platforms: Platform[];
   /** The plugin does not work without these. */
   capabilities?: Capability[];
-  /** Asked for when the plugin first needs them. No effect yet. */
+  /**
+   * The user is asked for these when the plugin calls `permissions.request`.
+   * Until then, methods that need one fail with `permission_denied`.
+   */
   optionalCapabilities?: Capability[];
   /**
-   * Servers that net.fetch may contact, in lower case without a scheme:
+   * Servers that `net` may contact, in lower case without a scheme:
    * "api.example.org", "*.example.org" for its subdomains, or "*" for servers
-   * the user enters. Add ":8443" for another port. Needs the net capability.
-   * No effect yet: net.fetch is not limited to this list.
+   * the user enters, which the host asks about one by one. Add ":8443" for
+   * another port. Shown before the installation and after changes. Without this
+   * field, the host asks about every server. Needs the net capability.
    */
   hosts?: string[];
   /**

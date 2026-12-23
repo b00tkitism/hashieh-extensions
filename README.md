@@ -99,6 +99,8 @@ const key = await ctx.storage.blobs.put(file, { ref: { doc, block } });
 
 **Credentials.** Keep tokens and API keys in `ctx.secrets`, and sign people in with `ctx.auth.authorize`. `storage.workspace`, workspace settings and records sync to every member of the workspace, so a token there is shared with them. [Credentials and sign-in](docs/credentials.md) has a complete OAuth example.
 
+**Network.** `ctx.net.fetch` reaches the servers in the manifest's `hosts`, without CORS on desktop and Android. [Network and permissions](docs/network.md) covers polling, retries, sockets and webhooks, and [tasks-sync](examples/tasks-sync) is a complete example.
+
 **Backups.** A snapshot ZIP contains the page with its plugin records and the files held for its blocks. It does not include files that only a key in a record refers to. On export, people can add the data that plugins keep for the whole workspace, with the files held for `'workspace'`. On import, AFFiNE asks before it adds that data, and keeps values that already exist. Pages and blocks get new IDs, and the host replaces the old IDs in the keys and strings of workspace values. Device data is never part of a ZIP.
 
 ### Building a collaborative editor
@@ -143,7 +145,9 @@ The contract check compares SDK methods with actual runtime objects. The [consum
 | Edit a note or `doc.records(blockId)` inside `doc.transact` | `workspace.write` |
 | Read or write `storage.device` or `storage.local`, read workspace values or fetch a stored blob | `storage` |
 | Write a synced workspace value or store a blob | `storage` and `workspace.write` |
-| Call `ctx.net.fetch` | `net` |
+| Contact a server with `ctx.net` | `net`, and its name in `hosts` |
+
+List what only some people need in `optionalCapabilities`, and ask with `ctx.permissions.request`.
 
 Capabilities guard calls through the SDK. Only install trusted plugins: renderer code runs in the app with access to the page. `ctx.ui.createSandbox({ html })` is an optional helper for displaying untrusted HTML inside a plugin. The document receives a `{type: "connect"}` message with a port for talking to the plugin. Dispose it when the panel closes.
 

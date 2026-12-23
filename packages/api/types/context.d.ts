@@ -9,6 +9,7 @@ import type { Docs, Workspaces } from "./docs.js";
 import type { EditorUI } from "./editor.js";
 import type { ClipboardAccess, Files } from "./files.js";
 import type { Network } from "./net.js";
+import type { Permissions } from "./permissions.js";
 import type { PanelUI } from "./panels.js";
 import type { PluginServices } from "./plugins.js";
 import type { Search } from "./search.js";
@@ -63,5 +64,6 @@ export interface PluginContext extends Assets, Workers {
   search: Search;
   ui: PluginUI;
   net: Network;
+  permissions: Permissions;
   plugins: PluginServices;
 }

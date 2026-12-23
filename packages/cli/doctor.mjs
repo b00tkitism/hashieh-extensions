@@ -132,6 +132,12 @@ function inspectManifest(m, packages) {
   ) {
     warnings.push(`${m.id}: changelog has no entry for ${m.version}`);
   }
+  const all = [...(m.capabilities ?? []), ...(m.optionalCapabilities ?? [])];
+  if (all.includes("net") && !m.hosts) {
+    warnings.push(
+      `${m.id}: net without hosts asks the user about every server. Name them in "hosts"`,
+    );
+  }
   for (const field of pendingFields(m)) {
     warnings.push(`${m.id}: ${field} is accepted but has no effect yet`);
   }

@@ -60,7 +60,6 @@ Some rejections are not a `PluginError`:
 
 - Cancelled work rejects with the reason of the signal that stopped it, normally an `AbortError`. This includes work interrupted because its workspace closed or the plugin stopped.
 - `canvas.open()` rejects with a `TimeoutError` when the canvas does not appear in time.
-- `net.fetch` rejects as the browser's `fetch` does.
 - A call that TypeScript rejects can also fail with the browser's own error, such as a `TypeError`.
 
 In Node tests without React, import the classes from `@affine-ext/api/errors`.
@@ -88,6 +87,8 @@ if (ctx.env.supports("errors")) {
 | Feature  | Adds                                 |
 | -------- | ------------------------------------ |
 | `errors` | `PluginError` codes on host failures |
+| `permissions`      | `ctx.permissions`, `optionalCapabilities`, and `hosts` as a limit                                                                                          |
+| `sockets`          | `net.connect`, `net.mode`, and `PluginError` codes from `net.fetch`                                                                                        |
 | `secrets` | `ctx.secrets` |
 | `auth` | `ctx.auth` |
 | `open-external` | `ctx.ui.openExternal` |

@@ -213,7 +213,7 @@
           }
         ]
       },
-      "description": "Asked for when first needed. No effect yet."
+      "description": "Asked for when the plugin calls permissions.request. Off until then."
     },
     "hosts": {
       "type": "array",
@@ -224,7 +224,7 @@
         "maxLength": 260,
         "pattern": "^(?:\\*|(?:\\*\\.(?=[^.]+\\.))?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::[1-9]\\d{0,4})?)$"
       },
-      "description": "Servers net.fetch may contact: api.example.org, *.example.org, or * for servers the user enters. Not enforced yet."
+      "description": "Servers ctx.net may contact: api.example.org, *.example.org, or * for servers the user enters. Without it, the user is asked about every server."
     },
     "activation": {
       "type": "array",

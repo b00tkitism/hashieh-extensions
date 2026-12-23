@@ -14,7 +14,7 @@ On desktop and Android, secrets are encrypted with a key from the operating syst
 
 ## Sign in with OAuth
 
-Declare `net` for the sign-in and `storage` for the tokens, and add `onStartup` to `activation` so that a sign-in can finish after a restart.
+Declare `net` for the sign-in and `storage` for the tokens, name the provider in `hosts`, and add `onStartup` to `activation` so that a sign-in can finish after a restart.
 
 ```ts
 import type { AuthorizeResult, PluginContext } from "@affine-ext/api";
@@ -62,7 +62,7 @@ export async function connect(ctx: PluginContext) {
 }
 ```
 
-The provider's token endpoint must allow requests from the app's origin (CORS). Every web server, the desktop app and the mobile apps have their own origin. Without CORS the request fails with a `TypeError`; exchange the code through a server of yours instead. An AFFiNE page on HTTPS cannot call plain HTTP addresses.
+The provider's token endpoint must allow requests from the app's origin (CORS). Every web server and the iOS app have their own origin. The desktop and Android apps do not need it. Without CORS the request fails with `unavailable`; exchange the code through a server of yours instead. An AFFiNE page on HTTPS cannot call plain HTTP addresses.
 
 Register `ctx.auth.redirectUri` with the provider:
 

@@ -59,6 +59,18 @@ On macOS, Option with a letter types another character. An editor shortcut such 
 
 `capabilities` lists what the plugin cannot work without. The user sees a description of each before installing. Every plugin can read the notes stored on the device, and the prompt says so.
 
+`optionalCapabilities` lists what only some people need. Those start switched off. Ask when the user chooses such a feature:
+
+```ts
+button.onclick = async () => {
+  if (await ctx.permissions.request("ai.generate")) startDraft();
+};
+```
+
+`hosts` lists the servers that `ctx.net` may contact: `api.example.org`, `*.example.org` for its subdomains but not itself, and `files.example.org:8443` for another port than 443 or 80. `*` stands for servers that the user enters. The host then asks about each one when the plugin first contacts it. Without `hosts` it asks about every server. An update that adds a server or capability shows it, and every update needs approval. See [network.md](network.md).
+
+These are declarations that the host checks, not a sandbox. Plugins run with the rights of the app.
+
 ## Changelog
 
 `changelog` is text for this release, or a list with one entry per release:
@@ -74,4 +86,4 @@ With a list, an update shows only the entries after the version the user approve
 
 ## Accepted, but without effect yet
 
-These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `author`, `homepage`, `repository`, `license`, `publisherKey`, `hosts`, `optionalCapabilities`, `locales`, `lazyAssets`, `contributes.views`, `contributes.aiTools`, `menus` on a command, and `multiple`, `group`, `order` and `description` on its `editor`. In particular, `hosts` does not limit `ctx.net.fetch` yet.
+These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `author`, `homepage`, `repository`, `license`, `publisherKey`, `locales`, `lazyAssets`, `contributes.views`, `contributes.aiTools`, `menus` on a command, and `multiple`, `group`, `order` and `description` on its `editor`.
