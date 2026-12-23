@@ -118,8 +118,9 @@ export interface Blobs {
    *
    * For a block, first open its document with `docs.get`. Inside
    * `DocHandle.transact` the reference is part of the same Undo step, also when
-   * the block already holds the file: Undo then goes back to the older hold, and
-   * undoing every step that held the file releases it. On its own, or with
+   * the block already holds the file. Undo takes back only what the step added:
+   * holds from before, from `put` and from other devices stay. Once every step
+   * that held the file is undone, it is released. On its own, or with
    * `undo: "none"`, it is not an Undo step.
    *
    * References follow a block when it is copied, merged, exported or restored,
@@ -128,7 +129,12 @@ export interface Blobs {
    * workspace, `get` finds nothing there.
    */
   retain(key: string, ref: BlobRef): void;
-  /** Give up one hold of this plugin. Unknown holds are ignored. */
+  /**
+   * End the hold of this plugin on a file for one place, however often `put` and
+   * `retain` made it. Undo of an older step does not bring it back. Inside
+   * `DocHandle.transact` the release itself is part of the Undo step. Does
+   * nothing if the plugin does not hold the file there.
+   */
   release(key: string, ref: BlobRef): void;
   /**
    * The files this plugin holds in the workspace. Skips documents that are in
