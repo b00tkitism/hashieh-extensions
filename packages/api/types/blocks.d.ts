@@ -1,5 +1,6 @@
 import type { Json } from "./common.js";
 import type { BlockPosition, CustomBlock } from "./custom-blocks.js";
+import type { Database, NewDatabase } from "./database.js";
 
 export type TextStyle = {
   bold?: boolean;
@@ -9,22 +10,103 @@ export type TextStyle = {
   code?: boolean;
   link?: string | null;
 };
-export type NewBlock = { text?: string } & (
+type CardStyle = "vertical" | "horizontal" | "list" | "cube";
+/**
+ * Blocks that a plugin can put into a note. Those from "affine:divider" on need
+ * `env.supports("page-blocks")`, have no `text` or `children`, and older hosts
+ * throw "invalid" for them.
+ *
+ * Files are named by the key that `storage.blobs.put` returned. Another file
+ * has to be read with `storage.blobs.get` before, or be in the note already.
+ * Notes and things on the canvas must exist, or this throws "not_found".
+ */
+export type NewBlock =
+  | ({ text?: string } & (
+      | {
+          flavour: "affine:paragraph";
+          props?: {
+            type?: "text" | "quote" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+          };
+        }
+      | {
+          flavour: "affine:list";
+          props?: {
+            type?: "todo" | "bulleted" | "numbered" | "toggle";
+            checked?: boolean;
+          };
+        }
+      | { flavour: "affine:code"; props?: { language?: string } }
+    ))
+  | { flavour: "affine:divider"; props?: Record<string, never> }
   | {
-      flavour: "affine:paragraph";
-      props?: {
-        type?: "text" | "quote" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+      flavour: "affine:image";
+      props: {
+        sourceId: string;
+        caption?: string;
+        /** In pixels. By default as large as the picture. */
+        width?: number;
+        height?: number;
       };
     }
   | {
-      flavour: "affine:list";
-      props?: {
-        type?: "todo" | "bulleted" | "numbered" | "toggle";
-        checked?: boolean;
+      flavour: "affine:attachment";
+      props: {
+        sourceId: string;
+        name: string;
+        /** Known from the file by default. */
+        size?: number;
+        type?: string;
+        caption?: string;
+        /** Show the content instead of a card, for types that can be shown. */
+        embed?: boolean;
       };
     }
-  | { flavour: "affine:code"; props?: { language?: string } }
-);
+  | {
+      flavour: "affine:bookmark";
+      props: {
+        /** http or https. AFFiNE loads a missing title and description. */
+        url: string;
+        title?: string | null;
+        description?: string | null;
+        caption?: string | null;
+        style?: CardStyle;
+      };
+    }
+  | {
+      /** A card for another note. */
+      flavour: "affine:embed-linked-doc";
+      props: {
+        pageId: string;
+        /** Shown instead of the title of the note. */
+        title?: string;
+        description?: string;
+        caption?: string | null;
+        style?: CardStyle;
+      };
+    }
+  | {
+      /** Shows a frame, group or another thing of this note's canvas. */
+      flavour: "affine:surface-ref";
+      props: { reference: string; caption?: string };
+    }
+  | {
+      /**
+       * Only directly in a note. Short rows are filled up. `Block.props.cells`
+       * has the same form. An update compares by position, so concurrent typing
+       * in cells that stay the same survives.
+       */
+      flavour: "affine:table";
+      props: { cells: string[][] };
+    }
+  | {
+      /** Only directly in a note. Change it with `DocHandle.database`. */
+      flavour: "affine:database";
+      props?: NewDatabase;
+    };
+type PropsOf<T> = T extends { props?: infer P } ? Partial<NonNullable<P>> : never;
+export type BlockPatch = PropsOf<
+  Exclude<NewBlock, { flavour: "affine:database" }>
+>;
 export interface TextRun {
   insert: Json;
   attributes?: Record<string, Json>;
@@ -105,10 +187,17 @@ export interface DocBlocks {
    * Older hosts throw "unavailable" then.
    */
   insertBlock(parent: string, block: NewBlock, before?: string): string;
-  updateBlock(id: string, patch: NonNullable<NewBlock["props"]>): void;
+  /** Changes the given props. The others stay as they are. */
+  updateBlock(id: string, patch: BlockPatch): void;
+  /**
+   * The rows, columns and views of a block with the flavour "affine:database".
+   * Needs `env.supports("databases")`.
+   */
+  database(id: string): Database;
   /**
    * Moves a native block, or a custom one of this plugin, with everything in
-   * it. Lines that the user indented below a custom block stay where they are,
+   * it. With `env.supports("page-blocks")` this and deleteBlock take every block
+   * of a page, but not notes, what lies on the canvas, or other plugins' blocks. Lines that the user indented below a custom block stay where they are,
    * unless it has `children`.
    */
   moveBlock(id: string, parent: string, before?: string): void;

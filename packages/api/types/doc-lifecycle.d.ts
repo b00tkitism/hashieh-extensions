@@ -1,7 +1,7 @@
 import type { NewBlock } from "./blocks.js";
 import type { Json, Workspace } from "./common.js";
 
-/** A block with the blocks below it. A code block has none. */
+/** A block with the blocks below it. Only paragraphs and lists can have any. */
 export type NewNoteBlock = NewBlock & { children?: NewNoteBlock[] };
 
 export interface NewDoc {
