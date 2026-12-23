@@ -83,11 +83,11 @@ export interface LocalCollectionOptions {
   /**
    * Synchronous, atomic upgrade. The converted records start without history.
    *
-   * The originals stay for 30 days. If the user rolls the plugin back, the
-   * older version finds them again as it left them, and does not see what the
-   * newer one wrote. After the next update, records that the older version
-   * did not touch are as the newer one left them. Those it changed are
-   * converted again and replace the newer ones.
+   * The originals stay for 30 days, or until the next migration. If the user
+   * rolls the plugin back, the older version finds them again as it left them,
+   * and does not see what the newer one wrote. After the next update, records
+   * that the older version did not touch are as the newer one left them. Those
+   * it changed are converted again and replace the newer ones.
    *
    * It can also run in a collection that already has this version: on
    * desktop, Android and iOS the user may later assign records from before
@@ -148,7 +148,9 @@ export interface LocalStorage {
    * the page is hidden, reloads or closes, and then the writer stays open. So
    * return each change once, and treat it as handed over. If the host cannot
    * save it, it tells the user, keeps the changes in memory and offers to try
-   * again or save them as a file.
+   * again or save them as a file. If another handle, writer or window has saved
+   * one of the keys since, that newer data stays, and only the user can decide
+   * about the older changes.
    *
    * After a rejected commit() the plugin still owns the changes. Browsers
    * cannot guarantee writes once the process ends, so await commit for
