@@ -29,6 +29,7 @@ export interface ClipboardAccess {
    * pastes chooses one, so add `text` to `html` for plain text fields.
    * Pictures in other formats, also SVG, are converted to PNG. Rejects with
    * `invalid` if the browser cannot decode the picture or nothing is given.
+   * Safari can accept a damaged picture and copy the part it can read.
    * Browsers can remove scripts and other unsafe parts from HTML.
    */
   write(content: { text?: string; html?: string; image?: Blob }): Promise<void>;
@@ -80,11 +81,12 @@ export interface Files {
   /**
    * Save a copy outside AFFiNE.
    *
-   * - `saved`: the Android app wrote the file, or the user completed an action
-   *   in the share sheet of the iOS app.
+   * - `saved`: the Android app wrote the file, or the user completed **Save to
+   *   Files** in the share sheet of the iOS app.
    * - `cancelled`: the user closed that dialog. There is no copy.
-   * - `started`: the browser or desktop app took over the download. Nobody can
-   *   tell whether it finishes, so do not delete the original.
+   * - `started`: the browser or desktop app took over the download, or the
+   *   user of the iOS app chose something else, such as Copy, Mail or AirDrop.
+   *   Nobody can tell whether a file was stored, so do not delete the original.
    *
    * Rejects with `unavailable` if the app cannot write the file.
    */
