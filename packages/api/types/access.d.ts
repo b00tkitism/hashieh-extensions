@@ -3,7 +3,8 @@ import type { Disposable, Workspace } from "./common.js";
 /**
  * What the current account may do with a note.
  *
- * - `allowed`, `denied`: the last answer from the server in this session.
+ * - `allowed`, `denied`: the last answer from the server in this session. After
+ *   a removal from the workspace, notes are `denied` without asking first.
  * - `unknown`: the server has not answered yet, for example offline or for a
  *   note it does not have yet. Say so instead of reporting missing rights.
  */
@@ -21,7 +22,8 @@ export type Access = "allowed" | "denied" | "unknown";
  * these calls meets it. So right after someone grants access, the first call
  * can still fail, and after someone takes it away, the first call can still
  * succeed. Once the host hears that the user was removed from the workspace,
- * every note that was used or asked about is refused.
+ * every note is refused, until the server says that this account can still read
+ * it, for example because the note is public.
  *
  * Most of these calls use what is already known and never wait for a server,
  * so a scan can include a note whose rights nobody has looked up. Before
