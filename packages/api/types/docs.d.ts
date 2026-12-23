@@ -3,6 +3,7 @@ import type { DocBlocks } from "./blocks.js";
 import type { CanvasContent, CanvasImage } from "./canvas.js";
 import type { DocChanges, DocsChanges } from "./changes.js";
 import type { Disposable, Workspace, WorkspaceInfo } from "./common.js";
+import type { DocConversion } from "./convert.js";
 import type { DocCustomBlocks } from "./custom-blocks.js";
 import type { DocDelivery } from "./delivery.js";
 import type { DocEdits } from "./doc-edits.js";
@@ -18,6 +19,7 @@ import type { MemberOptions, User } from "./organisation.js";
 export interface Docs
   extends
     DocAccess,
+    DocConversion,
     DocEdits,
     DocLifecycle,
     DocLinks,

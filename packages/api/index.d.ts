@@ -14,6 +14,7 @@ export * from "./types/commands.js";
 export * from "./types/common.js";
 export * from "./types/context.js";
 export * from "./types/controls.js";
+export * from "./types/convert.js";
 export * from "./types/custom-blocks.js";
 export * from "./types/database.js";
 export * from "./types/delivery.js";
