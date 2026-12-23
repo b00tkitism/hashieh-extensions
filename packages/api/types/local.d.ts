@@ -93,9 +93,10 @@ export interface LocalCollectionOptions {
    * desktop, Android and iOS the user may later assign records from before
    * accounts were separated, and a local workspace may become a cloud
    * workspace whose collection has another version. They never replace a record
-   * of the account. One of these that `migrate` throws for stays hidden, and
-   * later opens offer it again until the plugin deletes that key. Any other
-   * throw fails `open` and changes nothing.
+   * of the account, and a rollback brings their originals back too. One of
+   * these that `migrate` throws for stays hidden, and later opens offer it
+   * again until the plugin deletes that key. Any other throw fails `open` and
+   * changes nothing.
    */
   migrate?: (
     key: string,
