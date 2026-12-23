@@ -20,8 +20,14 @@ export interface ObservableStorage extends StorageMap {
  * same Undo step. When blocks merge, for example into one code block or when
  * Backspace joins two lines, the result keeps this plugin's records from the
  * first block that has any. Clearing a block and then removing it deletes its
- * records. Restoring a version from Page History restores the
- * records of that version.
+ * records. A block that the user inserts on a blank line, for example from the
+ * slash menu, takes the place of that line and its records.
+ *
+ * Enter at the start of a block adds a blank block above it, so the text keeps
+ * its block ID and records. Enter elsewhere leaves them on the first part. An AI
+ * edit that rewrites a block keeps them too.
+ *
+ * Restoring a version from Page History restores the records of that version.
  */
 export interface DocRecords {
   /** Independent keys even for concurrent first writes. */
