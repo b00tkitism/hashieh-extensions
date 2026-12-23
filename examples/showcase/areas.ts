@@ -1,0 +1,7 @@
+import type { Area } from "./common";
+import { blocks } from "./area-blocks";
+import { notes } from "./area-notes";
+import { start } from "./area-start";
+
+/** Every area of the panel. A new area is one file and one line here. */
+export const areas: Area[] = [start, notes, blocks];

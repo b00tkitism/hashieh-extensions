@@ -1,0 +1,38 @@
+{
+  "id": "org.affine.showcase",
+  "name": "SDK showcase",
+  "description": "An example that lists every plugin SDK feature in plain words, with a button that tries each one in a note of its own.",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "tier": "stable",
+  "main": "dist/renderer.js",
+  "platforms": ["web", "desktop", "mobile"],
+  "activation": ["onStartup"],
+  "optionalCapabilities": [
+    "workspace.write",
+    "storage",
+    "net",
+    "ai.generate",
+    "ai.tools",
+    "members.read",
+    "comments.read",
+    "comments.write"
+  ],
+  "hosts": ["example.com", "echo.websocket.org"],
+  "contributes": {
+    "commands": [
+      { "id": "showcase.open", "title": "SDK showcase" },
+      { "id": "showcase.hello", "title": "Showcase: say hello" }
+    ],
+    "slots": [
+      { "id": "showcase.sidebar", "slot": "app.sidebar", "title": "SDK showcase" },
+      { "id": "showcase.doc", "slot": "doc.sidebar", "title": "Showcase" }
+    ],
+    "views": [
+      { "id": "showcase.home", "title": "SDK showcase" },
+      { "id": "showcase.note", "title": "Showcase", "location": "sidebar" }
+    ],
+    "blockFlavours": ["org.affine.showcase:card", "org.affine.showcase:board"],
+    "inlineAttributes": ["showcaseHighlight", "showcaseChip", "showcaseTone"]
+  }
+}
