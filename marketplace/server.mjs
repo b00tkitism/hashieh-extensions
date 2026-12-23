@@ -17,6 +17,7 @@ import {
 } from "create-affine-plugin/catalog.mjs";
 import {
   changelogText,
+  conflictsBetween,
   findConflicts,
 } from "create-affine-plugin/manifest.mjs";
 import semver from "semver";
@@ -82,6 +83,7 @@ export function loadCatalog(roots) {
   return packages;
 }
 
+/** Checks a selection and returns the manifests in it, by plugin ID. */
 function validate(packages, state) {
   const selection = state?.web;
   if (!selection || typeof selection !== "object" || Array.isArray(selection)) {
@@ -134,15 +136,13 @@ function validate(packages, state) {
       check(id);
     }
   }
-  // Users of this catalog could never enable both.
-  const [conflict] = findConflicts(
-    [...packages.values()]
-      .map(({ manifest }) => manifest)
-      .filter(({ id }) => selection[id] === "enabled"),
+  // Its dependencies can keep a plugin off some of its own platforms.
+  return new Map(
+    [...compatible].map(([id, available]) => [
+      id,
+      { ...packages.get(id).manifest, platforms: available },
+    ]),
   );
-  if (conflict) {
-    throw Error(`${conflict}. Publish only one of these plugins.`);
-  }
 }
 
 export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
@@ -177,7 +177,11 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
   let state = existsSync(file)
     ? JSON.parse(readFileSync(file, "utf8"))
     : initial;
-  validate(packages, state);
+  // Earlier releases could save such a pair. Clients settle it by themselves,
+  // so keep serving the catalog and leave the choice to the operator.
+  for (const conflict of findConflicts(validate(packages, state).values())) {
+    console.warn(`${conflict}. Unpublish one of these plugins.`);
+  }
   if (state === initial) {
     save(state);
   }
@@ -268,7 +272,15 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
           next.web[id] = status;
         }
         try {
-          validate(packages, next);
+          const published = validate(packages, next);
+          const added = status === "enabled" && published.get(id);
+          for (const other of added ? published.values() : []) {
+            // Users of this catalog could not enable both.
+            const [conflict] = conflictsBetween(other, added);
+            if (conflict) {
+              throw Error(`${conflict}. Publish only one of these plugins.`);
+            }
+          }
         } catch (e) {
           return fail(409, e.message);
         }

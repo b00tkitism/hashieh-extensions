@@ -12,7 +12,7 @@ Unknown fields are errors at every level, in the CLI and in the host. Run `affin
 
 Command, slot, view and AI tool IDs start with the plugin ID or its last segment, followed by a dot. `org.example.words` can declare `words.count` or `org.example.words.count`.
 
-Slots, views and tools are kept per plugin, so two plugins can use the same ID. Command IDs and inline attributes are shared by all plugins. Two authors can pick the same last segment and then the same command. The host does not start the second plugin and names the one to disable. This does not count as a failed start. Doctor reports it for the folders you pass, and the marketplace refuses to publish both. Use the full plugin ID to rule it out.
+Slots, views and tools are kept per plugin, so two plugins can use the same ID. Command IDs and inline attributes are shared by all plugins. Two authors can pick the same last segment and then the same command. The host does not start the second plugin and names the one to disable. This does not count as a failed start. If the first plugin cannot load, the second runs in its place. Doctor reports the conflict for the folders you pass, and the marketplace refuses to publish both, unless their platforms or `engines.affine` ranges never meet. Use the full plugin ID to rule it out.
 
 Renaming a command after a release breaks plugins that call it with `ctx.commands.execute`.
 
@@ -49,9 +49,11 @@ Running a declared command always activates its plugin. Other events are `onStar
 
 ## Shortcuts
 
-Write modifiers first, then a character or a [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code): `$mod+Shift+KeyY`. `$mod` is Command on Apple devices and Control elsewhere. The other modifiers are `Shift`, `Alt`, `Control` and `Meta`. Separate the presses of a sequence with a space: `g KeyI`.
+Write modifiers first, then a character or other [`KeyboardEvent.key`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/key) in any case, or an exact [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code): `$mod+Shift+KeyY`. `$mod` is Command on Apple devices and Control elsewhere. The other modifiers are `Shift`, `Alt`, `Control` and `Meta`. Separate the presses of a sequence with a space: `g KeyI`.
 
-On macOS, Option with a letter types another character. `Alt+W` never matches there; `Alt+KeyW` does, except while the cursor is in text. Add `$mod` to shortcuts for editor commands.
+A shortcut works only in a note if its command declares `editor.write`, `editor.flavours` or `editor.selection`, and everywhere otherwise. `keybindingScope` (`editor` or `app`) overrides this. The command's rules hold either way.
+
+On macOS, Option with a letter types another character. An editor shortcut such as `Alt+KeyW` needs Command as well there, and the palette shows it so. Write `$mod+Alt+KeyW` to have one combination everywhere.
 
 ## Permissions
 

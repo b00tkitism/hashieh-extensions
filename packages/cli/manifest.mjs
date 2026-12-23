@@ -435,30 +435,48 @@ export function referencedFiles(manifest) {
   ];
 }
 
+// "mobile" is every phone and tablet, including the native apps.
+const clients = ({ platforms }) =>
+  new Set(
+    platforms.flatMap((platform) =>
+      platform === "mobile" ? ["mobile", "ios", "android"] : platform,
+    ),
+  );
+const claims = ({ contributes = {} }) => [
+  ...(contributes.commands ?? []).map((item) => `command ${item.id}`),
+  ...(contributes.inlineAttributes ?? []).map(
+    (key) => `inline attribute ${key}`,
+  ),
+];
+
 /**
  * IDs that two plugins cannot both use. The host refuses to enable the second
- * one. Slots, views and AI tools are kept per plugin, so those never clash.
+ * one. Slots, views and AI tools are kept per plugin, so those never clash,
+ * and neither do plugins that no client or AFFiNE version runs together.
  */
-export function findConflicts(manifests) {
-  const owners = new Map();
-  const conflicts = [];
-  for (const { id, contributes = {} } of manifests) {
-    const claims = [
-      ...(contributes.commands ?? []).map((item) => `command ${item.id}`),
-      ...(contributes.inlineAttributes ?? []).map(
-        (key) => `inline attribute ${key}`,
-      ),
-    ];
-    for (const claim of claims) {
-      const owner = owners.get(claim);
-      if (owner !== undefined && owner !== id) {
-        conflicts.push(`${owner} and ${id} both define the ${claim}`);
-      } else {
-        owners.set(claim, id);
-      }
-    }
+export function conflictsBetween(a, b) {
+  const [ours, theirs] = [clients(a), clients(b)];
+  if (
+    a.id === b.id ||
+    ours.isDisjointFrom(theirs) ||
+    !semver.intersects(a.engines?.affine ?? "*", b.engines?.affine ?? "*", {
+      includePrerelease: true,
+    })
+  ) {
+    return [];
   }
-  return conflicts;
+  const taken = new Set(claims(a));
+  return claims(b)
+    .filter((claim) => taken.has(claim))
+    .map((claim) => `${a.id} and ${b.id} both define the ${claim}`);
+}
+
+/** `conflictsBetween` for every pair, in the order given. */
+export function findConflicts(manifests) {
+  const all = [...manifests];
+  return all.flatMap((b, index) =>
+    all.slice(0, index).flatMap((a) => conflictsBetween(a, b)),
+  );
 }
 
 /** The changelog as plain text, newest release first. */

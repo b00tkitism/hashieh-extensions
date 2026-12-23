@@ -190,6 +190,50 @@ test("doctor rejects activation events that nothing fires", () => {
   }
 });
 
+test("doctor finds a followed command in any dependency with that ID segment", () => {
+  const make = (id, command, more) => ({
+    ...table.base,
+    id,
+    contributes: { commands: [{ id: command, title: "Command" }] },
+    ...more,
+  });
+  const first = make("com.first.graph", "graph.open");
+  const third = make("net.third.graph", "graph.close");
+  const follow = (id, target, own, manifests = [first, third]) => {
+    const dependencies = Object.fromEntries(manifests.map((m) => [m.id, "*"]));
+    return make(id, own, { activation: [`onCommand:${target}`], dependencies });
+  };
+  const errors = (...manifests) => diagnose(manifests).errors;
+  for (const target of ["graph.open", "graph.close"]) {
+    for (const consumer of [
+      follow("org.second.graph", target, "graph.find"),
+      follow("org.x.notes", target, "notes.add"),
+    ]) {
+      assert.deepEqual(errors(consumer, first, third), []);
+      assert.deepEqual(errors(third, first, consumer), []);
+    }
+  }
+  const [missing, ...rest] = errors(
+    follow("org.x.notes", "graph.clsoe", "notes.add"),
+    first,
+    third,
+  );
+  assert.deepEqual(rest, []);
+  assert.match(
+    missing,
+    /com\.first\.graph and net\.third\.graph do not declare/,
+  );
+  assert.match(missing, /Did you mean "graph\.close"/);
+  // Both its own list and the dependency can hold the intended command.
+  assert.match(
+    errors(
+      follow("org.second.graph", "graph.fnid", "graph.find", [first]),
+      first,
+    ).join("\n"),
+    /org\.second\.graph and com\.first\.graph do not declare.*"graph\.find"/,
+  );
+});
+
 test("doctor names both plugins that define one command, and fields without effect", () => {
   const make = (id, contributes) => ({ ...table.base, id, contributes });
   const commands = [{ id: "graph.open", title: "Open" }];
@@ -204,6 +248,34 @@ test("doctor names both plugins that define one command, and fields without effe
     ]);
     assert.deepEqual(findConflicts(order.map((id) => make(id, { slots }))), []);
   }
+  const [first, second, third] = [...rivals, "net.third.graph"];
+  const on = (id, platforms, affine) => ({
+    ...make(id, { commands }),
+    platforms,
+    ...(affine && { engines: { affine } }),
+  });
+  for (const pair of [
+    [on(first, ["web"]), on(second, ["android"])],
+    [on(first, ["web", "desktop"]), on(second, ["mobile"])],
+    [on(first, ["web"], "<0.27.0"), on(second, ["web"], ">=0.27.0")],
+  ]) {
+    assert.deepEqual(diagnose(pair).errors, []);
+  }
+  for (const [one, other] of [
+    [on(first, ["android"]), on(second, ["mobile"])],
+    [on(first, ["web"], "^0.27.0"), on(second, ["web", "ios"])],
+  ]) {
+    assert.equal(findConflicts([one, other]).length, 1);
+  }
+  // The first owner is not the only one a plugin can meet.
+  assert.deepEqual(
+    findConflicts([
+      on(first, ["web"]),
+      on(second, ["ios"]),
+      on(third, ["mobile"]),
+    ]),
+    [`${second} and ${third} both define the command graph.open`],
+  );
   const { set } = table.cases.find(({ name }) => name === "every field");
   const complete = { ...table.base, ...set };
   assert.deepEqual(pendingFields(table.base), []);
@@ -227,11 +299,22 @@ test("doctor explains shortcuts that would never run", () => {
     "?",
     "F2",
     "$mod++",
+    // Names from event.key match in any case, those from event.code do not.
+    "$mod+enter",
+    "escape",
+    "Alt+arrowup",
+    "$mod+f2",
+    "Pause",
+    "MediaPlayPause",
+    "$mod+NumpadAdd",
+    "MetaLeft",
+    "CapsLock+F2",
   ]) {
-    assert.deepEqual(checkShortcut(value, editor), {
-      errors: [],
-      warnings: [],
-    });
+    assert.deepEqual(
+      checkShortcut(value, editor),
+      { errors: [], warnings: [] },
+      value,
+    );
   }
   for (const [value, message] of [
     ["Ctrl+K", /"Ctrl".*\$mod or Control/],
@@ -240,12 +323,18 @@ test("doctor explains shortcuts that would never run", () => {
     ["$mod+Esc", /Unknown key "Esc"/],
     ["$mod+", /Unknown key|Missing key/],
     ["g  i", /Missing key/],
-    ["Alt+Alt+F2", /Repeated modifier/],
+    ["$mod+keyk", /Unknown key "keyk".*Did you mean "KeyK"/],
+    ["$mod+space", /Unknown key "space".*Did you mean "Space"/],
+    ["NumpadPlus", /Unknown key/],
   ]) {
     assert.match(checkShortcut(value).errors.join("\n"), message, value);
   }
   const warn = (value, options) =>
     checkShortcut(value, options).warnings.join("\n");
+  // This one runs, so it cannot be an error.
+  assert.match(warn("Alt+Alt+F2"), /Repeated modifier/);
+  assert.deepEqual(checkShortcut("Alt+Alt+F2").errors, []);
+  assert.match(warn("AltGraph+KeyE"), /does not match/);
   assert.match(warn("Alt+Shift+W"), /Use "KeyW"/);
   assert.match(warn("Alt+KeyW", editor), /Add \$mod/);
   assert.equal(warn("Alt+KeyW"), "");

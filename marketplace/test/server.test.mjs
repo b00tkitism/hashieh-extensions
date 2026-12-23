@@ -125,6 +125,69 @@ test("two published plugins cannot define the same command", async (t) => {
   assert.equal((await change(ids[1], "enabled")).status, 200);
 });
 
+test("one command may belong to plugins that never run on the same client", async (t) => {
+  const commands = [{ id: "tasks.add", title: "Add a task" }];
+  const make = (id, platforms, more) => ({
+    id,
+    platforms,
+    contributes: { commands },
+    ...more,
+  });
+  const web = "org.first.tasks";
+  const android = "org.second.tasks";
+  const { change } = await setup(
+    t,
+    await extraCatalog(t, [
+      make(web, ["web"]),
+      make(android, ["android"]),
+      // Its dependency keeps this one off the web.
+      make("org.third.tasks", ["web", "desktop"], {
+        dependencies: { "org.example.window": "^1" },
+      }),
+      { id: "org.example.window", platforms: ["desktop"] },
+      make("org.fourth.tasks", ["mobile"]),
+    ]),
+  );
+  for (const id of [web, android, "org.example.window", "org.third.tasks"]) {
+    assert.equal((await change(id, "enabled")).status, 200, id);
+  }
+  const refused = await change("org.fourth.tasks", "enabled");
+  assert.equal(refused.status, 409);
+  const { error } = await refused.json();
+  assert(error.includes(android) && !error.includes(web), error);
+});
+
+test("a saved selection with a command conflict still starts and can be changed", async (t) => {
+  const ids = ["org.first.tasks", "org.second.tasks"];
+  const { change, close, data, selection, start } = await setup(
+    t,
+    await extraCatalog(
+      t,
+      ids.map((id) => ({
+        id,
+        platforms: ["web"],
+        contributes: { commands: [{ id: "tasks.add", title: "Add a task" }] },
+      })),
+    ),
+  );
+  assert.equal((await change(ids[0], "enabled")).status, 200);
+  const { state } = await selection();
+  await close();
+  // Saved by a release that did not check commands.
+  state.web[ids[1]] = "enabled";
+  await writeFile(join(data, "selection.json"), JSON.stringify(state));
+  const warn = t.mock.method(console, "warn", () => {});
+  const next = await start();
+  const [message] = warn.mock.calls[0].arguments;
+  assert(ids.every((id) => message.includes(id)) && /tasks\.add/.test(message));
+  assert.deepEqual((await next.selection()).state, state);
+  const list = await (await next.get("/web/plugins/index.json")).json();
+  assert(ids.every((id) => list.some((entry) => entry.id === id)));
+  assert.equal((await next.change(graph, "disabled")).status, 200);
+  assert.equal((await next.change(ids[0], "disabled")).status, 200);
+  assert.equal((await next.change(ids[0], "enabled")).status, 409);
+});
+
 test("one verified descriptor serves the same revision on every route", async (t) => {
   const { get, change, selection } = await setup(t);
   const item = (await selection()).items.find((entry) => entry.id === graph);

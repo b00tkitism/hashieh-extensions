@@ -52,30 +52,45 @@ function activationIssue(m, event, packages) {
   if (kind === "onAITool") {
     return missing("aiTools", ids(contributes.aiTools));
   }
-  const provider = [
+  const followed = [
     ...Object.keys(m.dependencies ?? {}),
     ...Object.keys(m.optionalDependencies ?? {}),
-  ].find((id) =>
-    kind === "onBlock" ? target?.startsWith(id + ":") : owns(id, target ?? ""),
-  );
+  ];
   if (kind === "onCommand") {
     const own = ids(contributes.commands);
     // AFFiNE's own commands contain a colon, which a plugin's cannot.
     if (own.includes(target) || target.includes(":")) {
       return undefined;
     }
-    if (!provider || owns(m.id, target)) {
+    // Several plugins can share the last segment of their ID, this one too.
+    const providers = followed.filter((id) => owns(id, target));
+    if (!providers.length) {
       return missing("commands", own);
     }
-    const source = packages.get(provider);
-    return !source || ids(source.contributes?.commands).includes(target)
+    if (!providers.every((id) => packages.has(id))) {
+      return undefined;
+    }
+    const names = providers.flatMap((id) =>
+      ids(packages.get(id).contributes?.commands),
+    );
+    if (owns(m.id, target)) {
+      providers.unshift(m.id);
+      names.push(...own);
+    }
+    return names.includes(target)
       ? undefined
-      : `${provider} does not declare the command "${target}"`;
+      : `${providers.join(" and ")} ${
+          providers.length > 1 ? "do" : "does"
+        } not declare the command "${target}".${
+          names.length ? ` ${suggest(target, names)}` : ""
+        }`;
   }
   if (kind === "onBlock") {
     if (target.startsWith("affine:")) {
       return undefined;
     }
+    // A block flavour contains the full plugin ID.
+    const provider = followed.find((id) => target.startsWith(id + ":"));
     if (!provider) {
       return missing("blockFlavours", contributes.blockFlavours ?? []);
     }
