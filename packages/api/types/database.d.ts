@@ -10,7 +10,7 @@ import type { Mount } from "./mount.js";
  * - "checkbox": boolean.
  * - "date": milliseconds since 1970, or null.
  * - "select": the ID of an option, or null. "multi-select": a list of IDs.
- *   A name also works for writing.
+ *   A name also works for writing. Deleted options are left out.
  * - "image": the key of a file, or null.
  *
  * AFFiNE has more that a plugin can read only: "title", the text of the row,
@@ -148,7 +148,7 @@ export interface Database {
    * cells, as far as their text makes sense there, and adds missing options.
    * A column with text or of a type of this plugin keeps every text, also one
    * that means nothing there. "select" and "multi-select" have the same options,
-   * and "select" keeps the first one of a cell.
+   * and "select" keeps the first one of a cell that still exists.
    */
   updateColumn(
     id: string,
