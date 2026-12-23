@@ -11,6 +11,8 @@ import {
   type Pointer,
 } from "./scene";
 
+// Long enough for a reload or a short loss of the network.
+const patience = 60_000;
 const stamp = (shape: LiveElement) => `${shape.version}:${shape.versionNonce}`;
 
 export function hasLiveChanges(doc: DocHandle, id: string) {
@@ -39,21 +41,16 @@ function presence(
   // an explicit Leave or a switch to another board releases a known peer.
   // Otherwise two disconnected editors could each replace their shared base.
   let alone = false;
-  let latest: Pointer | undefined;
+  let absent: PresenceUpdate["disconnected"] = [];
   let lastPeers = "";
   let lastLabel = "";
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
-  const publish = () => {
-    clearTimeout(timer);
-    timer = undefined;
+  const publish = (pointer: Pointer) => {
     if (closed || !active()) {
       return;
     }
     try {
-      if (latest) {
-        session.update(latest);
-      }
+      session.update(pointer);
     } catch (reason) {
       closed = true;
       alone = false;
@@ -65,6 +62,7 @@ function presence(
       return;
     }
     alone = !event.peers.length && !event.disconnected.length;
+    absent = event.peers.length ? [] : event.disconnected;
     const peers: Participant[] = [];
     for (const { id, name, data } of event.peers) {
       const person: Participant = { id, username: name };
@@ -105,18 +103,29 @@ function presence(
     }
   };
   const session = doc.presence.join(board.id, update);
-  const unsubscribe = editor.onPointer((event) => {
-    if (closed) {
-      return;
+  const unsubscribe = editor.onPointer(publish);
+  session.signal.addEventListener("abort", () => {
+    if (!closed) {
+      closed = true;
+      editor.participants([]);
+      report("Live ended");
     }
-    latest = event;
-    timer ??= setTimeout(publish, 33);
   });
   return {
     alone: () => alone && !closed && session.active,
+    /** Everyone this waits for, if all of them have been gone for long. */
+    absent: () =>
+      absent.every(({ since }) => Date.now() - since >= patience)
+        ? absent.map(({ name }) => name)
+        : [],
+    /** Do not wait for them. Only the user can decide that. */
+    release() {
+      absent.forEach(({ id }) => session.forget(id));
+      alone ||= absent.length > 0;
+      absent = [];
+    },
     disconnect() {
       closed = true;
-      clearTimeout(timer);
       unsubscribe();
       session.dispose();
     },
@@ -270,7 +279,7 @@ export function collaborate(
         });
     }
   };
-  const { alone, disconnect } = presence(
+  const { alone, absent, release, disconnect } = presence(
     doc,
     board,
     editor,
@@ -341,6 +350,8 @@ export function collaborate(
   return {
     flush,
     alone,
+    absent,
+    release,
     waitingForImage: () => waiting.size > 0,
     async pause() {
       await reading;

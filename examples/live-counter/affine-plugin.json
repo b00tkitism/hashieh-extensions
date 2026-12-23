@@ -1,0 +1,23 @@
+{
+  "id": "org.example.live-counter",
+  "name": "Live counter",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "tier": "stable",
+  "main": "dist/renderer.js",
+  "platforms": ["web", "desktop", "mobile"],
+  "capabilities": ["storage", "workspace.write"],
+  "activation": ["onCommand:live-counter.open"],
+  "contributes": {
+    "commands": [
+      {
+        "id": "live-counter.open",
+        "title": "Live counter",
+        "editor": {
+          "aliases": ["counter"],
+          "surfaces": ["slash", "more", "mobile"]
+        }
+      }
+    ]
+  }
+}

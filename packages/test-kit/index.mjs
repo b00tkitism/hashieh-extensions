@@ -458,7 +458,8 @@ export async function createWorkspace({
   async function editor(name) {
     const doc = new Y.Doc();
     const root = new Y.Doc();
-    const self = { user: { name } };
+    // Editors with the same name are tabs of one account.
+    const self = { user: { id: name, name } };
     const states = new Map([[doc.clientID, self]]);
     const awareness = new EventEmitter();
     const store = createStore(Y, doc, awareness);

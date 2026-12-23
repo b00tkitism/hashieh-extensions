@@ -552,6 +552,22 @@ export function editBoard(
           if (needsPreview()) {
             await live?.pause();
           }
+          const absent = needsPreview() ? (live?.absent() ?? []) : [];
+          if (
+            absent.length &&
+            (await ctx.ui.confirm({
+              title: "Save the preview without waiting?",
+              message: `${absent.join(", ")} lost the connection more than a minute ago. The preview may miss what they drew since. Their changes sync when they reconnect.`,
+              confirmLabel: "Save preview",
+              cancelLabel: "Keep the old preview",
+              signal,
+            }))
+          ) {
+            live?.release();
+          }
+          if (!alive()) {
+            return;
+          }
           const current = () => alive() && (!live || live.alone());
           if (current() && needsPreview()) {
             const { saved } = await write(editor, false, current);

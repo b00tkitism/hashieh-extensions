@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAI, createWorkspace, expectNoLeaks } from "@affine-ext/test-kit";
 import "./kit-http.mjs";
+import "./kit-presence.mjs";
 import "./kit-session.mjs";
 import "./kit-tasks.mjs";
 import "./kit-tools.mjs";
@@ -261,6 +262,7 @@ test("two editors merge independent offline writes; presence, permissions and de
   const publisher = a.doc.presence.join("first", (state) =>
     visible.push(state),
   );
+  await Promise.resolve();
   publisher.update({ cursor: 1 });
   assert.equal(
     visible.length,

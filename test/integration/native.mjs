@@ -72,11 +72,11 @@ try {
   for (const file of ["kit-http.mjs", "kit-session.mjs", "kit-tools.mjs"]) {
     await cp(join(sdk, "test/integration", file), join(root, file));
   }
-  // The tasks check builds an example of this repository, so it stays there.
+  // These checks build examples of this repository, so they stay there.
   const kit = await readFile(join(sdk, "test/integration/kit.mjs"), "utf8");
   await writeFile(
     join(root, "kit.mjs"),
-    kit.replace('import "./kit-tasks.mjs";\n', ""),
+    kit.replace(/import "\.\/kit-(presence|tasks)\.mjs";\n/g, ""),
   );
   console.log(run(root, process.execPath, "kit.mjs", checkout));
   const guide = await readFile(

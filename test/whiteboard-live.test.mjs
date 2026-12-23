@@ -91,23 +91,32 @@ function fixture(t) {
           }
           fn({
             peers: current,
-            disconnected: [...known].filter(
-              (id) => !peers.has(Number(id)) || !peers.get(Number(id))[field],
-            ),
+            disconnected: [...known]
+              .filter(
+                (id) => !peers.has(Number(id)) || !peers.get(Number(id))[field],
+              )
+              .map((id) => ({ id, name: `Editor ${id}`, since: Date.now() })),
           });
         };
         const update = (data) => {
           self[field] = { blockId: boardId, ...data };
         };
+        const controller = new AbortController();
         awareness.on("change", notify);
         update({});
         notify();
         return {
           update,
+          signal: controller.signal,
+          forget(id) {
+            known.delete(id);
+            queueMicrotask(notify);
+          },
           active: true,
           dispose() {
             self[field] = null;
             awareness.off("change", notify);
+            controller.abort("disposed");
           },
         };
       },
@@ -438,6 +447,51 @@ test("remote changes to an actively edited shape survive release, pause and defe
   assert.equal(records.size, 2);
   assert.equal(typeof live.finish(), "function");
   assert.deepEqual(errors, []);
+});
+
+test("a session that the host ends clears the cursors and is no longer live", (t) => {
+  const { join, doc, awareness, peers, field, presence, labels } = fixture(t);
+  const original = doc.presence.join;
+  let session;
+  doc.presence.join = function (...args) {
+    return (session = original.apply(this, args));
+  };
+  const live = join();
+  peers.set(2, { [field]: { blockId: "board" } });
+  awareness.emit("change", { added: [2], updated: [], removed: [] });
+  assert.equal(presence.at(-1).length, 1);
+  session.dispose();
+  assert.deepEqual(presence.at(-1), []);
+  assert.equal(labels.at(-1), "Live ended");
+  assert.equal(live.alone(), false);
+  live.dispose();
+  assert.equal(labels.at(-1), "Live ended");
+});
+
+test("only the user can stop waiting for someone, and only after a minute", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  const { join, awareness, peers, field } = fixture(t);
+  const live = join();
+  peers.set(2, { [field]: { blockId: "board" } });
+  awareness.emit("change", { added: [2], updated: [], removed: [] });
+  assert.deepEqual(live.absent(), []);
+  live.release();
+  assert.equal(live.alone(), false, "Nobody can release a person who is here");
+  peers.delete(2);
+  awareness.emit("change", { added: [], updated: [], removed: [2] });
+  t.mock.timers.tick(59_000);
+  assert.deepEqual(live.absent(), []);
+  t.mock.timers.tick(1000);
+  assert.deepEqual(live.absent(), ["Editor 2"]);
+  assert.equal(live.alone(), false);
+  live.release();
+  assert.equal(live.alone(), true);
+  await tick();
+  assert.equal(live.alone(), true);
+  // They are back, and drawing here again.
+  peers.set(2, { [field]: { blockId: "board" } });
+  awareness.emit("change", { added: [2], updated: [], removed: [] });
+  assert.equal(live.alone(), false);
 });
 
 test("only other editors of this board should defer a preview", (t) => {
