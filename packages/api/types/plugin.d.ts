@@ -47,8 +47,8 @@ export interface PluginModule {
    *
    * While members have different versions, each version goes on with its own
    * workspace settings. When an older one changes some, this runs with all its
-   * settings from before and after the change, and what comes out differently is
-   * changed here too. An error for those from before is not reported.
+   * settings, and again with earlier values of the changed ones. What comes out
+   * differently is changed here too. An error for earlier values is not reported.
    */
   migrateSettings?(
     values: Record<string, Json>,
