@@ -261,7 +261,8 @@ export interface Comments {
   /**
    * Calls `fn` with all comments of the note, and again when they or their
    * marks change. A failed request goes to `onError`, and the next change tries
-   * again. It ends when the workspace closes.
+   * again. If the server stops sending changes, `onError` hears it once and the
+   * watch asks again after a while. It ends when the workspace closes.
    */
   watch(
     ws: Workspace,
