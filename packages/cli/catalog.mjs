@@ -1,6 +1,13 @@
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { join, sep } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  opendirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
+import { basename, dirname, join, sep } from "node:path";
 import { unzipSync } from "fflate";
 import {
   packagePath,
@@ -20,6 +27,9 @@ export const limits = {
   asset: 32 * 1024 * 1024,
   package: 128 * 1024 * 1024,
 };
+
+/** Optional types of a plugin's exports, for the authors of other plugins. */
+export const typesFile = "exports.d.ts";
 
 export function encodeCatalog(entries, pretty = false) {
   if (entries.length > limits.plugins) {
@@ -47,6 +57,38 @@ export function readBounded(file, limit) {
     throw Error(`Plugin file changed while reading: ${file}`);
   }
   return bytes;
+}
+
+/** Every file in these folders, added to `names` and sorted. */
+export function collectFiles(dir, folders, names = new Set()) {
+  let directories = 0;
+  function collect(folder) {
+    if (++directories > limits.files) {
+      throw Error("Too many plugin directories");
+    }
+    const entries = opendirSync(join(dir, folder));
+    try {
+      for (let entry; (entry = entries.readSync()); ) {
+        const name = folder ? `${folder}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) {
+          collect(name);
+        } else if (entry.isFile()) {
+          names.add(name);
+          if (names.size > limits.files) {
+            throw Error("Too many files in plugin");
+          }
+        } else {
+          throw Error(`Unsupported package file: ${name}`);
+        }
+      }
+    } finally {
+      entries.closeSync();
+    }
+  }
+  for (const folder of folders) {
+    collect(folder);
+  }
+  return [...names].sort();
 }
 
 export function readPackage(dir, names, generated = dir) {
@@ -139,4 +181,108 @@ export function verifyArchive(id, zip, files) {
       throw Error(`${mismatch}/${name}`);
     }
   }
+}
+
+function checkPackage(files, from) {
+  const text = files.get("affine-plugin.json");
+  if (!text) {
+    throw Error(`Missing affine-plugin.json in ${from}`);
+  }
+  const manifest = JSON.parse(text);
+  validateManifest(manifest);
+  for (const name of [manifest.main, ...referencedFiles(manifest)]) {
+    if (!files.has(name)) {
+      throw Error(`Missing ${name} in ${from}`);
+    }
+  }
+  return { manifest, files };
+}
+
+// Anyone can have made this ZIP. Check the names and declared sizes before
+// decompressing anything.
+function readZip(file) {
+  const zip = readBounded(file, limits.package);
+  const seen = new Set();
+  let remaining = limits.package;
+  let archive;
+  try {
+    archive = unzipSync(zip, {
+      filter({ name, originalSize }) {
+        if (seen.has(name) || seen.size >= limits.files) {
+          throw Error("Repeated or too many files");
+        }
+        seen.add(name);
+        if (name.endsWith("/")) {
+          return false;
+        }
+        if (!packagePath.test(name)) {
+          throw Error(`Invalid package path: ${name}`);
+        }
+        const max =
+          name === "affine-plugin.json" ? limits.manifest : limits.asset;
+        remaining -= originalSize;
+        if (originalSize > max || remaining < 0) {
+          throw Error(`Plugin resource too large: ${name}`);
+        }
+        return true;
+      },
+    });
+  } catch (error) {
+    throw Error(`Cannot read ${file}: ${error.message}`, { cause: error });
+  }
+  const files = new Map(
+    Object.keys(archive)
+      .sort()
+      .map((name) => [name, Buffer.from(archive[name])]),
+  );
+  return { ...checkPackage(files, file), zip };
+}
+
+export const isSource = (path) =>
+  existsSync(join(path, "affine-plugin.json")) &&
+  (["renderer.ts", "renderer.tsx"].some((name) =>
+    existsSync(join(path, name)),
+  ) ||
+    !existsSync(join(path, "dist/renderer.js")));
+
+/**
+ * Find packages that are already built: a ZIP, an unpacked package, or every
+ * package in a catalog, given as its folder or its index.json. `read` checks
+ * one package and returns its manifest, its files and any existing ZIP.
+ */
+export function findPackages(path) {
+  const info = statSync(path, { throwIfNoEntry: false });
+  if (!info) {
+    throw Error(`No such file or folder: ${path}`);
+  }
+  if (info.isFile() && basename(path) !== "index.json") {
+    const found = readZip(path);
+    return [{ id: found.manifest.id, read: () => found }];
+  }
+  if (info.isDirectory() && existsSync(join(path, "affine-plugin.json"))) {
+    if (isSource(path)) {
+      throw Error(`${path} contains a plugin's source, not a built package`);
+    }
+    const files = readPackage(path, collectFiles(path, [""]));
+    const found = checkPackage(files, path);
+    return [{ id: found.manifest.id, read: () => found }];
+  }
+  const root = info.isDirectory() ? path : dirname(path);
+  const index = join(root, "index.json");
+  if (!existsSync(index)) {
+    throw Error(`No plugin or catalog in ${path}`);
+  }
+  const entries = JSON.parse(readBounded(index, limits.index));
+  if (!Array.isArray(entries) || entries.length > limits.plugins) {
+    throw Error(`Expected a plugin catalog: ${index}`);
+  }
+  return entries
+    .filter((entry) => entry?.enabled !== false)
+    .map((entry) => ({
+      id: entry?.id,
+      read() {
+        const { manifest, bytes, zip } = readIndexedPackage(root, entry);
+        return { manifest, files: bytes, zip };
+      },
+    }));
 }

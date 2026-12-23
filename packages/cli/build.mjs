@@ -1,5 +1,4 @@
-#!/usr/bin/env node
-import { build } from "esbuild";
+import { build, formatMessages } from "esbuild";
 import { zipSync } from "fflate";
 import { createHash } from "node:crypto";
 import {
@@ -8,23 +7,30 @@ import {
   mkdir,
   lstat,
   readdir,
-  opendir,
   cp,
   realpath,
 } from "node:fs/promises";
-import { watch } from "node:fs";
-import { dirname, resolve, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
+  collectFiles,
   encodeCatalog,
+  findPackages,
+  isSource,
   limits,
   readBounded,
   readIndexedPackage,
   readPackage,
+  typesFile,
   validId,
   verifyArchive,
 } from "./catalog.mjs";
-import { referencedFiles, validateManifest } from "./manifest.mjs";
+import { diagnose } from "./doctor.mjs";
+import {
+  findConflicts,
+  referencedFiles,
+  validateManifest,
+} from "./manifest.mjs";
 import { publishOutput } from "./output.mjs";
 import { resolveShared } from "./shared-modules.mjs";
 
@@ -68,7 +74,85 @@ export function rewrite(tier, renderer = true) {
     },
   };
 }
-async function compileTo(dir, dist) {
+
+/** Show esbuild's list of problems with the source lines they are about. */
+export async function explain(error) {
+  if (!error?.errors?.[0]?.text) {
+    return error;
+  }
+  const lines = await format("error", error.errors);
+  const [title] = error.message.split("\n");
+  return Object.assign(Error(`${title}\n${lines}`), { stack: error.stack });
+}
+
+async function format(kind, messages) {
+  const lines = await formatMessages(messages, {
+    kind,
+    color: process.stderr.isTTY,
+  });
+  return lines.join("").trimEnd();
+}
+
+// Images and fonts named in CSS. A plugin has no URL that CSS could use.
+const loader = Object.fromEntries(
+  "png jpg jpeg gif webp avif svg woff woff2 ttf otf"
+    .split(" ")
+    .map((type) => ["." + type, "dataurl"]),
+);
+
+/**
+ * The app applies only dist/style.css. Put the CSS that the renderer imports
+ * first, so that the plugin's own style.css can override it.
+ */
+async function writeStyles(dir, dist, opts, imported, own) {
+  if (!imported) {
+    if (own) {
+      await cp(join(dir, "style.css"), join(dist, "style.css"));
+    }
+    return;
+  }
+  let css = imported;
+  if (own) {
+    // Joining the text would disable an @import in the second part.
+    const parts = { imported, own: await readFile(join(dir, "style.css")) };
+    const { outputFiles } = await build({
+      ...opts,
+      write: false,
+      sourcemap: false,
+      stdin: { contents: '@import "imported"; @import "own";', loader: "css" },
+      plugins: [
+        {
+          name: "join-styles",
+          setup(builder) {
+            builder.onResolve({ filter: /.*/ }, ({ path, kind, importer }) =>
+              importer === "<stdin>"
+                ? { path, namespace: "styles" }
+                : kind === "import-rule" || kind === "url-token"
+                  ? { path, external: true }
+                  : undefined,
+            );
+            builder.onLoad(
+              { filter: /.*/, namespace: "styles" },
+              ({ path }) => ({ contents: parts[path], loader: "css" }),
+            );
+          },
+        },
+      ],
+    });
+    css = outputFiles[0].contents;
+  }
+  await writeFile(join(dist, "style.css"), css);
+}
+
+/**
+ * `development` keeps the code readable. It and `sourcemap` add a source map
+ * and a name for the debugger. `inputs` receives every file that was read.
+ */
+async function compileTo(
+  dir,
+  dist,
+  { development = false, sourcemap = development, inputs } = {},
+) {
   const m = JSON.parse(
     readBounded(join(dir, "affine-plugin.json"), limits.manifest),
   );
@@ -83,11 +167,16 @@ async function compileTo(dir, dist) {
   const opts = {
     bundle: true,
     target: "es2022",
-    minify: true,
+    minify: !development,
     format: "esm",
     jsx: "automatic",
     logLevel: "silent",
+    loader,
+    // The app imports verified bytes, so a map in its own file has no URL.
+    sourcemap: sourcemap && "inline",
   };
+  let importedStyles;
+  let ownStyles = await exists(join(dir, "style.css"));
   const sources = new Map([["renderer", renderer]]);
   if (await exists(join(dir, "worker.ts"))) {
     sources.set("worker", "worker.ts");
@@ -101,29 +190,68 @@ async function compileTo(dir, dist) {
   }
   for (const [name, source] of sources) {
     const file = join(dir, source);
-    const { warnings } = await build({
-      ...opts,
-      entryPoints: [file],
-      outfile: join(dist, name + ".js"),
-      platform: "browser",
-      plugins: [rewrite(m.tier, name === "renderer")],
-    });
+    const outfile = join(dir, "dist", name + ".js");
+    let result;
+    try {
+      result = await build({
+        ...opts,
+        entryPoints: [file],
+        // The paths in a source map start here, not in the staging folder.
+        outfile,
+        write: false,
+        metafile: true,
+        footer: sourcemap
+          ? { js: `//# sourceURL=affine-plugin://${m.id}/dist/${name}.js` }
+          : {},
+        platform: "browser",
+        plugins: [rewrite(m.tier, name === "renderer")],
+      });
+    } catch (error) {
+      for (const { location } of error.errors ?? []) {
+        if (location?.file) {
+          inputs?.add(resolve(location.file));
+        }
+      }
+      throw error;
+    }
+    const { metafile, outputFiles, warnings } = result;
+    const read = Object.keys(metafile.inputs)
+      .filter((path) => !/^(?:shared|\(disabled\)):/.test(path))
+      .map((path) => resolve(path));
+    for (const path of read) {
+      inputs?.add(path);
+    }
     const own = warnings.filter(
       (w) => w.pluginName === "affine-shared-modules",
     );
     for (const text of new Set(own.map((warning) => warning.text))) {
       console.warn(text);
     }
+    const others = warnings.filter((warning) => !own.includes(warning));
+    if (others.length) {
+      console.warn(await format("warning", others));
+    }
+    for (const { path, contents } of outputFiles) {
+      if (path === outfile) {
+        const target = join(dist, name + ".js");
+        await mkdir(dirname(target), { recursive: true });
+        await writeFile(target, contents);
+      } else if (name === "renderer") {
+        importedStyles = contents;
+        // It is already included if the renderer imports it too.
+        ownStyles &&= !read.includes(join(dir, "style.css"));
+      } else {
+        throw Error(`${source} imports CSS, but a worker has no page to style`);
+      }
+    }
   }
-  if (await exists(join(dir, "style.css"))) {
-    await cp(join(dir, "style.css"), join(dist, "style.css"));
-  }
+  await writeStyles(dir, dist, opts, importedStyles, ownStyles);
   return m;
 }
 
 // Different catalogs may build the same plugin. Keep the source locked until
 // the package has read this build's files, and replace dist as a single unit.
-async function buildPlugin(dir, consume) {
+async function buildPlugin(dir, consume, options) {
   const source = await realpath(dir);
   return publishOutput(
     source,
@@ -132,7 +260,7 @@ async function buildPlugin(dir, consume) {
       if (current && !current.isDirectory()) {
         throw Error("dist must be a directory");
       }
-      const manifest = await compileTo(source, join(stage, "dist"));
+      const manifest = await compileTo(source, join(stage, "dist"), options);
       return {
         next: ["dist"],
         replace: current ? ["dist"] : [],
@@ -143,18 +271,20 @@ async function buildPlugin(dir, consume) {
   );
 }
 
-export function compile(dir) {
-  return buildPlugin(dir, (manifest) => manifest);
+export function compile(dir, options) {
+  return buildPlugin(dir, (manifest) => manifest, options);
 }
 
 async function packageNames(dir, manifest, stage) {
-  const names = new Set(await collectFiles(stage, ["dist"]));
+  const names = new Set(collectFiles(stage, ["dist"]));
   names.add("affine-plugin.json");
   for (const name of referencedFiles(manifest)) {
     names.add(name);
   }
-  if (await exists(join(dir, "THIRD-PARTY.txt"))) {
-    names.add("THIRD-PARTY.txt");
+  for (const name of ["THIRD-PARTY.txt", typesFile]) {
+    if (await exists(join(dir, name))) {
+      names.add(name);
+    }
   }
   const folders = [];
   if (await exists(join(dir, "assets"))) {
@@ -166,41 +296,34 @@ async function packageNames(dir, manifest, stage) {
   return collectFiles(dir, folders, names);
 }
 
-async function collectFiles(dir, folders, names = new Set()) {
-  let directories = 0;
-  async function collect(folder) {
-    if (++directories > limits.files) {
-      throw Error("Too many plugin directories");
+/** Where this folder is or will be, after following links. */
+async function realTarget(path) {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    if (error.code !== "ENOENT" || path === dirname(path)) {
+      throw error;
     }
-    for await (const entry of await opendir(join(dir, folder))) {
-      const name = folder ? `${folder}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) {
-        await collect(name);
-      } else if (entry.isFile()) {
-        names.add(name);
-        if (names.size > limits.files) {
-          throw Error("Too many files in plugin");
-        }
-      } else {
-        throw Error(`Unsupported package file: ${name}`);
-      }
-    }
+    return join(await realTarget(dirname(path)), basename(path));
   }
-  for (const folder of folders) {
-    await collect(folder);
-  }
-  return [...names].sort();
 }
 
-async function writePackage(dir, out) {
-  // Compilation replaces dist, and packaging recursively collects assets.
-  const [source, stage] = await Promise.all([realpath(dir), realpath(out)]);
-  const [folder] = relative(source, stage).split(sep);
+/** Compilation replaces dist, and packaging recursively collects assets. */
+export async function checkOutput(dir, out) {
+  const [source, target] = await Promise.all([realpath(dir), realTarget(out)]);
+  const [folder] = relative(source, target).split(sep);
   if (folder === "dist" || folder === "assets") {
     throw Error(`Cannot build plugin output inside ${folder}`);
   }
-  return buildPlugin(source, (manifest, generated) =>
-    stagePackage(source, out, manifest, generated),
+  return { source, target };
+}
+
+export async function writePackage(dir, out, options) {
+  const { source } = await checkOutput(dir, out);
+  return buildPlugin(
+    source,
+    (manifest, generated) => stagePackage(source, out, manifest, generated),
+    options,
   );
 }
 
@@ -210,11 +333,19 @@ async function stagePackage(dir, out, m, generated) {
   if (!isDeepStrictEqual(JSON.parse(files.get("affine-plugin.json")), m)) {
     throw Error("Manifest changed during compilation");
   }
+  const types = files.get(typesFile)?.toString();
+  if (/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']\.{1,2}\//.test(types)) {
+    throw Error(`${typesFile} is published alone, so it cannot import a file`);
+  }
+  return stageFiles(out, m, files);
+}
+
+/** Write a package and its ZIP, and return its entry for the index. */
+async function stageFiles(out, m, files, zip) {
   // DOS timestamps in ZIPs use local time. Use the same calendar date in
   // every timezone and a fixed entry order so identical builds hash equally.
-  const bytes = zipSync(Object.fromEntries(files), {
-    mtime: new Date(2000, 0, 1),
-  });
+  const bytes =
+    zip ?? zipSync(Object.fromEntries(files), { mtime: new Date(2000, 0, 1) });
   if (bytes.length > limits.package) {
     throw Error("Plugin ZIP too large");
   }
@@ -225,13 +356,16 @@ async function stagePackage(dir, out, m, generated) {
     sha256: sha(files.get(m.main)),
     zipSha256: sha(bytes),
     files: Object.fromEntries(
-      names.map((name) => [name, sha(files.get(name))]),
+      [...files].map(([name, body]) => [name, sha(body)]),
     ),
   };
   // Validate before replacing the previous build. Publish the exact bytes
   // used for the archive and its hashes, even if a source changes meanwhile.
   encodeCatalog([entry]);
   const target = join(out, m.id);
+  if (await exists(target)) {
+    throw Error(`${m.id} is given more than once`);
+  }
   await mkdir(target);
   for (const [name, body] of files) {
     const file = join(target, name);
@@ -242,28 +376,73 @@ async function stagePackage(dir, out, m, generated) {
   return entry;
 }
 
-export async function packagePlugin(dir, out) {
+/** Add packages that are already built, without the plugin named `except`. */
+export async function stagePackages(path, out, except) {
+  const entries = [];
+  for (const { id, read } of findPackages(path)) {
+    if (id !== except) {
+      const { manifest, files, zip } = read();
+      entries.push(await stageFiles(out, manifest, files, zip));
+    }
+  }
+  return entries;
+}
+
+export async function packagePlugin(dir, out, options) {
   const [entry] = await publish(out, "pack", async (stage) => [
-    await writePackage(dir, stage),
+    await writePackage(dir, stage, options),
   ]);
   return entry;
 }
 
-async function notices(dir, libraries) {
-  const sections = [];
-  for (const [name, license] of libraries) {
-    const root = join("node_modules", name);
-    const metadata = JSON.parse(await readFile(join(root, "package.json")));
-    sections.push(`${name} ${metadata.version} (${metadata.license ?? "MIT"})`);
-    if (license) {
-      sections.push(await readFile(join(root, license), "utf8"));
+/** What stops these packages from running together. */
+export function checkTogether(stage, entries) {
+  const manifests = entries.map(({ id }) =>
+    JSON.parse(
+      readBounded(join(stage, id, "affine-plugin.json"), limits.manifest),
+    ),
+  );
+  const { dependencyErrors } = diagnose(manifests);
+  return { dependencyErrors, conflicts: findConflicts(manifests) };
+}
+
+/**
+ * Build plugin folders and add built packages to one catalog. `source` treats
+ * every path as a plugin folder.
+ */
+export function packageCatalog(
+  paths,
+  out,
+  { source = false, ...options } = {},
+) {
+  return buildCatalog(out, async (stage) => {
+    const entries = [];
+    for (const path of paths) {
+      const added =
+        source || isSource(path)
+          ? [await writePackage(path, stage, options)]
+          : await stagePackages(path, stage);
+      for (const entry of added) {
+        entries.push(entry);
+        console.log(entry.id);
+      }
     }
-  }
-  await writeFile(join(dir, "THIRD-PARTY.txt"), sections.join("\n\n") + "\n");
+    // A marketplace can add the rest, so this can be intended.
+    const { dependencyErrors, conflicts } = checkTogether(stage, entries);
+    for (const problem of [...dependencyErrors, ...conflicts]) {
+      console.warn(`Warning: ${problem}`);
+    }
+    return entries;
+  });
 }
 
 export function buildCatalog(out, populate) {
   return publish(out, "all", populate);
+}
+
+/** Replace a development catalog. The first entry is the plugin it is for. */
+export function publishFeed(out, populate) {
+  return publish(out, "dev", populate);
 }
 
 function packagePaths(entries) {
@@ -294,7 +473,7 @@ async function checkDestination(out, id) {
   if (!folder?.isDirectory() || !archive?.isFile()) {
     throw Error(`Plugin output collision: ${dir}`);
   }
-  const files = readPackage(dir, await collectFiles(dir, [""]));
+  const files = readPackage(dir, collectFiles(dir, [""]));
   const manifest = files.get("affine-plugin.json");
   if (!manifest || JSON.parse(manifest).id !== id) {
     throw Error(`Plugin output collision: ${dir}`);
@@ -313,7 +492,11 @@ async function preparePublication(out, stage, mode, populate) {
     (mode === "all" && development) ||
     (mode === "dev" && indexed !== development)
   ) {
-    throw Error("Use a separate development catalog directory");
+    throw Error(
+      development
+        ? `${out} is a development catalog. Pass another folder with --out`
+        : `${out} is not a development catalog. Use a separate development catalog directory, with --out`,
+    );
   }
   const previous = indexed ? JSON.parse(readBounded(index, limits.index)) : [];
   const old = packagePaths(previous);
@@ -324,7 +507,11 @@ async function preparePublication(out, stage, mode, populate) {
     for (const name of next) {
       if (old.has(name)) {
         throw Error(
-          `Cannot overwrite indexed plugin ${name}; rebuild the catalog`,
+          `Cannot overwrite indexed plugin ${name}. ${
+            development
+              ? `${out} is a development catalog. Pass another folder with --out`
+              : "Rebuild the catalog, or pass another folder with --out"
+          }`,
         );
       }
     }
@@ -334,24 +521,25 @@ async function preparePublication(out, stage, mode, populate) {
     // Verify the staged bytes before moving any part of the old catalog.
     for (const entry of entries) {
       const { bytes } = readIndexedPackage(stage, entry);
-      const names = await collectFiles(join(stage, entry.id), [""]);
+      const names = collectFiles(join(stage, entry.id), [""]);
       if (names.length !== bytes.size) {
         throw Error(`Unlisted files in staged package: ${entry.id}`);
       }
     }
   }
   if (mode === "dev") {
-    if (
-      indexed &&
-      (previous.length !== 1 ||
-        previous[0].id !== entries[0].id ||
-        !Number.isSafeInteger(JSON.parse(readBounded(revision, 1024)).time))
-    ) {
-      throw Error("Use a separate development catalog directory");
+    if (indexed) {
+      const { time, id } = JSON.parse(readBounded(revision, 1024));
+      const owner = id ?? (previous.length === 1 && previous[0].id);
+      if (!Number.isSafeInteger(time) || owner !== entries[0].id) {
+        throw Error(
+          `${out} is for ${owner || "another plugin"}. Use a separate development catalog directory, with --out`,
+        );
+      }
     }
     await writeFile(
       join(stage, "revision.json"),
-      JSON.stringify({ time: Date.now() }),
+      JSON.stringify({ time: Date.now(), id: entries[0].id }),
     );
     for (const name of ["index.json", "revision.json"]) {
       next.add(name);
@@ -360,7 +548,7 @@ async function preparePublication(out, stage, mode, populate) {
       }
     }
   }
-  const owned = mode === "all" ? [...previous, ...entries] : entries;
+  const owned = mode === "pack" ? entries : [...previous, ...entries];
   for (const id of new Set(owned.map((entry) => entry.id))) {
     if (await checkDestination(out, id)) {
       replace.add(id);
@@ -381,67 +569,8 @@ function publish(out, mode, populate) {
   );
 }
 
-async function buildPlugins(out) {
-  const root = resolve("plugins");
-  const plugins = [];
-  const entries = await readdir(root, { withFileTypes: true });
-  for (const f of entries.sort((a, b) =>
-    a.name < b.name ? -1 : a.name === b.name ? 0 : 1,
-  )) {
-    if (!f.isDirectory()) {
-      continue;
-    }
-    const dir = join(root, f.name);
-    if (f.name === "flashcards") {
-      await notices(dir, [["ts-fsrs", "LICENSE"]]);
-    }
-    const result = await writePackage(dir, out);
-    plugins.push(result);
-    console.log(result.id);
-  }
-  return plugins;
-}
+// The command is bin.mjs. Older instructions run this file. The command
+// imports it again, so waiting here would never end.
 if (import.meta.main) {
-  const [mode = "build", folder = "."] = process.argv.slice(2);
-  if (mode === "all") {
-    await buildCatalog(resolve("catalog"), buildPlugins);
-  } else if (mode === "doctor") {
-    const { doctor } = await import("./doctor.mjs");
-    doctor(process.argv.slice(3));
-  } else if (mode === "pack") {
-    console.log(await packagePlugin(resolve(folder), resolve("catalog")));
-  } else {
-    if (mode === "dev") {
-      const out = resolve(process.env.AFFINE_PLUGIN_OUTPUT ?? "catalog");
-      const rebuild = async () => {
-        const [entry] = await publish(out, "dev", async (stage) => [
-          await writePackage(resolve(folder), stage),
-        ]);
-        console.log("Rebuilt", entry.id, "in", out);
-      };
-      let timer;
-      let queue = Promise.resolve();
-      watch(resolve(folder), { recursive: true }, (_, file) => {
-        if (
-          !file ||
-          /^(dist|catalog|node_modules|\.git|\.dist-lock)(?:[\\/]|$)/.test(
-            file,
-          ) ||
-          resolve(folder, file).startsWith(out + sep)
-        ) {
-          return;
-        }
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          queue = queue.then(rebuild).catch(console.error);
-        }, 120);
-      });
-      queue = queue.then(rebuild);
-      await queue;
-    } else if (mode === "build") {
-      await compile(folder);
-    } else {
-      throw Error("Expected build, dev, pack, doctor or all");
-    }
-  }
+  void import("./bin.mjs");
 }

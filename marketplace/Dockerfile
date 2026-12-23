@@ -7,6 +7,7 @@ COPY tsconfig.json ./
 COPY shared/ shared/
 COPY plugins/ plugins/
 COPY addons/ addons/
+COPY scripts/flashcards-notices.mjs scripts/
 COPY marketplace/build.mjs marketplace/
 RUN npm run market:build
 

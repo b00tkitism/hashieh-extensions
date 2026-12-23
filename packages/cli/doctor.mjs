@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import semver from "semver";
-import { limits, readBounded } from "./catalog.mjs";
+import { findPackages, isSource, limits, readBounded } from "./catalog.mjs";
 import {
   findConflicts,
   owns,
@@ -23,7 +23,11 @@ export function inspectSource(dir) {
     existsSync(join(dir, name)),
   );
   if (!renderer) {
-    throw Error(`Missing renderer.ts or renderer.tsx in ${dir}`);
+    throw Error(
+      `Missing renderer.ts or renderer.tsx in ${dir}${
+        isSource(dir) ? "" : ". Pass a built package with --with"
+      }`,
+    );
   }
   return { file, manifest, renderer: join(dir, renderer) };
 }
@@ -203,8 +207,12 @@ export function inspectFiles(dir, m) {
   return { errors, warnings };
 }
 
-// Inspect manifests without executing plugins, fetching packages or changing dist.
-export function diagnose(manifests, { affine, platform } = {}) {
+/**
+ * Inspect manifests without executing plugins, fetching packages or changing
+ * dist. `published` finds the manifest of a dependency that is not among them.
+ * `dependencyErrors` repeats the errors that stop a plugin from loading here.
+ */
+export function diagnose(manifests, { affine, platform, published } = {}) {
   if (affine !== undefined && !semver.valid(affine)) {
     throw Error("Use an exact version for --affine");
   }
@@ -217,6 +225,7 @@ export function diagnose(manifests, { affine, platform } = {}) {
   const packages = new Map();
   const errors = [],
     warnings = [],
+    dependencyErrors = [],
     report = [];
   for (const m of manifests) {
     validateManifest(m);
@@ -225,8 +234,21 @@ export function diagnose(manifests, { affine, platform } = {}) {
     }
     packages.set(m.id, m);
   }
-  errors.push(...findConflicts(packages.values()));
+  const own = [...packages.values()];
+  // A Map also visits what is added here, so this finds indirect ones.
   for (const m of packages.values()) {
+    for (const id of Object.keys({
+      ...m.dependencies,
+      ...m.optionalDependencies,
+    })) {
+      const found = packages.has(id) ? undefined : published?.(id);
+      if (found) {
+        packages.set(id, found);
+      }
+    }
+  }
+  errors.push(...findConflicts(packages.values()));
+  for (const m of own) {
     const found = inspectManifest(m, packages);
     errors.push(...found.errors);
     warnings.push(...found.warnings);
@@ -234,7 +256,8 @@ export function diagnose(manifests, { affine, platform } = {}) {
   const visited = new Set();
   function visit(m, path) {
     if (path.includes(m.id)) {
-      errors.push(`Dependency cycle: ${[...path, m.id].join(" → ")}`);
+      dependencyErrors.push(`Dependency cycle: ${[...path, m.id].join(" → ")}`);
+      errors.push(dependencyErrors.at(-1));
       return;
     }
     if (visited.has(m.id)) {
@@ -256,9 +279,10 @@ export function diagnose(manifests, { affine, platform } = {}) {
     for (const [id, range] of Object.entries(m.dependencies ?? {})) {
       const target = packages.get(id);
       if (!target || !semver.satisfies(target.version, range)) {
-        errors.push(
+        dependencyErrors.push(
           `${m.id} requires ${id}@${range}; ${target?.version ?? "missing"}`,
         );
+        errors.push(dependencyErrors.at(-1));
       } else {
         visit(target, [...path, m.id]);
       }
@@ -285,20 +309,37 @@ export function diagnose(manifests, { affine, platform } = {}) {
   for (const m of packages.values()) {
     visit(m, []);
   }
-  return { report, warnings, errors };
+  return { report, warnings, errors, dependencyErrors };
+}
+
+function addPackages(packages, path) {
+  if (isSource(path)) {
+    const { manifest } = inspectSource(path);
+    packages.set(manifest.id, () => manifest);
+    return;
+  }
+  for (const { id, read } of findPackages(path)) {
+    packages.set(id, () => read().manifest);
+  }
 }
 
 export function doctor(args) {
   const options = {};
   const dirs = [];
+  const packages = new Map();
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (["--platform", "--affine"].includes(arg)) {
-      const value = args[++i];
+    const [name, inline] = arg.split(/=(.*)/s);
+    if (["--platform", "--affine", "--with", "--catalog"].includes(name)) {
+      const value = inline ?? args[++i];
       if (!value || value.startsWith("-")) {
-        throw Error(`Missing value for ${arg}`);
+        throw Error(`Missing value for ${name}`);
       }
-      options[arg.slice(2)] = value;
+      if (name === "--with" || name === "--catalog") {
+        addPackages(packages, value);
+      } else {
+        options[name.slice(2)] = value;
+      }
     } else if (arg.startsWith("-")) {
       throw Error(`Unknown option ${arg}`);
     } else {
@@ -319,7 +360,10 @@ export function doctor(args) {
       found.errors.push(`${dir}: ${error.message}`);
     }
   }
-  const { report, warnings, errors } = diagnose(manifests, options);
+  const { report, warnings, errors, dependencyErrors } = diagnose(manifests, {
+    ...options,
+    published: (id) => packages.get(id)?.(),
+  });
   warnings.push(...found.warnings);
   errors.unshift(...found.errors);
   for (const line of report) {
@@ -327,6 +371,11 @@ export function doctor(args) {
   }
   for (const warning of warnings) {
     console.warn(warning);
+  }
+  if (dependencyErrors.length) {
+    errors.push(
+      "For a plugin that is already built, add --with <folder|zip|catalog>",
+    );
   }
   if (errors.length) {
     throw Error(errors.join("\n"));

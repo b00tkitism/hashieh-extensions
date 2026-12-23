@@ -6,12 +6,13 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "node packages/cli/build.mjs all",
+    "build": "node scripts/flashcards-notices.mjs && node packages/cli/bin.mjs all",
     "market:build": "npm run build && node marketplace/build.mjs",
     "market:start": "node marketplace/server.mjs",
     "test": "node --test test/*.test.mjs",
     "test:host": "node test/integration/host.mjs",
     "test:ai": "node test/integration/ai.mjs",
+    "test:cli": "node test/integration/cli.mjs",
     "test:kit": "node test/integration/kit.mjs",
     "test:kit:packed": "node test/integration/kit-packed.mjs",
     "test:native": "node test/integration/native.mjs",

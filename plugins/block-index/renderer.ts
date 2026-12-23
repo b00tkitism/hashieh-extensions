@@ -12,6 +12,7 @@ import { inlineReferences } from "../../shared/references";
 import { tagMatches } from "../../shared/tags";
 import { isBacklink } from "./backlinks";
 import { registerBacklinkTool } from "./ai";
+import type { BlockIndex } from "./exports";
 
 type Row = Block & { doc: string };
 type Summary = { ids: string[]; matches: Map<string, string[]> };
@@ -522,7 +523,7 @@ function workspaceIndex(
   };
 }
 
-export function activate(ctx: PluginContext) {
+export function activate(ctx: PluginContext): BlockIndex {
   registerBacklinkTool(ctx);
   const listeners = new Set<(doc: string) => void>();
   let current: ReturnType<typeof workspaceIndex> | undefined;
@@ -574,4 +575,4 @@ export function activate(ctx: PluginContext) {
     },
   };
 }
-export type BlockIndex = ReturnType<typeof activate>;
+export type { BlockIndex };

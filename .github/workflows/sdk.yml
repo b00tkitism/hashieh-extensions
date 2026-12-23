@@ -15,7 +15,7 @@ jobs:
       - name: Check manifests and dependencies for every supported client
         run: |
           for platform in web desktop mobile android; do
-            node packages/cli/build.mjs doctor plugins/* addons/* --platform "$platform" --affine 0.27.5
+            node packages/cli/bin.mjs doctor plugins/* addons/* --platform "$platform" --affine 0.27.5
           done
       - run: npm run typecheck
       - run: npm test

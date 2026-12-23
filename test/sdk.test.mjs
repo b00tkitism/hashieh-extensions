@@ -1119,7 +1119,7 @@ test(
   async (t) => {
     const dir = await create(t);
     const bin = join(dir, "affine-plugin");
-    await symlink(resolve("packages/cli/build.mjs"), bin);
+    await symlink(resolve("packages/cli/bin.mjs"), bin);
     const child = spawn(process.execPath, [bin, "dev"], {
       cwd: dir,
       stdio: ["ignore", "pipe", "inherit"],
@@ -1128,7 +1128,7 @@ test(
     const revision = async () => {
       const [message] = await once(child.stdout, "data");
       assert.match(message.toString(), /Rebuilt org.example.template/);
-      return JSON.parse(await readFile(join(dir, "catalog/revision.json")))
+      return JSON.parse(await readFile(join(dir, ".affine-dev/revision.json")))
         .time;
     };
     const initial = await revision();
@@ -1138,7 +1138,7 @@ test(
     );
     assert((await revision()) > initial);
     const mod = await import(
-      join(dir, "catalog/org.example.template/dist/renderer.js")
+      join(dir, ".affine-dev/org.example.template/dist/renderer.js")
     );
     assert.equal(mod.activate(), 12345);
     child.kill();

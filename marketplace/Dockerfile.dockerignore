@@ -5,6 +5,7 @@
 !plugins/**
 !addons/**
 !shared/**
+!scripts/flashcards-notices.mjs
 !marketplace/build.mjs
 !marketplace/server.mjs
 !marketplace/public/**

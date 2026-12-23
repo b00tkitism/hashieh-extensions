@@ -1,0 +1,89 @@
+# Create, test and publish a plugin
+
+`create-affine-plugin` contains two commands. Both need Node 22.18 or newer and say so on an older one. `affine-plugin --help` lists every option.
+
+```sh
+create-affine-plugin org.example.hello hello
+cd hello
+npm install
+npm run dev
+```
+
+| Script              | Command                               | Result                                                                                                   |
+| ------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `npm run dev`       | `affine-plugin dev`                   | `.affine-dev/`, a catalog for testing that follows your changes                                          |
+| `npm run release`   | `affine-plugin catalog --out release` | `release/`, a catalog to publish                                                                         |
+| `npm run pack`      | `affine-plugin pack`                  | `catalog/`, your plugin as a ZIP and as files. It has no `index.json`, so the app cannot install from it |
+| `npm run build`     | `affine-plugin build`                 | `dist/` only                                                                                             |
+| `npm run doctor`    | `affine-plugin doctor`                | Problems with the manifest, its files and its dependencies                                               |
+| `npm run typecheck` | `tsc`                                 | Type errors. The other commands do not check types                                                       |
+
+`dev`, `pack`, `catalog` and `all` take `--out <folder>`.
+
+## Files in a plugin
+
+| File                        | Use                                                                |
+| --------------------------- | ------------------------------------------------------------------ |
+| `affine-plugin.json`        | [The manifest](manifest.md)                                        |
+| `renderer.ts` or `.tsx`     | The code that runs in the app                                      |
+| `worker.ts`, `workers/*.ts` | Code for `createWorker`                                            |
+| `style.css`                 | Styles that apply while the plugin runs                            |
+| `assets/`                   | Files to read with `ctx.assets`                                    |
+| `exports.d.ts`              | Types of what `activate` returns, for plugins that depend on yours |
+| `THIRD-PARTY.txt`           | The licences of the libraries in your bundle                       |
+
+**Styles.** You can also import CSS in the renderer, and so can a component library: `import "./panel.css"`. All of it goes into one style sheet, with `style.css` last so that it can override the rest. Images and fonts that imported CSS names are stored inside it. `style.css` alone is copied as it is, so write complete URLs there. A worker cannot import CSS.
+
+## Publish a catalog
+
+```sh
+affine-plugin catalog --out release
+affine-plugin catalog plugins/one other.zip old-release --out release
+```
+
+The app installs from a folder with an `index.json`. `catalog` writes one from any mix of plugin folders, ZIPs, unpacked packages and other catalogs. It checks every package and keeps the bytes of ZIPs that already exist. The new catalog replaces the previous one in that folder, including plugins that you no longer name.
+
+It warns when a required plugin is missing or when two plugins define the same command. That is no error, because a marketplace can join several catalogs. `affine-plugin all` does the same for every folder in `./plugins`.
+
+Serve the contents over HTTPS and allow cross-origin requests without credentials. Then enter the address in **Settings → Plugins → Add plugin**.
+
+## Test while you write
+
+`dev` rebuilds after each change to your plugin or to a file that it imports from elsewhere. Serve `.affine-dev/` over HTTPS and connect it like a catalog. Reload the app and approve the change after each build.
+
+A mistake in the source does not end `dev`, not even in its first build. It ends when changing the source cannot help: for a missing dependency or an output folder that holds something else. Stop it with Ctrl+C, so that a running build can finish.
+
+**Debugging.** Builds from `dev` are readable and contain a source map. In the developer tools of a browser or of the desktop app, find `renderer.ts` under `affine-plugin://<your plugin ID>`. For Android, open `chrome://inspect` in Chrome on a computer that is connected to the device; this needs a debug build of the app. Set breakpoints in handlers instead of `activate`, because the app stops a plugin whose activation takes more than ten seconds.
+
+`build`, `pack`, `catalog` and `all` make small code without a map. Add `--sourcemap` to include one. It contains your complete source code.
+
+## Depend on another plugin
+
+You need the other plugin's package, not its source. Download its ZIP, or point to a catalog on your disk.
+
+```sh
+affine-plugin types block-index.zip
+affine-plugin doctor --with block-index.zip
+affine-plugin dev --with block-index.zip
+```
+
+- `types` copies the `exports.d.ts` of a package to `types/<plugin ID>.d.ts`:
+
+  ```ts
+  import type { BlockIndex } from "./types/ir.abnoos.block-index";
+  const index = ctx.plugins.exports<BlockIndex>("ir.abnoos.block-index");
+  ```
+
+- `doctor --with` finds dependencies in the package. `--catalog` is another name for the same option.
+- `dev --with` adds the package to the catalog for testing, because the app reads one catalog at a time. Repeat the option for more packages. With the source folder of another plugin, `dev` follows its changes too. With a catalog, all of its plugins are added, except an older copy of your own.
+
+To publish types for your own exports, write `exports.d.ts` next to the manifest. It is published alone: import types from `@affine-ext/api`, but not from your other files. Use it in `activate` so that TypeScript compares the two:
+
+```ts
+import type { Greeter } from "./exports";
+export function activate(ctx: PluginContext): Greeter {
+```
+
+## In a build script
+
+`create-affine-plugin/build.mjs` exports `compile(folder, options)`, `packagePlugin(folder, out, options)` and `packageCatalog(paths, out, options)`. The options are `sourcemap` and `development`, which makes the readable builds of `dev`.

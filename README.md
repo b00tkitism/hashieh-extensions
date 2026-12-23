@@ -8,7 +8,7 @@ BetterAFFiNE V12 loads renderer plugins and browser workers. Rebuild the client 
 
 Requires Node 22.24 or newer. Start with `npm ci`, `npm run typecheck`, `npm test` and `npm run build`. The catalog contains the plugin folders, individual ZIPs and an `index.json` with SHA-256 values for each ZIP, renderer and packaged file. Install dependencies before dependent plugins on desktop.
 
-Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Include any bundled dependencies' notices in `THIRD-PARTY.txt` at the plugin root. The catalog build generates the FSRS notice from the installed package. Use a dedicated output folder: rebuilding the full catalog removes obsolete entries listed in its previous index. When upgrading an existing checkout, remove the generated `plugins/block-index/assets/wa-sqlite.wasm` and `plugins/block-index/THIRD-PARTY.txt` before building.
+Packaging sorts entries and fixes ZIP timestamps for reproducible checksums. Include any bundled dependencies' notices in `THIRD-PARTY.txt` at the plugin root. `npm run build` also writes the FSRS notice of Flashcards from the installed package. Use a dedicated output folder: rebuilding the full catalog removes obsolete entries listed in its previous index. When upgrading an existing checkout, remove the generated `plugins/block-index/assets/wa-sqlite.wasm` and `plugins/block-index/THIRD-PARTY.txt` before building.
 
 The CLI stages packages and checks existing ZIPs against their expanded files before replacing them. `pack` refuses to overwrite an indexed plugin. Rebuild that catalog with `npm run build` or use a separate output directory. Keep development feeds separate from production catalogs and keep all outputs outside the plugin's `dist/` and `assets/`.
 
@@ -70,18 +70,18 @@ From the SDK checkout after `npm ci`, use a fresh directory for this example. Th
 mkdir -p hello-example/plugins
 cd hello-example
 node ../packages/cli/create.mjs org.example.hello plugins/hello
-node ../packages/cli/build.mjs doctor plugins/hello --platform web
+node ../packages/cli/bin.mjs doctor plugins/hello --platform web
 ../node_modules/.bin/tsc -p plugins/hello
-node ../packages/cli/build.mjs all
+node ../packages/cli/bin.mjs all
 ```
 
 1. Serve the contents of `hello-example/catalog/` over HTTPS at a dedicated path such as `https://extensions.example.org/hello/plugins/`. Allow cross-origin GETs without credentials. Verify that `index.json` at this URL contains just `org.example.hello`.
 2. In **Settings → Plugins → Add plugin**, enter that catalog URL, save and reload. Install `org.example.hello` and confirm its origin and checksum.
 3. Select text in a paragraph and choose **More → Hello from org.example.hello**. Check the preview and choose **Copy**. With an empty selection the command shows a greeting.
 
-Use the local CLI paths above until `create-affine-plugin` and `@affine-ext/api` are available in your configured registry. The scaffold's npm scripts use those packages. `pack` produces one ZIP and the expanded files; it leaves `index.json` untouched. Use `all` to publish an indexed catalog. Use `renderer.ts` or `renderer.tsx` for UI code and `worker.ts` for an optional module worker.
+Use the local CLI paths above until `create-affine-plugin` and `@affine-ext/api` are available in your configured registry. The scaffold's npm scripts use those packages. `pack` produces one ZIP and the expanded files; it leaves `index.json` untouched. Use `catalog` or `all` to publish an indexed catalog. [Create, test and publish a plugin](docs/command-line.md) describes every command, the files of a plugin, debugging and plugins that depend on others. Use `renderer.ts` or `renderer.tsx` for UI code and `worker.ts` for an optional module worker.
 
-For development, stay in `hello-example/` and run `AFFINE_PLUGIN_OUTPUT=./dev-catalog node ../packages/cli/build.mjs dev plugins/hello`. Serve `dev-catalog/` separately over HTTPS. Each successful build refreshes the single-entry catalog and writes `revision.json`. Connect that catalog in Settings, then reload and approve changes. Return to the SDK root for the upgrade checks below.
+For development, stay in `hello-example/` and run `node ../packages/cli/bin.mjs dev plugins/hello`. Serve `.affine-dev/` separately over HTTPS. Each successful build refreshes this catalog and writes `revision.json`. Add `--with <folder|zip|catalog>` for each plugin that yours requires. Connect the catalog in Settings, then reload and approve changes. Return to the SDK root for the upgrade checks below.
 
 Review the source URL, ID, permissions and fingerprint. Web and mobile web check `/api/auth/session` before applying account preferences. Changing the source URL or any listed file requires fresh approval, including updates that keep the same version. Network plugins run as trusted renderer code on all clients.
 
@@ -248,7 +248,7 @@ Start tags at a word boundary after whitespace or at the beginning of a line. Le
 
 ### Block index 2
 
-Declare `"ir.abnoos.block-index": "^2.1.0"` as a dependency. Its exports are `get(blockId, docId?)`, `blocks(docId)`, `search(text, excludeId?)`, `tags()`, `tagged(tag, limit?, offset?)`, `backlinks(blockId, limit?, offset?, docId?)` and `onDidChange(callback)`. The default page size is 50. Pass a known document ID for a direct lookup. Text search uses the current and recent notes plus AFFiNE's local search. Pasting an AFFiNE block URL selects the note specified in the URL within the current workspace.
+Declare `"ir.abnoos.block-index": "^2.1.0"` as a dependency. Its types are in the package: run `affine-plugin types` on the ZIP, or see [`exports.d.ts`](plugins/block-index/exports.d.ts). The exports are `get(blockId, docId?)`, `blocks(docId)`, `search(text, excludeId?)`, `tags()`, `tagged(tag, limit?, offset?)`, `backlinks(blockId, limit?, offset?, docId?)` and `onDidChange(callback)`. The default page size is 50. Pass a known document ID for a direct lookup. Text search uses the current and recent notes plus AFFiNE's local search. Pasting an AFFiNE block URL selects the note specified in the URL within the current workspace.
 
 Use `backlinks(blockId, 50, 0, docId)` to inspect a particular note. This checks the destination of inline links, PDF citations and synced copies before pagination. Plain tokens without a destination count only when a single locally indexed note owns the block. Omitting `docId` preserves the index-wide lookup.
 

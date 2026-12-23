@@ -12,5 +12,5 @@
     "@affine-ext/api": "1.0.0",
     "fake-indexeddb": "6.2.4"
   },
-  "engines": { "node": ">=22" }
+  "engines": { "node": ">=22.18" }
 }
