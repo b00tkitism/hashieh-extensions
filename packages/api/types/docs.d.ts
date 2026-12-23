@@ -12,6 +12,7 @@ import type { DocContent, DocReads } from "./doc-reads.js";
 import type { Presence } from "./presence.js";
 import type { DocReferences } from "./search.js";
 import type { DocRecords } from "./storage.js";
+import type { MemberOptions, User } from "./organisation.js";
 
 export interface Docs
   extends
@@ -55,6 +56,14 @@ export interface Workspaces {
    * `env.supports("workspace-info")`.
    */
   onDidChange(fn: () => void): Disposable;
+  /**
+   * Who belongs to a workspace, without invitations that were not accepted.
+   * Empty in a local workspace and on a published page. Needs `members.read`.
+   * Rejects with "permission_denied" if the account may not see them, and with
+   * "offline" without a connection. Available with
+   * `env.supports("members")`.
+   */
+  members(ws: Workspace, options?: MemberOptions): Promise<User[]>;
 }
 /** One loaded document. Acquire it from docs.current() or docs.get(). */
 export interface DocHandle

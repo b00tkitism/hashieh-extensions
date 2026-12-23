@@ -115,6 +115,9 @@ const capability = oneOf("capability", [
   "net",
   "ai.generate",
   "ai.tools",
+  "members.read",
+  "comments.read",
+  "comments.write",
 ]);
 const surfaces = z
   .array(oneOf("surface", ["toolbar", "more", "slash", "mobile"]))

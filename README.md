@@ -147,6 +147,11 @@ The contract check compares SDK methods with actual runtime objects. The [consum
 | Read or write `storage.device` or `storage.local`, read workspace values or fetch a stored blob | `storage` |
 | Write a synced workspace value or store a blob | `storage` and `workspace.write` |
 | Contact a server with `ctx.net` | `net`, and its name in `hosts` |
+| Make a journal note (`ctx.journals.ensure`) or change `ctx.folders` and `ctx.collections` | `workspace.write` |
+| Read journals, folders, collections or the current user (`ctx.user`) | None |
+| List the other members of a workspace with `ctx.workspaces.members` | `members.read` |
+| Read comments with `ctx.comments.list` or `watch` | `comments.read` |
+| Add, change, resolve or remove comments | `comments.write` |
 
 List what only some people need in `optionalCapabilities`, and ask with `ctx.permissions.request`.
 

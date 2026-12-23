@@ -17,7 +17,13 @@ export type Capability =
   /** Send text to AFFiNE AI. */
   | "ai.generate"
   /** Offer tools to AFFiNE chat. */
-  | "ai.tools";
+  | "ai.tools"
+  /** See the names and pictures of the other members of a workspace. */
+  | "members.read"
+  /** Read the comments on notes. */
+  | "comments.read"
+  /** Add, change, resolve and remove comments as the user. */
+  | "comments.write";
 
 export interface ChangelogEntry {
   version: string;

@@ -10,6 +10,13 @@ import type { Docs, Workspaces } from "./docs.js";
 import type { Editor, EditorUI } from "./editor.js";
 import type { ClipboardAccess, Files } from "./files.js";
 import type { Network } from "./net.js";
+import type {
+  Collections,
+  Comments,
+  CurrentUser,
+  Folders,
+  Journals,
+} from "./organisation.js";
 import type { Permissions } from "./permissions.js";
 import type { PanelUI } from "./panels.js";
 import type { PluginInfo } from "./plugin.js";
@@ -82,6 +89,11 @@ export interface PluginContext extends Assets, Workers {
   tags: Tags;
   properties: Properties;
   search: Search;
+  journals: Journals;
+  folders: Folders;
+  collections: Collections;
+  user: CurrentUser;
+  comments: Comments;
   ui: PluginUI;
   net: Network;
   permissions: Permissions;

@@ -27,6 +27,7 @@ export * from "./types/local.js";
 export * from "./types/manifest.js";
 export * from "./types/mount.js";
 export * from "./types/net.js";
+export * from "./types/organisation.js";
 export * from "./types/panels.js";
 export * from "./types/permissions.js";
 export * from "./types/plugin.js";

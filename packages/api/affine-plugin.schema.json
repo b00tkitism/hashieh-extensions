@@ -271,6 +271,18 @@
           {
             "const": "ai.tools",
             "description": "Offer tools to AFFiNE chat."
+          },
+          {
+            "const": "members.read",
+            "description": "See the names and pictures of the other members of a workspace."
+          },
+          {
+            "const": "comments.read",
+            "description": "Read the comments on notes."
+          },
+          {
+            "const": "comments.write",
+            "description": "Add, change, resolve and remove comments as the user."
           }
         ]
       },
@@ -300,6 +312,18 @@
           {
             "const": "ai.tools",
             "description": "Offer tools to AFFiNE chat."
+          },
+          {
+            "const": "members.read",
+            "description": "See the names and pictures of the other members of a workspace."
+          },
+          {
+            "const": "comments.read",
+            "description": "Read the comments on notes."
+          },
+          {
+            "const": "comments.write",
+            "description": "Add, change, resolve and remove comments as the user."
           }
         ]
       },
