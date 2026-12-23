@@ -7,7 +7,7 @@ import type { Disposable, Platform } from "./common.js";
 import type { AppearanceUI, Controls } from "./controls.js";
 import type { Properties, Tags } from "./doc-metadata.js";
 import type { Docs, Workspaces } from "./docs.js";
-import type { EditorUI } from "./editor.js";
+import type { Editor, EditorUI } from "./editor.js";
 import type { ClipboardAccess, Files } from "./files.js";
 import type { Network } from "./net.js";
 import type { Permissions } from "./permissions.js";
@@ -70,6 +70,8 @@ export interface PluginContext extends Assets, Workers {
   files: Files;
   commands: Commands;
   selection: SelectionAccess;
+  /** Keys, typed text, completions, pastes and drops in notes. */
+  editor: Editor;
   settings: Settings;
   storage: PluginStorage;
   secrets: Secrets;

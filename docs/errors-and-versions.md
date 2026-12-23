@@ -114,6 +114,7 @@ if (ctx.env.supports("errors")) {
 | `views` | `ctx.ui.views`, `contributes.views`, `onView` events, and a named tab for each `doc.sidebar` slot |
 | `doc-menus` | `menus` and `docs` on commands, and `commands.presentMenu` |
 | `editor-commands` | `multiple`, `group`, `order` and `description` in `editor`, `CommandState` and `refresh` in `commands.present`, `commands.add`, targets for `commands.available`, `kind` on selections, lists in `selection.set`, and `selection.rects` |
+| `editor-input` | `ctx.editor`, and in `ui.decorateText` the line and its block, tones and looks per range, `supported` and `refresh` |
 | `published-pages` | `env.shared`, and a read-only context on published notes |
 | `doc-lifecycle` | `docs.create`, `duplicate`, `trash` and `restore`, and `docs.list` of Trash |
 | `doc-metadata` | `docs.meta`, `docs.updateMeta`, `ctx.tags` and `ctx.properties`, and change events for all of these fields |
