@@ -133,6 +133,31 @@ export interface ConfigureHost {
      */
     editableText?: boolean;
     /**
+     * Let the block be an element of the canvas too, see the kind `custom` of
+     * `CanvasElement`. The feature `"canvas-blocks"` says whether the host has
+     * this. The view fills the element, so give its root `height: 100%` and use a
+     * `ResizeObserver` if it draws for a size. It gets `onCanvas: true` there. The
+     * first click selects the element, the next one goes into the view. Not
+     * together with `children`.
+     */
+    canvas?: {
+      /** The least width and height that the user can give it: 24 by default. */
+      minSize?: readonly [number, number];
+      /** `aspect` keeps the proportions. The default is `free`. */
+      resize?: "free" | "aspect" | "none";
+      /** Whether connectors can end at it. The default is `true`. */
+      connectable?: boolean;
+      /**
+       * An SVG for `Canvas.render`, which copies the view otherwise. Needed for
+       * what cannot be copied, such as WebGL or a frame, and sharp at any size.
+       * Scripts and files from elsewhere do not work in it.
+       */
+      renderStatic?(
+        block: CustomBlock<Widen<P>>,
+        size: readonly [width: number, height: number],
+      ): string;
+    };
+    /**
      * What a file, a copy or a paste into another app holds for the block. The
      * feature `"block-adapters"` says whether the host has this. Without it, and
      * if it throws, is not a string or is blank, that is the text of the block.
@@ -219,6 +244,8 @@ export interface ConfigureHost {
         docId: string;
         readonly: boolean;
         selected: boolean;
+        /** Only with `canvas`: whether the view fills an element of the canvas. */
+        onCanvas?: boolean;
         /** Needs `children: true` and shows the lines of the block in `el`. */
         renderChildren(el: HTMLElement): Disposable;
         /** Needs `editableText: true` and shows the text of the block in `el`. */

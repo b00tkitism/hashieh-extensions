@@ -3,6 +3,7 @@ import type {
   CanvasToolSpec,
   CanvasViewExtensions,
 } from "./canvas-extensions.js";
+import type { CustomProperties } from "./custom-blocks.js";
 import type { Disposable } from "./common.js";
 import type { DocHandle } from "./docs.js";
 
@@ -175,6 +176,24 @@ export type CanvasElement =
     } & CanvasPlace)
   | ({
       /**
+       * Your own element: a block that you registered with `canvas`. The user
+       * selects, moves, resizes, connects, groups, copies and deletes it like any
+       * other. The document stores it as a note with the text, so AFFiNE without
+       * your plugin shows that text, and other plugins read a note. It is a note
+       * for you as well once the user has added other lines to it.
+       */
+      kind: "custom";
+      flavour: string;
+      /** Only when read: the block, for methods of `DocHandle`. */
+      block?: string;
+      /** Fields that you leave out get their default. */
+      props: CustomProperties;
+      /** What is shown without the plugin, see `CustomBlock.text`. */
+      text: string;
+      bounds: CanvasBounds;
+    } & CanvasPlace)
+  | ({
+      /**
        * Anything else, so that nothing on the canvas is hidden: images, embeds
        * and what AFFiNE adds later. It can be moved, resized, connected, put in
        * frames and groups, arranged and removed, but not created.
@@ -192,7 +211,11 @@ type CanvasPatch<T> = T extends { kind: string }
 /** The kind of the element and the fields to change. In `style`, too, only the
  * fields you give are changed. */
 export type CanvasElementPatch =
-  | CanvasPatch<Exclude<CanvasElement, { kind: "frame" }>>
+  | CanvasPatch<Exclude<CanvasElement, { kind: "frame" | "custom" }>>
+  /** `props` too can have only the fields to change. */
+  | (CanvasPatch<Omit<Extract<CanvasElement, { kind: "custom" }>, "props">> & {
+      props?: Partial<CustomProperties>;
+    })
   | (CanvasPatch<Extract<CanvasElement, { kind: "frame" }>> & {
       /** With `bounds`, move the contents by the same distance. They keep their
        * size. Without it, contents stay where they are. */
