@@ -98,32 +98,33 @@ if (ctx.env.supports("errors")) {
 
 `ctx.env.sdkVersion` is the version your manifest declares. `supports(name)` describes the running host and returns `false` for unknown names.
 
-| Feature  | Adds                                 |
-| -------- | ------------------------------------ |
-| `errors` | `PluginError` codes on host failures |
-| `permissions`      | `ctx.permissions`, `optionalCapabilities`, and `hosts` as a limit                                                                                          |
-| `sockets`          | `net.connect`, `net.mode`, and `PluginError` codes from `net.fetch`                                                                                        |
-| `secrets` | `ctx.secrets` |
-| `auth` | `ctx.auth` |
-| `open-external` | `ctx.ui.openExternal` |
-| `modules` | `env.modules`, and the React DOM, Lit and `std/gfx` entries in [shared modules](shared-modules.md) |
-| `blob-refs` | `storage.blobs.retain`, `release` and `list`, the options of `put`, and error codes for uploads |
-| `access` | `docs.access`, `DocHandle.onDidChangeWritable`, the `denied` scan status, and `signal` on `docs.get`, `docs.current`, `docs.readBlocks` and `search.query` |
+| Feature            | Adds                                                                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `secrets`          | `ctx.secrets`                                                                                                                                              |
+| `auth`             | `ctx.auth`                                                                                                                                                 |
+| `open-external`    | `ctx.ui.openExternal`                                                                                                                                      |
+| `errors`           | `PluginError` codes on host failures                                                                                                                       |
+| `access`           | `docs.access`, `DocHandle.onDidChangeWritable`, the `denied` scan status, and `signal` on `docs.get`, `docs.current`, `docs.readBlocks` and `search.query` |
 | `search-index` | `docs.references`, pages, ranges and filters in `search.query`, `search.onDidChangeIndex`, and content providers with an `id`, a `version` and `invalidate` |
-| `tasks` | The second argument, `timeoutMs` and `priority` of `tasks.run`, `diagnostics.start` and `measureSync`, and `stalled`, `tasks`, `workers` and `resources` in snapshots |
-| `schedules` | `tasks.every` and `tasks.exclusive` |
-| `worker-calls` | `call` and `dispose` on workers, for `serveWorker` |
+| `transactions`     | Rollback when a `transact` callback throws, its `undo` and `mergeKey` options, `inherit` in `replaceText` and `applyTextEdits`, and `setText` that edits only what differs |
+| `change-events`    | `kind`, `source`, `self` and `transfers` on changes, `source` and `self` in `watchRecords`, and events for closed notes, titles and tags                   |
 | `local-collections` | In `storage.local`: `collections`, `drop`, `persist`, `persisted` and options for `writer`. In a collection: `entries` and `onDidChange`. On a writer: `close` and revisions from `commit`. Rollback of a migration, and commits that never reject after saving |
 | `update-lifecycle` | `plugin.activationReason`, `plugin.previousVersion`, the `migrateSettings` export, and defaults for saved settings that the schema rejects |
-| `unsaved-work` | `ctx.ui.unsavedWork` |
+| `unsaved-work`     | `ctx.ui.unsavedWork`                                                                                                                                       |
 | `views` | `ctx.ui.views`, `contributes.views`, `onView` events, and a named tab for each `doc.sidebar` slot |
 | `doc-menus` | `menus` and `docs` on commands, and `commands.presentMenu` |
+| `editor-commands` | `multiple`, `group`, `order` and `description` in `editor`, `CommandState` and `refresh` in `commands.present`, `commands.add`, targets for `commands.available`, `kind` on selections, lists in `selection.set`, and `selection.rects` |
 | `published-pages` | `env.shared`, and a read-only context on published notes |
-| `transactions` | Rollback when a `transact` callback throws, its `undo` and `mergeKey` options, `inherit` in `replaceText` and `applyTextEdits`, and `setText` that edits only what differs |
-| `change-events` | `kind`, `source`, `self` and `transfers` on changes, `source` and `self` in `watchRecords`, and events for closed notes, titles and tags |
-| `canvas-structure` | Frame `children`, partial canvas updates with `expected`, `canvas.removeElements`, the removal options and `canvas.orderFrames` |
 | `doc-lifecycle` | `docs.create`, `duplicate`, `trash` and `restore`, and `docs.list` of Trash |
 | `doc-metadata` | `docs.meta`, `docs.updateMeta`, `ctx.tags` and `ctx.properties`, and change events for all of these fields |
 | `doc-links` | `docs.link`, `docs.parseLink`, and a place and mode in `docs.open` |
 | `ai-tool-context` | The context that `run` of an AI tool receives, `network` and `dependsOn` on tools, tools that `contributes.aiTools` declares, and the permission `ai.tools.network` |
 | `workspace-info` | Name, kind, `open`, `shared` and `writable` on workspaces, and `workspaces.onDidChange` |
+| `permissions`      | `ctx.permissions`, `optionalCapabilities`, and `hosts` as a limit                                                                                          |
+| `sockets`          | `net.connect`, `net.mode`, and `PluginError` codes from `net.fetch`                                                                                        |
+| `blob-refs`        | `storage.blobs.retain`, `release` and `list`, the options of `put`, and error codes for uploads                                                            |
+| `canvas-structure` | Frame `children`, partial canvas updates with `expected`, `canvas.removeElements`, the removal options and `canvas.orderFrames`                            |
+| `modules`          | `env.modules`, and the React DOM, Lit and `std/gfx` entries in [shared modules](shared-modules.md)                                                         |
+| `tasks`            | The second argument, `timeoutMs` and `priority` of `tasks.run`, `diagnostics.start` and `measureSync`, and `stalled`, `tasks`, `workers` and `resources` in snapshots |
+| `schedules`        | `tasks.every` and `tasks.exclusive`                                                                                                                        |
+| `worker-calls`     | `call` and `dispose` on workers, for `serveWorker`                                                                                                         |

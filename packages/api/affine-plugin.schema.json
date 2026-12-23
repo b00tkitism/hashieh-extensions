@@ -506,23 +506,23 @@
                   },
                   "multiple": {
                     "type": "boolean",
-                    "description": "Also offer it for several blocks at once. No effect yet."
+                    "description": "Also offer it for several blocks at once. The handler then always gets a list."
                   },
                   "group": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200,
-                    "description": "Commands with the same group appear together. No effect yet."
+                    "description": "Commands with the same group appear together. The slash menu shows its name."
                   },
                   "order": {
                     "type": "number",
-                    "description": "Position within the group, lowest first. No effect yet."
+                    "description": "Position within the group, lowest first."
                   },
                   "description": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 400,
-                    "description": "A second line in the slash menu. No effect yet."
+                    "description": "A second line in the slash menu."
                   }
                 }
               }

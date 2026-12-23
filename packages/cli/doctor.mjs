@@ -208,6 +208,17 @@ export function inspectFiles(dir, m) {
       }
     }
   }
+  // Menus of the editor ask a presenter only while its plugin is active.
+  const early = /^(?:onStartup|onWorkspace|onDoc)$/;
+  if (
+    /\bcommands\s*\.\s*present\(/.test(source) &&
+    m.activation?.length &&
+    !m.activation.some((event) => early.test(event))
+  ) {
+    warnings.push(
+      `${m.id}: commands.present has no effect before the plugin starts. Add onDoc to "activation"`,
+    );
+  }
   return { errors, warnings };
 }
 

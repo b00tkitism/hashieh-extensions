@@ -2,10 +2,26 @@ import type { Disposable, Json } from "./common.js";
 
 export type Surface = "toolbar" | "more" | "slash" | "mobile";
 /**
- * A block, or text in it, when it was read. One can be a block of a page or
- * canvas, an image, or the block that a toolbar or marker belongs to.
+ * What kind of thing is selected.
+ *
+ * - `text`: a caret or a range of text, and every block of a range over several.
+ * - `block`: a whole block of a page, or one that a toolbar or marker belongs to.
+ * - `image`: an image that the user clicked.
+ * - `cell`: something inside a table or database, whose block `id` names.
+ *   `offset` is -1, because the text is not that of the block, and `selected`
+ *   is the selected text of the cell. Read and write cells through the
+ *   properties of the block.
+ * - `canvas`: a block that is selected on a canvas.
+ *
+ * Shapes, connectors and other drawings are no blocks. They are missing here:
+ * use `canvas.selection()`. A selection in a title, a panel or a field is
+ * missing as well.
  */
+export type SelectionKind = "text" | "block" | "image" | "cell" | "canvas";
+/** A block, or text in it, when it was read. */
 export type Selection = {
+  /** Available with `env.supports("editor-commands")`. */
+  kind: SelectionKind;
   workspace: string;
   doc: string;
   id: string;
@@ -22,6 +38,12 @@ export type Selection = {
    */
   readonly revision: string;
 };
+/** What `selection.set` needs. Any {@link Selection} will do. */
+export type SelectionPlace = Pick<
+  Selection,
+  "workspace" | "doc" | "id" | "offset" | "length"
+> &
+  Partial<Pick<Selection, "kind" | "revision" | "selected">>;
 /**
  * AFFiNE's menus for notes. `env.supports("doc-menus")` tells whether the app
  * shows plugin commands there.
@@ -61,6 +83,11 @@ export interface Command {
    * position. Nothing runs while an input method composes text. On Apple
    * devices, Option with a character key types text, so shortcuts with Alt
    * alone get Command added there. The palette shows the result.
+   *
+   * One press runs one command. AFFiNE's own shortcuts come first, then those
+   * that the user chose, then the plugin that was there first. The user sees
+   * a conflict in Settings → Plugins and can choose other keys or none, so
+   * never show the keys from the manifest in your own interface.
    */
   keybinding?: string;
   /**
@@ -96,8 +123,14 @@ export interface Command {
    * Menus, and what the command needs. `flavours`, `selection` and `write`
    * also hold for shortcuts and the palette: the handler does not run without
    * a match. It gets the Selection, or no argument when nothing or several
-   * blocks are selected. Read those with `selection.getAll()`. If they change
-   * while the plugin starts, the handler does not run.
+   * blocks are selected. Read those with `selection.getAll()`, or set
+   * `multiple` to get them. If they change while the plugin starts, the
+   * handler does not run. After a choice from {@link CommandState}, its ID
+   * comes as the second argument.
+   *
+   * Something inside a table or database, of the kind "cell", is only offered
+   * in menus to commands whose `flavours` name `affine:table` or
+   * `affine:database`.
    */
   editor?: {
     surfaces: Surface[];
@@ -108,32 +141,114 @@ export interface Command {
     selection?: "text" | "caret" | "block";
     /** Hide the command where the user cannot edit. */
     write?: boolean;
-    /** Also offer it for several blocks at once. No effect yet. */
+    /**
+     * Also offer it for several blocks at once, such as a range of text over
+     * three paragraphs or two images. The handler and the presenter then always
+     * get `Selection[]`, also for one block. The list is empty if the command
+     * was started from the palette or by its shortcut without a selection. A
+     * command with `write` is offered only if the user can edit all blocks.
+     */
     multiple?: boolean;
-    /** Commands with the same group appear together. No effect yet. */
+    /**
+     * Commands with the same group appear together, set apart from others. The
+     * slash menu shows the name as a heading. Groups of several plugins with
+     * the same name are one.
+     */
     group?: string;
-    /** Position within the group, lowest first. No effect yet. */
+    /** Position within the group, lowest first. The default is 0. */
     order?: number;
-    /** A second line in the slash menu. No effect yet. */
+    /** A second line in the slash menu. */
     description?: string;
   };
 }
+/** An entry of a menu that opens from a command. */
+export interface CommandChoice {
+  /** The handler gets it as its second argument. */
+  id: string;
+  title: string;
+  /** SVG path data, 24 by 24 view box. The default is that of the command. */
+  icon?: string;
+  active?: boolean;
+  disabled?: boolean;
+}
+/** How a command looks for what is selected. */
+export interface CommandState {
+  /** The default is the title in the manifest. */
+  title?: string;
+  /**
+   * Whether a toggle is on, such as Bold on bold text. Leave it out for
+   * commands that are no toggles. The slash menu and the palette ignore it.
+   */
+  active?: boolean;
+  /**
+   * Show the command, but do not let the user start it. The slash menu leaves
+   * it out, and the palette and the shortcut do not run it.
+   */
+  disabled?: boolean;
+  /**
+   * Open a menu with these entries instead of running at once. The More menu
+   * and the slash menu find them by their titles. The palette and the shortcut
+   * run the command without a choice, so ask or use a default then.
+   */
+  items?: CommandChoice[];
+}
+/** An entry as a menu shows it. */
+export interface AvailableCommand extends CommandState {
+  id: string;
+  title: string;
+  aliases: string[];
+  icon?: string;
+  group?: string;
+  description?: string;
+}
+/** What a presenter gets: a list only if the command has `editor.multiple`. */
+export type CommandPresenter = (
+  selection: Selection & Selection[],
+  source: Surface | "palette" | "shortcut",
+) => string | false | undefined | CommandState;
 export interface Commands {
   has(id: string): boolean;
   list(): Command[];
-  available(
-    surface: Surface,
-  ): { id: string; title: string; aliases: string[]; icon?: string }[];
   /**
-   * Return a label, `false` to refuse the command, or `undefined` for the
-   * default. Called for one target at a time, not for several blocks.
+   * What a menu offers for these targets, in its order. The default is the
+   * current selection. Empty if one of them has changed or gone since.
+   */
+  available(surface: Surface, targets?: Selection[]): AvailableCommand[];
+  /**
+   * Refine a command with `editor`: return its label or its
+   * {@link CommandState}, `false` to refuse it, or `undefined` for the default.
+   * Called while a menu opens, so answer at once, from what you already have.
+   * If it throws or returns a promise, the command is left out.
+   *
+   * It only counts while the plugin is active. Before that, menus show what the
+   * manifest says, so a plugin whose menus depend on it also needs `onDoc` or
+   * `onWorkspace` in `activation`. It is asked again before the handler runs,
+   * and can then still refuse.
+   *
+   * Without `editor.multiple`, it is called for one target at a time. Call
+   * `refresh` when the answer has changed for another reason than the
+   * selection. An open toolbar follows.
    */
   present(
     id: string,
-    fn: (
-      selection: Selection,
-      source: Surface | "palette" | "shortcut",
-    ) => string | false | undefined,
+    fn: CommandPresenter,
+  ): Disposable & {
+    /** With `env.supports("editor-commands")`. */
+    refresh(): void;
+  };
+  /**
+   * Add a command that the manifest cannot know, such as one for each template
+   * of the user. It works like a declared one, but not in `menus`, and lasts
+   * until you dispose of it or the plugin stops. So does its handler: do not
+   * call `register` for it. Its ID starts like those in the manifest, and
+   * should stay the same, because the user's choice of a shortcut belongs to
+   * it. Fails with `conflict` if the ID is taken. Available with
+   * `env.supports("editor-commands")`.
+   */
+  add(
+    command: Omit<Command, "menus" | "docs"> & {
+      run(...args: Json[]): unknown;
+    },
   ): Disposable;
   /**
    * Refine a command in `menus`: return its label, `false` to leave it out, or
@@ -165,8 +280,30 @@ export interface SelectionAccess {
    */
   isCurrent(expected: Selection[]): boolean;
   onDidChangeAll(fn: (targets: Selection[]) => void): Disposable;
-  set(
-    at: Pick<Selection, "workspace" | "doc" | "id" | "offset" | "length">,
-  ): void;
+  /**
+   * Select a place, or several, in the active note. The result of `getAll` can
+   * be restored, for example after a prompt. An empty list selects nothing.
+   *
+   * Several texts have to follow each other: to the end of the first, all of
+   * those between, and from the start of the last. Several whole blocks have to
+   * be of one kind. Fails with `invalid` for anything else and for the kind
+   * "cell", and with `stale` if the note is not the active one, a block is gone
+   * or a `revision` no longer matches. Leave out `revision` after you changed
+   * the text yourself. The old selection then stays.
+   *
+   * Moves the focus to the note, unless something else has it.
+   */
+  set(at: SelectionPlace | SelectionPlace[]): void;
+  /**
+   * Where these places are in the window, from top to bottom: one rectangle for
+   * each line of text, and one for each whole block. The default is what is
+   * selected. A caret has no width. Parts that are not shown have none, for
+   * example in another note or a closed toggle.
+   *
+   * They are right until the page scrolls or changes. For a panel at the
+   * selection, pass a function: `anchor: () => ctx.selection.rects(at)[0]`.
+   * Available with `env.supports("editor-commands")`.
+   */
+  rects(at?: SelectionPlace | SelectionPlace[]): DOMRect[];
   onDidChange(fn: (at: Selection | undefined) => void): Disposable;
 }

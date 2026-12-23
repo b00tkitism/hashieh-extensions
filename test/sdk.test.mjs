@@ -395,6 +395,17 @@ test("doctor compares the manifest with the plugin's files and covers every fold
   }
   await writeFile(join(dir, "settings.json"), '{"type":"object"}');
   assert.deepEqual(inspect().errors, []);
+  // A presenter that starts too late to change the first menu.
+  await writeFile(
+    join(dir, "menus.ts"),
+    'ctx.commands.present("template.run", () => false);',
+  );
+  const early = (activation) =>
+    inspectFiles(dir, { ...changed, activation }).warnings.filter((text) =>
+      text.includes("commands.present"),
+    );
+  assert.match(early(["onCommand:template.run"])[0], /Add onDoc/);
+  assert.deepEqual(early(["onCommand:template.run", "onDoc"]), []);
   await writeFile(file, JSON.stringify(changed));
   const { files } = await packagePlugin(dir, join(dir, "catalog"));
   assert(files["locales/fa.json"] && files["settings.json"]);

@@ -67,6 +67,39 @@ ctx.ui.views.open("words.board", { params: { word: "note" } });
 
 A `main` view has an address that contains its `params`, so Reload, Back and copied links work. A link to it in a note opens it in place, like a link to a note. So does a `target="_blank"` link in your own interface, unless your code calls `preventDefault()`. A `sidebar` view is a tab beside each note, and each pane of a split view has its own. It receives the next note through `update`, and with `keepMounted` it also stays alive behind other tabs, so drafts and streams go on. On mobile, the Plugins button on every page lists main views, and in a note also sidebar views. See [the view types](../packages/api/types/views.d.ts).
 
+## Commands for several blocks
+
+A command is offered for one block at a time, unless it sets `multiple`. Its handler then always gets a list. `group` and `order` arrange commands, and `description` is a second line in the slash menu.
+
+```json
+{
+  "id": "words.color",
+  "title": "Color",
+  "editor": {
+    "surfaces": ["toolbar", "slash", "mobile"],
+    "multiple": true,
+    "group": "Words",
+    "order": 1,
+    "description": "Mark words with a color",
+    "write": true
+  }
+}
+```
+
+`commands.present` shows the state of a command, or a menu of choices. The handler gets the ID of the choice as its second argument. Presenters only work in an active plugin, so add `onDoc` to `activation`:
+
+```ts
+ctx.commands.present("words.color", (targets) => ({
+  active: targets.some((at) => colorOf(at)),
+  items: colors.map(({ id, title }) => ({ id, title })),
+}));
+ctx.commands.register("words.color", (targets, choice) => {
+  for (const at of targets as Selection[]) setColor(at, choice as string);
+});
+```
+
+`commands.add({ id, title, run })` adds commands that depend on the user's data, such as one for each template. They appear in the palette, and can have shortcuts and an `editor` part too. See [the command types](../packages/api/types/commands.d.ts).
+
 ## Menus for notes
 
 `menus` puts a command in AFFiNE's own menus: `doc.header`, `doc.menu`, `docs.context` and `app.export`. The handler gets the notes the menu was opened for. On small screens one menu stands for several of these places. It lists a command once, with the first of them as `menu`.
@@ -101,6 +134,8 @@ Write modifiers first, then a character or other [`KeyboardEvent.key`](https://d
 A shortcut works only in a note if its command declares `editor.write`, `editor.flavours` or `editor.selection`, and everywhere otherwise. `keybindingScope` (`editor` or `app`) overrides this. The command's rules hold either way.
 
 On macOS, Option with a letter, digit or punctuation key types another character. A shortcut such as `Alt+KeyW` needs Command as well there, in either scope, and the palette shows it so. Write `$mod+Alt+KeyW` to have one combination everywhere. Name punctuation keys by their code, such as `$mod+Alt+Slash`.
+
+One press runs one command. AFFiNE's own shortcuts come first, then those the user chose, then the plugin that was there first. A shortcut that lost does nothing. The command list in **Settings → Plugins** names the conflict there, and lets the user choose other keys or none. To stay clear of AFFiNE's shortcuts, avoid `$mod` with a single letter, and `$mod+Shift` or `$mod+Alt` with a digit.
 
 ## Permissions
 

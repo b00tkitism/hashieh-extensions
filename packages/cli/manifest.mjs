@@ -675,11 +675,6 @@ const pending = [
   ["publisherKey", (m) => m.publisherKey],
   ["locales", (m) => m.locales],
   ["lazyAssets", (m) => m.lazyAssets],
-  ...["multiple", "group", "order", "description"].map((key) => [
-    `contributes.commands editor.${key}`,
-    (m) =>
-      m.contributes?.commands?.some((item) => item.editor?.[key] !== undefined),
-  ]),
 ];
 
 /** Fields in use that this SDK release accepts but no host reads yet. */
