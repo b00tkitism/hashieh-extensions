@@ -1,5 +1,14 @@
 import type { Disposable } from "./common.js";
 
+/** Where a link in Markdown leads: to an address or a note in this workspace. */
+export type MarkdownLink =
+  | { url: string; doc?: undefined; block?: undefined }
+  | { url?: undefined; doc: string; block?: string };
+export interface MarkdownView extends Disposable {
+  /** Show this whole text instead. Call it as often as the text grows. */
+  update(markdown: string): void;
+}
+
 /** How the user tried to close a panel. "backdrop" is a press outside it,
  * "back" is Android Back. */
 export type PanelCloseReason = "escape" | "backdrop" | "button" | "back";
@@ -219,6 +228,24 @@ export interface PanelUI {
           | readonly QuickPickItem<T>[]),
     options?: QuickPickOptions,
   ): Promise<T | undefined>;
+  /**
+   * Show Markdown at the end of `el`, for example the answer of a model. The
+   * feature `"markdown-view"` says whether the host has this.
+   *
+   * The text can be untrusted: HTML in it is shown as code, and pictures from
+   * other servers as links, so nothing runs and nothing loads. Math is shown as
+   * its source. Elements that an update does not change stay, with what the user
+   * selected in them. For screen readers, announce the end of an answer in a
+   * status of your own, not each update.
+   *
+   * It shows the text as it is until the converter has loaded. Links to notes
+   * open them, others open a browser, unless `onLink` takes over.
+   */
+  renderMarkdown(
+    el: Element,
+    markdown: string,
+    options?: { onLink?(link: MarkdownLink): void },
+  ): MarkdownView;
   /**
    * Show untrusted HTML in a frame with an origin of its own. Its scripts run,
    * but cannot reach the app, its storage or its cookies. When the document has

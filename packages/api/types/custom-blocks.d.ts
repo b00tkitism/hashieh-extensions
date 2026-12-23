@@ -132,6 +132,34 @@ export interface ConfigureHost {
      * a part of the text, such as `formatText`, use `doc.parent(id)`.
      */
     editableText?: boolean;
+    /**
+     * What a file, a copy or a paste into another app holds for the block. The
+     * feature `"block-adapters"` says whether the host has this. Without it, and
+     * if it throws, is not a string or is blank, that is the text of the block.
+     * Lines in the block follow below. PDF files and clients without the plugin
+     * always have the text, so keep it useful.
+     *
+     * Runs without the view, perhaps before `activate`, for a note that may not
+     * be open. So use only `block`, and return at once.
+     */
+    export?: {
+      /** Used as it is. To read it back, write a fence, see `import`. */
+      markdown?(block: CustomBlock<Widen<P>>): string;
+      /** Only text elements, tables, links and pictures stay, without styles. */
+      html?(block: CustomBlock<Widen<P>>): string;
+    };
+    /**
+     * Read the block back from Markdown that is imported or pasted: a code block
+     * whose language is `fence`, such as "chart".
+     */
+    import?: {
+      fence: string;
+      /**
+       * `source` is what is between the fences. Return this type of block, or
+       * undefined to leave the code block as it is, which an error does too.
+       */
+      parse(source: string): CustomBlock<Widen<P>> | undefined;
+    };
     /** Flat scalar schema. The text fallback is supplied by the host. */
     defaults: P;
     /** Keep original stored names/types across a rename or type
