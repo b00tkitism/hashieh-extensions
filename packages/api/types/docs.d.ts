@@ -1,10 +1,11 @@
 import type { DocAccess, DocWriteAccess } from "./access.js";
 import type { DocBlocks } from "./blocks.js";
-import type { CanvasImage } from "./canvas.js";
+import type { CanvasContent, CanvasImage } from "./canvas.js";
 import type { DocChanges, DocsChanges } from "./changes.js";
 import type { Disposable, Workspace, WorkspaceInfo } from "./common.js";
 import type { DocCustomBlocks } from "./custom-blocks.js";
 import type { DocDelivery } from "./delivery.js";
+import type { DocEdits } from "./doc-edits.js";
 import type { DocLifecycle } from "./doc-lifecycle.js";
 import type { DocLinks, OpenTarget } from "./doc-links.js";
 import type { DocMetadata } from "./doc-metadata.js";
@@ -17,6 +18,7 @@ import type { MemberOptions, User } from "./organisation.js";
 export interface Docs
   extends
     DocAccess,
+    DocEdits,
     DocLifecycle,
     DocLinks,
     DocMetadata,
@@ -65,7 +67,10 @@ export interface Workspaces {
    */
   members(ws: Workspace, options?: MemberOptions): Promise<User[]>;
 }
-/** One loaded document. Acquire it from docs.current() or docs.get(). */
+/**
+ * One loaded document. Acquire it from docs.current() or docs.get(), and
+ * `dispose` it when you are done. For a single change, use `docs.edit`.
+ */
 export interface DocHandle
   extends
     DocBlocks,
@@ -77,6 +82,13 @@ export interface DocHandle
     DocDelivery,
     DocWriteAccess {
   id: string;
+  /**
+   * The canvas of this document, with the same calls as a `Canvas` on screen:
+   * `doc.canvas.insertElement(doc, …)` inside `doc.transact`. It works in Page
+   * mode and for a document that nobody has open, and never changes the view.
+   * Throws `unavailable` in a document without a canvas.
+   */
+  readonly canvas: CanvasContent;
   /** Detached native image metadata. Undefined for missing or invalid geometry. */
   image(id: string): Omit<CanvasImage, "size"> | undefined;
   presence: Presence;

@@ -21,7 +21,7 @@ export function draw(
       shape: decision ? "diamond" : "rect",
       bounds: [x - 206, y - 56, 156, 112],
       text: decision ? "Ready?" : "Start",
-      filled: true,
+      style: { fill: "--affine-palette-shape-yellow", strokeWidth: 2 },
     });
     const end = canvas.insertElement(doc, {
       kind: "shape",
@@ -34,6 +34,7 @@ export function draw(
       source: { id: start },
       target: { id: end },
       mode: route,
+      ...(decision ? { label: "yes" } : {}),
     });
     ids.push(start, end, edge);
   });
@@ -125,8 +126,8 @@ export function activate(ctx: PluginContext) {
               }
               for (const { id, value } of selected) {
                 if (
-                  [id, value.source.id, value.target.id].some((key) =>
-                    canvas.locked(key),
+                  [id, value.source.id, value.target.id].some(
+                    (key) => key !== undefined && canvas.locked(key),
                   )
                 ) {
                   throw new Error(
