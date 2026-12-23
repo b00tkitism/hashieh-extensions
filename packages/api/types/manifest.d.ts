@@ -163,7 +163,10 @@ export interface Manifest {
    * first is the fallback. No effect yet.
    */
   locales?: Record<string, string>;
-  /** Files under assets/ to read on demand. No effect yet. */
+  /**
+   * Files under assets/ that a start does not read. Get them with
+   * `ctx.readAsset`; `ctx.assetUrl` refuses them.
+   */
   lazyAssets?: string[];
   contributes?: {
     commands?: Command[];

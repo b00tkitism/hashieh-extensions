@@ -127,6 +127,12 @@ Plugins that a reader has installed also run on published notes, read-only. `ctx
 
 Running a declared command, showing a declared view or calling a [declared AI tool](../AI.md#declare-tools-in-the-manifest) always activates its plugin. Other events are `onStartup`, `onWorkspace`, `onDoc`, `onSlot:<slot name or own slot ID>`, `onBlock:<flavour>`, `onCommand:<command ID>` and `onAITool:<own tool ID>`. To follow a command or block of another plugin, declare that plugin as a dependency. AFFiNE's own names, such as `affine:paragraph`, need no declaration.
 
+## Startup
+
+A start waits for as little of your plugin as it can. It imports the code before the app opens only if the plugin declares `blockFlavours` or `inlineAttributes`, exports `configure` or `migrateSettings`, or has nothing that would activate it. Any other plugin is imported at its first activation, once it has run on the device and shown what it exports. A start that is still waiting for files after a few seconds opens without the plugin, which then runs after a reload.
+
+Put large files under `assets/` that not every run needs into `lazyAssets`. Installing downloads and checks them like all others, so they work offline, but a start does not read them; get them with [`ctx.readAsset`](../packages/api/types/assets.d.ts).
+
 ## Shortcuts
 
 Write modifiers first, then a character or other [`KeyboardEvent.key`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/key) in any case, or an exact [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code): `$mod+Shift+KeyY`. `$mod` is Command on Apple devices and Control elsewhere. The other modifiers are `Shift`, `Alt`, `Control` and `Meta`. Separate the presses of a sequence with a space: `g KeyI`.
@@ -189,4 +195,4 @@ For records, use the `migrate` function of [local storage](../README.md#stable-p
 
 ## Accepted, but without effect yet
 
-These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `author`, `homepage`, `repository`, `license`, `publisherKey`, `locales`, `lazyAssets`, and `multiple`, `group`, `order` and `description` on its `editor`.
+These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `author`, `homepage`, `repository`, `license`, `publisherKey`, `locales`, and `multiple`, `group`, `order` and `description` on its `editor`.

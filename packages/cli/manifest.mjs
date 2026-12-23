@@ -677,7 +677,6 @@ const pending = [
   ["license", (m) => m.license],
   ["publisherKey", (m) => m.publisherKey],
   ["locales", (m) => m.locales],
-  ["lazyAssets", (m) => m.lazyAssets],
 ];
 
 /** Fields in use that this SDK release accepts but no host reads yet. */
