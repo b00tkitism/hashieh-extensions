@@ -3,7 +3,9 @@ import { createRoot } from "react-dom/client";
 class SlotBoundary extends ReactComponent {
   state = { error: null };
   static getDerivedStateFromError(error) {
-    return { error: String(error) };
+    return {
+      error: (error instanceof Error && error.message) || String(error),
+    };
   }
   render() {
     return this.state.error

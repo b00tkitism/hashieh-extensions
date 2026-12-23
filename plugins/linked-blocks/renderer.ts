@@ -9,7 +9,7 @@ import type {
 import { html, render } from "lit";
 import type { BlockIndex } from "../block-index/renderer";
 import { tagMatches } from "../../shared/tags";
-import { active } from "../../shared/ui";
+import { active, errorText } from "../../shared/ui";
 import { locate, source, target } from "../../shared/blocks";
 import { actionsCSS } from "../../shared/actions";
 import { findBlock } from "./search";
@@ -99,7 +99,7 @@ class LiveBlock {
         if (ticket !== this.ticket) {
           return;
         }
-        this.output = String(err);
+        this.output = errorText(err);
         render(this.renderBlock(), this.el);
       });
   };

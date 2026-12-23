@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
+import { PluginError } from "../packages/api/errors.js";
 
 // Only the controls used by the command and PDF layer mounts are needed.
 // Run their actual event handlers against detached storage snapshots.
@@ -256,6 +257,21 @@ test("stale property changes preserve nested values, deletions and the draft", a
   await click("Save property");
   assert.equal(metadata.get("Orbit"), false);
   assert.match(find((el) => el.role === "alert").textContent, /unavailable/);
+});
+
+test("a refused property change shows its message without a class name", async (t) => {
+  const { command, click, find, doc, metadata } = await fixture(t, "workbench");
+  metadata.set("Orbit", 1);
+  await command("workbench.inspect");
+  await click("Edit");
+  doc.transact = () => {
+    throw new PluginError("read_only", "Read-only document");
+  };
+  await click("Save property");
+  assert.equal(
+    find((el) => el.role === "alert").textContent,
+    "Read-only document",
+  );
 });
 
 test("Trash updates the badge, queue and Manage without changing the saved deck", async (t) => {

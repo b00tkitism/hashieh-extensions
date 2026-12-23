@@ -1,6 +1,6 @@
 import type { DocHandle, Json, PluginContext } from "@affine-ext/api";
 import type { BlockIndex } from "../block-index/renderer";
-import { active, title } from "../../shared/ui";
+import { active, errorText, title } from "../../shared/ui";
 import { label, locate, source, target } from "../../shared/blocks";
 import {
   action as button,
@@ -183,7 +183,7 @@ export function activate(ctx: PluginContext) {
           doc.transact(() => ext.set(name, data));
           ctx.ui.dismiss(el);
         } catch (e) {
-          error.textContent = String(e);
+          error.textContent = errorText(e);
         }
       };
       el.append(form);

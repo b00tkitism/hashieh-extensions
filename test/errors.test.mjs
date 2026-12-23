@@ -70,3 +70,98 @@ test("importing only the errors bundles no React", async () => {
   assert(!text.includes("__AFFINE_EXT__"), text);
   assert(text.length < 2500, `${text.length} characters`);
 });
+
+async function load(entry, plugins = []) {
+  const { outputFiles } = await build({
+    entryPoints: [entry],
+    format: "esm",
+    bundle: true,
+    write: false,
+    plugins,
+  });
+  return import(
+    "data:text/javascript;base64," +
+      Buffer.from(outputFiles[0].contents).toString("base64")
+  );
+}
+const refused = new PluginError("read_only", "Read-only document");
+
+test("a failed React view shows its message without a class name", async (t) => {
+  let boundary;
+  globalThis.__createRoot = () => ({
+    render: (element) => (boundary = element.type),
+  });
+  t.after(() => delete globalThis.__createRoot);
+  const { mountReact } = await load("packages/api/mount.js", [
+    {
+      name: "root",
+      setup({ onResolve, onLoad }) {
+        onResolve({ filter: /^react-dom\/client$/ }, ({ path }) => ({
+          path,
+          namespace: "root",
+        }));
+        onLoad({ filter: /./, namespace: "root" }, () => ({
+          contents: "export const createRoot = globalThis.__createRoot;",
+        }));
+      },
+    },
+  ]);
+  mountReact(() => null)({}, {});
+  for (const [reason, text] of [
+    [refused, "Read-only document"],
+    [new DOMException("", "AbortError"), "AbortError"],
+    ["Plain text", "Plain text"],
+  ]) {
+    assert.equal(boundary.getDerivedStateFromError(reason).error, text);
+  }
+});
+
+test("shared buttons and the diagram example show failures without a class name", async (t) => {
+  t.after(() => {
+    delete globalThis.document;
+    delete globalThis.alert;
+  });
+  const element = () => ({ style: {}, setAttribute() {}, append() {} });
+  const created = [];
+  globalThis.document = {
+    createElement: () => created[created.push(element()) - 1],
+  };
+  const alerts = [];
+  globalThis.alert = (text) => alerts.push(text);
+  const { button } = await load("shared/ui.ts");
+  await button("Save", () => {
+    throw refused;
+  }).onclick();
+  assert.deepEqual(alerts, ["Read-only document"]);
+
+  const { activate } = await load("examples/diagram/renderer.ts");
+  let run;
+  let rows;
+  const canvas = { active: true, docId: "doc", readonly: false };
+  canvas.viewport = () => ({ center: [0, 0], width: 1, height: 1, zoom: 1 });
+  const doc = { id: "doc", canWrite: true };
+  doc.transact = () => {
+    throw refused;
+  };
+  activate({
+    canvas: { open: async () => canvas },
+    commands: { register: (_, fn) => (run = fn) },
+    docs: { current: async () => doc },
+    ui: {
+      controls: {
+        searchableList: (_, items) => {
+          rows = items;
+          return element();
+        },
+        toolbar: element,
+        menu: element,
+        layout: element,
+      },
+      openPanel: (_, mount) => mount(element(), { close: assert.fail }),
+    },
+  });
+  created.length = 0;
+  await run();
+  rows[0].onClick();
+  assert(created.some((el) => el.textContent === "Read-only document"));
+});

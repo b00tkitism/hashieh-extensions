@@ -72,7 +72,8 @@ export function activate(ctx: PluginContext) {
           change();
           panel.close();
         } catch (reason) {
-          notice.textContent = String(reason);
+          notice.textContent =
+            reason instanceof Error ? reason.message : String(reason);
         }
       }
       const picker = controls.searchableList(

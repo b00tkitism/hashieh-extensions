@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
 import * as Y from "yjs";
+import { PluginError } from "../packages/api/errors.js";
 import { rewrite } from "../packages/cli/build.mjs";
 
 // Load the stable bundle with only its public SDK and shared Lit runtime.
@@ -219,6 +220,16 @@ test("stable registration preserves historical attributes and Unicode tag offset
     ),
     ["#one", "#دوم", "#deep/path"],
   );
+});
+
+test("a failed query shows its message without a class name", async (t) => {
+  const { mount, index } = await fixture(t);
+  index.tagged = async () => {
+    throw new PluginError("closed", "Closed workspace");
+  };
+  const { el } = mount("query", "#tag");
+  await new Promise(setImmediate);
+  assert.deepEqual(el.template.values, ["Closed workspace"]);
 });
 
 test("PDF labels fall back to the original token when the service is absent or withdrawn", async (t) => {

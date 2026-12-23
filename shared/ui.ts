@@ -1,4 +1,7 @@
 import type { PluginContext, DocHandle } from "@affine-ext/api";
+/** Text for people. String(error) puts the class name first. */
+export const errorText = (error: unknown) =>
+  (error instanceof Error && error.message) || String(error);
 export function button(text: string, run: () => unknown) {
   const el = document.createElement("button");
   el.textContent = text;
@@ -7,7 +10,7 @@ export function button(text: string, run: () => unknown) {
   el.onclick = () =>
     Promise.resolve()
       .then(run)
-      .catch((e) => alert(String(e)));
+      .catch((e) => alert(errorText(e)));
   return el;
 }
 export function title(el: HTMLElement, value: string) {
