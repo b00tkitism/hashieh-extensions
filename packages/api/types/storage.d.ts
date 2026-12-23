@@ -63,6 +63,10 @@ export interface PluginStorage {
    * the keys whose values differ, so do not keep a copy without listening.
    */
   device: ObservableStorage;
+  /**
+   * Syncs to every member of the workspace, who can all read it. Never keep a
+   * credential here or in "workspace" settings; use PluginContext.secrets.
+   */
   workspace: ObservableStorage;
   blobs: Blobs;
 }

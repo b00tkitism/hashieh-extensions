@@ -1,5 +1,6 @@
 import type { AI } from "./ai.js";
 import type { Assets } from "./assets.js";
+import type { Auth, ExternalUI } from "./auth.js";
 import type { CanvasAccess } from "./canvas.js";
 import type { Commands, SelectionAccess } from "./commands.js";
 import type { Disposable, Platform } from "./common.js";
@@ -11,11 +12,12 @@ import type { Network } from "./net.js";
 import type { PanelUI } from "./panels.js";
 import type { PluginServices } from "./plugins.js";
 import type { Search } from "./search.js";
+import type { Secrets } from "./secrets.js";
 import type { PluginStorage, Settings } from "./storage.js";
 import type { Diagnostics, Tasks, Workers } from "./tasks.js";
 import type { Slots } from "./views.js";
 
-export interface PluginUI extends AppearanceUI, PanelUI, EditorUI {
+export interface PluginUI extends AppearanceUI, PanelUI, EditorUI, ExternalUI {
   controls: Controls;
   slots: Slots;
 }
@@ -47,6 +49,8 @@ export interface PluginContext extends Assets, Workers {
   selection: SelectionAccess;
   settings: Settings;
   storage: PluginStorage;
+  secrets: Secrets;
+  auth: Auth;
   workspaces: Workspaces;
   docs: Docs;
   search: Search;

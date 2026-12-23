@@ -87,5 +87,8 @@ if (ctx.env.supports("errors")) {
 | Feature  | Adds                                 |
 | -------- | ------------------------------------ |
 | `errors` | `PluginError` codes on host failures |
+| `secrets` | `ctx.secrets` |
+| `auth` | `ctx.auth` |
+| `open-external` | `ctx.ui.openExternal` |
 | `blob-refs` | `storage.blobs.retain`, `release` and `list`, the options of `put`, and error codes for uploads |
 | `access` | `docs.access`, `DocHandle.onDidChangeWritable`, the `denied` scan status, and `signal` on `docs.get`, `docs.current`, `docs.readBlocks` and `search.query` |

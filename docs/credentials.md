@@ -1,0 +1,81 @@
+# Credentials and sign-in
+
+`ctx.secrets` keeps tokens and keys. `ctx.auth` signs people in to another service. `ctx.ui.openExternal` opens a page in the browser. [secrets.d.ts](../packages/api/types/secrets.d.ts) and [auth.d.ts](../packages/api/types/auth.d.ts) have the exact rules.
+
+## Where to keep what
+
+| Place                                      | Who can read it                              | Credentials |
+| ------------------------------------------ | -------------------------------------------- | ----------- |
+| `ctx.secrets`                              | This plugin, for one account on this device  | Yes         |
+| `ctx.storage.device`, "user" settings      | Anyone with access to the browser profile    | No          |
+| `ctx.storage.workspace`, "workspace" settings, records | Every member of the workspace    | Never       |
+
+On desktop and Android, secrets are encrypted with a key from the operating system. In browsers, on iOS and on Linux without a keyring they are not; `ctx.secrets.protection` is then `"browser"`. Neither protects them from another installed plugin, because plugins share the app's rights.
+
+## Sign in with OAuth
+
+Declare `net` for the sign-in and `storage` for the tokens, and add `onStartup` to `activation` so that a sign-in can finish after a restart.
+
+```ts
+import type { AuthorizeResult, PluginContext } from "@affine-ext/api";
+
+const provider = "https://login.example.org";
+const client = "your-public-client-id";
+
+async function requestTokens(ctx: PluginContext, body: Record<string, string>) {
+  const response = await ctx.net.fetch(`${provider}/token`, {
+    method: "POST",
+    credentials: "omit",
+    body: new URLSearchParams({ client_id: client, ...body }),
+  });
+  if (!response.ok) {
+    throw new Error(`Token request failed: ${response.status}`);
+  }
+  await ctx.secrets.set("tokens", await response.text());
+}
+
+async function finish(ctx: PluginContext, result: AuthorizeResult) {
+  const { params, redirectUri, codeVerifier } = result;
+  if (!params.code || !codeVerifier) {
+    ctx.ui.notify(params.error_description ?? "The sign-in was refused.");
+    return;
+  }
+  await requestTokens(ctx, {
+    grant_type: "authorization_code",
+    code: params.code,
+    redirect_uri: redirectUri,
+    code_verifier: codeVerifier,
+  });
+}
+
+export function activate(ctx: PluginContext) {
+  ctx.auth.onDidResume((result) => finish(ctx, result).catch(ctx.log.error));
+}
+
+// Call this directly in a click handler.
+export async function connect(ctx: PluginContext) {
+  const url = new URL(`${provider}/authorize`);
+  url.search = String(
+    new URLSearchParams({ client_id: client, response_type: "code", scope: "tasks" }),
+  );
+  await finish(ctx, await ctx.auth.authorize({ url: url.href }));
+}
+```
+
+The provider's token endpoint must allow requests from the app's origin (CORS).
+
+Register `ctx.auth.redirectUri` with the provider:
+
+- **Web:** `https://<server>/plugin-callback.html`. Every AFFiNE server has its own address, so people who host their own may need their own client ID. Ask for it in your settings.
+- **Desktop and mobile apps:** `affine://plugin/<plugin ID>/callback`.
+
+Some providers accept only https addresses. Host a small page that sends the browser on to the app with its whole query, register that page, and pass it as `redirectUri`:
+
+```html
+<script>
+  // Only ever redirect to your own plugin.
+  location.replace("affine://plugin/org.example.tasks/callback" + location.search);
+</script>
+```
+
+The page sees the one-time code but not the PKCE verifier, so it cannot use the code by itself.
