@@ -45,9 +45,10 @@ export interface PluginModule {
    * If it throws, the saved values are used as they are and the error is shown
    * in the plugin's settings.
    *
-   * If members with different versions change workspace settings at the same
-   * time, it also runs without the settings that the older one changed, to find
-   * what depends on them. An error then is not reported.
+   * While members have different versions, each version goes on with its own
+   * workspace settings. When an older one changes some, this runs with all its
+   * settings from before and after the change, and what comes out differently is
+   * changed here too. An error for those from before is not reported.
    */
   migrateSettings?(
     values: Record<string, Json>,
