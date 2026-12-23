@@ -95,8 +95,8 @@ export interface Tasks {
    * Cancelling rejects at once, but the task keeps its slot until its function
    * settles, so pass the signal to everything it awaits. Do not wait for
    * another task inside one: if two tasks do, both can wait for a free slot
-   * forever. A task that never settles counts as `stalled` until the app is reloaded. Use `createWorker`
-   * for heavy computation.
+   * forever. A task that never settles counts as `stalled` until the app is
+   * reloaded. Use `createWorker` for heavy computation.
    */
   run<T>(
     name: string,

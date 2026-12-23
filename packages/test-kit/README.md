@@ -89,8 +89,9 @@ helper waits while tasks keep ending, and gives up when none has ended for 2
 seconds.
 
 It sees what the plugin registered through its context, not DOM listeners or
-timers of its own, or a `tasks.exclusive` call that never ends. Register those with `ctx.onDispose(cleanup, "timer")` and
-dispose the returned object to include them.
+timers of its own, or a `tasks.exclusive` call that never ends. Register
+listeners and timers with `ctx.onDispose(cleanup, "timer")` and dispose the
+returned object to include them.
 
 ## Deterministic AI
 
