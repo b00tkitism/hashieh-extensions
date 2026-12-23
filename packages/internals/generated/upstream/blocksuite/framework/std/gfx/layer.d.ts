@@ -75,6 +75,12 @@ export declare class LayerManager extends GfxExtension {
     private _removeFromLayer;
     private _refreshElementsInLayer;
     private _reset;
+    private _reorder;
+    /**
+     * The contents of a container move along with it in the order. Many of them,
+     * or containers among them, are cheaper to place by sorting everything once.
+     */
+    private _shouldReorder;
     /**
      * @returns a boolean value to indicate whether the layers have been updated
      */

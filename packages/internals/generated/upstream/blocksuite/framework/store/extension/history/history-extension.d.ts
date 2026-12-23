@@ -15,6 +15,7 @@ export declare class HistoryExtension extends StoreExtension {
     get canRedo$(): import("@preact/signals-core").Signal<boolean>;
     get canUndo$(): import("@preact/signals-core").Signal<boolean>;
     get undoManager(): Y.UndoManager;
+    private readonly _beforeObservers;
     loaded(): void;
     private readonly _historyObserver;
     disposed(): void;

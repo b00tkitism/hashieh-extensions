@@ -1,4 +1,5 @@
-import type { Array as YArray, Map as YMap } from 'yjs';
+import type { Array as YArray, Map as YMap, Text as YText } from 'yjs';
+import type { Text } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/text/index";
 export type UnRecord = Record<string, unknown>;
 export type Native2Y<T> = T extends Record<string, infer U> ? YMap<U> : T extends Array<infer U> ? YArray<U> : T;
 export type TransformOptions = {
@@ -7,4 +8,9 @@ export type TransformOptions = {
 };
 export type ProxyOptions<T> = {
     onChange?: (data: T, isLocal: boolean) => void;
+    /**
+     * What the model has made of each shared text so far. A `Text` listens to its
+     * shared text for good, so another one for the same text would add up.
+     */
+    texts?: WeakMap<YText, Text>;
 };

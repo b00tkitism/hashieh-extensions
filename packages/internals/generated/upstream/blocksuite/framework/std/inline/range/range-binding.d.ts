@@ -7,6 +7,8 @@ export declare class RangeBinding {
     manager: RangeManager;
     private _compositionStartCallback;
     private readonly _computePath;
+    /** Delete the other blocks of a range after the first took over their text. */
+    private readonly _deleteJoinedBlocks;
     private readonly _onBeforeInput;
     private readonly _onCompositionEnd;
     private readonly _onCompositionStart;

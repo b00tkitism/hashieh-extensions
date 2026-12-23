@@ -433,14 +433,27 @@ export declare class Store {
      * Delete a block from the store
      * @param model - The block model or block ID to delete
      * @param options - Optional options for the deletion
-     * @param options.bringChildrenTo - Optional block model to bring children to
+     * @param options.bringChildrenTo - Optional block model to bring children to.
+     * If it does not accept one of them, nothing is deleted.
+     * @param options.bringRejectedTo - Optional block model for the children that
+     * `bringChildrenTo` does not accept. The block is then always deleted: a child
+     * that neither accepts stays as close as possible to where it was.
+     * @param options.bringRejectedAt - Their position in `bringRejectedTo`
      * @param options.deleteChildren - Optional flag to delete children
+     * @param options.keepHiddenChildren - With `deleteChildren`, keep the blocks of
+     * absent plugins, which the user can neither see nor select
+     * @param options.keepMirror - Keep the block's mirror, see {@link getMirror}.
+     * Its text then shows as a normal line.
      *
      * @category Block CRUD
      */
     deleteBlock(model: BlockModel | string, options?: {
         bringChildrenTo?: BlockModel;
+        bringRejectedTo?: BlockModel;
+        bringRejectedAt?: number;
         deleteChildren?: boolean;
+        keepHiddenChildren?: boolean;
+        keepMirror?: boolean;
     }): void;
     /**
      * Gets a block by its ID
@@ -498,6 +511,35 @@ export declare class Store {
      */
     getParent(target: BlockModel | string): BlockModel | null;
     /**
+     * Get the parent that only repeats the text of a block, for clients without
+     * its schema. Such a parent is not shown. Deleting or moving the block takes
+     * the parent along, and leaves the lines nested below the block in place,
+     * unless the block shows them itself, see `frames` in its schema.
+     * @param block - Block model or block ID to find the mirror for
+     * @returns The parent, or null if it is a block of its own
+     *
+     * @category Block CRUD
+     */
+    getMirror(block: BlockModel | string): BlockModel | null;
+    /**
+     * Get the block that is shown in place of a parent. See {@link getMirror}.
+     * The text of a parent with a frame is shown, so there it is the parent.
+     * @param parent - Block model that can be the mirror of its first child
+     * @returns That child, or null if the parent is shown itself
+     *
+     * @category Block CRUD
+     */
+    getMirrored(parent: BlockModel): BlockModel | null;
+    /**
+     * Get the block beside which a sibling of a given block goes: its mirror, if
+     * nothing else is in there or the rest belongs to the block, or the block
+     * itself. See {@link getMirror}.
+     * @param block - Block model to find the anchor for
+     *
+     * @category Block CRUD
+     */
+    getAnchor(block: BlockModel): BlockModel;
+    /**
      * Get the previous sibling block of a given block, skipping blocks of absent plugins
      * @param block - Block model or block ID to find previous sibling for
      * @returns The previous sibling block model if found, null otherwise
@@ -520,7 +562,7 @@ export declare class Store {
      *
      * @category Block CRUD
      */
-    getNext(block: BlockModel | string): BlockModel<object> | null;
+    getNext(block: BlockModel | string): BlockModel | null;
     /**
      * Get all next sibling blocks of a given block
      * @param block - Block model or block ID to find next siblings for

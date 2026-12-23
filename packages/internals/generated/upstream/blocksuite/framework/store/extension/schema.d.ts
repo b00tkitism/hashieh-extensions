@@ -9,6 +9,8 @@ export declare const BlockSchemaIdentifier: import("@affine-ext/internals/genera
         children?: string[] | undefined;
         isFlatData?: boolean | undefined;
         lazyDefaults?: boolean | undefined;
+        mirror?: string | undefined;
+        frames?: ("children" | "text")[] | undefined;
         props?: ((args_0: import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
         toModel?: ((...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
     };
@@ -22,6 +24,8 @@ export declare const BlockSchemaIdentifier: import("@affine-ext/internals/genera
         children?: string[] | undefined;
         isFlatData?: boolean | undefined;
         lazyDefaults?: boolean | undefined;
+        mirror?: string | undefined;
+        frames?: ("children" | "text")[] | undefined;
         props?: ((args_0: import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
         toModel?: ((...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
     };
@@ -35,6 +39,8 @@ export declare const BlockSchemaIdentifier: import("@affine-ext/internals/genera
         children?: string[] | undefined;
         isFlatData?: boolean | undefined;
         lazyDefaults?: boolean | undefined;
+        mirror?: string | undefined;
+        frames?: ("children" | "text")[] | undefined;
         props?: ((args_0: import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
         toModel?: ((...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
     };

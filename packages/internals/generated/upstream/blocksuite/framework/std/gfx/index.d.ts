@@ -10,7 +10,7 @@ export type { BoxSelectionContext, DragEndContext, DragExtensionInitializeContex
 export { GfxViewEventManager, GfxViewInteractionExtension, InteractivityExtension, InteractivityIdentifier, InteractivityManager, } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index";
 export { LayerManager, type ReorderingDirection } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/layer";
 export type { GfxCompatibleInterface, GfxElementGeometry, GfxGroupCompatibleInterface, PointTestOptions, } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
-export { gfxGroupCompatibleSymbol, isGfxGroupCompatibleModel, } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
+export { getGfxBlockById, gfxGroupCompatibleSymbol, isGfxGroupCompatibleModel, } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
 export { GfxBlockElementModel, type GfxCommonBlockProps, GfxCompatibleBlockModel as GfxCompatible, type GfxCompatibleProps, } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model";
 export { type GfxModel, isPrimitiveModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
 export { convert, convertProps, derive, field, getDerivedProps, getFieldPropsSet, initializeObservers, initializeWatchers, local, observe, updateDerivedProps, watch, } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/decorators/index";

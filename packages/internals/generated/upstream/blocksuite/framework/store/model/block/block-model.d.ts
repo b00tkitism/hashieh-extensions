@@ -20,8 +20,16 @@ export declare class BlockModel<Props extends object = object> {
     id: string;
     schema: BlockSchemaType;
     isEmpty(): boolean;
-    /** Whether this block's plugin is absent. See `UnknownBlockModel`. */
+    /**
+     * Whether editor commands skip this block, because the user sees no block
+     * here: its plugin is absent, see `UnknownBlockModel`, or {@link isFrame}.
+     */
     get isUnknown(): boolean;
+    /**
+     * Whether this block only puts a frame around the text of its parent. For the
+     * user, the two are the line with that text. See `Store.getMirror`.
+     */
+    get isFrame(): boolean;
     keys: string[];
     [modelLabel]: Props;
     pop: (prop: keyof Props & string) => void;

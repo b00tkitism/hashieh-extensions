@@ -8,4 +8,5 @@ export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/std
 export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/utils/range-conversion";
 export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/utils/renderer";
 export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/utils/text";
+export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/utils/token";
 export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/utils/transform-input";

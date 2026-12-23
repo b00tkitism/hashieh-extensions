@@ -6,7 +6,7 @@ export declare abstract class BaseReactiveYData<T, YSource extends Y.AbstractTyp
         proxy: true;
         target: BaseReactiveYData<any, any>;
     };
-    protected _onObserve: (event: Y.YEvent<any>, handler: () => void) => void;
+    protected _onObserve: (event: Y.YEvent<any>, handler: (force: boolean) => boolean) => void;
     protected abstract readonly _options?: ProxyOptions<T>;
     protected abstract readonly _proxy: T;
     protected _skipNext: boolean;

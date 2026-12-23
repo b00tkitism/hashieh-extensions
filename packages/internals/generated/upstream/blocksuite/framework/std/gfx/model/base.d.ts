@@ -1,6 +1,13 @@
 import type { Bound, IBound, IVec, PointLocation, SerializedXYWH, XYWH } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import type { EditorHost } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/element/lit-host";
+import type { GfxBlockElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model";
 import type { GfxGroupModel, GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+/**
+ * The block with this ID, or null while its plugin is absent. Then nobody knows
+ * its place on the canvas, although a group or connector can refer to it.
+ */
+export declare function getGfxBlockById(store: Store, id: string): GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model").GfxCompatibleProps> | null;
 /**
  * The methods that a graphic element should implement.
  * It is already included in the `GfxCompatibleInterface` interface.

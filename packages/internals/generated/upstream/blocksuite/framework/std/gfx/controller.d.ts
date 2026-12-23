@@ -8,7 +8,7 @@ import type { CursorType } from "@affine-ext/internals/generated/upstream/blocks
 import { GridManager } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/grid";
 import { KeyboardController } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/keyboard";
 import { LayerManager } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/layer";
-import type { PointTestOptions } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
+import { type PointTestOptions } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
 import { GfxBlockElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model";
 import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
 import { GfxPrimitiveElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";

@@ -11,7 +11,13 @@ export declare function getBoundWithRotation(bound: IBound): IBound;
  */
 export declare function getCommonBound(bounds: IBound[]): Bound | null;
 /**
- * Like `getCommonBound`, but considers the rotation of the bounds.
+ * Whether a canvas element has no place yet. A group without visible elements
+ * and a connector whose end is not there keep the bound `[0,0,0,0]`.
+ */
+export declare function isUnplacedBound({ x, y, w, h }: IBound): boolean;
+/**
+ * Like `getCommonBound`, but considers the rotation of the bounds, and leaves
+ * out elements without a place, which would stretch the result to the origin.
  * @returns
  */
 export declare function getCommonBoundWithRotation(bounds: IBound[]): Bound;

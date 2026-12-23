@@ -10,6 +10,11 @@ export declare class Clipboard extends LifeCycleWatcher {
     copySlice: (slice: Slice) => Promise<void>;
     duplicateSlice: (slice: Slice, doc: Store, parent?: string, index?: number, type?: string) => Promise<void>;
     paste: (event: ClipboardEvent, doc: Store, parent?: string, index?: number) => Promise<Slice | null | undefined>;
+    /**
+     * Paste files, without anything else that is on the clipboard. Do not make a
+     * paste event for them: Firefox drops the data of events that a page creates.
+     */
+    pasteFiles: (files: File[], doc: Store, parent?: string, index?: number) => Promise<Slice | null>;
     pasteBlockSnapshot: (snapshot: BlockSnapshot, doc: Store, parent?: string, index?: number) => Promise<import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object> | undefined>;
     unuse: (middleware: TransformerMiddleware) => void;
     use: (middleware: TransformerMiddleware) => void;

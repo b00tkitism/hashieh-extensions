@@ -11,6 +11,7 @@ export declare class ReactiveFlatYMap extends BaseReactiveYData<UnRecord, YMap<u
     protected readonly _source: UnRecord;
     protected readonly _options?: ProxyOptions<UnRecord>;
     private readonly _initialized;
+    private readonly _texts;
     private readonly _observer;
     private readonly _transform;
     private readonly _getPropOnChange;
