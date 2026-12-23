@@ -30,6 +30,11 @@ export interface BlobPutOptions {
    * Hold the file for this block or for the workspace. The host opens a closed
    * document to do so. If the reference is refused, nothing is stored. Pass it
    * whenever you can: a file nothing refers to is deleted after a while.
+   *
+   * Undo never takes this hold back, also not when it undoes an older step that
+   * held the same file: only `release` ends it. If Undo should release the file
+   * with your record, store it without `ref` and call `retain` in the same
+   * `DocHandle.transact` as the record.
    */
   ref?: BlobRef;
   /**
@@ -111,9 +116,13 @@ export interface Blobs {
    * `retry` afterwards to send it again.
    *
    * For a block, first open its document with `docs.get`. Inside
-   * `DocHandle.transact` the reference is part of the same Undo step; on its
-   * own it is not an Undo step. References follow a block when it is copied,
-   * merged, exported or restored, and stop counting when it is deleted.
+   * `DocHandle.transact` the reference is part of the same Undo step, also when
+   * the block already holds the file: Undo then goes back to the older hold, and
+   * undoing every step that held the file releases it. On its own, or with
+   * `undo: "none"`, it is not an Undo step.
+   *
+   * References follow a block when it is copied, merged, exported or restored,
+   * and stop counting when it is deleted.
    * The clipboard does not carry the file itself: after a paste into another
    * workspace, `get` finds nothing there.
    */
