@@ -45,6 +45,12 @@ export interface MountedView<
  * them changes nothing else. If the mount throws, the host shows the plain text
  * of a block, or the error in a slot, and tries again when the props change.
  *
+ * In a note, a field in the view has its keys, input method and clipboard to
+ * itself, and focusing it ends the selection in the note. Undo and Redo keys
+ * still act on the document. Selecting text in the view ends a text selection
+ * in the note too. Clicking a button does not, so it can work on the text that
+ * the user selected before.
+ *
  * The host can also dispose a view and mount it again with the same props, for
  * example when its block moves or scrolls away. Keep what must survive that in
  * the document or in storage.
