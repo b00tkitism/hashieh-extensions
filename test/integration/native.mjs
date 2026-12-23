@@ -69,15 +69,17 @@ try {
     ...packages,
     "typescript@5.9.3",
   );
-  for (const file of ["kit-http.mjs", "kit-session.mjs", "kit-tools.mjs"]) {
-    await cp(join(sdk, "test/integration", file), join(root, file));
+  let kit = await readFile(join(sdk, "test/integration/kit.mjs"), "utf8");
+  for (const [line, file] of kit.matchAll(/import "\.\/(kit-.+\.mjs)";\n/g)) {
+    const checks = await readFile(join(sdk, "test/integration", file), "utf8");
+    if (checks.includes('from "esbuild"')) {
+      // These checks build examples of this repository, so they stay there.
+      kit = kit.replace(line, "");
+    } else {
+      await writeFile(join(root, file), checks);
+    }
   }
-  // These checks build examples of this repository, so they stay there.
-  const kit = await readFile(join(sdk, "test/integration/kit.mjs"), "utf8");
-  await writeFile(
-    join(root, "kit.mjs"),
-    kit.replace(/import "\.\/kit-(presence|tasks)\.mjs";\n/g, ""),
-  );
+  await writeFile(join(root, "kit.mjs"), kit);
   console.log(run(root, process.execPath, "kit.mjs", checkout));
   const guide = await readFile(
     join(root, "node_modules/@affine-ext/test-kit/README.md"),
