@@ -9,16 +9,18 @@ export interface Panel extends Disposable {
   readonly signal: AbortSignal;
   /** Close without asking. Callbacks of onBeforeClose do not run. */
   close(): void;
-  /** Move the focus into the panel, to an [autofocus] element if it has one. */
+  /** Move the focus into the panel, to an [autofocus] element if it has one.
+   * In mount this happens as soon as the panel is shown. */
   focus(): void;
   setTitle(title: string): void;
   /**
    * Handle keys while the panel is in use. Call preventDefault() to stop the
    * default action, such as closing on Escape. A popover also receives the
-   * keys typed where the focus was when it opened, before the editor does:
-   * preventDefault() keeps ArrowDown or Enter from the editor. From the rest
-   * of the page it receives only Escape. Keys that belong to an input method
-   * composition are not reported.
+   * keys typed where the focus was when it opened, in the page or in another
+   * panel, and before the editor does: preventDefault() keeps ArrowDown or
+   * Enter from the editor. From the rest of the page it receives only Escape,
+   * and only when nothing there has handled it. Keys that belong to an input
+   * method composition are not reported.
    */
   onKeyDown(callback: (event: KeyboardEvent) => void): Disposable;
   /**
@@ -31,8 +33,9 @@ export interface Panel extends Disposable {
    *
    * While a promise is pending, further attempts are ignored, so put a limit on
    * any work you wait for. The panel closes if a callback fails. close(),
-   * dispose(), navigation away from a popover and the end of the plugin do not
-   * ask: save what must survive those in the dispose() of your mount.
+   * dispose(), an anchor that is gone, navigation away from a popover and the
+   * end of the plugin do not ask: save what must survive those in the dispose()
+   * of your mount.
    */
   onBeforeClose(
     callback: (reason: PanelCloseReason) => boolean | Promise<boolean>,
@@ -43,10 +46,11 @@ export interface PanelOptions {
    * - "dialog" (default): modal. The page behind it cannot be used.
    * - "popover": the page stays usable and keeps the focus. It closes on
    *   Escape, on a press outside, when another note becomes active and when
-   *   its anchor is gone. A menu or dialog of the app that opened later, or a
-   *   control that uses Escape itself, takes that key first. To keep it open
-   *   while the user works in the note, return false from onBeforeClose for
-   *   "backdrop". Without an anchor it sits in the bottom corner.
+   *   its anchor is gone. A dialog of the app that opened later, a menu such as
+   *   the slash menu, or a control that uses Escape itself takes that key
+   *   first. To keep it open while the user works in the note, return false
+   *   from onBeforeClose for "backdrop". Without an anchor it sits in the
+   *   bottom corner.
    * - "fullscreen": modal, for large editors.
    * - "auto": a dialog, or a sheet at the bottom edge of a small screen.
    */
@@ -60,11 +64,14 @@ export interface PanelOptions {
    *       : undefined
    *
    * The callback runs once per frame while the panel is open, so keep it
-   * short. The panel closes when it returns undefined, unless the focus is
-   * inside the panel. If it throws, the panel stays where it is, and closes in
-   * the same way when that goes on for a second. A rectangle of only zeros
-   * leaves the panel in place. A dialog is centred when there is no room next
-   * to its anchor, and a popover hides while its anchor is outside the window.
+   * short. The panel closes when it returns undefined, but not while it is in
+   * use: the user last worked in it, is pressing something, has a question or
+   * picker open above it, or has just been refused closing it. If it throws,
+   * the panel stays where it is, and closes in the same way when that goes on
+   * for a second. A rectangle of only zeros, or of a selection in the panel
+   * itself, leaves the panel in place. A panel at a block closes as soon as the
+   * block is gone. A dialog is centred when there is no room next to its
+   * anchor, and a popover hides while its anchor is outside the window.
    */
   anchor?: { blockId: string } | (() => DOMRect | undefined);
   /** Move the focus into a popover. Other presentations always do. An autofocus
