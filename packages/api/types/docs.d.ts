@@ -16,6 +16,11 @@ export interface Docs
   /** The note in the active editor. Undefined if there is none, or if this
    * account may not read it. Waits as `get` does. */
   current(options?: { signal?: AbortSignal }): Promise<DocHandle | undefined>;
+  /**
+   * Show a note, at this block if you pass one. This closes the settings, the
+   * command palette and a preview. Behind any other dialog the note opens
+   * unseen. On a published page it leads to that published note, like a link.
+   */
   open(ws: Workspace, id: string, blockId?: string): void;
   onDidChangeActive(fn: (ws: Workspace | undefined) => void): Disposable;
 }

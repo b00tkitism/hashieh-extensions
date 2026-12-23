@@ -56,6 +56,10 @@ export interface MountedView<
  *   and Space only press them. Other keys still act on that selection.
  * - Selecting blocks, or objects on a canvas, takes the focus and the selected
  *   text away from the view.
+ * - On a canvas, a view that gets the focus or a text selection also opens the
+ *   note around it, as a double click does. A locked note stays closed. In both
+ *   cases keys no longer move, delete or choose anything on the canvas, until
+ *   the user presses Escape or selects something there.
  *
  * Undo and Redo keys act on the document wherever the focus is. To use them or
  * any other key in the view alone, call `preventDefault()` on the `keydown`

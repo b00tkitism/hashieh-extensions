@@ -18,9 +18,12 @@ export interface Panel extends Disposable {
    * default action, such as closing on Escape. A popover also receives the
    * keys typed where the focus was when it opened, in the page or in another
    * panel, and before the editor does: preventDefault() keeps ArrowDown or
-   * Enter from the editor. From the rest of the page it receives only Escape,
-   * and only when nothing there has handled it. Keys that belong to an input
-   * method composition are not reported.
+   * Enter from the editor. With several popovers opened from one place, the
+   * newest gets a key first and the next one only if it was not prevented. From
+   * the rest of the page a popover receives only Escape, and only when nothing
+   * there has handled it. Keys that belong to an input method composition are
+   * not reported, nor is an Enter or Space held down since before the panel
+   * opened.
    */
   onKeyDown(callback: (event: KeyboardEvent) => void): Disposable;
   /**
@@ -68,10 +71,17 @@ export interface PanelOptions {
    * use: the user last worked in it, is pressing something, has a question or
    * picker open above it, or has just been refused closing it. If it throws,
    * the panel stays where it is, and closes in the same way when that goes on
-   * for a second. A rectangle of only zeros, or of a selection in the panel
-   * itself, leaves the panel in place. A panel at a block closes as soon as the
-   * block is gone. A dialog is centred when there is no room next to its
-   * anchor, and a popover hides while its anchor is outside the window.
+   * for a second.
+   *
+   * A rectangle of only zeros leaves the panel in place. So does the rectangle
+   * of a selection, or of the element that contains it or has the focus, when
+   * that is in the panel itself or in a message. The host recognizes it by its
+   * edges: if you calculate another one from a selection, return undefined
+   * while the selection is not in the text that you mean.
+   *
+   * A panel at a block closes as soon as the block is gone. A dialog is centred
+   * when there is no room next to its anchor, and a popover hides while its
+   * anchor is outside the window.
    */
   anchor?: { blockId: string } | (() => DOMRect | undefined);
   /** Move the focus into a popover. Other presentations always do. An autofocus
@@ -146,7 +156,9 @@ export interface Sandbox extends Disposable {
 export interface PanelUI {
   /**
    * Open a panel owned by the plugin. It closes when the plugin stops. mount
-   * runs before the panel is shown and must be synchronous.
+   * runs before the panel is shown and must be synchronous. An Enter or Space
+   * that is still held down when a panel or question opens does nothing in it
+   * until the user presses the key again.
    */
   openPanel(
     title: string,

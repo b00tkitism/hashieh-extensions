@@ -148,15 +148,17 @@ export interface Views {
    * block it. On mobile every view opens in place. A sidebar view opens beside
    * the note in use, and keeps its parameters if you pass none.
    *
-   * Opening a view closes the settings, and a main view also closes a preview
-   * or the Plugins sheet, so that the user sees it. Throws "unavailable" and
-   * changes nothing while another dialog covers the page, such as one of
-   * `ui.openPanel`: close it first. Also for a sidebar view when no note is open
-   * or a preview covers the sidebar, and for every view on a published page.
-   * "invalid" and "limit" are as for `setParams`.
+   * Opening a view closes the settings and the command palette, and a main view
+   * also closes a preview or the Plugins sheet, so that the user sees it. Throws
+   * "unavailable" and changes nothing while another dialog covers the page, such
+   * as a question of the app or one of `ui.openPanel`: close yours first. Also
+   * for a sidebar view when no note is open or a preview covers the sidebar, and
+   * for every view on a published page. "invalid" and "limit" are as for
+   * `setParams`.
    *
    * A link with `target="_blank"` to the address of a main view opens it in
-   * place as well, unless your code calls `preventDefault()` on the click.
+   * place as well, unless your code calls `preventDefault()` on the click. While
+   * another dialog covers the page, it opens in a new tab.
    */
   open(
     id: string,

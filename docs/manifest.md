@@ -88,7 +88,7 @@ Without `docs.multiple`, the command is left out when several notes are selected
 
 ## Published pages
 
-Plugins that a reader has installed also run on published notes, read-only. Other readers see the fallback text of custom blocks. `ctx.env.shared` tells the two apart. See [the context types](../packages/api/types/context.d.ts).
+Plugins that a reader has installed also run on published notes, read-only. `ctx.docs.open` leads to another published note there. Other readers see the fallback text of custom blocks. `ctx.env.shared` tells the two apart. See [the context types](../packages/api/types/context.d.ts).
 
 ## Activation
 

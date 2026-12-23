@@ -41,9 +41,10 @@ export interface PluginContext extends Assets, Workers {
      * The app shows a published note, to its owner or to anyone else. Plugins
      * draw their blocks, inline tokens and block actions there. They can read
      * the published notes of that workspace and change nothing: writes reject
-     * with "read_only". Menus, slots and views do not appear, and
-     * `ui.views.open` throws "unavailable". A reader who has not installed the
-     * plugin sees the fallback text of its blocks.
+     * with "read_only". `docs.open` leads to another of these notes. Menus,
+     * slots and views do not appear, and `ui.views.open` throws "unavailable".
+     * A reader who has not installed the plugin sees the fallback text of its
+     * blocks.
      *
      * It is `false` until the note has loaded and can change, so read it when
      * you need it. A host without `supports("published-pages")` leaves it out.
