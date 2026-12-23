@@ -14,11 +14,13 @@ export interface ObservableStorage extends StorageMap {
 /**
  * This plugin's synced data for each block.
  *
- * AFFiNE keeps records with their block. Copies get independent records under
- * the new block ID. Changing a block's type, such as paragraph to list, also
- * gives it a new ID and moves its records there in the same Undo step. When
- * several blocks merge into one code block, it keeps the records of the first
- * block that has any. Restoring a version from Page History restores the
+ * AFFiNE keeps records with their block. Copies, including "Duplicate", get
+ * independent records under the new block ID. Changing a block's type, such as
+ * paragraph to list, also gives it a new ID and moves its records there in the
+ * same Undo step. When blocks merge, for example into one code block or when
+ * Backspace joins two lines, the result keeps this plugin's records from the
+ * first block that has any. Clearing a block and then removing it deletes its
+ * records. Restoring a version from Page History restores the
  * records of that version.
  */
 export interface DocRecords {
