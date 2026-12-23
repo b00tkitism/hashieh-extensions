@@ -244,11 +244,17 @@ export function watchGraph(ctx: PluginContext, ws: Workspace) {
     }
     schedule();
   });
-  const indexed = ctx.search?.onDidChangeIndex?.(ws, ({ indexing }) => {
-    if (!indexing && active()) {
-      void lookUp();
-    }
-  });
+  let indexed: { dispose(): void } | undefined;
+  try {
+    indexed = ctx.search?.onDidChangeIndex?.(ws, ({ indexing }) => {
+      if (!indexing && active()) {
+        void lookUp();
+      }
+    });
+  } catch (error) {
+    // Without search, the scan alone finds the links.
+    ctx.log.warn("Could not follow the search index", error);
+  }
   async function lookUp() {
     // Hosts before SDK feature "search-index" only have the scan.
     if (!ctx.docs.references) {
