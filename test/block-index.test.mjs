@@ -192,6 +192,22 @@ test("one shared scan, exact tags, annotation and native backlinks, pagination a
   assert.deepEqual(await index.tagged("new"), []);
   assert.deepEqual(await index.backlinks("one"), []);
 });
+test("code has no tags", async () => {
+  const { docs, index } = fixture();
+  docs.set("active", [
+    block("code", "#include <a.h>\n #define b", {}, "affine:code"),
+    block("text", "#include"),
+  ]);
+  docs.delete("other");
+  assert.deepEqual(
+    (await index.tags()).map(({ tag, blocks }) => [tag, blocks]),
+    [["include", 1]],
+  );
+  assert.deepEqual(
+    (await index.tagged("include")).map(({ id }) => id),
+    ["text"],
+  );
+});
 test("backlinks filter embedded, native and marked targets before pagination", async () => {
   const { ctx, docs, edit, index } = fixture();
   const token = "((one#page))";

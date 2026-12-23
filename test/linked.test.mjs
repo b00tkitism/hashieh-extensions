@@ -222,6 +222,15 @@ test("stable registration preserves historical attributes and Unicode tag offset
   );
 });
 
+test("a line of code has no tags, in apps that say what the line is", async (t) => {
+  const { ui } = await fixture(t);
+  const found = (line) =>
+    [...ui.decorations.ranges("#include <a.h>", line)].length;
+  assert.equal(found({ flavour: "affine:code" }), 0);
+  assert.equal(found({ flavour: "affine:paragraph" }), 1);
+  assert.equal(found(), 1);
+});
+
 test("a failed query shows its message without a class name", async (t) => {
   const { mount, index } = await fixture(t);
   index.tagged = async () => {

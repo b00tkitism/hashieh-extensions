@@ -5,7 +5,7 @@ export type Summary = { ids: string[]; matches: Map<string, string[]> };
 export type Saved = { summary: Summary; version: string };
 
 // Raise this when the same blocks give another summary.
-const format = 1;
+const format = 2;
 const batch = 200;
 
 /**

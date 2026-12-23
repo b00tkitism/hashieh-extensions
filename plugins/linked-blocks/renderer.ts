@@ -278,7 +278,11 @@ export function activate(ctx: PluginContext) {
   `,
   );
   ctx.ui.decorateText({
-    *ranges(text) {
+    *ranges(text, line) {
+      // Apps before "editor-input" do not say what the line belongs to.
+      if (line?.flavour === "affine:code") {
+        return;
+      }
       for (const match of tagMatches(text)) {
         const end = match.index + match[0].length;
         yield { start: end - match[1].length - 1, end };

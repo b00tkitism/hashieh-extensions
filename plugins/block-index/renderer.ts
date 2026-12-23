@@ -44,7 +44,8 @@ function update(summary: Summary, blocks: Block[], dirty?: Set<string>) {
         ids.push(id);
       }
     };
-    if (text.includes("#")) {
+    // Such as `#include`.
+    if (flavour !== "affine:code" && text.includes("#")) {
       for (const m of tagMatches(text)) {
         add("#" + m[1]);
       }
