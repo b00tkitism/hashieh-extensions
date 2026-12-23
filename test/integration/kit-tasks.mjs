@@ -82,6 +82,7 @@ async function setup(context) {
     }
     // The change is saved, but its answer is lost.
     if (special?.drop) return request.socket.destroy();
+    if (special?.late) return send(special.late, {});
     send(200, applied.get(key));
   });
   server.listen(0, "127.0.0.1");
@@ -180,6 +181,76 @@ test("tasks-sync applies a retried edit once", async (context) => {
   const keys = seen.flatMap(({ key }) => (key ? [key] : []));
   assert(keys.length >= 2);
   assert.equal(new Set(keys).size, 1);
+});
+
+test("tasks-sync knows its own edit again after a lost answer", async (context) => {
+  const { editor, next, seen, tasks, change, states } = await setup(context);
+  await editor.exports.connect(token);
+  await editor.exports.sync();
+  editor.exports.toggle("a", true);
+  next.push({ drop: true });
+  await assert.rejects(editor.exports.sync(), { code: "unavailable" });
+  assert.equal(tasks.get("a").done, true);
+  // Nobody else changed the task, so there is nothing to ask.
+  editor.exports.toggle("a", false);
+  assert.deepEqual(states().a, [false, "waiting"]);
+  await editor.exports.sync();
+  assert.deepEqual(states().a, [false, "saved"]);
+  assert.equal(tasks.get("a").done, false);
+
+  // Back to what was sent: the answer settles both edits.
+  editor.exports.toggle("a", true);
+  next.push({ drop: true });
+  await assert.rejects(editor.exports.sync(), { code: "unavailable" });
+  editor.exports.toggle("a", false);
+  editor.exports.toggle("a", true);
+  const { version } = tasks.get("a");
+  await editor.exports.sync();
+  assert.deepEqual(states().a, [true, "saved"]);
+  assert.equal(tasks.get("a").version, version);
+
+  // An edit made while the one before is under way.
+  const answer = Promise.withResolvers();
+  next.push({ wait: answer.promise });
+  editor.exports.toggle("a", false);
+  const { length } = seen;
+  const running = editor.exports.sync();
+  while (seen.length === length) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  editor.exports.toggle("a", true);
+  answer.resolve();
+  await running;
+  assert.equal(tasks.get("a").done, true);
+  assert.deepEqual(states().a, [true, "saved"]);
+
+  // Someone else did change it after the lost answer. Both edits survive a
+  // restart, which also starts a sync of its own.
+  editor.exports.toggle("a", false);
+  next.push({ drop: true });
+  await assert.rejects(editor.exports.sync(), { code: "unavailable" });
+  editor.exports.toggle("a", true);
+  change("a", { title: "Write more" });
+  await editor.restart();
+  await editor.exports.sync();
+  assert.deepEqual(states().a, [true, "conflict"]);
+  assert.equal(tasks.get("a").done, false);
+});
+
+test("tasks-sync keeps the newest version when the service repeats an old answer", async (context) => {
+  const { editor, next, change, states } = await setup(context);
+  await editor.exports.connect(token);
+  await editor.exports.sync();
+  editor.exports.toggle("a", true);
+  // Saved, but reported as failed. The same sync still loads new tasks.
+  next.push({ late: 500 });
+  await assert.rejects(editor.exports.sync(), /500/);
+  change("a", { title: "Write more", done: false });
+  next.push({ status: 500 });
+  await assert.rejects(editor.exports.sync(), /500/);
+  await editor.exports.sync();
+  assert.equal(editor.exports.list()[1].title, "Write more");
+  assert.deepEqual(states().a, [false, "saved"]);
 });
 
 test("tasks-sync asks when someone else changed the same task", async (context) => {

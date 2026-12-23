@@ -18,6 +18,13 @@ export type Change = {
   done: boolean;
   /** The version that the user saw. */
   base: number;
+  /**
+   * Sent at least once. The service may have saved it even if no answer came,
+   * so it stays as it is until there is one.
+   */
+  sent?: boolean;
+  /** What the user chose after that. Sent as an edit of its own. */
+  later?: boolean;
   /** Someone else changed the task first. Wait for the user. */
   conflict?: boolean;
   /** The service will not accept this edit. Wait for the user. */
@@ -38,6 +45,8 @@ function retryAfterMs(response: Response) {
     : Date.parse(value) - Date.now();
   return Math.max(1000, Number.isFinite(ms) ? ms : 60_000);
 }
+
+const wanted = (change: Change) => change.later ?? change.done;
 
 export function createSync(ctx: PluginContext) {
   const { net, secrets, settings, tasks } = ctx;
@@ -114,6 +123,57 @@ export function createSync(ctx: PluginContext) {
     store.set("checked", true);
   }
 
+  /** A repeated answer can be older than what is stored. */
+  function save(task: Task) {
+    const stored = read<Task>(taskPrefix + task.id);
+    if (!stored || stored.version <= task.version)
+      store.set(taskPrefix + task.id, task);
+  }
+
+  /** Send one edit. Returns a failure that may pass by itself. */
+  async function send(id: string, change: Change, signal: AbortSignal) {
+    const key = changePrefix + id;
+    if (!change.sent) store.set(key, { ...change, sent: true });
+    const response = await request(`/tasks/${encodeURIComponent(id)}`, signal, {
+      method: "PATCH",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": change.key,
+        "if-match": String(change.base),
+      },
+      body: JSON.stringify({ done: change.done }),
+    });
+    const { status } = response;
+    if (status >= 500 || status === 408)
+      return new Error(`Could not save a task: ${status}`);
+    if (status === 404 || status === 410) {
+      // Someone deleted the task, so there is nothing left to change.
+      store.delete(key);
+      store.delete(taskPrefix + id);
+      return;
+    }
+    const answer =
+      response.ok || status === 412
+        ? ((await response.json()) as Task)
+        : undefined;
+    if (answer) save(answer);
+    // The user may have changed the task again while this was under way.
+    const now = read<Change>(key);
+    if (now?.key !== change.key) return;
+    const done = wanted(now);
+    if (answer?.done === done || (response.ok && now.later === undefined)) {
+      store.delete(key);
+    } else if (status === 412) {
+      const { base } = change;
+      store.set(key, { key: change.key, done, base, conflict: true });
+    } else if (now.later === undefined) {
+      store.set(key, { ...now, refused: true });
+    } else {
+      const base = answer?.version ?? change.base;
+      store.set(key, { key: crypto.randomUUID(), done, base });
+    }
+  }
+
   /**
    * Send what the user changed, also if that was offline or before a restart.
    * One edit that fails must not hold up the others. Returns the first failure
@@ -121,48 +181,13 @@ export function createSync(ctx: PluginContext) {
    */
   async function push(signal: AbortSignal) {
     let failure: Error | undefined;
-    for (const [id, change] of all<Change>(changePrefix)) {
-      if (change.conflict || change.refused) continue;
-      const response = await request(
-        `/tasks/${encodeURIComponent(id)}`,
-        signal,
-        {
-          method: "PATCH",
-          headers: {
-            "content-type": "application/json",
-            "idempotency-key": change.key,
-            "if-match": String(change.base),
-          },
-          body: JSON.stringify({ done: change.done }),
-        },
-      );
-      const { status } = response;
-      if (status === 404 || status === 410) {
-        // Someone deleted the task, so there is nothing left to change.
-        store.delete(changePrefix + id);
-        store.delete(taskPrefix + id);
-        continue;
-      }
-      if (!response.ok && status !== 412) {
-        if (status >= 500 || status === 408) {
-          failure ??= new Error(`Could not save a task: ${status}`);
-        } else if (read<Change>(changePrefix + id)?.key === change.key) {
-          store.set(changePrefix + id, { ...change, refused: true });
-        }
-        continue;
-      }
-      const task = (await response.json()) as Task;
-      store.set(taskPrefix + id, task);
-      // The user may have changed the task again while this was under way.
-      const now = read<Change>(changePrefix + id);
-      if (!now) continue;
-      if (response.ok) {
-        if (now.key === change.key) store.delete(changePrefix + id);
-        else store.set(changePrefix + id, { ...now, base: task.version });
-      } else if (task.done === now.done) {
-        store.delete(changePrefix + id);
-      } else {
-        store.set(changePrefix + id, { ...now, conflict: true });
+    for (const [id] of all<Change>(changePrefix)) {
+      for (;;) {
+        const change = read<Change>(changePrefix + id);
+        if (!change || change.conflict || change.refused) break;
+        const error = await send(id, change, signal);
+        failure ??= error;
+        if (error) break;
       }
     }
     return failure;
@@ -184,7 +209,7 @@ export function createSync(ctx: PluginContext) {
         more: boolean;
       };
       signal.throwIfAborted();
-      for (const task of page.tasks) store.set(taskPrefix + task.id, task);
+      page.tasks.forEach(save);
       // Last, so that a page which was not saved is read again.
       store.set("cursor", page.cursor);
       if (!page.more) return;
@@ -225,7 +250,7 @@ export function createSync(ctx: PluginContext) {
           const change = read<Change>(changePrefix + id);
           return {
             ...task,
-            done: change?.done ?? task.done,
+            done: change ? wanted(change) : task.done,
             state: change?.conflict
               ? "conflict"
               : change?.refused
@@ -239,10 +264,16 @@ export function createSync(ctx: PluginContext) {
     toggle(id: string, done: boolean) {
       const task = read<Task>(taskPrefix + id);
       if (!task) return;
+      const change = read<Change>(changePrefix + id);
+      if (change?.sent && !change.refused) {
+        // With a new key, the service would take our own edit for a conflict.
+        store.set(changePrefix + id, { ...change, later: done });
+        return;
+      }
       store.set(changePrefix + id, {
         key: crypto.randomUUID(),
         done,
-        base: read<Change>(changePrefix + id)?.base ?? task.version,
+        base: change?.base ?? task.version,
       });
     },
     /**
@@ -257,7 +288,7 @@ export function createSync(ctx: PluginContext) {
       else {
         store.set(changePrefix + id, {
           key: crypto.randomUUID(),
-          done: change.done,
+          done: wanted(change),
           base: task.version,
         });
       }

@@ -28,6 +28,8 @@ if (ctx.net.mode === "browser") showRelaySetting();
 
 A browser does not say why a request failed. Both a service that is down and a missing CORS header give `unavailable`.
 
+Read the body of every response, or drop it with `response.body?.cancel()`, also when you need only the status. An unread one keeps its connection. The desktop and Android apps close a response that stays unread for 5 minutes, and the oldest when more than 32 large ones are unread. Reading it then fails with `unavailable`. In a browser, unread responses can hold up your next request to that server.
+
 AFFiNE's cookies and tokens are never sent, and the apps keep no cookies of other services.
 
 ## Fetch again without harm
@@ -56,6 +58,8 @@ ctx.storage.device.set(`change:${id}`, { key: crypto.randomUUID(), done, base: t
 // later, and again after each failure
 headers: { "idempotency-key": change.key, "if-match": String(change.base) }
 ```
+
+If the user changes the same thing again before you have the answer, keep the edit that was sent and its key. Send it once more, and then the newer one. An edit with a new key in its place looks like a conflict with someone else, because the service may have saved the first.
 
 The service must remember keys for a while and repeat its first answer. Without such support, read the state first and compare. `if-match` finds changes by someone else: on 412, keep both versions and let the user choose.
 
