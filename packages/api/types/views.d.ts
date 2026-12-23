@@ -143,9 +143,9 @@ export interface Views {
    * block it. On mobile every view opens in place. A sidebar view opens beside
    * the note in use, and keeps its parameters if you pass none.
    *
-   * Throws "unavailable" for a sidebar view when no note is open, and for
-   * every view on a published page. "invalid" and "limit" are as for
-   * `setParams`.
+   * Throws "unavailable" for a sidebar view when no note is open or a preview
+   * covers the page, and for every view on a published page. "invalid" and
+   * "limit" are as for `setParams`. A main view closes the preview.
    */
   open(
     id: string,

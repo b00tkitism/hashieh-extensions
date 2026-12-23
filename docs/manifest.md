@@ -65,7 +65,7 @@ ctx.ui.views.register("words.board", (el, { params, view }) => {
 ctx.ui.views.open("words.board", { params: { word: "note" } });
 ```
 
-A `main` view has an address that contains its `params`, so Reload, Back and copied links work. A `sidebar` view is a tab beside each note. It receives the next note through `update`, and with `keepMounted` it also stays alive behind other tabs, so drafts and streams go on. On mobile, the Plugins button on every page lists main views, and in a note also sidebar views. See [the view types](../packages/api/types/views.d.ts).
+A `main` view has an address that contains its `params`, so Reload, Back and copied links work. A link to it in a note opens it in place, like a link to a note. A `sidebar` view is a tab beside each note. It receives the next note through `update`, and with `keepMounted` it also stays alive behind other tabs, so drafts and streams go on. On mobile, the Plugins button on every page lists main views, and in a note also sidebar views. See [the view types](../packages/api/types/views.d.ts).
 
 ## Menus for notes
 
