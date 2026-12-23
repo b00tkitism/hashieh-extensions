@@ -57,6 +57,24 @@ export type BlockPosition = {
    */
   replaceEmpty?: boolean;
 };
+/** What the view of an inline token gets. */
+export interface InlineProps {
+  /** The values of `name` and `fields`, or "" where the text has none. */
+  fields: Readonly<Record<string, string>>;
+  /**
+   * The block with the token. Missing where `doc` methods cannot change the
+   * text, such as in a table cell or a title.
+   */
+  docId?: string;
+  blockId?: string;
+  readonly: boolean;
+  /**
+   * Where the token is in the text of the block at the moment, for
+   * `doc.setInline` and `doc.replaceText`. Call it when you need it, as edits
+   * move the token without an update. Undefined if the token is just changing.
+   */
+  range(): { start: number; length: number } | undefined;
+}
 /** Only available inside synchronous configure(). Views may mount before activation. */
 export interface ConfigureHost {
   /**
@@ -119,6 +137,17 @@ export interface ConfigureHost {
       }
     >;
   }): void;
+  /**
+   * Adds a format for text: a mark, or a token that shows a view in place of a
+   * piece of text. Declare `name` and `fields` as `inlineAttributes`.
+   *
+   * A mark puts `<mark class="...">` around its text. The text stays editable.
+   *
+   * A token is text such as `((abc))`, made of the prefix, the value of `name`
+   * and the suffix. Clients without the plugin show that text. For the user it
+   * is one object: an arrow key goes over it, and Backspace and Delete remove
+   * it as a whole.
+   */
   registerInline(
     spec: { name: string } & (
       | { mark: string }
@@ -128,11 +157,23 @@ export interface ConfigureHost {
           prefix: string;
           suffix: string;
           /**
-           * Shows one token from its attributes. An edit in the same line can
-           * give the view another token's attributes, so take every value from
-           * the props in `update`.
+           * Shows one token. An edit in the same line can give the view another
+           * token, so take every value from the props in `update`.
+           *
+           * ```ts
+           * button.onclick = async () => {
+           *   const { fields, docId, blockId, range } = props;
+           *   const doc = await ctx.docs.current();
+           *   const at = range();
+           *   if (doc?.id === docId && blockId && at) {
+           *     doc.transact(() =>
+           *       doc.setInline(blockId, at.start, at.length, { myDate: next }),
+           *     );
+           *   }
+           * };
+           * ```
            */
-          mount: Mount<Record<string, string>>;
+          mount: Mount<InlineProps>;
         }
     ),
   ): void;
@@ -186,10 +227,33 @@ export interface DocCustomBlocks {
       | { expected?: CustomBlock<P>; replaceInvalid?: boolean }
       | CustomBlock<P>,
   ): void;
+  /** Inserts a token, or text with a mark. For text that exists, see setInline. */
   insertInline(
     id: string,
     offset: number,
     text: string,
     attributes: Record<string, string>,
   ): void;
+  /**
+   * Adds, changes or, with null, removes this plugin's own marks and token
+   * fields in a range of text. Every other format stays. Returns the range
+   * afterwards.
+   *
+   * - A mark applies to the whole range.
+   * - A token needs exactly its own range, see `InlineProps.range`. A new value
+   *   for its `name` changes the text too. `name: null` leaves the text without
+   *   the token; to remove both, use `replaceText`.
+   * - Text without a token becomes one if you give a value for the `name`. The
+   *   token replaces that text.
+   *
+   * With `expected`, the text you think is there, it throws `stale` if there is
+   * another one.
+   */
+  setInline(
+    id: string,
+    start: number,
+    length: number,
+    attributes: Record<string, string | null>,
+    expected?: string,
+  ): { start: number; length: number };
 }

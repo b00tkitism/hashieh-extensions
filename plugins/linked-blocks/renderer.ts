@@ -4,6 +4,7 @@ import type {
   CustomBlock,
   Disposable,
   DocHandle,
+  InlineProps,
   PluginContext,
 } from "@affine-ext/api";
 import { html, render } from "lit";
@@ -37,9 +38,9 @@ async function lookup(id: string, doc?: string) {
 let annotation:
   | ((doc: string, block: string, anchor: string) => Promise<string>)
   | undefined;
-function reference(el: HTMLElement, attrs: Record<string, string>) {
-  const ref = attrs.linkedReference;
-  const doc = attrs.linkedDoc || undefined;
+function reference(el: HTMLElement, { fields }: InlineProps) {
+  const ref = fields.linkedReference;
+  const doc = fields.linkedDoc || undefined;
   const link = document.createElement("linked-inline-reference");
   let ticket = 0;
   const update = () => {

@@ -178,7 +178,7 @@ async function fixture(t) {
             link = el;
           },
         },
-        { linkedReference, linkedDoc },
+        { fields: { linkedReference, linkedDoc } },
       );
       t.after(() => view.dispose());
       return link;
