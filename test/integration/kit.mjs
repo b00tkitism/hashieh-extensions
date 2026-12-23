@@ -499,4 +499,22 @@ test("repeating an action finds what the plugin does not release", async (contex
     expectNoLeaks(ctx, open(1), { cycles: 5 }),
     /event:workspaces\.open \+5$/,
   );
+  // Tasks that end by themselves are not leaks, even if nobody waits for them.
+  await expectNoLeaks(ctx, () => {
+    void ctx.tasks.run(
+      "work",
+      () => new Promise((done) => setTimeout(done, 300)),
+    );
+  });
+  await assert.rejects(
+    expectNoLeaks(
+      ctx,
+      () => {
+        // Stopping the plugin at the end of the test rejects it.
+        ctx.tasks.run("poll", () => new Promise(() => {})).catch(() => {});
+      },
+      { cycles: 5 },
+    ),
+    /task:poll \+5$/,
+  );
 });

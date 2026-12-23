@@ -1,10 +1,18 @@
+const settleMs = 2000;
+
 const kept = (context) => {
-  const { resources, stalled } = context.diagnostics.snapshot();
+  const { resources, tasks } = context.diagnostics.snapshot();
   const own = Object.entries(resources).filter(
     // The host keeps these until the plugin stops.
     ([kind]) => !kind.startsWith("host:"),
   );
-  return new Map([...own, ["stalled task", stalled]]);
+  const held = new Map(own);
+  // Whether queued, running or cancelled without stopping.
+  for (const { name } of tasks) {
+    const kind = `task:${name}`;
+    held.set(kind, (held.get(kind) ?? 0) + 1);
+  }
+  return held;
 };
 
 function growth(before, after) {
@@ -20,10 +28,18 @@ export async function expectNoLeaks(context, action, { cycles = 10 } = {}) {
   for (let i = 0; i < cycles; i++) {
     await action();
   }
-  // Cancelled work may need a moment to stop.
-  const deadline = Date.now() + 1000;
+  // Tasks may need a moment to finish or to stop. Go on while some do.
   let left = growth(before, kept(context));
-  while (left.length && Date.now() < deadline) {
+  let least = Infinity;
+  let deadline = 0;
+  while (left.length) {
+    const total = left.reduce((sum, [, count]) => sum + count, 0);
+    if (total < least) {
+      least = total;
+      deadline = Date.now() + settleMs;
+    } else if (Date.now() >= deadline) {
+      break;
+    }
     await new Promise((resolve) => setTimeout(resolve, 20));
     left = growth(before, kept(context));
   }

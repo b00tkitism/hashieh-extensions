@@ -34,6 +34,8 @@ AFFiNE's cookies and tokens are never sent, and the apps keep no cookies of othe
 
 `ctx.tasks.every` runs work in one window, also soon after the app opens, and waits longer after each failure. Ask only for what changed: most services have a cursor, an `updated_since` parameter or an `ETag`. Save the cursor after the data that came with it.
 
+The run's signal aborts when the workspace closes. Pass it to every request, and throw when it aborts: the run is then due again. A run that returns counts as done.
+
 If a service answers 429 or 503, pass its `Retry-After` on. The schedule does not run again earlier:
 
 ```ts

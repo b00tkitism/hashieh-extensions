@@ -84,8 +84,12 @@ await expectNoLeaks(editor.context, async () => {
 });
 ```
 
+Tasks that are still queued, running or stalled count too, as `task:<name>`. The
+helper waits while tasks keep ending, and gives up when none has ended for 2
+seconds.
+
 It sees what the plugin registered through its context, not DOM listeners or
-timers of its own. Register those with `ctx.onDispose(cleanup, "timer")` and
+timers of its own, or a `tasks.exclusive` call that never ends. Register those with `ctx.onDispose(cleanup, "timer")` and
 dispose the returned object to include them.
 
 ## Deterministic AI

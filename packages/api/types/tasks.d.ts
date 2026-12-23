@@ -62,11 +62,14 @@ export interface TaskOptions {
 export interface Schedule {
   /** From the end of one run to the start of the next. At least 1. */
   minutes: number;
-  /** Also run when the plugin starts or a workspace opens, even if not due. */
+  /**
+   * Also run when the plugin starts or a workspace opens, even if not due.
+   * After a failure the next start does not run it any earlier.
+   */
   runOnStart?: boolean;
   /** Wait while the device knows that it is offline. */
   requiresOnline?: boolean;
-  /** Cancel a run that takes longer. */
+  /** Cancel a run that takes longer, and count it as failed. */
   timeoutMs?: number;
 }
 
@@ -90,8 +93,9 @@ export interface Tasks {
    *
    * Two tasks run at once and 64 can wait; more reject with `busy`.
    * Cancelling rejects at once, but the task keeps its slot until its function
-   * settles, so pass the signal to everything it awaits. A task that never
-   * settles counts as `stalled` until the app is reloaded. Use `createWorker`
+   * settles, so pass the signal to everything it awaits. Do not wait for
+   * another task inside one: if two tasks do, both can wait for a free slot
+   * forever. A task that never settles counts as `stalled` until the app is reloaded. Use `createWorker`
    * for heavy computation.
    */
   run<T>(
@@ -106,10 +110,19 @@ export interface Tasks {
    *
    * The time of the last run is kept on this device, so a run that became due
    * while the app was closed starts soon after it opens. Without `runOnStart`
-   * the first run comes after one interval. Runs never overlap. A failed run
-   * is logged and tried again after at most 5 minutes, then after ever longer
-   * waits, and not before the error's `retryAfterMs`. The signal aborts when
-   * the workspace closes, the plugin stops or you dispose the schedule.
+   * the first run comes after one interval. A failed run is logged and tried
+   * again after at most 5 minutes, then after ever longer waits, and not
+   * before the error's `retryAfterMs`.
+   *
+   * The signal aborts when the workspace closes, the plugin stops or you
+   * dispose the schedule. If `fn` then throws, for example with
+   * `signal.throwIfAborted()`, the run is due again. If it returns, its work
+   * counts as done, so do not return early. Runs with the same name never
+   * overlap: until `fn` settles, also after an abort, no window starts the
+   * next one. Pass the signal to everything it awaits.
+   *
+   * A run starts when the browser is idle. It does not use one of the two
+   * places for tasks, so it can wait for `tasks.run`.
    *
    * Nothing runs while the app is closed or suspended by the system, which
    * includes phones in the background. Each device has its own schedule, so

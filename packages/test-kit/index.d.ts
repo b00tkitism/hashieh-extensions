@@ -150,8 +150,10 @@ export interface TestWorkspace extends Disposable {
 /**
  * Fails if a plugin holds more each time `action` runs, for example opening
  * and closing a view, and names what was left by the kinds in
- * `diagnostics.snapshot().resources`. It runs `action` once to warm up, then
- * `cycles` more times, 10 by default. Works with any plugin context.
+ * `diagnostics.snapshot().resources`, or `task:<name>` for tasks that do not
+ * end. It runs `action` once to warm up, then `cycles` more times, 10 by
+ * default. Then it waits for tasks until none has ended for 2 seconds. Works
+ * with any plugin context.
  */
 export function expectNoLeaks(
   context: PluginContext,
