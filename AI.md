@@ -94,9 +94,10 @@ To test a cut-off or refused answer, queue
 ## What the server keeps
 
 Tell users what your plugin sends. One generation is one request to the AI
-provider they or their server operator chose, and it counts once against the AI
-allowance unless it used the user's own key. A cancelled or failed request counts
-in the same way. The provider's own retention rules apply to that request.
+provider they or their server operator chose. The server counts it once against the
+AI allowance, just before sending it, unless it uses the user's own key. A request
+that is cancelled or fails after that still counts. One that ends earlier does not.
+The provider's own retention rules apply to that request.
 
 The AFFiNE server needs the prompt and context while it answers:
 
