@@ -35,7 +35,7 @@ export declare class Framework {
     /**
      * @see {@link FrameworkEditor.override}
      */
-    get override(): <Arg1 extends Identifier<any>, Arg2 extends Type<Trait> | ComponentFactory<Trait> | Trait, Arg3 extends Deps, Trait = IdentifierType<Arg1>, Deps = Arg2 extends Type<Trait> ? TypesToDeps<ConstructorParameters<Arg2>> : []>(identifier: Arg1, arg2: Arg2, ...[arg3]: Arg3 extends [] ? [] : [Arg3]) => FrameworkEditor;
+    get override(): <Arg1 extends GeneralIdentifier<any>, Arg2 extends Type<Trait> | ComponentFactory<Trait> | Trait, Arg3 extends Deps, Trait = IdentifierType<Arg1>, Deps = Arg2 extends Type<Trait> ? TypesToDeps<ConstructorParameters<Arg2>> : []>(identifier: Arg1, arg2: Arg2, ...[arg3]: Arg3 extends [] ? [] : [Arg3]) => FrameworkEditor;
     /**
      * @see {@link FrameworkEditor.store}
      */
@@ -147,7 +147,7 @@ declare class FrameworkEditor {
      * override(Identifier, Factory)
      * ```
      */
-    override: <Arg1 extends Identifier<any>, Arg2 extends Type<Trait> | ComponentFactory<Trait> | Trait, Arg3 extends Deps, Trait = IdentifierType<Arg1>, Deps = Arg2 extends Type<Trait> ? TypesToDeps<ConstructorParameters<Arg2>> : []>(identifier: Arg1, arg2: Arg2, ...[arg3]: Arg3 extends [] ? [] : [Arg3]) => this;
+    override: <Arg1 extends GeneralIdentifier<any>, Arg2 extends Type<Trait> | ComponentFactory<Trait> | Trait, Arg3 extends Deps, Trait = IdentifierType<Arg1>, Deps = Arg2 extends Type<Trait> ? TypesToDeps<ConstructorParameters<Arg2>> : []>(identifier: Arg1, arg2: Arg2, ...[arg3]: Arg3 extends [] ? [] : [Arg3]) => this;
     /**
      * Set the scope for the service registered subsequently
      *

@@ -94,12 +94,22 @@ export function activate(ctx: PluginContext) {
 import type { InternalsConfigureHost, InternalsContext } from "@affine-ext/internals";
 import { KeymapExtension } from "@blocksuite/affine/std";
 import { BaseTool, GfxControllerIdentifier } from "@blocksuite/affine/std/gfx";
+import { Service } from "@toeverything/infra";
 
+class InWorkspace extends Service {
+  constructor(readonly docs: unknown) { super(); }
+}
+class InPage extends Service {}
 class Stamp extends BaseTool {
   static override toolName = "org.example.stamp";
 }
 const record = { keys: 0, tool: false };
 export function configure(host: InternalsConfigureHost) {
+  const { WorkspaceScope, DocScope } = host.framework.scopes;
+  host.framework.configure((draft) => {
+    draft.scope(WorkspaceScope).service(InWorkspace, [host.services.DocsService]);
+    draft.scope(WorkspaceScope).scope(DocScope).service(InPage);
+  });
   host.registerBlock({
     flavour: "${internals}:card", version: 1, defaults: { count: 0 },
     mount(el, block) {
@@ -125,7 +135,7 @@ export function configure(host: InternalsConfigureHost) {
   ]);
 }
 export function activate(ctx: InternalsContext) {
-  Object.assign(globalThis, { insideContext: ctx, insideRecord: record });
+  Object.assign(globalThis, { insideContext: ctx, insideRecord: record, insideServices: { InWorkspace, InPage } });
 }`,
   },
 };
@@ -277,6 +287,15 @@ try {
     "WorkbenchService",
     "WorkspacePropertyService",
   ]);
+  const scoped = await page.evaluate(() => {
+    const { framework, services } = window.insideContext;
+    const { InWorkspace, InPage } = window.insideServices;
+    return [
+      framework.get(InWorkspace).docs === framework.get(services.DocsService),
+      framework.get(InPage) instanceof InPage,
+    ];
+  });
+  assert.deepEqual(scoped, [true, true]);
   const [current, listed] = await page.evaluate(() => {
     const { framework, services, workspaces } = window.insideContext;
     const id = workspaces.current.activeDocId;
@@ -343,7 +362,7 @@ try {
   assert.deepEqual(errors, []);
   console.log(
     `${mobile ? "Mobile" : "Web"}: a portal, a decorated Lit element, repeat, ` +
-      "a block, a keymap, a canvas tool and seven services work. Zero page errors.",
+      "a block, a keymap, a canvas tool, seven services and two of its own work. Zero page errors.",
   );
 } catch (error) {
   const page = browser?.contexts()[0]?.pages()[0];

@@ -28,9 +28,11 @@ const manifest = {
 const renderer = `
 import type { ConfigureHost, InternalsContext } from "@affine-ext/internals";
 import { PluginError, type PluginErrorCode } from "@affine-ext/api";
+import { Service } from "@toeverything/infra";
 import { LifeCycleWatcher } from "@blocksuite/affine/std";
 import { BaseTool } from "@blocksuite/affine/std/gfx";
 
+class PerPage extends Service {}
 class Watcher extends LifeCycleWatcher {
   static override key = "org.example.internals";
 }
@@ -41,6 +43,15 @@ export function configure(host: ConfigureHost) {
   host.registerInline({ name: "internalsMention", mark: "mark" });
   host.editor.registerView(["page"], () => [Watcher]);
   host.editor.registerView(["edgeless"], () => [Stamp]);
+  const { WorkspaceScope, DocScope } = host.framework.scopes;
+  const { TagService } = host.services;
+  class Tags extends TagService {}
+  host.framework.configure((draft) => {
+    draft.scope(WorkspaceScope).override(TagService, Tags, []);
+    draft.scope(WorkspaceScope).scope(DocScope).service(PerPage);
+    // @ts-expect-error A service is not a scope.
+    draft.scope(TagService);
+  });
 }
 export function activate(context: InternalsContext) {
   const { Text } = context.modules["@blocksuite/affine/store"];
@@ -120,7 +131,7 @@ test(
     await writeFile(join(plugin, "renderer.ts"), renderer);
     const guide = await readFile("docs/shared-modules.md", "utf8");
     const examples = [...guide.matchAll(/```ts\n([\s\S]*?)```/g)];
-    assert.equal(examples.length, 2);
+    assert.equal(examples.length, 3);
     for (const [index, [, code]] of examples.entries()) {
       await writeFile(join(plugin, `example-${index}.ts`), code);
     }

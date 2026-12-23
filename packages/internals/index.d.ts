@@ -5,7 +5,7 @@ import type {
   PluginContext,
 } from "@affine-ext/api";
 import type { SharedModules } from "./generated/modules";
-import type { CoreServices } from "./services";
+import type { CoreScopes, CoreServices } from "./services";
 export type { SharedModules };
 export type * from "./services";
 export type ViewScope =
@@ -44,13 +44,15 @@ export interface InternalsConfigureHost extends StableConfigureHost {
     onDidCreate<T>(fn: (host: T) => void): Disposable;
   };
   framework: {
+    scopes: CoreScopes;
     configure<T = import("@toeverything/infra").Framework>(
       fn: (framework: T) => void,
     ): Disposable;
     /**
      * Looks in the open page first, then its workspace, then the app. Do not
      * keep the result: another workspace has other instances. Throws a
-     * `PluginError` with the code `unavailable` when there is none.
+     * `PluginError`: `unavailable` when there is none or it cannot start, and
+     * `invalid` when the argument is neither an identifier nor a named class.
      */
     get<T>(identifier: import("@toeverything/infra").GeneralIdentifier<T>): T;
     get<T>(identifier: unknown): T;

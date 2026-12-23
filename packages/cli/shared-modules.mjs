@@ -133,7 +133,11 @@ export function installedVersion(name, from) {
  */
 export function resolveShared(path, { tier, resolveDir }) {
   const name = packageOf(path);
-  // Zod schemas never cross the API, so a second copy is harmless.
+  // The same classes as the app's Zod, also in an installed Zod 4.
+  if (path === "zod/v3") {
+    return { path: "zod" };
+  }
+  // Zod schemas never cross the API, so a copy of Zod 4 is harmless.
   if (name === "zod" && path !== "zod") {
     return undefined;
   }

@@ -267,6 +267,36 @@ export const activate = () => [z, schema];
   assert.deepEqual(loaded.activate(), ["author copy", "library copy"]);
 });
 
+test("zod/v3 is the shared Zod, also when Zod 4 is installed", async (t) => {
+  const { dir, install, build } = await plugin(
+    t,
+    `
+import { z, ZodError } from "uses-zod";
+import { ZodError as Same } from "zod/v3";
+export const activate = () => {
+  const { error } = z.string().safeParse(1);
+  return [error instanceof ZodError, error instanceof Same];
+};
+`,
+  );
+  await install("uses-zod", "1.0.0", `export * from "zod";`);
+  const actual = { ...(await import("zod")) };
+  assert.equal(actual.ZodError, (await import("zod/v3")).ZodError);
+  globalThis.__AFFINE_EXT__ = { modules: { zod: actual } };
+  t.after(() => delete globalThis.__AFFINE_EXT__);
+  await install("zod", "3.25.76");
+  assert.deepEqual([...new Set(modulesOf(await build()))], ["zod"]);
+  const loaded = await import(join(dir, "dist/renderer.js"));
+  assert.deepEqual(loaded.activate(), [true, true]);
+
+  await install("zod", "4.1.12");
+  await writeFile(
+    join(dir, "renderer.ts"),
+    `import { z } from "zod/v3"; export const activate = () => z.string();`,
+  );
+  assert.deepEqual(modulesOf(await build()), ["zod"]);
+});
+
 test("a newer minor version builds with one warning", async (t) => {
   const { install, build } = await plugin(
     t,

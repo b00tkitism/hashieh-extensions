@@ -26,7 +26,7 @@ React component libraries work, including those that use portals. Portals mount 
 - `ctx.env.modules` lists the versions that run now, by import path. Check it before you use something newer than the range promises.
 - AFFiNE's own modules change with every AFFiNE minor version. Limit them with `engines.affine`.
 
-**Zod 4.** Schemas never cross the plugin API, so a second copy does no harm. Import `zod/v4` to bundle the one you installed. A dependency that brings its own Zod 4 keeps it.
+**Zod 4.** Schemas never cross the plugin API, so a second copy does no harm. Import `zod/v4` to bundle the one you installed. A dependency that brings its own Zod 4 keeps it. `zod/v3` is another name for the shared `zod`, whichever version you installed.
 
 **Workers** run apart from the page. They bundle every library, in any version.
 
@@ -82,8 +82,30 @@ export function activate(ctx: InternalsContext) {
 }
 ```
 
-- They need an open workspace. Without one, `get` throws a `PluginError` with the code `unavailable`. Call `get` each time, because another workspace has other instances.
+- They need an open workspace. Without one, `get` throws a `PluginError` with the code `unavailable`. The same code means that a service could not start. Call `get` each time, because another workspace has other instances.
 - They skip the capability checks of the stable API and can change with every AFFiNE minor version. Use `ctx.docs`, `ctx.workspaces` and `ctx.storage` where they are enough.
 - Only the members in [`services.d.ts`](../packages/internals/services.d.ts) are checked when AFFiNE changes.
+
+Add a service of your own to a scope, and it starts with a workspace or page and ends with it. `framework.scopes` has `WorkspaceScope`, and `DocScope` for a page inside one:
+
+```ts
+import type { InternalsConfigureHost } from "@affine-ext/internals";
+import { Service } from "@toeverything/infra";
+
+export function configure({ framework, services }: InternalsConfigureHost) {
+  const { WorkspaceScope } = framework.scopes;
+  const { DocsService } = services;
+  class Stamps extends Service {
+    constructor(readonly docs: InstanceType<typeof DocsService>) {
+      super();
+    }
+  }
+  framework.configure((draft) => {
+    draft.scope(WorkspaceScope).service(Stamps, [DocsService]);
+  });
+}
+```
+
+`draft.scope(WorkspaceScope).override(TagService, …)` replaces a service of AFFiNE for the whole app. The app uses more members than `services.d.ts` declares, and a replacement needs all of them. Without the scope your plugin fails, because the app would never use the replacement.
 
 Do not define new element types for the canvas. A note that contains an unknown type does not open for anyone without your plugin. Use the stable canvas API, or a block of your own.

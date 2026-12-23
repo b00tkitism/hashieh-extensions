@@ -1,4 +1,4 @@
-import type { LiveData } from "@toeverything/infra";
+import type { LiveData, Scope } from "@toeverything/infra";
 
 // AFFiNE's own services, as far as plugins are meant to use them. The objects
 // have more members; those are not checked when AFFiNE changes. Prefer
@@ -234,7 +234,7 @@ export interface WorkbenchService {
   };
 }
 
-/** The key of a service. Pass it to `framework.get` or `framework.override`. */
+/** The key of a service. Pass it to `framework.get`. */
 export type ServiceClass<T> = abstract new (...args: any) => T;
 
 /**
@@ -249,4 +249,25 @@ export interface CoreServices {
   readonly CollectionService: ServiceClass<CollectionService>;
   readonly OrganizeService: ServiceClass<OrganizeService>;
   readonly WorkbenchService: ServiceClass<WorkbenchService>;
+}
+
+/**
+ * Where a service belongs. In `framework.configure`, choose the scope before
+ * you register anything:
+ *
+ * ```ts
+ * draft.scope(WorkspaceScope).service(Mine, [services.DocsService]);
+ * draft.scope(WorkspaceScope).scope(DocScope).service(PerPage);
+ * ```
+ *
+ * `override` replaces one of the services above in the same way, for the whole
+ * app. The app uses more members than these types declare, and a replacement
+ * needs all of them. A plugin that registers one outside `WorkspaceScope`
+ * fails.
+ */
+export interface CoreScopes {
+  /** One for each open workspace. */
+  readonly WorkspaceScope: ServiceClass<Scope<any>>;
+  /** One for each open page, inside its workspace. */
+  readonly DocScope: ServiceClass<Scope<any>>;
 }
