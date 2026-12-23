@@ -25,6 +25,11 @@ Options
   --catalog <folder|file>     For doctor: the same as --with
   --platform <name>           For doctor: web, desktop, mobile, ios or android
   --affine <version>          For doctor: an exact AFFiNE version
+  --serve                     For dev: also serve the result on this computer
+                              for the developer mode of AFFiNE
+  --port <number>             For dev --serve. Default: 8791
+  --host <address>            For dev --serve: 127.0.0.1 (default), ::1 or
+                              localhost
   --allow-same-version        For all: accept plugins whose files changed since
                               the last catalog in this folder without a higher
                               version

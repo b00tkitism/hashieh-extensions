@@ -11,6 +11,7 @@ import {
   writePackage,
 } from "./build.mjs";
 import { isSource } from "./catalog.mjs";
+import { tokenFile } from "./serve.mjs";
 import { isInside, watchSources } from "./watch.mjs";
 
 const generated =
@@ -26,8 +27,15 @@ function checkSource(path) {
  * Keep a development catalog up to date with a plugin and the plugins that it
  * needs. Rejects if the first build cannot succeed however the source changes.
  * Otherwise runs until `signal` is aborted, and reports later failures.
+ * `published` runs after each successful build.
  */
-export async function develop({ folder, extras, out, signal: ended }) {
+export async function develop({
+  folder,
+  extras,
+  out,
+  signal: ended,
+  published,
+}) {
   // The real path of each source folder, and the output outside dist.
   const sources = new Map();
   let output;
@@ -42,7 +50,7 @@ export async function develop({ folder, extras, out, signal: ended }) {
   const signal = AbortSignal.any([ended, failed.signal]);
   // What `dev` writes, by output folder. Those folders can also hold sources,
   // and other processes can write some of them.
-  const written = new Set(["index.json", "revision.json"]);
+  const written = new Set(["index.json", "revision.json", tokenFile]);
   const feeds = new Map([[output, written]]);
   let timer;
   let queue = Promise.resolve();
@@ -89,6 +97,7 @@ export async function develop({ folder, extras, out, signal: ended }) {
         },
         signal,
       );
+      await published?.();
       const more = others.length
         ? ` with ${others.map(({ id }) => id).join(", ")}`
         : "";

@@ -5,6 +5,7 @@ import { compile, explain, packageCatalog, packagePlugin } from "./build.mjs";
 import { findPackages, maxReleases, typesFile } from "./catalog.mjs";
 import { develop } from "./dev.mjs";
 import { doctor } from "./doctor.mjs";
+import { serve } from "./serve.mjs";
 import { generateKey, signCatalogs } from "./sign.mjs";
 
 const out = { type: "string" };
@@ -21,6 +22,47 @@ function releaseCount(value) {
   }
   return count;
 }
+/** Watch and rebuild, and with `--serve` also send the result to AFFiNE. */
+async function dev(
+  [folder = "."],
+  { with: extras = [], out, serve: serving, port, host },
+  signal,
+) {
+  if (!serving && (port !== undefined || host !== undefined)) {
+    throw Error("--port and --host belong to --serve");
+  }
+  if (port !== undefined && !(/^\d+$/.test(port) && Number(port) <= 65535)) {
+    throw Error("--port takes a number from 0 to 65535");
+  }
+  const options = {
+    signal,
+    folder: resolve(folder),
+    extras: extras.map((path) => resolve(path)),
+    out: resolve(out ?? process.env.AFFINE_PLUGIN_OUTPUT ?? ".affine-dev"),
+  };
+  if (!serving) {
+    return develop(options);
+  }
+  // Before the first build, so that a port in use ends the command at once.
+  const server = await serve({
+    out: options.out,
+    port: port === undefined ? undefined : Number(port),
+    host,
+  });
+  signal.addEventListener("abort", server.close);
+  try {
+    await develop({ ...options, published: server.update });
+  } catch (error) {
+    server.close();
+    throw error;
+  }
+  if (!signal.aborted) {
+    console.log(
+      `Developer mode address: ${server.url}\nIn AFFiNE, open Settings, Plugins, Add plugin, Developer mode and paste it.`,
+    );
+  }
+}
+
 const commands = {
   build: {
     options: { sourcemap },
@@ -29,16 +71,16 @@ const commands = {
       compile(folder, { ...options, signal }),
   },
   dev: {
-    options: { out, with: { type: "string", multiple: true } },
+    options: {
+      out,
+      with: { type: "string", multiple: true },
+      serve: { type: "boolean" },
+      port: { type: "string" },
+      host: { type: "string" },
+    },
     single: true,
     endless: true,
-    run: ([folder = "."], { with: extras = [], out }, signal) =>
-      develop({
-        signal,
-        folder: resolve(folder),
-        extras: extras.map((path) => resolve(path)),
-        out: resolve(out ?? process.env.AFFINE_PLUGIN_OUTPUT ?? ".affine-dev"),
-      }),
+    run: dev,
   },
   pack: {
     options: { out, sourcemap },

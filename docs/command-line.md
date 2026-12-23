@@ -96,13 +96,36 @@ A signature covers the plugin ID, the version and the SHA-256 of every file. It 
 
 ## Test while you write
 
-`dev` rebuilds after each change to your plugin or to a file that it imports from elsewhere. Serve `.affine-dev/` over HTTPS and connect it like a catalog. Reload the app and approve the change after each build. The version can stay the same here.
+`dev` rebuilds after each change to your plugin or to a file that it imports from elsewhere. The version can stay the same here.
+
+### Developer mode
+
+```sh
+npm run dev -- --serve
+```
+
+`--serve` also sends each build to AFFiNE on the same computer, with no HTTPS server. It prints an address such as `http://127.0.0.1:8791/Kf3…/`:
+
+1. In AFFiNE, open **Settings → Plugins → Add plugin**, paste the address under **Developer mode** and choose **Connect**.
+2. Confirm what the plugin may do.
+3. Edit and save. The plugin is replaced in the running app, without a question.
+
+AFFiNE asks again when a build wants a capability, host, AI action or dependency that you did not confirm. It replaces a plugin in place if it has no `configure`, block, inline token or running dependent, and reloads the page otherwise. A build that fails leaves the last good one running. While the mode is on, a banner offers **Leave developer mode**, which brings the installed version of the plugin back. The developer build shares that version's settings, secrets and stored data, so use another profile if you must not change them.
+
+The server listens on this computer only. `--port` chooses another port and `--port 0` a free one; `--host` takes `127.0.0.1`, `::1` or `localhost`. The random part of the address stops other web pages from reading your source code. It is kept in `.affine-dev/.serve-token`, so that the address stays the same.
+
+- **Browser:** it may ask whether the AFFiNE site may reach your local network. Allow it and choose **Connect** again. Safari may refuse plain HTTP from a secure page.
+- **Android:** run `adb reverse tcp:8791 tcp:8791` with the device connected, and paste the same address on the device.
+- **Other devices**, including iOS: serve `.affine-dev/` over HTTPS and connect it like a catalog. Reload the app and approve the change after each build.
+
+Developer mode needs a host that has it. The desktop, Android and browser behaviour above has not been verified on devices.
+
 
 A mistake in the source does not end `dev`, not even in its first build. It ends when changing the source cannot help: for a missing dependency, an output folder that holds something else, or a lock that an interrupted build left behind. Stop it, like every command, with Ctrl+C. The build that is running is then dropped and leaves no lock. If a command does not end, press Ctrl+C again after a second.
 
 You can run `dev` in several plugins that share a source folder. Builds of the same folder wait for each other, for up to a minute. If a lock appears while `dev` runs and nobody holds it, `dev` reports it and goes on when you have removed it. Give each `dev` its own `--out` folder. It can be inside the plugin, because `dev` ignores the catalogs that others write there.
 
-**Debugging.** Builds from `dev` are readable and contain a source map. In the developer tools of a browser or of the desktop app, find `renderer.ts` under `affine-plugin://<your plugin ID>`. For Android, open `chrome://inspect` in Chrome on a computer that is connected to the device; this needs a debug build of the app. Set breakpoints in handlers instead of `activate`, because the app stops a plugin whose activation takes more than ten seconds.
+**Debugging.** Builds from `dev` are readable and contain a source map. In the developer tools of a browser or of the desktop app, find `renderer.ts` under `affine-plugin://<your plugin ID>`. For Android, open `chrome://inspect` in Chrome on a computer that is connected to the device; this needs a debug build of the app. Developer mode gives your code ten minutes to activate. Elsewhere the app stops a plugin whose activation takes more than ten seconds, so set breakpoints in handlers there.
 
 `build`, `pack`, `catalog` and `all` make small code without a map. Add `--sourcemap` to include one. It contains your complete source code. The result is the same from every folder that you run them in. Libraries that check `process.env.NODE_ENV` get `"production"` there and `"development"` in `dev`.
 
