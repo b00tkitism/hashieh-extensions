@@ -47,6 +47,12 @@ await buildCatalog(
       entries.push(plugin);
       console.log(plugin.id, plugin.version, plugin.zipSha256);
     }
+    // The showcase is an example. A test copy asks for it with BA_SHOWCASE=1.
+    if (process.env.BA_SHOWCASE === "1") {
+      const plugin = await packagePlugin("examples/showcase", out);
+      entries.push(plugin);
+      console.log(plugin.id, plugin.version, plugin.zipSha256);
+    }
     return entries;
     // Clients can lag behind, or hold the index from before a publication.
   },
