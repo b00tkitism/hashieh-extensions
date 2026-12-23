@@ -252,7 +252,7 @@ export interface CanvasArrangement {
   /** Among the elements in the same frame, group or canvas. Several elements
    * keep their order. */
   order?: "front" | "back" | "forward" | "backward";
-  /** `true` puts the elements into a new group, `false` takes groups apart. */
+  /** `true` puts the elements, at least one, into a new group, `false` takes groups apart. */
   group?: boolean;
   /** Lock or unlock. The contents of a frame or group are locked with it. */
   locked?: boolean;
