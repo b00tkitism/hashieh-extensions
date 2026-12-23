@@ -112,6 +112,34 @@ const key = await ctx.storage.blobs.put(file, { ref: { doc, block } });
 - **Block upgrades.** Declare `storage.defaults` with the original field names and types. Use pure, synchronous `decode` and `encode` functions to translate complete records. Both directions must preserve all values, including defaults. Opening the document leaves existing records untouched. Pass `{ expected: doc.customBlock(id) }` to `updateCustomBlock` to reject a stale snapshot. If a stored field has the wrong type, `readCustomBlock` tells what is wrong, and `{ replaceInvalid: true }` repairs it after you asked the user. [The counter test](test/integration/kit.mjs) changes a number to a string, rejects `"0043"` as lossy, and checks edits by another plugin revision before rollback.
 - **Author tests.** The [test kit](packages/test-kit/README.md) runs isolated profiles and revision factories against the checkout. The [browser consumer](test/integration/native.mjs) installs tarballs outside both repositories. The diagram and test kit stay out of the marketplace.
 
+### Look like the app
+
+Build controls with `ctx.ui.controls` and style your own elements with these variables. They follow the theme of the app, in every place where a plugin can draw, and are part of SDK 1.0.0. The type `ThemeToken` names them.
+
+| Variable | For |
+| --- | --- |
+| `--affine-ext-surface` | The background of panels, menus and cards |
+| `--affine-ext-subtle` | A quieter background, to set a part off |
+| `--affine-ext-text` | Text |
+| `--affine-ext-muted` | Secondary text and icons |
+| `--affine-ext-line` | Borders and dividers |
+| `--affine-ext-hover` | The background under the pointer and of a chosen row |
+| `--affine-ext-accent` | The main action, links and focus outlines |
+| `--affine-ext-on-accent` | Text on the accent or danger colour |
+| `--affine-ext-danger` | Errors and actions that delete |
+| `--affine-ext-radius` | The corners of controls |
+| `--affine-ext-font` | The font of the app |
+
+```css
+.my-card {
+  background: var(--affine-ext-surface);
+  border: 1px solid var(--affine-ext-line);
+  border-radius: var(--affine-ext-radius);
+}
+```
+
+The class names that the host gives its own elements are private and can change with any release. So can AFFiNE's `--affine-*` variables. Use your own class names, and `ctx.ui.appearance()` when a drawing needs to know the theme.
+
 ### Rehearse an AFFiNE upgrade
 
 From this directory, run `python3 -B ../affine/packages/frontend/plugin-host/upgrade.py` with Python 3.10+ and a clean, full checkout of the three-commit fork. It resolves canary once and replays the host, seams and distribution in a temporary clone. Review every overlapping upstream path and the final JSON report. Use `refs/tags/<name>` for a release tag. The default run leaves the checkout and branches unchanged.

@@ -376,7 +376,12 @@ export const panels: Area = {
       run({ ctx, keep }) {
         const look = ctx.ui.appearance();
         keep(ctx.ui.onAppearanceChange((next) => ctx.log.info(next.theme)));
-        keep(ctx.ui.injectStyle(".ba-show-marked { background: #ffe58f }"));
+        // The variables follow the theme of the app.
+        keep(
+          ctx.ui.injectStyle(
+            ".ba-show-marked { background: var(--affine-ext-subtle) }",
+          ),
+        );
         return `Theme ${look.theme}, language ${look.locale}, direction ${look.direction}, less motion: ${look.reducedMotion}, touch: ${look.coarsePointer}.`;
       },
     },

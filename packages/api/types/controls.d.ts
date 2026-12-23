@@ -176,6 +176,22 @@ export type FormField = HTMLDivElement & {
   /** Show an error and announce it, or take it away without an argument. */
   setError(message?: string): void;
 };
+/**
+ * The theme variables that are defined on the page, for the styles of plugins.
+ * They follow the theme of the app. The README says what each one is for.
+ */
+export type ThemeToken =
+  | "--affine-ext-surface"
+  | "--affine-ext-subtle"
+  | "--affine-ext-text"
+  | "--affine-ext-muted"
+  | "--affine-ext-line"
+  | "--affine-ext-hover"
+  | "--affine-ext-accent"
+  | "--affine-ext-on-accent"
+  | "--affine-ext-danger"
+  | "--affine-ext-radius"
+  | "--affine-ext-font";
 export interface AppearanceUI {
   appearance(): Appearance;
   onAppearanceChange(callback: (appearance: Appearance) => void): Disposable;
