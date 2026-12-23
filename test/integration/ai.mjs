@@ -60,7 +60,12 @@ async function setup(context) {
       meta: { getDocMeta: (id) => ({ title: "Title " + id }) },
       slots: { docListUpdated: { subscribe: () => ({ unsubscribe() {} }) } },
     },
-    engine: { doc: { waitForDocLoaded: async () => {} } },
+    engine: {
+      doc: {
+        waitForDocLoaded: async () => {},
+        storage: { subscribeDocUpdate: () => () => {} },
+      },
+    },
   };
   const denied = new Set(["denied"]);
   runtime.binding.docReadPermission = async (_workspace, id) => !denied.has(id);
