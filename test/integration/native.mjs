@@ -69,9 +69,15 @@ try {
     ...packages,
     "typescript@5.9.3",
   );
-  for (const file of ["kit.mjs", "kit-session.mjs", "kit-tools.mjs"]) {
+  for (const file of ["kit-http.mjs", "kit-session.mjs", "kit-tools.mjs"]) {
     await cp(join(sdk, "test/integration", file), join(root, file));
   }
+  // The tasks check builds an example of this repository, so it stays there.
+  const kit = await readFile(join(sdk, "test/integration/kit.mjs"), "utf8");
+  await writeFile(
+    join(root, "kit.mjs"),
+    kit.replace('import "./kit-tasks.mjs";\n', ""),
+  );
   console.log(run(root, process.execPath, "kit.mjs", checkout));
   const guide = await readFile(
     join(root, "node_modules/@affine-ext/test-kit/README.md"),
