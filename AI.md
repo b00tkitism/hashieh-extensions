@@ -58,8 +58,8 @@ already have delivered text when it rejects:
 | What happened | Code |
 | --- | --- |
 | A token limit of the server, the operator or the model cut the answer off | `limit_exceeded` |
-| The provider refused, or its content filter withheld the answer | `filtered` |
-| The provider stopped early, failed or sent no text at all | `provider` |
+| The provider refused, or its content filter blocked the prompt or withheld the answer | `filtered` |
+| The provider failed, stopped without saying that it had finished, or sent no text at all | `provider` |
 
 A server from before this check cannot say why an answer ended. Generation still
 works there, and `availability()` returns
@@ -85,8 +85,8 @@ To test a cut-off or refused answer, queue
 
 Tell users what your plugin sends. One generation is one request to the AI
 provider they or their server operator chose, and it counts once against the AI
-allowance unless it used the user's own key. The provider's own retention rules
-apply to that request.
+allowance unless it used the user's own key. A cancelled or failed request counts
+in the same way. The provider's own retention rules apply to that request.
 
 The AFFiNE server needs the prompt and context while it answers:
 
