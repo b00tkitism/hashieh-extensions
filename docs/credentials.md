@@ -88,6 +88,8 @@ export function refresh(ctx: PluginContext) {
 
 On desktop, Android and iOS, people can open another account's workspace while the plugin waits for the provider. From then on `ctx.secrets` holds the other account's values. Save what a request returns through the secrets it began with: `result.secrets` after a sign-in, and `ctx.secrets.pin()` for anything else.
 
+If your plugin has AI tools, `ctx.secrets` rejects every call with `permission_denied` while one of them runs, also calls from the rest of the plugin. Pinned secrets still accept `set()` and `delete()` and save when the tool is over, so a tool cannot make the examples above lose a new token. Reading does not wait. If `refresh()` rejects with `permission_denied`, it has not used the refresh token yet, and you can call it again a few seconds later. Do not await a pinned write inside a tool.
+
 The provider's token endpoint must allow requests from the app's origin (CORS). Every web server and the iOS app have their own origin. The desktop and Android apps do not need it. Without CORS the request fails with `unavailable`; exchange the code through a server of yours instead. An AFFiNE page on HTTPS cannot call plain HTTP addresses.
 
 Register `ctx.auth.redirectUri` with the provider:

@@ -166,7 +166,8 @@ after cancellation or context changes are discarded.
 
 While a tool is running, its host API denies document writes, private storage,
 settings, command dispatch, dependency service calls, further tool registration
-and recursive AI generation. A handler that ignores cancellation is retired
+and recursive AI generation. Writes to pinned secrets take effect after the tool;
+see [credentials](docs/credentials.md). A handler that ignores cancellation is retired
 after a short grace period. These are controls on the AI API, not a sandbox:
 installed plugins remain trusted renderer code. Do not retain privileged data or
 schedule background work to bypass these controls.

@@ -1,6 +1,15 @@
 import type { Disposable } from "./common.js";
 
-/** Secrets of one account, also after another account's workspace opens. */
+/**
+ * Secrets of one account, also after another account's workspace opens.
+ *
+ * While one of the plugin's AI tools runs, `get()` and `keys()` reject with
+ * `permission_denied` for the whole plugin, not only inside the tool. On pinned
+ * secrets, `set()` and `delete()` still work then: they take effect and resolve
+ * when the tool is over, after 10 seconds at most. So a token that a provider
+ * has just replaced is not lost. Do not await them inside a tool, which would
+ * wait for itself until it times out.
+ */
 export interface AccountSecrets {
   /**
    * Undefined if nothing was saved, and also if the system no longer has the
@@ -34,6 +43,8 @@ export interface AccountSecrets {
  * Android and iOS that changes when people open another account's workspace,
  * without a restart of the plugin. Call `pin()` before work that saves a value
  * after an `await`, such as a token refresh. AuthorizeResult.secrets is pinned.
+ * Without `pin()`, writes also reject with `permission_denied` while one of the
+ * plugin's AI tools runs.
  *
  * Each open tab runs its own copy of the plugin. If a provider replaces the
  * refresh token on each use, refresh inside `navigator.locks.request` and read
