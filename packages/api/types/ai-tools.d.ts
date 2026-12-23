@@ -23,7 +23,11 @@ export type AIToolSchema = { description?: string } & (
     }
 );
 
-/** The type of the values that fit a schema. `Json` if it is not known. */
+/**
+ * The type of the values that fit a schema. `Json` if it is not known. Write a
+ * schema in its own constant with `as const`. TypeScript otherwise forgets what
+ * is in `required`, and every property is optional here.
+ */
 export type FromSchema<S> = [AIToolSchema] extends [S]
   ? Json
   : S extends { oneOf: readonly (infer Branch)[] }
@@ -45,8 +49,12 @@ export type FromSchema<S> = [AIToolSchema] extends [S]
                       properties: infer Properties;
                       required: readonly (infer Required)[];
                     }
-                  ? FromProperties<Properties, Required>
+                  ? FromProperties<Properties, RequiredKeys<Properties, Required>>
                   : Json;
+/** A list of any strings only requires the keys of a record, which are any too. */
+type RequiredKeys<Properties, Required> = string extends Required
+  ? Extract<string, keyof Properties>
+  : Required;
 type FromProperties<Properties, Required> = {
   -readonly [Key in keyof Properties as Key extends Required ? Key : never]: FromSchema<
     Properties[Key]

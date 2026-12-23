@@ -97,6 +97,12 @@ test("the arguments and the result of a tool follow its schemas", () => {
       return "";
     } });
     defineAITool({ ...base, kind: "read", inputSchema, outputSchema, run: ({ other }) => "" });
+    // Without "as const" on the whole schema, TypeScript forgets which are required.
+    const loose = { type: "object" as const, properties: { word: { type: "string" as const, maxLength: 9 }, deck: { type: "string" as const, maxLength: 9 } }, required: ["word"], additionalProperties: false as const };
+    defineAITool({ ...base, kind: "read", inputSchema: loose, outputSchema, run: ({ word, deck }) => {
+      deck.trim();
+      return word ?? "";
+    } });
     defineAITool({ ...base, kind: "read", inputSchema, outputSchema, run: (_, { docs, storage, docId, workspace }) => {
       storage.device.set("a", 1);
       docs.append(workspace, docId, "a");
@@ -108,6 +114,7 @@ test("the arguments and the result of a tool follow its schemas", () => {
     [
       "word.trim()",
       'defineAITool({ ...base, kind: "read", inputSchema, outputSchema, run: ({ other }) => "" })',
+      "deck.trim()",
       'storage.device.set("a", 1)',
       'docs.append(workspace, docId, "a")',
     ],
