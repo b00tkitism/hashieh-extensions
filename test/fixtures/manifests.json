@@ -112,7 +112,20 @@
             {
               "id": "words.find",
               "description": "Find words.",
-              "kind": "read"
+              "kind": "read",
+              "editor": "page",
+              "network": true,
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "word": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": ["word"],
+                "additionalProperties": false
+              }
             }
           ],
           "settings": {
@@ -366,6 +379,7 @@
     {
       "name": "a foreign tool ID",
       "set": {
+        "capabilities": ["ai.tools"],
         "contributes": {
           "aiTools": [
             {
@@ -377,6 +391,307 @@
         }
       },
       "issue": "contributes.aiTools.0.id",
+      "schema": false
+    },
+    {
+      "name": "a tool without the capability",
+      "set": {
+        "capabilities": [],
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "read"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0",
+      "schema": false
+    },
+    {
+      "name": "a tool that proposes edits without the capability",
+      "set": {
+        "capabilities": [
+          "ai.tools"
+        ],
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "propose-edit"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0.kind",
+      "schema": false
+    },
+    {
+      "name": "a tool that contacts servers without the capability",
+      "set": {
+        "capabilities": [
+          "ai.tools"
+        ],
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "read",
+              "network": true
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0.network",
+      "schema": false
+    },
+    {
+      "name": "a tool with each kind of argument",
+      "set": {
+        "capabilities": [
+          "ai.tools"
+        ],
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "read",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string",
+                    "maxLength": 5,
+                    "minLength": 1,
+                    "enum": [
+                      "x"
+                    ]
+                  },
+                  "b": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2
+                  },
+                  "c": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "boolean",
+                          "description": "B"
+                        }
+                      ]
+                    },
+                    "maxItems": 3,
+                    "minItems": 1
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a tool whose arguments are no object",
+      "set": {
+        "capabilities": [
+          "ai.tools"
+        ],
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "read",
+              "inputSchema": {
+                "type": "string",
+                "maxLength": 5
+              }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0.inputSchema"
+    },
+    {
+      "name": "a tool with an unbounded string",
+      "set": {
+        "capabilities": [
+          "ai.tools"
+        ],
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "read",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0.inputSchema"
+    },
+    {
+      "name": "a tool with an unknown keyword",
+      "set": {
+        "capabilities": [
+          "ai.tools"
+        ],
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "read",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string",
+                    "maxLength": 5,
+                    "pattern": "."
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0.inputSchema"
+    },
+    {
+      "name": "a tool with open arguments",
+      "set": {
+        "capabilities": [
+          "ai.tools"
+        ],
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "read",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0.inputSchema"
+    },
+    {
+      "name": "a tool with a reserved argument name",
+      "set": {
+        "capabilities": [
+          "ai.tools"
+        ],
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "read",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "constructor": {
+                    "type": "null"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0.inputSchema",
+      "schema": false
+    },
+    {
+      "name": "a tool that requires an unknown argument",
+      "set": {
+        "capabilities": [
+          "ai.tools"
+        ],
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "read",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "required": [
+                  "a"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0.inputSchema",
+      "schema": false
+    },
+    {
+      "name": "a tool with a choice that is too long",
+      "set": {
+        "capabilities": [
+          "ai.tools"
+        ],
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "read",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string",
+                    "maxLength": 1,
+                    "enum": [
+                      "xx"
+                    ]
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0.inputSchema",
       "schema": false
     },
     {

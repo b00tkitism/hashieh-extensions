@@ -166,10 +166,144 @@ const view = object({
   location: oneOf("location", ["main", "sidebar"]).optional(),
   keepMounted: z.boolean().optional(),
 });
+
+// The rules of compileAIToolSchema in the host.
+function toolSchemaIssue(schema) {
+  let nodes = 0;
+  const isCount = (value, maximum) =>
+    Number.isSafeInteger(value) && value >= 0 && value <= maximum;
+  const keywords = {
+    string: ["maxLength", "minLength", "enum"],
+    number: ["minimum", "maximum"],
+    integer: ["minimum", "maximum"],
+    boolean: [],
+    null: [],
+    array: ["items", "maxItems", "minItems"],
+    object: ["properties", "required", "additionalProperties"],
+  };
+  function find(item, depth, at) {
+    const issue = (text) => `${at || "Schema"}: ${text}`;
+    const inside = (key) => (at ? `${at}.${key}` : key);
+    if (!isObject(item)) {
+      return issue("expected an object");
+    }
+    if (++nodes > 128 || depth > 8) {
+      return issue("more than 128 nodes or eight levels");
+    }
+    const { type, oneOf: branches, description } = item;
+    const known = branches
+      ? ["oneOf"]
+      : Object.hasOwn(keywords, String(type)) && ["type", ...keywords[type]];
+    if (!known) {
+      return issue(`unknown type ${suggest(String(type), Object.keys(keywords))}`);
+    }
+    const extra = Object.keys(item).find(
+      (key) => key !== "description" && !known.includes(key),
+    );
+    if (extra) {
+      return issue(`unsupported keyword ${extra}`);
+    }
+    if (
+      description !== undefined &&
+      (typeof description !== "string" || description.length > 400)
+    ) {
+      return issue("expected a description of up to 400 characters");
+    }
+    if (branches) {
+      return Array.isArray(branches) && branches.length > 1 && branches.length < 5
+        ? first(branches, (branch, index) =>
+            find(branch, depth + 1, inside(`oneOf[${index}]`)),
+          )
+        : issue("expected two to four alternatives in oneOf");
+    }
+    if (type === "string") {
+      const { maxLength, minLength = 0, enum: choices } = item;
+      const fits = (value) =>
+        typeof value === "string" &&
+        [...value].length >= minLength &&
+        [...value].length <= maxLength;
+      return !isCount(maxLength, 16_384) || !isCount(minLength, maxLength)
+        ? issue("expected maxLength up to 16384, and no less than minLength")
+        : choices === undefined ||
+            (Array.isArray(choices) &&
+              choices.length > 0 &&
+              choices.length <= 32 &&
+              choices.every(fits))
+          ? undefined
+          : issue("expected 1 to 32 strings of a valid length in enum");
+    }
+    if (type === "number" || type === "integer") {
+      const bounds = [item.minimum, item.maximum].filter(
+        (value) => value !== undefined,
+      );
+      return bounds.every(Number.isFinite) && !(bounds[0] > bounds[1])
+        ? undefined
+        : issue("expected minimum and maximum in order");
+    }
+    if (type === "array") {
+      const { items, maxItems, minItems = 0 } = item;
+      return isCount(maxItems, 100) && isCount(minItems, maxItems)
+        ? find(items, depth + 1, inside("items"))
+        : issue("expected maxItems up to 100, and no less than minItems");
+    }
+    if (type === "object") {
+      const { properties, required, additionalProperties } = item;
+      const names = isObject(properties) ? Object.keys(properties) : [];
+      if (
+        !isObject(properties) ||
+        names.length > 32 ||
+        !names.every((key) => key && key.length <= 64)
+      ) {
+        return issue("expected up to 32 properties with names of 1 to 64 characters");
+      }
+      const reserved = names.find((key) =>
+        ["__proto__", "constructor", "prototype"].includes(key),
+      );
+      if (reserved) {
+        return issue(`${reserved} is no valid property name`);
+      }
+      if (
+        !Array.isArray(required) ||
+        !isUnique(required) ||
+        !required.every((key) => names.includes(key))
+      ) {
+        return issue("expected required to list properties once");
+      }
+      return additionalProperties === false
+        ? first(names, (key) => find(properties[key], depth + 1, inside(key)))
+        : issue("expected additionalProperties: false");
+    }
+    return undefined;
+  }
+  const first = (items, check) => {
+    for (const [index, item] of items.entries()) {
+      const found = check(item, index);
+      if (found) {
+        return found;
+      }
+    }
+    return undefined;
+  };
+  return JSON.stringify(schema).length > 16_384
+    ? "Schema: more than 16 KiB"
+    : find(schema, 0, "");
+}
 const aiTool = object({
   id: z.string().regex(/^[a-z][a-z0-9._-]{0,63}$/),
   description: z.string().trim().min(1).max(400),
   kind: oneOf("kind", ["read", "propose-edit"]),
+  editor: oneOf("editor", ["page", "edgeless"]).optional(),
+  network: z.boolean().optional(),
+  inputSchema: z
+    .record(z.unknown())
+    .superRefine((value, context) => {
+      const issue =
+        value.type === "object" ? toolSchemaIssue(value) : "expected an object";
+      if (issue) {
+        context.addIssue({ code: "custom", message: issue });
+      }
+    })
+    .optional(),
 });
 const changelog = z.union([
   z.string().max(2000),
@@ -274,7 +408,7 @@ const schema = object({
     commands: z.array(command).optional(),
     slots: z.array(slot).optional(),
     views: z.array(view).optional(),
-    aiTools: z.array(aiTool).optional(),
+    aiTools: z.array(aiTool).max(16).optional(),
     settings: object({ $ref: file }).optional(),
     blockFlavours: z.array(z.string().regex(/^[\w.-]+:[\w-]+$/)).optional(),
     inlineAttributes: z.array(token).optional(),
@@ -324,6 +458,24 @@ function relations(input, report) {
   ) {
     report(["hosts"], "hosts requires the net capability");
   }
+  list(contributes.aiTools).forEach((item, index) => {
+    const { id: tool, kind, network } = fields(item);
+    const need = (name, ...field) => {
+      if (![...capabilities, ...optional].includes(name)) {
+        report(
+          ["contributes", "aiTools", index, ...field],
+          `${tool} requires ${name}`,
+        );
+      }
+    };
+    need("ai.tools");
+    if (kind === "propose-edit") {
+      need("workspace.write", "kind");
+    }
+    if (network) {
+      need("net", "network");
+    }
+  });
   list(contributes.commands).forEach((item, index) => {
     for (const key of ["editor", "docs"]) {
       if (
@@ -523,11 +675,6 @@ const pending = [
   ["publisherKey", (m) => m.publisherKey],
   ["locales", (m) => m.locales],
   ["lazyAssets", (m) => m.lazyAssets],
-  ["contributes.aiTools", (m) => m.contributes?.aiTools?.length],
-  [
-    "activation onAITool",
-    (m) => m.activation?.some((event) => event.startsWith("onAITool:")),
-  ],
   ...["multiple", "group", "order", "description"].map((key) => [
     `contributes.commands editor.${key}`,
     (m) =>

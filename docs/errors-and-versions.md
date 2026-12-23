@@ -125,4 +125,5 @@ if (ctx.env.supports("errors")) {
 | `doc-lifecycle` | `docs.create`, `duplicate`, `trash` and `restore`, and `docs.list` of Trash |
 | `doc-metadata` | `docs.meta`, `docs.updateMeta`, `ctx.tags` and `ctx.properties`, and change events for all of these fields |
 | `doc-links` | `docs.link`, `docs.parseLink`, and a place and mode in `docs.open` |
+| `ai-tool-context` | The context that `run` of an AI tool receives, `network` and `dependsOn` on tools, tools that `contributes.aiTools` declares, and the permission `ai.tools.network` |
 | `workspace-info` | Name, kind, `open`, `shared` and `writable` on workspaces, and `workspaces.onDidChange` |

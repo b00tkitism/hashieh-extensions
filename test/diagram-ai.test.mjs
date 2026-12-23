@@ -89,7 +89,11 @@ for (const failure of [
     if (failure === "label") state.input.nodes[0].label = "\ud800";
     if (failure === "key") state.input.nodes[0].key = "bad key";
     if (failure === "geometry") state.canvas.viewport = () => ({ center: [Infinity, 0] });
-    assert.throws(state.invoke, { code: "invalid_request" });
+    const expected =
+      failure === "geometry"
+        ? { code: "invalid_request" }
+        : { name: "PluginError", code: "invalid", message: /^(nodes|edges)\[\d\] / };
+    assert.throws(state.invoke, expected);
   });
 }
 

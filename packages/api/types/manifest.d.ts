@@ -1,3 +1,4 @@
+import type { AIToolSchema } from "./ai-tools.js";
 import type { Command } from "./commands.js";
 import type { Platform } from "./common.js";
 import type { SlotName } from "./views.js";
@@ -56,11 +57,28 @@ export interface ViewDeclaration {
   keepMounted?: boolean;
 }
 
-/** @experimental Accepted, but tools still appear only after activation. */
+/**
+ * A tool for AFFiNE chat, shown to the user before installation. Chat offers it
+ * before the plugin has started, and the first call starts the plugin. The host
+ * must support "ai-tool-context"; older ones ignore this and list tools once
+ * the plugin runs.
+ *
+ * `activate` registers the tool with the same ID, description, kind, editor,
+ * network and inputSchema. If a plugin declares any tool, it cannot register
+ * others. At most 16.
+ */
 export interface AIToolDeclaration {
   id: string;
+  /** For the model and the user, up to 400 characters. */
   description: string;
+  /** "propose-edit" needs `workspace.write`. */
   kind: "read" | "propose-edit";
+  /** Offer it only in this view. */
+  editor?: "page" | "edgeless";
+  /** The tool contacts servers. Needs `net`. */
+  network?: boolean;
+  /** Leave it out if the tool takes no arguments: an object without any. */
+  inputSchema?: AIToolSchema;
 }
 
 /**
@@ -122,7 +140,8 @@ export interface Manifest {
    * When to activate. Running a declared command always activates its owner.
    * onSlot takes a slot name or one of this plugin's slot IDs. onCommand and
    * onBlock can name something that a dependency or AFFiNE provides. Showing
-   * a view starts its plugin without an entry here. onAITool has no effect yet.
+   * a view, or a call of a declared AI tool, starts its plugin without an entry
+   * here. onAITool lets a plugin start with a tool of its own that is called.
    */
   activation?: (
     | "onStartup"
@@ -145,7 +164,6 @@ export interface Manifest {
     slots?: SlotDeclaration[];
     /** No effect yet. */
     views?: ViewDeclaration[];
-    /** No effect yet. */
     aiTools?: AIToolDeclaration[];
     /** A JSON Schema file that describes an object. */
     settings?: { $ref: string };

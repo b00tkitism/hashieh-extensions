@@ -1,3 +1,4 @@
+import { PluginError } from "@affine-ext/api";
 import type { AIEditOperation, AIToolSchema, PluginContext } from "@affine-ext/api";
 
 const text = (maxLength: number): AIToolSchema => ({ type: "string", maxLength });
@@ -49,6 +50,11 @@ type Diagram = {
 
 function invalid(code = "invalid_request") {
   return Object.assign(new Error("Diagram proposal unavailable"), { name: "AIError", code });
+}
+
+/** Tells the model what to correct. */
+function reject(message: string): never {
+  throw new PluginError("invalid", message);
 }
 
 export function registerDiagramTool(ctx: PluginContext) {
@@ -106,7 +112,9 @@ export function registerDiagramTool(ctx: PluginContext) {
           !node.label.trim() ||
           !node.label.isWellFormed()
         )
-          throw invalid();
+          reject(
+            `nodes[${index}] needs a unique key of letters, digits, "-" and "_" that starts with a letter, and a label`,
+          );
         keys.set(node.key, `node-${index}`);
       }
       if (
@@ -140,7 +148,8 @@ export function registerDiagramTool(ctx: PluginContext) {
         const source = keys.get(edge.source);
         const target = keys.get(edge.target);
         const key = `${source}:${target}`;
-        if (!source || !target || source === target || connections.has(key)) throw invalid();
+        if (!source || !target || source === target || connections.has(key))
+          reject(`edges[${index}] must connect two different nodes by their keys, and only once`);
         connections.add(key);
         operations.push({
           type: "canvas.connector",

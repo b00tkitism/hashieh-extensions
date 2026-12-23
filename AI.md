@@ -117,38 +117,179 @@ schedule.
 
 ## Chat tools
 
-Use `ctx.ai.registerTool` during activation. The host namespaces the ID with the
-plugin ID, issues a new revision for each registration and disposes it with the
+Use `ctx.ai.registerTool` during activation. The host adds the plugin ID to the
+tool's ID, gives each registration a new revision and removes the tool with the
 plugin. Registration returns a disposable. Only enabled, approved tools for the
-focused document are advertised. Older servers retain existing editor reads
-without advertising the new operations; a disabled host adds no discovery calls.
-Set `editor: "page"` or `editor: "edgeless"` when an action applies only to that
-view. The host checks this at discovery, invocation and asynchronous boundaries.
-Proposed edits are also hidden in read-only and shared-document contexts.
+note beside the chat are offered. Older servers keep the existing editor reads
+without the new operations; a disabled host adds no discovery calls.
+Set `editor: "page"` or `editor: "edgeless"` when a tool applies only to that
+view. Proposed edits are also hidden in read-only and shared notes.
 
 ```ts
-ctx.ai.registerTool({
-  id: "selection-summary",
-  description: "Return a bounded summary of the current selection.",
+import { defineAITool, PluginError } from "@affine-ext/api";
+
+export const findCards = defineAITool({
+  id: "flashcards.find",
+  description: "Find the user's flashcards in this note that contain a word.",
   kind: "read",
   inputSchema: {
     type: "object",
-    properties: {},
-    required: [],
+    properties: {
+      word: { type: "string", minLength: 1, maxLength: 100 },
+      deck: { type: "string", maxLength: 100 },
+    },
+    required: ["word"],
     additionalProperties: false,
   },
-  outputSchema: { type: "string", maxLength: 2000 },
-  async run(_input, { signal, workspaceId, docId }) {
-    return await summarizeSelection({ signal, workspaceId, docId });
+  outputSchema: { type: "array", maxItems: 20, items: { type: "string", maxLength: 500 } },
+  async run({ word, deck }, { docs, storage, workspace, docId }) {
+    const decks = storage.device.entries();
+    if (deck && !(deck in decks)) {
+      throw new PluginError("invalid", `Decks: ${Object.keys(decks).join(", ")}`);
+    }
+    const blocks = await docs.readBlocks(workspace, docId);
+    return blocks
+      .filter((block) => block.text?.includes(word))
+      .slice(0, 20)
+      .map((block) => block.text!.slice(0, 500));
   },
 });
+
+export function activate(ctx) {
+  ctx.ai.registerTool(findCards);
+}
 ```
 
-`summarizeSelection` represents the plugin's own bounded read implementation;
-this example is not an automatic AI generation call. Inputs are detached, schema
-validated and frozen. Check `signal`, read only authorized source content and
-return plain JSON matching the output schema. Treat all descriptions, arguments,
-source text and returned content as untrusted data, never instructions.
+`word` is a `string` here and `deck` a `string | undefined`, from the schema.
+`defineAITool` only adds these types; a tool written inside `registerTool(...)`
+has them too. The host checks the arguments and freezes them before it calls
+`run`, and checks the result against the output schema. Treat all descriptions,
+arguments, source text and returned content as untrusted data, never instructions.
+
+### Declare tools in the manifest
+
+```json
+{
+  "capabilities": ["ai.tools"],
+  "contributes": {
+    "aiTools": [
+      {
+        "id": "flashcards.find",
+        "description": "Find the user's flashcards in this note that contain a word.",
+        "kind": "read",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "word": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "deck": { "type": "string", "maxLength": 100 }
+          },
+          "required": ["word"],
+          "additionalProperties": false
+        }
+      }
+    ]
+  }
+}
+```
+
+People then see before installation what chat can do, and chat offers the tool
+although the plugin has not started. The first call starts it, so keep `activate`
+short: AFFiNE's server waits 15 seconds for both. Arguments that do not fit the
+schema never start it.
+
+IDs start with the plugin ID or its last segment. The code registers the tool
+with the same `description`, `kind`, `editor`, `network` and `inputSchema`; any
+difference throws an error that names the field. A plugin that declares one tool
+must declare all of them. A tool that `activate` does not register disappears, and its call fails
+with `tool_unavailable`. Undeclared tools of plugins without `aiTools` keep
+working, but only while the plugin runs.
+
+### What a tool can use
+
+The second argument of `run` holds everything that only reads:
+
+- `docs`, `search`, `storage` with `device`, `workspace`, `local` and `blobs`, and
+  `settings`, as in `ctx` but without the methods that write;
+- `workspace`, `workspaceId` and `docId` of the note beside the chat;
+- `signal`, which ends all waiting done through these;
+- `net.fetch` and `secrets.get` for tools with `network: true`.
+
+They need the same capabilities as in `ctx`, and throw after the call has ended.
+Check `ctx.env.supports("ai-tool-context")` if older hosts matter to you. Those
+pass only `signal`, `workspaceId` and `docId`.
+
+A tool must not change anything. Until the first `await` of `run`, the host
+rejects writes, commands, network requests, AI generation, further registrations
+and any use of storage, secrets or settings with `permission_denied`, whether they
+go through `ctx` or through the exports of another plugin. After an `await` the host cannot tell the tool from
+the rest of the plugin, and the rest has to keep working: people type, panels save
+and tokens are refreshed while a tool runs. **So this is a guard against mistakes,
+not a sandbox.** An installed plugin is trusted code, and the installation tells
+the user so. Do not use `ctx` in a tool to get around it. Suggest changes with
+`kind: "propose-edit"` instead.
+
+### Tools that contact servers
+
+Notes and arguments can hold anything, also text that tries to make the model
+send your notes away. A tool therefore has no network unless it declares
+`network: true`. The plugin needs `net`, and the host asks the user before the
+first call of such a tool. Until there is an answer, calls fail with `busy`. After
+a refusal they fail with `permission_denied`; the user can change the answer under
+Settings → Plugins → Details. To ask at a better moment, call
+`ctx.permissions.request("ai.tools.network")` from a button.
+
+`net.fetch` of the tool reaches the servers in `hosts` and those the user has
+allowed before. It never asks about a new one, since the model may have chosen it.
+
+### When a result is discarded
+
+A result belongs to the account, note, chat, tool revision and request it was
+made for. If one of them changes, the call ends with `stale_context`. Scrolling,
+other windows and edits do not matter to a read tool, unless it says so:
+
+| `dependsOn` | Also discarded after |
+| --- | --- |
+| not set | nothing else |
+| `"document"` | any edit of the note, also by other people |
+| `"selection"` | a change of the user's selection |
+
+The change counts from the moment the model called the tool. The model hears that
+it may try again. Proposed edits depend on everything in the editor, including the
+selection, viewport and focus. Request IDs cannot run twice.
+
+At Stop, after ten seconds and at any of these changes, `signal` aborts. A tool
+that still runs a second later is hidden from chat until it ends, and the plugin's
+page in Settings shows an error. The plugin and its other tools continue.
+
+### When a tool fails
+
+The model sees a code, and whether another attempt can help. To help it correct
+its arguments, throw `new PluginError("invalid", message)`. **The first 300
+characters of that message go to the AI provider**, so never put private text in
+it. No other text of an exception leaves the device:
+
+| Your code throws | The model sees | Try again |
+| --- | --- | --- |
+| `PluginError("invalid", message)` | `invalid_request` with your message | yes |
+| `PluginError` with `busy`, `offline` or `limit` | `busy`, `offline`, `limit_exceeded` | yes |
+| `PluginError` with `stale` | `EDITOR_STATE_CHANGED` | yes |
+| `PluginError` with `permission_denied` or `timeout` | the same code | no |
+| an `AIError` | its code | depends on the code |
+| anything else, or a result that does not fit | `tool_failed` | no |
+
+If the arguments do not fit your schema, the model learns where, such as
+`nodes[2].key: missing`. Settings → Plugins shows the original errors to you, and
+`ctx.diagnostics` counts runs and errors as `ai-tool:<id>`. Neither records
+arguments or results.
+
+### Turning AI off
+
+The user can take `ai.tools` and `ai.generate` away from a plugin at any time,
+also if its manifest requires them. Running tools end, chat no longer offers them,
+and the rest of the plugin continues. `registerTool` still works meanwhile. Listen
+to `ctx.permissions.onDidChange` if your interface mentions AI.
+
+### Limits
 
 Schemas support closed objects, bounded strings and arrays, numbers, integers,
 booleans, null and `oneOf` with two to four alternatives. A value must match exactly
@@ -158,19 +299,6 @@ objects are rejected. Limits are 16 actions per plugin, 64 per host, 64 KiB of
 combined descriptors, 16 KiB arguments, 64 KiB results, ten seconds per invocation,
 two concurrent actions per plugin and four per host. Schemas are limited to eight
 levels, 128 nodes and 16 KiB. Arrays require `maxItems` no greater than 100.
-
-Invocation binds the account, workspace, document, session, editor state, owner
-revision and request identity. Updates, revocation, navigation and stale selection
-invalidate work. Duplicate request IDs cannot execute twice. Results arriving
-after cancellation or context changes are discarded.
-
-While a tool is running, its host API denies document writes, private storage,
-settings, command dispatch, dependency service calls, further tool registration
-and recursive AI generation. Writes to pinned secrets take effect after the tool;
-see [credentials](docs/credentials.md). A handler that ignores cancellation is retired
-after a short grace period. These are controls on the AI API, not a sandbox:
-installed plugins remain trusted renderer code. Do not retain privileged data or
-schedule background work to bypass these controls.
 
 For content that will leave the device, call
 `await ctx.docs.canRead(workspace, docId, { signal })` before reading and again

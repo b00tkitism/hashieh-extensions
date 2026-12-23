@@ -92,7 +92,7 @@ Plugins that a reader has installed also run on published notes, read-only. `ctx
 
 ## Activation
 
-Running a declared command or showing a declared view always activates its plugin. Other events are `onStartup`, `onWorkspace`, `onDoc`, `onSlot:<slot name or own slot ID>`, `onBlock:<flavour>` and `onCommand:<command ID>`. To follow a command or block of another plugin, declare that plugin as a dependency. AFFiNE's own names, such as `affine:paragraph`, need no declaration.
+Running a declared command, showing a declared view or calling a [declared AI tool](../AI.md#declare-tools-in-the-manifest) always activates its plugin. Other events are `onStartup`, `onWorkspace`, `onDoc`, `onSlot:<slot name or own slot ID>`, `onBlock:<flavour>`, `onCommand:<command ID>` and `onAITool:<own tool ID>`. To follow a command or block of another plugin, declare that plugin as a dependency. AFFiNE's own names, such as `affine:paragraph`, need no declaration.
 
 ## Shortcuts
 
@@ -154,4 +154,4 @@ For records, use the `migrate` function of [local storage](../README.md#stable-p
 
 ## Accepted, but without effect yet
 
-These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `author`, `homepage`, `repository`, `license`, `publisherKey`, `locales`, `lazyAssets`, `contributes.aiTools`, and `multiple`, `group`, `order` and `description` on its `editor`.
+These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `author`, `homepage`, `repository`, `license`, `publisherKey`, `locales`, `lazyAssets`, and `multiple`, `group`, `order` and `description` on its `editor`.

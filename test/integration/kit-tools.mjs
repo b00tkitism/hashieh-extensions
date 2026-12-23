@@ -46,6 +46,7 @@ function release(version = 1, options = {}) {
           description: "Return synthetic test input",
           inputSchema: object({ value: text(64) }),
           outputSchema: text(100),
+          dependsOn: options.dependsOn,
           run: options.run ?? ((input) => `v${version}:${input.value}`),
         });
         const edit =
@@ -112,6 +113,25 @@ test("tool fixtures discover real namespaced descriptors and validate input/outp
   });
   assert.equal("approve" in editor.context.ai, false);
   assert.equal(editor.doc.block("first").text, "Hello world");
+});
+
+test("tool fixtures void a read only if what it depends on changes", async (context) => {
+  for (const [dependsOn, change, delivered] of [
+    [undefined, "document", true],
+    [undefined, "editor", true],
+    [undefined, "session", false],
+    ["document", "document", false],
+    ["document", "selection", true],
+    ["selection", "selection", false],
+  ]) {
+    const finish = Promise.withResolvers();
+    const { editor, tool } = await setup(context, { dependsOn, run: () => finish.promise });
+    const pending = editor.tools.invoke(tool("read"), { value: "wait" });
+    editor.tools.invalidate(change);
+    finish.resolve("answer");
+    if (delivered) assert.equal(await pending, "answer");
+    else await assert.rejects(pending, { code: "stale_context" });
+  }
 });
 
 test("proposal fixtures use actual preparation and confirmation with Undo/Redo and peer convergence", async (context) => {

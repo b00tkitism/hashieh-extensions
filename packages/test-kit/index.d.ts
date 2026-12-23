@@ -112,7 +112,13 @@ export interface TestTools {
   proposal(id: string): TestProposalState | undefined;
   review(id: string): TestReview | undefined;
   cancel(): void;
-  invalidate(): void;
+  /**
+   * As if this changed in the editor. "session" is the account or the note, and
+   * voids every running call. "document" and "selection" void what `dependsOn`
+   * them. All of these, and any other change of the editor, which is the
+   * default, void proposed edits.
+   */
+  invalidate(change?: "session" | "document" | "selection" | "editor"): void;
 }
 
 export interface TestRelease {

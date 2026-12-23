@@ -135,7 +135,9 @@ single-use. These approval methods exist only on the **test driver**, never on a
 plugin's production `PluginContext`.
 
 `tools.cancel()` represents Stop and rejects pending proposals. `tools.invalidate()`
-simulates a focused-editor identity/selection change. Actual document edits,
+simulates a change of the editor, such as a scroll, which voids proposed edits.
+`invalidate("document")`, `invalidate("selection")` and `invalidate("session")`
+also void the read tools whose `dependsOn` names it, or all of them. Actual document edits,
 `setWritable(false)`, `setReadable(false)`, peer sync, disposal, installs, rollback
 and restarts also invalidate work through their real host boundaries. Setting a
 profile offline cancels its tool work and prevents new simulated invocations.

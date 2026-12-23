@@ -1,4 +1,4 @@
-import type { AITool } from "./ai-tools.js";
+import type { AITool, AIToolSchema } from "./ai-tools.js";
 import type { Disposable } from "./common.js";
 import { PluginError } from "./errors.js";
 
@@ -72,5 +72,15 @@ export interface AI {
   stream(request: AIRequest): AsyncIterableIterator<string>;
   /** Resolves with a whole answer that is never empty, or rejects. */
   generate(request: AIRequest): Promise<string>;
-  registerTool(tool: AITool): Disposable;
+  /**
+   * Offer a tool to AFFiNE chat. Needs `ai.tools`, which the user can turn off
+   * under Settings → Plugins → Details at any time. The tool is then hidden, but
+   * registering it still works. `permissions.onDidChange` reports the change.
+   *
+   * If a call goes on for a second after its signal aborted, chat cannot use
+   * that tool until the call ends. The plugin and its other tools continue.
+   */
+  registerTool<const Input extends AIToolSchema, const Output extends AIToolSchema>(
+    tool: AITool<Input, Output>,
+  ): Disposable;
 }

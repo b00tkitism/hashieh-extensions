@@ -64,7 +64,10 @@ async function setup(context) {
   };
   const denied = new Set(["denied"]);
   runtime.binding.docReadPermission = async (_workspace, id) => !denied.has(id);
-  runtime.binding.documents = (ws) => ({ link: (target) => links.link(ws, target) });
+  runtime.binding.documents = (ws) => ({
+    link: (target) => links.link(ws, target),
+    watch: () => () => {},
+  });
   runtime.binding.set(workspace, "focused");
   const source = fixture(manifest.id, manifest, { activate });
   await runtime.load([source]);

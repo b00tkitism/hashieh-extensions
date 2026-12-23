@@ -9,6 +9,8 @@ export function createTools(peer, prepareAIEdit) {
   let runtime;
   let identity;
   let epoch = 0;
+  // How often each part of the editor changed that a tool can depend on.
+  let changes = { document: 0, selection: 0, editor: 0 };
   let session = new AbortController();
   const reviews = new Map();
   const current = () => {
@@ -50,6 +52,7 @@ export function createTools(peer, prepareAIEdit) {
         throw unavailable("invalid_request");
       }
       const revision = epoch;
+      const before = changes;
       const signals = [session.signal];
       if (options.signal) signals.push(options.signal);
       return host.ai.invoke(
@@ -57,7 +60,12 @@ export function createTools(peer, prepareAIEdit) {
           ...identity,
           signal: AbortSignal.any(signals),
           requestId: options.requestId ?? crypto.randomUUID(),
-          current: () => runtime === host && epoch === revision && peer.online && !peer.closed,
+          current: (scope = "editor") =>
+            runtime === host &&
+            epoch === revision &&
+            peer.online &&
+            !peer.closed &&
+            (scope === "session" || changes[scope] === before[scope]),
         },
         tool.id,
         tool.revision,
@@ -88,9 +96,12 @@ export function createTools(peer, prepareAIEdit) {
       peer.check();
       cancel();
     },
-    invalidate() {
+    invalidate(part = "editor") {
       current();
-      epoch++;
+      if (part === "session") epoch++;
+      else if (!Object.hasOwn(changes, part)) throw unavailable("invalid_request");
+      // Edits that wait for a review depend on everything.
+      else changes = { ...changes, [part]: changes[part] + 1, editor: changes.editor + 1 };
       identity = { ...identity, editorStateId: crypto.randomUUID() };
     },
   };

@@ -2,12 +2,15 @@ import type { Disposable } from "./common.js";
 import type { Capability } from "./manifest.js";
 
 /** A capability, or a server such as "net:api.example.org" or
- * "net:localhost:8080", without a scheme. */
-export type Permission = Capability | `net:${string}`;
+ * "net:localhost:8080", without a scheme. "ai.tools.network" lets chat run the
+ * plugin's tools that contact servers. */
+export type Permission = Capability | "ai.tools.network" | `net:${string}`;
 
 /**
  * What the user allows beyond the installation: `optionalCapabilities` of the
- * manifest, and servers if its `hosts` contains "*" or is missing. Available
+ * manifest, and servers if its `hosts` contains "*" or is missing. The user can
+ * also take `ai.generate` and `ai.tools` away from a plugin that requires them,
+ * so a plugin should work without AI. Available
  * with `env.supports("permissions")`.
  *
  * Answers are kept on this device for one account. An update of the plugin
