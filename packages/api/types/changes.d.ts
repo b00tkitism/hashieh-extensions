@@ -47,7 +47,8 @@ export type ChangeSource =
  * - "trashed", "restored": moved to Trash or back. Handles from before end.
  * - "replaced": another document took over the ID. Handles from before end.
  * - "metadata": a new title in the note list, or other tags. The blocks are the
- *   same. Read the title with `docs.title`.
+ *   same. Read the title with `docs.title`. While a workspace is still loading,
+ *   its existing notes arrive with this kind too, not with "created".
  * - "access": this account may or may no longer read the note.
  */
 export type ChangeKind =
@@ -127,7 +128,9 @@ export interface DocChanges {
    * A change listener may call this directly. Its writes are a transaction and
    * an Undo step of their own. If it throws there, blocks and canvas elements
    * are put back once all listeners have run. Listeners that keep answering
-   * each other are stopped after 1000 transactions with the code "limit".
+   * each other are stopped after 1000 rounds, and all listeners together can
+   * start about 2000 transactions in answer to one change. After that, this
+   * throws the code "limit". Write many values in one transaction.
    *
    * The user's caret and selection stay with the text around them. If a
    * listener writes in the paragraph the user is typing in, wait for a microtask
