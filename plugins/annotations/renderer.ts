@@ -15,22 +15,29 @@ type Page = {
   height: number;
   transform: number[];
 };
-function bounds(rect: DOMRect, start: PointerEvent, end: PointerEvent) {
-  function axis(a: number, b: number, length: number) {
-    const min = Math.max(0, Math.min(a, b, Math.max(0, length - 4)));
-    const max = Math.min(length, Math.max(a, b, min + 4));
-    return [min / length, (max - min) / length];
+/** A point as a share of the page, and how large a pixel is there. */
+type Point = Record<"x" | "y", { at: number; pixel: number }>;
+/** Undefined while the page has no size. */
+function pointAt(layer: HTMLElement, event: PointerEvent): Point | undefined {
+  const { left, top, width, height } = layer.getBoundingClientRect();
+  if (!width || !height) {
+    return;
   }
-  const [x, width] = axis(
-    start.clientX - rect.left,
-    end.clientX - rect.left,
-    rect.width,
-  );
-  const [y, height] = axis(
-    start.clientY - rect.top,
-    end.clientY - rect.top,
-    rect.height,
-  );
+  return {
+    x: { at: (event.clientX - left) / width, pixel: 1 / width },
+    y: { at: (event.clientY - top) / height, pixel: 1 / height },
+  };
+}
+function bounds(start: Point, end: Point) {
+  function axis(key: "x" | "y") {
+    const a = start[key].at;
+    const { at: b, pixel } = end[key];
+    const min = Math.max(0, Math.min(a, b, Math.max(0, 1 - 4 * pixel)));
+    const max = Math.min(1, Math.max(a, b, min + 4 * pixel));
+    return [min, max - min];
+  }
+  const [x, width] = axis("x");
+  const [y, height] = axis("y");
   return { x, y, width, height };
 }
 function position(
@@ -319,10 +326,13 @@ export function activate(ctx: PluginContext) {
           if (e.target !== layer || !e.isPrimary || e.button !== 0) {
             return;
           }
-          const r = layer.getBoundingClientRect();
-          if (!r.width || !r.height) {
+          // Zooming can resize the page during the drag. Measure each point on
+          // the page as it is then, so the start stays where it was drawn.
+          const start = pointAt(layer, e);
+          if (!start) {
             return;
           }
+          let last = start;
           layer.setPointerCapture(e.pointerId);
           preview = document.createElement("div");
           preview.style.cssText =
@@ -330,7 +340,8 @@ export function activate(ctx: PluginContext) {
           layer.append(preview);
           layer.onpointermove = (event) => {
             if (preview && event.pointerId === e.pointerId) {
-              position(preview, bounds(r, e, event));
+              last = pointAt(layer, event) ?? last;
+              position(preview, bounds(start, last));
             }
           };
           layer.onpointerup = (end) => {
@@ -338,12 +349,13 @@ export function activate(ctx: PluginContext) {
               return;
             }
             reset();
+            const area = bounds(start, pointAt(layer, end) ?? last);
             editNote("", (note, color) =>
               save({
                 id: crypto.randomUUID(),
                 note,
                 color,
-                ...bounds(r, e, end),
+                ...area,
               }),
             );
           };
@@ -359,7 +371,8 @@ export function activate(ctx: PluginContext) {
       })
       .catch(ctx.log.error);
     return {
-      // Marks are placed in percent, so another page size changes nothing here.
+      // Marks and a highlight in progress are shares of the page, so another
+      // page size needs no new layer.
       update: (next: Page) =>
         next.blobId === page.blobId && next.page === page.page,
       dispose() {
