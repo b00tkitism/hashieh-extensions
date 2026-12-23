@@ -65,7 +65,9 @@ export interface Schedule {
   /**
    * Also run when the plugin starts or a workspace opens, even if not due.
    * After a failure the next start does not run it any earlier. A run that was
-   * cut off because the app closed or the page was reloaded did not fail.
+   * cut off because the app closed or the page was reloaded did not fail. If
+   * the app crashed or froze during the last two runs, the next start waits
+   * too, so that there is time to switch the plugin off.
    */
   runOnStart?: boolean;
   /** Wait while the device knows that it is offline. */
@@ -123,7 +125,10 @@ export interface Tasks {
    * next one. Pass the signal to everything it awaits.
    *
    * If the page is reloaded or the app is closed during a run, it is tried
-   * again after at most 5 minutes, or at the next start with `runOnStart`.
+   * again after at most 5 minutes, or at the next start with `runOnStart`. The
+   * same goes for a run that throws because the browser ends its requests at
+   * that moment. Do not catch such an error and return, or the run counts as
+   * done.
    *
    * A run starts when the browser is idle. It does not use one of the two
    * places for tasks, so it can wait for `tasks.run`.
