@@ -115,6 +115,58 @@ test("tool fixtures discover real namespaced descriptors and validate input/outp
   assert.equal(editor.doc.block("first").text, "Hello world");
 });
 
+test("a tool for the workspace works without a note, and shows what it wants to show", async (context) => {
+  const ai = createAI();
+  const workspace = await createWorkspace({ checkout, ai, paragraphs: { first: "Hello" } });
+  context.after(() => workspace.dispose());
+  const editor = await workspace.editor("Author");
+  await editor.install({
+    ...release(),
+    create: () => ({
+      activate(ctx) {
+        for (const scope of ["document", "workspace"]) {
+          ctx.ai.registerTool({
+            id: `in-${scope}`,
+            kind: "read",
+            description: "Count",
+            scope,
+            inputSchema: object({}),
+            outputSchema: object({ count: { type: "integer" } }),
+            run: (_, { docId }) => ({
+              count: docId ? 1 : 0,
+              display: {
+                markdown: "**one**",
+                links: [
+                  { docId: editor.doc.id, label: "Open" },
+                  { docId: "missing", label: "Gone" },
+                ],
+              },
+            }),
+          });
+        }
+      },
+    }),
+  });
+  const { tools } = editor;
+  assert.equal(tools.list().length, 2);
+  const [tool, ...others] = tools.list({ withoutNote: true });
+  assert.deepEqual(others, []);
+  assert.equal(tool.scope, "workspace");
+  const displays = [];
+  const onDisplay = (display) => displays.push(display);
+  assert.deepEqual(await tools.invoke(tool, {}, { withoutNote: true, onDisplay }), { count: 0 });
+  assert.deepEqual(await tools.invoke(tool, {}), { count: 1 });
+  assert.deepEqual(displays, [
+    { markdown: "**one**", links: [{ docId: editor.doc.id, label: "Open" }] },
+  ]);
+
+  const card = { label: "Card", text: "Bonjour" };
+  assert.equal(await editor.context.ai.openChat({ prompt: "Why?", context: [card] }), true);
+  assert.deepEqual(ai.drafts, [{ prompt: "Why?", context: "Card:\n\nBonjour" }]);
+  ai.setChat(false);
+  assert.equal(await editor.context.ai.openChat(), false);
+});
+
 test("tool fixtures void a read only if what it depends on changes", async (context) => {
   for (const [dependsOn, change, delivered] of [
     [undefined, "document", true],

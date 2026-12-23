@@ -295,6 +295,7 @@ const aiTool = object({
   id: z.string().regex(/^[a-z][a-z0-9._-]{0,63}$/),
   description: z.string().trim().min(1).max(400),
   kind: oneOf("kind", ["read", "propose-edit", "propose-action"]),
+  scope: oneOf("scope", ["document", "workspace"]).optional(),
   editor: oneOf("editor", ["page", "edgeless"]).optional(),
   network: z.boolean().optional(),
   inputSchema: z
@@ -307,6 +308,14 @@ const aiTool = object({
       }
     })
     .optional(),
+}).superRefine(({ kind, scope, editor }, context) => {
+  if (scope === "workspace" && (kind !== "read" || editor)) {
+    context.addIssue({
+      code: "custom",
+      path: ["scope"],
+      message: 'Only a "read" tool without "editor" can have the scope "workspace"',
+    });
+  }
 });
 const changelog = z.union([
   z.string().max(2000),

@@ -80,6 +80,9 @@ export interface AIToolDeclaration {
   /** "propose-edit" needs `workspace.write`. Hosts without
    * `supports("ai-review")` refuse a plugin that declares "propose-action". */
   kind: "read" | "propose-edit" | "propose-action";
+  /** "workspace" offers a "read" tool without an open note too. Hosts without
+   * `supports("ai-chat-surfaces")` refuse a plugin that sets this. */
+  scope?: "document" | "workspace";
   /** Offer it only in this view. */
   editor?: "page" | "edgeless";
   /** The tool contacts servers. Needs `net`. */

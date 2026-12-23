@@ -132,9 +132,38 @@ export interface AIToolContext {
   readonly net: Readonly<{ fetch(url: string | URL, init?: RequestInit): Promise<Response> }>;
 }
 
+/**
+ * What a tool with `scope: "workspace"` works with. There may be no note beside
+ * the chat, so `docId` can be missing and `docs.current()` can give undefined.
+ */
+export interface AIWorkspaceToolContext extends Omit<AIToolContext, "docId"> {
+  readonly docId?: string;
+}
+
+/**
+ * How chat shows a result to the user, in place of the raw data. The model gets
+ * it too, so do not repeat it in the result.
+ */
+export interface AIToolDisplay {
+  /** One line, up to 200 characters. */
+  title?: string;
+  /** Up to 8000 characters. The host draws it as `ctx.ui.renderMarkdown` does:
+   * HTML stays text, and only safe links work. */
+  markdown?: string;
+  /** Buttons that open a note, up to 20. The host leaves out notes that are
+   * gone or that the user may not read. */
+  links?: { docId: string; blockId?: string; label: string }[];
+}
+/** A result that is an object can say how chat shows it. */
+export type AIToolResult<Value> = Value extends readonly unknown[]
+  ? Value
+  : Value extends object
+    ? Value | (Value & { display?: AIToolDisplay })
+    : Value;
+
 interface AIToolBase<Input extends AIToolSchema, Output extends AIToolSchema> {
   /** Lower case. If the manifest declares any `aiTools`, it must declare this
-   * one with the same description, kind, editor, network and inputSchema. */
+   * one with the same description, kind, scope, editor, network and inputSchema. */
   id: string;
   /** For the model, up to 400 characters. */
   description: string;
@@ -155,6 +184,8 @@ export interface AIReadTool<
   Output extends AIToolSchema = AIToolSchema,
 > extends AIToolBase<Input, Output> {
   kind: "read";
+  /** The default: the tool is about the note beside the chat. */
+  scope?: "document";
   outputSchema: Output;
   /**
    * Discard the answer if this changes while the tool runs, or since the model
@@ -174,7 +205,30 @@ export interface AIReadTool<
   run(
     input: FromSchema<Input>,
     tool: AIToolContext,
-  ): FromSchema<Output> | Promise<FromSchema<Output>>;
+  ): AIToolResult<FromSchema<Output>> | Promise<AIToolResult<FromSchema<Output>>>;
+}
+/**
+ * Answers a question about the whole workspace, such as which cards are due.
+ * Chat offers it without an open note too, as on its own page. Needs
+ * `supports("ai-chat-surfaces")`: older hosts treat it as a tool for the note
+ * beside the chat, and refuse a manifest that declares a `scope`.
+ *
+ * Reading a note through `docs` needs the user's right to read it, as always.
+ */
+export interface AIWorkspaceReadTool<
+  Input extends AIToolSchema = AIToolSchema,
+  Output extends AIToolSchema = AIToolSchema,
+> extends AIToolBase<Input, Output> {
+  kind: "read";
+  scope: "workspace";
+  editor?: undefined;
+  dependsOn?: undefined;
+  outputSchema: Output;
+  /** As for a read tool. */
+  run(
+    input: FromSchema<Input>,
+    tool: AIWorkspaceToolContext,
+  ): AIToolResult<FromSchema<Output>> | Promise<AIToolResult<FromSchema<Output>>>;
 }
 /** Suggests a change that the user reviews. Needs `workspace.write`. */
 export interface AIEditTool<
@@ -182,6 +236,7 @@ export interface AIEditTool<
   Output extends AIToolSchema = AIToolSchema,
 > extends AIToolBase<Input, Output> {
   kind: "propose-edit";
+  scope?: "document";
   /** Not needed. Hosts without `supports("ai-review")` reject a tool without. */
   outputSchema?: Output;
   /**
@@ -203,6 +258,7 @@ export interface AIActionTool<
   Output extends AIToolSchema = AIToolSchema,
 > extends AIToolBase<Input, Output> {
   kind: "propose-action";
+  scope?: "document";
   /** Not needed. */
   outputSchema?: Output;
   dependsOn?: "selection" | "document";
@@ -219,7 +275,11 @@ export interface AIActionTool<
 export type AITool<
   Input extends AIToolSchema = AIToolSchema,
   Output extends AIToolSchema = AIToolSchema,
-> = AIReadTool<Input, Output> | AIEditTool<Input, Output> | AIActionTool<Input, Output>;
+> =
+  | AIReadTool<Input, Output>
+  | AIWorkspaceReadTool<Input, Output>
+  | AIEditTool<Input, Output>
+  | AIActionTool<Input, Output>;
 
 /**
  * Returns the tool unchanged, with the types of `run` taken from its schemas.
@@ -228,6 +288,9 @@ export type AITool<
 export function defineAITool<const Input extends AIToolSchema, const Output extends AIToolSchema>(
   tool: AIReadTool<Input, Output>,
 ): AIReadTool<Input, Output>;
+export function defineAITool<const Input extends AIToolSchema, const Output extends AIToolSchema>(
+  tool: AIWorkspaceReadTool<Input, Output>,
+): AIWorkspaceReadTool<Input, Output>;
 export function defineAITool<const Input extends AIToolSchema, const Output extends AIToolSchema>(
   tool: AIEditTool<Input, Output>,
 ): AIEditTool<Input, Output>;

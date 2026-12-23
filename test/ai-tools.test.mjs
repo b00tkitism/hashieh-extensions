@@ -88,6 +88,24 @@ test("the arguments and the result of a tool follow its schemas", () => {
         outputSchema: { type: "object", properties: { title: { type: "string", maxLength: 99 } }, required: [], additionalProperties: false },
         run: (_, { docs, workspace, docId }) => ({ title: docs.title(workspace, docId) }),
       });
+      // Without an open note, a tool for the workspace has no docId.
+      ctx.ai.registerTool({
+        id: "words.count",
+        description: "Count all words",
+        kind: "read",
+        scope: "workspace",
+        inputSchema: { type: "object", properties: { deck: { type: "string", maxLength: 9 } }, required: ["deck"], additionalProperties: false },
+        outputSchema: { type: "object", properties: { count: { type: "integer" } }, required: ["count"], additionalProperties: false },
+        run: async ({ deck }, { docId, docs, workspace }) => {
+          same<typeof docId, string | undefined>(true);
+          return {
+            count: deck.length + docs.list(workspace).length,
+            display: { title: "Words", markdown: "**9**", links: [{ docId: docId ?? "a", label: "Open" }] },
+          };
+        },
+      });
+      void ctx.ai.openChat({ prompt: "Why?", context: [{ label: "Card", text: "x" }] }).then((isOpen) => isOpen === true);
+      void ctx.ai.openChat();
       // A proposal needs no schema for its result.
       ctx.ai.registerTool({
         id: "words.remind",
@@ -142,6 +160,11 @@ test("the arguments and the result of a tool follow its schemas", () => {
       docs.append(workspace, docId, "a");
       return "";
     } });
+    const shown = { type: "object", properties: { count: { type: "integer" } }, required: ["count"], additionalProperties: false } as const;
+    defineAITool({ ...base, kind: "read", scope: "workspace", inputSchema, outputSchema: shown, run: (_, { docId }) => {
+      docId.trim();
+      return { count: 1 };
+    } });
   `;
   assert.deepEqual(
     rejected(wrong).map((line) => line.replace(/;$/, "")),
@@ -151,6 +174,7 @@ test("the arguments and the result of a tool follow its schemas", () => {
       "deck.trim()",
       'storage.device.set("a", 1)',
       'docs.append(workspace, docId, "a")',
+      "docId.trim()",
     ],
   );
 });

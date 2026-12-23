@@ -128,7 +128,12 @@ editor.redo();
 This sketch assumes a tool accepting `replacement`; see
 `test/integration/kit-tools.mjs` for complete registered test releases.
 
-`invoke` accepts `signal` and `requestId` options. Schema validation, namespaces,
+`list({ withoutNote: true })` and the same option of `invoke` act as the page of
+the chat, which has no note beside it. `invoke` calls `onDisplay` with what the
+tool wants to show. `ai.drafts` holds what `ctx.ai.openChat` put into the message
+box, and `ai.setChat(false)` tests an app without a chat.
+
+`invoke` also accepts `signal` and `requestId` options. Schema validation, namespaces,
 duplicate detection, cancellation and ownership use the checked-out host.
 `proposal(id)` reads real proposal state. `review(id)` opens a deterministic test
 review, whose detached `preview` cannot alter the prepared plan; `approve()` or

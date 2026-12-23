@@ -5,6 +5,7 @@ import type {
   AIQuota,
   AIRequest,
   AITool,
+  AIToolDisplay,
   AIUsage,
   Disposable,
   DocHandle,
@@ -46,6 +47,10 @@ export interface TestAI {
   setAvailability(value: AIAvailability): void;
   /** What `ai.quota()` returns. Undefined at first. */
   setQuota(value: AIQuota | undefined): void;
+  /** What `ai.openChat` put into the message box. Nothing of it was sent. */
+  readonly drafts: readonly { prompt: string; context: string }[];
+  /** `false` makes `ai.openChat` find no chat, as where AI is turned off. */
+  setChat(isThere: boolean): void;
   /** For `search.semantic`, which is unavailable until you set them. */
   setSearchHits(value: SemanticSearchHit[] | undefined): void;
 }
@@ -95,7 +100,8 @@ export interface TestPermissions {
   set(permission: string, allowed: boolean): void;
 }
 
-export type TestTool = Omit<AITool, "run" | "confirm" | "onSettled"> & {
+export type TestTool = Omit<AITool, "scope" | "run" | "confirm" | "onSettled"> & {
+  scope?: "document" | "workspace";
   revision: string;
   owner: { id: string; name: string; version: string };
 };
@@ -140,11 +146,18 @@ export interface TestReview {
   undo(): Promise<TestProposalState | undefined>;
 }
 export interface TestTools {
-  list(): TestTool[];
+  /** `withoutNote` is the page of the chat, which has no note beside it. */
+  list(options?: { withoutNote?: boolean }): TestTool[];
   invoke(
     tool: TestTool,
     input: Json,
-    options?: { signal?: AbortSignal; requestId?: string },
+    options?: {
+      signal?: AbortSignal;
+      requestId?: string;
+      withoutNote?: boolean;
+      /** Gets the `display` of the result, which is not part of the answer. */
+      onDisplay?(display: AIToolDisplay): void;
+    },
   ): Promise<Json>;
   proposal(id: string): TestProposalState | undefined;
   review(id: string): TestReview | undefined;

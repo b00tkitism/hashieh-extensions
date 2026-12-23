@@ -203,6 +203,12 @@ without the new operations; a disabled host adds no discovery calls.
 Set `editor: "page"` or `editor: "edgeless"` when a tool applies only to that
 view. Proposed edits are also hidden in read-only and shared notes.
 
+Chat always knows which plugins the user has: their names, descriptions, commands
+with shortcuts, views and chat tools, and why one does not run. A tool of AFFiNE
+itself gives this when the model asks for it, as for "how do I make a flashcard?".
+So write the `description` of your plugin and the titles of its commands for
+people. You need no tool of your own for that.
+
 ```ts
 import { defineAITool, PluginError } from "@affine-ext/api";
 
@@ -280,11 +286,79 @@ short: AFFiNE's server waits 15 seconds for both. Arguments that do not fit the
 schema never start it.
 
 IDs start with the plugin ID or its last segment. The code registers the tool
-with the same `description`, `kind`, `editor`, `network` and `inputSchema`; any
+with the same `description`, `kind`, `scope`, `editor`, `network` and `inputSchema`; any
 difference throws an error that names the field. A plugin that declares one tool
 must declare all of them. A tool that `activate` does not register disappears, and its call fails
 with `tool_unavailable`. Undeclared tools of plugins without `aiTools` keep
 working, but only while the plugin runs.
+
+### Tools without an open note
+
+A tool is about the note beside the chat, unless it says otherwise. For questions
+about everything the user has, such as "which cards are due?", set
+`scope: "workspace"`:
+
+```ts
+ctx.ai.registerTool({
+  id: "flashcards.due",
+  description: "Count the flashcards that are due in the whole workspace.",
+  kind: "read",
+  scope: "workspace",
+  inputSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  outputSchema: {
+    type: "object",
+    properties: { count: { type: "integer" } },
+    required: ["count"],
+    additionalProperties: false,
+  },
+  run: async (_, { storage, docId }) => ({
+    count: countDue(storage.workspace.entries()),
+    display: { markdown: "**Due today**", links: docId ? [{ docId, label: "This note" }] : [] },
+  }),
+});
+```
+
+Chat then offers it beside a note, on the page of the chat and in a pinned chat.
+`docId` is the note beside the chat, or undefined. The window has to be visible,
+but the user can have another one in focus. Only `kind: "read"` can have this
+scope, without `editor` or `dependsOn`. `docs` refuses each note that the server
+has refused to the user. Before you return the text of a note, ask the server
+again with `docs.canRead`, since its answer goes to the AI provider.
+
+Check `ctx.env.supports("ai-chat-surfaces")` if older hosts matter to you. They
+offer the tool beside a note only, and refuse a manifest with a `scope`. An older
+server also offers all tools beside a note only.
+
+### Show a result
+
+If the output schema describes an object, `run` can add `display` to it, without a
+place in the schema. Chat shows that to the user in place of the raw data:
+
+- `title`, one line of up to 200 characters;
+- `markdown`, up to 8000 characters, drawn as `ctx.ui.renderMarkdown` does: HTML
+  stays text, and links with other schemes than the usual ones do nothing;
+- `links`, up to 20 buttons with `docId`, `blockId` and `label` that open a note.
+  The host leaves out notes that are gone or that the user may not read.
+
+The model gets `display` too. Other fields in it, or too much text, fail the call
+with `tool_failed`. If your schema has its own property `display`, that one stays
+a plain part of the result.
+
+### Open the chat yourself
+
+```ts
+const isOpen = await ctx.ai.openChat({
+  prompt: "Explain this in simple words",
+  context: [{ label: "Card", text: card.front }],
+});
+```
+
+This puts the text into the message box and **sends nothing**. The user reads it
+first. What was typed there before stays, and your text goes below it. The chat
+opens beside the open note, or on its own page if there is none. It resolves with
+false if no chat could take the text: AI is turned off, the note is published, or
+there is no open note on a phone. It needs no capability. Limits are 8000
+characters for `prompt`, and 8 items with 32,768 characters for `context`.
 
 ### What a tool can use
 

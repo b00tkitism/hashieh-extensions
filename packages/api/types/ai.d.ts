@@ -53,6 +53,14 @@ export type AIErrorCode =
   | "stale_proposal"
   | "conflict"
   | "tool_failed";
+/** What `openChat` puts into the message box. */
+export interface AIChatDraft {
+  /** The question, up to 8000 characters. */
+  prompt?: string;
+  /** Text that the question is about, shown above the message box. Up to 8
+   * items, with 32,768 characters together. */
+  context?: { label: string; text: string }[];
+}
 /** A PluginError from ctx.ai or an AI action, with codes specific to AI. */
 export class AIError extends PluginError {
   constructor(
@@ -264,4 +272,15 @@ export interface AI {
    * and if `signal` aborts (`cancelled`). Chat tools cannot call it.
    */
   review(request: AIReviewRequest, options?: { signal?: AbortSignal }): Promise<AIReviewResult>;
+  /**
+   * Opens AFFiNE chat with a text in its message box. The user reads it, changes
+   * it and decides whether to send it: this sends nothing. What the user had
+   * typed there stays, and the text goes below it. Needs no capability, but
+   * `supports("ai-chat-surfaces")`.
+   *
+   * The chat opens beside the open note, or else on its own page. Phones have no
+   * such page. Resolves with false if no chat could take the text, for example
+   * because AI is turned off. Chat tools cannot call it.
+   */
+  openChat(options?: AIChatDraft, request?: { signal?: AbortSignal }): Promise<boolean>;
 }

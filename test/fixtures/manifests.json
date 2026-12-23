@@ -113,6 +113,7 @@
               "id": "words.find",
               "description": "Find words.",
               "kind": "read",
+              "scope": "document",
               "editor": "page",
               "network": true,
               "inputSchema": {
@@ -126,6 +127,12 @@
                 "required": ["word"],
                 "additionalProperties": false
               }
+            },
+            {
+              "id": "words.count",
+              "description": "Count all words.",
+              "kind": "read",
+              "scope": "workspace"
             }
           ],
           "settings": {
@@ -391,6 +398,24 @@
         }
       },
       "issue": "contributes.aiTools.0.id",
+      "schema": false
+    },
+    {
+      "name": "a tool for the workspace that is tied to a view",
+      "set": {
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "A",
+              "kind": "read",
+              "editor": "page",
+              "scope": "workspace"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0.scope",
       "schema": false
     },
     {

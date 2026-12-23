@@ -1,11 +1,12 @@
 import { defineAITool } from "@affine-ext/api";
 
-// Actions that AFFiNE chat can use. The manifest declares both.
+// Actions that AFFiNE chat can use. The manifest declares all of them.
 export const countTool = defineAITool({
   id: "showcase.count-blocks",
   description: "Count the blocks of the open note",
   kind: "read",
   dependsOn: "document",
+  scope: "document",
   editor: "page",
   network: true,
   inputSchema: {
@@ -60,10 +61,43 @@ export const countTool = defineAITool({
   },
 });
 
+/** Chat can use this one without an open note too. */
+export const notesTool = defineAITool({
+  id: "showcase.count-notes",
+  description: "Count the notes of the whole workspace",
+  kind: "read",
+  scope: "workspace",
+  inputSchema: {
+    type: "object",
+    properties: {},
+    required: [],
+    additionalProperties: false,
+  },
+  outputSchema: {
+    type: "object",
+    properties: { notes: { type: "integer" } },
+    required: ["notes"],
+    additionalProperties: false,
+  },
+  run(_input, tool) {
+    const notes = tool.docs.list(tool.workspace);
+    const first = tool.docId ?? notes[0];
+    return {
+      notes: notes.length,
+      display: {
+        title: "Your notes",
+        markdown: `You have **${notes.length}** notes here.`,
+        links: first ? [{ docId: first, label: "Open one of them" }] : [],
+      },
+    };
+  },
+});
+
 export const renameTool = defineAITool({
   id: "showcase.propose-line",
   description: "Propose a new first line for the open note",
   kind: "propose-edit",
+  scope: "document",
   editor: "page",
   inputSchema: {
     type: "object",
@@ -110,6 +144,7 @@ export const remindTool = defineAITool({
   id: "showcase.remember",
   description: "Suggest a sentence for the showcase to remember",
   kind: "propose-action",
+  scope: "document",
   dependsOn: "selection",
   inputSchema: {
     type: "object",

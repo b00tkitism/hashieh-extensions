@@ -1,6 +1,6 @@
 import type { PluginContext } from "@affine-ext/api";
 
-import { countTool, remindTool, renameTool } from "./ai-tools";
+import { countTool, notesTool, remindTool, renameTool } from "./ai-tools";
 import { cannot, playground, type Area } from "./common";
 
 async function provider(ctx: PluginContext) {
@@ -91,14 +91,22 @@ export const ai: Area = {
         "AIToolBase.inputSchema",
         "AIToolBase.network",
         "AIReadTool.kind",
+        "AIReadTool.scope",
+        "AIWorkspaceReadTool.kind",
+        "AIWorkspaceReadTool.scope",
+        "AIWorkspaceReadTool.outputSchema",
+        "AIWorkspaceReadTool.run",
+        "AIWorkspaceToolContext.docId",
         "AIReadTool.dependsOn",
         "AIReadTool.run",
         "AIReadTool.outputSchema",
         "AIEditTool.kind",
+        "AIEditTool.scope",
         "AIEditTool.run",
         "AIEditTool.outputSchema",
         "AIEditTool.onSettled",
         "AIActionTool.kind",
+        "AIActionTool.scope",
         "AIActionTool.dependsOn",
         "AIActionTool.outputSchema",
         "AIActionTool.run",
@@ -132,12 +140,38 @@ export const ai: Area = {
         if (!registered) {
           ctx.subscriptions.push(
             ctx.ai.registerTool(countTool),
+            ctx.ai.registerTool(notesTool),
             ctx.ai.registerTool(renameTool),
             ctx.ai.registerTool(remindTool),
           );
           registered = true;
         }
-        return `AFFiNE chat can now use "${countTool.id}", "${renameTool.id}" and "${remindTool.id}". With a provider connected, ask chat to count the blocks of your note.`;
+        return `AFFiNE chat can now use "${countTool.id}", "${notesTool.id}", "${renameTool.id}" and "${remindTool.id}". With a provider connected, ask chat to count the blocks of your note, or on the page of the chat to count your notes.`;
+      },
+    },
+    {
+      id: "ai.open-chat",
+      title: "Start a question in AFFiNE chat",
+      sentence:
+        "A plugin can open the chat with a question ready in the message box. Nothing is sent until you press Send, and what you had typed stays.",
+      needs: [],
+      covers: ["AI.openChat"],
+      async run({ ctx, signal }) {
+        if (!ctx.env.supports("ai-chat-surfaces")) {
+          cannot("This version of the app cannot open the chat for a plugin.");
+        }
+        const isOpen = await ctx.ai.openChat(
+          {
+            prompt: "What plugins do I have?",
+            context: [
+              { label: "From the showcase", text: "I am trying the SDK." },
+            ],
+          },
+          { signal },
+        );
+        return isOpen
+          ? "The chat is open with a question in its message box. Send it, or delete it."
+          : "There is no chat here: AI is turned off, or no note is open on a phone.";
       },
     },
     {

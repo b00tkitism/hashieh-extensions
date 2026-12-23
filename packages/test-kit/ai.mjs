@@ -29,6 +29,8 @@ export function createAI() {
   let quota;
   let hits;
   let availability = { available: true };
+  let hasChat = true;
+  const drafts = [];
   const fixture = {
     get calls() {
       return calls.map(({ signal, ...request }) => ({
@@ -43,6 +45,12 @@ export function createAI() {
         events: response.events && structuredClone(response.events),
         toolCalls: response.toolCalls && structuredClone(response.toolCalls),
       });
+    },
+    get drafts() {
+      return structuredClone(drafts);
+    },
+    setChat(value) {
+      hasChat = value;
     },
     setAvailability(value) {
       availability = structuredClone(value);
@@ -91,6 +99,10 @@ export function createAI() {
       const reason = toolCalls.length ? "tool-calls" : "stop";
       const end = { type: "complete", reason, ...(usage ? { usage } : {}) };
       yield* play(response, events, end, signal);
+    },
+    async openChat({ prompt, markdown }) {
+      if (hasChat) drafts.push({ prompt, context: markdown });
+      return hasChat;
     },
     quota: async () => quota,
     search: async (_query, limit) => {

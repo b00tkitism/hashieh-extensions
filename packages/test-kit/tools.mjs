@@ -64,9 +64,16 @@ export function createTools(peer, prepareAIEdit) {
       },
     };
   }
+  /** The page of the chat has no note beside it. */
+  const place = ({ withoutNote } = {}) => {
+    if (!withoutNote) return identity;
+    const { docId: _docId, ...rest } = identity;
+    return rest;
+  };
   const api = {
-    list() {
-      return current().ai.list(identity);
+    list(options) {
+      const host = current();
+      return host.ai.list(place(options));
     },
     async invoke(tool, input, options = {}) {
       const host = current();
@@ -80,7 +87,8 @@ export function createTools(peer, prepareAIEdit) {
       if (options.signal) signals.push(options.signal);
       return host.ai.invoke(
         {
-          ...identity,
+          ...place(options),
+          show: options.onDisplay,
           signal: AbortSignal.any(signals),
           requestId: options.requestId ?? crypto.randomUUID(),
           current: (scope = "editor") =>

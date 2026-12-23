@@ -81,6 +81,18 @@
         }
       },
       {
+        "id": "showcase.count-notes",
+        "description": "Count the notes of the whole workspace",
+        "kind": "read",
+        "scope": "workspace",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      {
         "id": "showcase.propose-line",
         "description": "Propose a new first line for the open note",
         "kind": "propose-edit",
