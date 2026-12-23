@@ -249,6 +249,121 @@ export const panels: Area = {
       },
     },
     {
+      id: "panels.choices",
+      title: "Menus with choices, tabs and switches",
+      sentence:
+        "Buttons can show what is switched on, and menus can have submenus.",
+      needs: [],
+      covers: [
+        "ControlList.update",
+        "Controls.select",
+        "Controls.checkbox",
+        "Controls.date",
+        "Controls.tabs",
+        "Controls.progress",
+        "ControlAction.icon",
+        "ControlAction.checked",
+        "ControlAction.radio",
+        "ControlAction.kind",
+        "ControlAction.shortcut",
+        "ControlAction.separatorBefore",
+        "ControlAction.children",
+        "Controls.checkbox().checked",
+        "Controls.checkbox().disabled",
+        "Controls.checkbox().switch",
+        "Controls.checkbox().onChange",
+        "Controls.date().value",
+        "Controls.date().type",
+        "Controls.date().min",
+        "Controls.date().max",
+        "Controls.date().onChange",
+        "Controls.progress().set",
+        "Controls.select().value",
+        "Controls.select().onChange",
+        "Controls.select().update",
+        "Controls.tabs().selected",
+        "Controls.tabs().select",
+        "Controls.tabs().update",
+        "Controls.tabs().onChange",
+      ],
+      run(t) {
+        const { controls } = t.ctx.ui;
+        let bold = false;
+        let size = "Small";
+        const actions = (): ControlAction[] => [
+          {
+            label: "Bold",
+            icon: "M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z",
+            checked: bold,
+            shortcut: "$mod+Shift+KeyB",
+            onClick: () => {
+              bold = !bold;
+              redraw();
+            },
+          },
+          {
+            label: "Size",
+            separatorBefore: true,
+            children: ["Small", "Large"].map((label): ControlAction => ({
+              label,
+              radio: true,
+              checked: size === label,
+              onClick: () => {
+                size = label;
+                redraw();
+              },
+            })),
+          },
+          { label: "Remove", kind: "danger", onClick: () => {} },
+        ];
+        const bar = controls.toolbar("Style", actions());
+        const menu = controls.menu("More style", actions());
+        const redraw = () => {
+          bar.update(actions());
+          menu.update(actions());
+        };
+        const progress = controls.progress("Loading", { value: 1, max: 4 });
+        const select = controls.select("Colour", ["Red", "Blue"], {
+          value: "Blue",
+          onChange: (colour) => t.say(`Colour: ${colour}`),
+        });
+        select.update(["Red", "Blue", { value: "teal", group: "New" }]);
+        const pages = () => [
+          {
+            id: "one",
+            label: "One",
+            content: () =>
+              controls.checkbox("Wrap lines", {
+                switch: true,
+                checked: false,
+                disabled: false,
+                onChange: () => progress.set(4),
+              }),
+          },
+          {
+            id: "two",
+            label: "Two",
+            content: () =>
+              controls.date("Day", {
+                type: "date",
+                value: "2026-03-04",
+                min: "2026-01-01",
+                max: "2026-12-31",
+                onChange: (day) => t.say(`Day: ${day}`),
+              }),
+          },
+        ];
+        const tabs = controls.tabs("Pages", pages(), {
+          selected: "one",
+          onChange: (id) => t.say(`Page: ${id}`),
+        });
+        tabs.update(pages());
+        tabs.select(tabs.selected);
+        box(t).append(bar, menu, select, tabs, progress);
+        return "Drew them below. Try the menu and the tabs.";
+      },
+    },
+    {
       id: "panels.looks",
       title: "Follow the app's looks",
       sentence:

@@ -343,7 +343,7 @@ export function activate(context: PluginContext) {
   await straight.focus();
   await keyboard("ArrowRight");
   await keyboard("Enter");
-  await dialog.getByText("Connector: orthogonal").waitFor();
+  await dialog.getByRole("button", { name: "Elbow", pressed: true }).waitFor();
   await menu.press("ArrowDown");
   await page.getByRole("menuitem", { name: "Add empty frame" }).waitFor();
   await keyboard("Escape");

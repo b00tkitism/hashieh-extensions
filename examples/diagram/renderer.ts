@@ -60,11 +60,22 @@ export function activate(ctx: PluginContext) {
       let route: Route = "straight";
       const notice = document.createElement("p");
       notice.setAttribute("role", "status");
-      function choose(value: Route) {
-        route = value;
-        notice.textContent = `Connector: ${value}`;
-      }
-      choose(route);
+      const routes = () =>
+        (
+          [
+            ["Straight", "straight"],
+            ["Elbow", "orthogonal"],
+            ["Curve", "curve"],
+          ] as const
+        ).map(([label, value]) => ({
+          label,
+          radio: true,
+          checked: route === value,
+          onClick: () => {
+            route = value;
+            toolbar.update(routes());
+          },
+        }));
       function apply(change: () => void) {
         try {
           if (!canvas.active || !doc?.canWrite || canvas.readonly) {
@@ -93,11 +104,8 @@ export function activate(ctx: PluginContext) {
         ],
         "No matching diagrams",
       );
-      const toolbar = controls.toolbar("Connector style", [
-        { label: "Straight", onClick: () => choose("straight") },
-        { label: "Elbow", onClick: () => choose("orthogonal") },
-        { label: "Curve", onClick: () => choose("curve") },
-      ]);
+      // The pressed button shows which style new connectors get.
+      const toolbar = controls.toolbar("Connector style", routes());
       const menu = controls.menu("Canvas actions", [
         {
           label: "Add empty frame",
