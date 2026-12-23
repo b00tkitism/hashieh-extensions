@@ -41,7 +41,7 @@ ctx.ui.slots.register("doc.sidebar", (el, { docId, workspaceId }) => {
 });
 ```
 
-Registering by slot name gives the mount typed props from `SlotProps`. If you declare several entries for one slot, register each by its `id` and name the slot as a type argument: `register<"doc.sidebar">("words.panel", …)`. The slot stays empty until the plugin is active, so declare `onSlot`, `onDoc` or another event. When a prop changes, the host disposes the mount and calls it again.
+Registering by slot name gives the mount typed props from `SlotProps`. If you declare several entries for one slot, register each by its `id` and name the slot as a type argument: `register<"doc.sidebar">("words.panel", …)`. The slot stays empty until the plugin is active, so declare `onSlot`, `onDoc` or another event. When a prop changes, the host calls the view's `update` with all props, and the view keeps its state. Without `update`, it disposes the view and mounts it again. `mountReact` and `mountLit` implement `update`. See [the mount types](../packages/api/types/mount.d.ts).
 
 ## Activation
 

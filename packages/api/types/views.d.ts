@@ -3,9 +3,9 @@ import type { Mount } from "./mount.js";
 
 /**
  * Every place where a plugin can add UI, with the props its mount receives.
- * Props are JSON. When one changes, the host disposes the mount and calls it
- * again. No slot exists on the Edgeless canvas; use editor commands, canvas or
- * ui.openPanel there.
+ * Props are JSON. When one changes, the host calls the view's `update`, or
+ * mounts it again if it has none. No slot exists on the Edgeless canvas; use
+ * editor commands, canvas or ui.openPanel there.
  */
 export interface SlotProps {
   /** The main sidebar. On mobile, the Plugins sheet of an open note. */
@@ -16,7 +16,8 @@ export interface SlotProps {
   settings: {};
   /**
    * Over one rendered page of a PDF. The layer ignores the pointer until an
-   * element in it sets `pointer-events: auto`.
+   * element in it sets `pointer-events: auto`. Resizing the viewer updates
+   * `transform`; the layer stays while the page is drawn again.
    */
   "viewer.pdf.overlay": {
     blobId: string;

@@ -87,7 +87,7 @@ Review the source URL, ID, permissions and fingerprint. Web and mobile web check
 
 ## Contracts
 
-[`packages/api/index.d.ts`](packages/api/index.d.ts) is the stable contract. The SDK provides React and Lit slot mounts. Declare every command, slot, platform, dependency and requested capability. [The manifest guide](docs/manifest.md) lists the slots with their props, the rules for IDs, activation events and shortcuts. Return a disposable from every mount. Use `DocHandle.transact` for writes. Uninstall clears plugin device preferences, secrets and SDK local collections. Synced block, workspace and blob data remain.
+[`packages/api/index.d.ts`](packages/api/index.d.ts) is the stable contract. The SDK provides React and Lit slot mounts. Declare every command, slot, platform, dependency and requested capability. [The manifest guide](docs/manifest.md) lists the slots with their props, the rules for IDs, activation events and shortcuts. Return a disposable from every mount. Give it an `update`, or use `mountReact` or `mountLit`, and the view keeps its focus, scroll position and typed text when its props change. [`mount.d.ts`](packages/api/types/mount.d.ts) has the contract. Pass `mountLit` a class, not a global tag name, or the plugin fails when someone turns it off and on. Use `DocHandle.transact` for writes. Uninstall clears plugin device preferences, secrets and SDK local collections. Synced block, workspace and blob data remain.
 
 **Files.** Hold every file you store, or AFFiNE will delete it as unused:
 

@@ -7,6 +7,9 @@ class SlotBoundary extends ReactComponent {
       error: (error instanceof Error && error.message) || String(error),
     };
   }
+  componentDidCatch() {
+    this.props.onError();
+  }
   render() {
     return this.state.error
       ? createElement("aside", { role: "alert" }, this.state.error)
@@ -16,14 +19,64 @@ class SlotBoundary extends ReactComponent {
 export function mountReact(Component) {
   return (el, props) => {
     const root = createRoot(el);
-    root.render(createElement(SlotBoundary, null, createElement(Component, props)));
-    return { dispose: () => root.unmount() };
+    let failed = false;
+    const onError = () => {
+      failed = true;
+    };
+    const render = (next) =>
+      root.render(
+        createElement(
+          SlotBoundary,
+          { onError },
+          createElement(Component, next),
+        ),
+      );
+    render(props);
+    return {
+      update(next) {
+        // React removed the failed component. Only a new mount can show it.
+        if (failed) {
+          return false;
+        }
+        render(next);
+      },
+      dispose: () => root.unmount(),
+    };
   };
 }
-export function mountLit(tag) {
+
+const tags = new WeakMap();
+let nextTag = 0;
+export function defineElement(ElementClass) {
+  let tag = tags.get(ElementClass);
+  if (!tag) {
+    // The registry is shared by all plugins and never forgets a name.
+    do {
+      tag = `affine-ext-view-${nextTag++}`;
+    } while (customElements.get(tag));
+    // A class can have one name only, so leave the author's class unnamed.
+    customElements.define(tag, class extends ElementClass {});
+    tags.set(ElementClass, tag);
+  }
+  return tag;
+}
+export function mountLit(element) {
   return (el, props) => {
-    const instance = Object.assign(document.createElement(tag), props);
+    const tag = typeof element === "string" ? element : defineElement(element);
+    const instance = document.createElement(tag);
+    let shown = {};
+    const update = (next) => {
+      // A prop that is no longer passed must not keep its last value.
+      for (const key of Object.keys(shown)) {
+        if (!Object.hasOwn(next, key)) {
+          instance[key] = undefined;
+        }
+      }
+      Object.assign(instance, next);
+      shown = next;
+    };
+    update(props);
     el.append(instance);
-    return { dispose: () => instance.remove() };
+    return { update, dispose: () => instance.remove() };
   };
 }
