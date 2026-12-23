@@ -89,6 +89,18 @@ Review the source URL, ID, permissions and fingerprint. Web and mobile web check
 
 [`packages/api/index.d.ts`](packages/api/index.d.ts) is the stable contract. The SDK provides React and Lit slot mounts. Declare every command, slot, platform, dependency and requested capability. [The manifest guide](docs/manifest.md) lists the slots with their props, the rules for IDs, activation events and shortcuts. Return a disposable from every mount. Use `DocHandle.transact` for writes. Uninstall clears plugin device preferences and SDK local collections. Synced block, workspace and blob data remain.
 
+**Files.** Hold every file you store, or AFFiNE will delete it as unused:
+
+```ts
+const key = await ctx.storage.blobs.put(file, { ref: { doc, block } });
+```
+
+`put` resolves when the file is safe on this device, before it is uploaded. Use `watch` for the upload, or `waitForUpload` when another device needs the file at once. Use `retain` and `release` when the file moves to another block, and `list` to see what your plugin holds. [`blobs.d.ts`](packages/api/types/blobs.d.ts) has the exact rules. Plugins from before `retain` keep a file by writing its key as a whole string in a record, in workspace storage or in a property of their block.
+
+**Credentials.** Keep tokens and API keys in `ctx.secrets`, and sign people in with `ctx.auth.authorize`. `storage.workspace`, workspace settings and records sync to every member of the workspace, so a token there is shared with them. [Credentials and sign-in](docs/credentials.md) has a complete OAuth example.
+
+**Backups.** A snapshot ZIP contains the page with its plugin records and the files held for its blocks. It does not include files that only a key in a record refers to. On export, people can add the data that plugins keep for the whole workspace, with the files held for `'workspace'`. On import, AFFiNE asks before it adds that data, and keeps values that already exist. Pages and blocks get new IDs, and the host replaces the old IDs in the keys and strings of workspace values. Device data is never part of a ZIP.
+
 ### Building a collaborative editor
 
 - **Controls.** [Quick diagram](examples/diagram/renderer.ts) uses `ctx.ui.controls` to build a searchable list, a keyboard toolbar, a menu and an adaptive grid. Use the menu trigger inside the owning panel. The host dismisses the menu on outside interaction or teardown. Give each control a short accessible label. Return a disposable from the panel mount.
