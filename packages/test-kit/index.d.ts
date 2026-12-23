@@ -3,12 +3,12 @@ import type {
   AIErrorCode,
   AIRequest,
   AITool,
-  ConfigureHost,
   Disposable,
   DocHandle,
   Manifest,
   Json,
   PluginContext,
+  PluginModule,
 } from "@affine-ext/api";
 
 export interface TestAIResponse {
@@ -118,10 +118,7 @@ export interface TestTools {
 export interface TestRelease {
   manifest: Manifest;
   /** Supply a new instance for each editor or restart. */
-  create(): {
-    configure?(host: ConfigureHost): void;
-    activate?(context: PluginContext): unknown;
-  };
+  create(): PluginModule;
 }
 export interface TestEditor extends Disposable {
   readonly name: string;

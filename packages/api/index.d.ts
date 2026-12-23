@@ -27,6 +27,7 @@ export * from "./types/mount.js";
 export * from "./types/net.js";
 export * from "./types/panels.js";
 export * from "./types/permissions.js";
+export * from "./types/plugin.js";
 export * from "./types/plugins.js";
 export * from "./types/presence.js";
 export * from "./types/search.js";

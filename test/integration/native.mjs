@@ -291,13 +291,11 @@ export function activate(context: PluginContext) {
     const button = page
       .locator(`article[data-plugin="${id}"]`)
       .getByRole("button", { name: label, exact: true });
+    await button.click();
+    const review = page.locator("dialog").filter({ hasText: approval });
     await Promise.all([
       page.waitForEvent("domcontentloaded"),
-      page.waitForEvent("dialog").then(async (dialog) => {
-        assert(dialog.message().includes(approval));
-        await dialog.accept();
-      }),
-      button.click(),
+      review.locator(".ext-accept").click(),
     ]);
     await card.waitFor();
     assert.equal(await card.getAttribute("data-card"), key);

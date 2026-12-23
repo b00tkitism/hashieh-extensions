@@ -67,6 +67,10 @@ export interface DocRecords {
  * Settings of this plugin. "user" settings, the default, stay on this device
  * and belong to one account, like PluginStorage.device. "workspace" settings
  * sync to everyone in the workspace.
+ *
+ * What you read always fits the `settings` schema of the manifest: a saved value
+ * that it rejects reads as its default, and stays saved until that setting
+ * changes. `PluginModule.migrateSettings` can convert values of older versions.
  */
 export interface Settings {
   get(key: string, scope?: "user" | "workspace"): Json | undefined;

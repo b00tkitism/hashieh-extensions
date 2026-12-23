@@ -114,6 +114,7 @@ if (ctx.env.supports("errors")) {
 | `schedules` | `tasks.every` and `tasks.exclusive` |
 | `worker-calls` | `call` and `dispose` on workers, for `serveWorker` |
 | `local-collections` | In `storage.local`: `collections`, `drop`, `persist`, `persisted` and options for `writer`. In a collection: `entries` and `onDidChange`. On a writer: `close` and revisions from `commit`. Rollback of a migration, and commits that never reject after saving |
+| `update-lifecycle` | `plugin.activationReason`, `plugin.previousVersion`, the `migrateSettings` export, and defaults for saved settings that the schema rejects |
 | `unsaved-work` | `ctx.ui.unsavedWork` |
 | `views` | `ctx.ui.views`, `contributes.views`, `onView` events, and a named tab for each `doc.sidebar` slot |
 | `doc-menus` | `menus` and `docs` on commands, and `commands.presentMenu` |

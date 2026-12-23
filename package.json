@@ -6,7 +6,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "node scripts/flashcards-notices.mjs && node packages/cli/bin.mjs all",
+    "build": "node scripts/flashcards-notices.mjs && node packages/cli/bin.mjs all --allow-same-version",
     "market:build": "npm run build && node marketplace/build.mjs",
     "market:start": "node marketplace/server.mjs",
     "test": "node --test test/*.test.mjs",

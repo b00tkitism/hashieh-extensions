@@ -603,6 +603,10 @@ test("a later build failure leaves the published catalog usable", async (t) => {
   );
   await writeFile(join(out, "keep.txt"), "unrelated");
   await writeFile(join(first, "renderer.ts"), "export const version = 2;");
+  // Changed files need a higher version.
+  const file = join(first, "affine-plugin.json");
+  const manifest = JSON.parse(await readFile(file, "utf8"));
+  await writeFile(file, JSON.stringify({ ...manifest, version: "1.0.1" }));
   await mkdir(last);
   await writeFile(join(last, "affine-plugin.json"), "{}");
   assert.throws(buildAll, /Invalid manifest/);

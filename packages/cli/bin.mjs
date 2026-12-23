@@ -23,6 +23,9 @@ Options
   --catalog <folder|file>     For doctor: the same as --with
   --platform <name>           For doctor: web, desktop, mobile, ios or android
   --affine <version>          For doctor: an exact AFFiNE version
+  --allow-same-version        For all: accept plugins whose files changed since
+                              the last catalog in this folder without a higher
+                              version
   --sourcemap                 Include a source map with your source code in a
                               build. The dev command always does
   --verbose                   Print the stack of an error

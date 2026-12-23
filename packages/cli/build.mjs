@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { writeFile, mkdir, lstat, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import semver from "semver";
 import {
   collectFiles,
   encodeCatalog,
@@ -492,6 +493,22 @@ export async function packagePlugin(dir, out, options) {
   return entry;
 }
 
+/**
+ * Plugins whose files differ from the catalog that this one replaces, while the
+ * version is not higher. AFFiNE warns users about such an update.
+ */
+function sameVersions(previous, entries) {
+  return entries.flatMap(({ id, version, files }) => {
+    const old = previous.find((entry) => entry.id === id);
+    return semver.valid(old?.version) &&
+      old.files &&
+      !semver.gt(version, old.version) &&
+      !isDeepStrictEqual(files, old.files)
+      ? [`${id} ${version} differs from ${old.version} in the last catalog`]
+      : [];
+  });
+}
+
 /** What stops these packages from running together. */
 export function checkTogether(stage, entries) {
   const manifests = entries.map(({ id }) =>
@@ -505,14 +522,15 @@ export function checkTogether(stage, entries) {
 
 /**
  * Build plugin folders and add built packages to one catalog. `source` treats
- * every path as a plugin folder.
+ * every path as a plugin folder. Without `sameVersion`, changed files need a
+ * higher version than in the catalog that this one replaces.
  */
 export function packageCatalog(
   paths,
   out,
-  { source = false, ...options } = {},
+  { source = false, sameVersion = true, ...options } = {},
 ) {
-  const populate = async (stage) => {
+  const populate = async (stage, previous) => {
     const entries = [];
     const built = [];
     for (const path of paths) {
@@ -526,9 +544,15 @@ export function packageCatalog(
     for (const { id } of entries) {
       console.log(id);
     }
+    const unchanged = sameVersions(previous, entries);
+    if (unchanged.length && !sameVersion) {
+      throw Error(
+        `${unchanged.join("\n")}\nRaise the version, or pass --allow-same-version`,
+      );
+    }
     // A marketplace can add the rest, so this can be intended.
     const { dependencyErrors, conflicts } = checkTogether(stage, entries);
-    for (const problem of [...dependencyErrors, ...conflicts]) {
+    for (const problem of [...unchanged, ...dependencyErrors, ...conflicts]) {
       console.warn(`Warning: ${problem}`);
     }
     return entries;
@@ -600,7 +624,7 @@ async function preparePublication(out, stage, mode, populate) {
   }
   const previous = indexed ? JSON.parse(readBounded(index, limits.index)) : [];
   const old = packagePaths(previous);
-  const entries = await populate(stage);
+  const entries = await populate(stage, previous);
   const next = packagePaths(entries);
   const replace = new Set();
   if (mode === "pack") {

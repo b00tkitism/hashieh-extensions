@@ -54,11 +54,21 @@ The app installs from a folder with an `index.json`. `catalog` writes one from a
 
 It warns when a required plugin is missing or when two plugins define the same command. That is no error, because a marketplace can join several catalogs. `affine-plugin all` does the same for every folder in `./plugins`.
 
+**Raise the version with every release.** Users approve exact files, so the app asks about changed files under the same version too, and then says that only the files differ. `catalog` warns when a plugin differs from the one in the catalog that it replaces but has no higher version. `all` stops there, unless you pass `--allow-same-version`.
+
+**Withdraw a release.** `index.json` can name releases that must not run any more, for example because of a security problem:
+
+```json
+[{ "id": "org.example.hello", "revoked": ["<SHA-256>"], "...": "..." }]
+```
+
+Each entry is the SHA-256 of one file of the bad release, such as `files["dist/renderer.js"]` in its old `index.json`, as 64 lowercase hexadecimal digits. Apps that see this stop the release, also in open windows when they next look for updates, and never offer it for a rollback. A device that is offline finds out when it is online again. Add `revoked` to the published file yourself, because the commands do not write it. To withdraw a plugin completely, remove its entry: it stops everywhere, and users can then delete its data.
+
 Serve the contents over HTTPS and allow cross-origin requests without credentials. Then enter the address in **Settings → Plugins → Add plugin**.
 
 ## Test while you write
 
-`dev` rebuilds after each change to your plugin or to a file that it imports from elsewhere. Serve `.affine-dev/` over HTTPS and connect it like a catalog. Reload the app and approve the change after each build.
+`dev` rebuilds after each change to your plugin or to a file that it imports from elsewhere. Serve `.affine-dev/` over HTTPS and connect it like a catalog. Reload the app and approve the change after each build. The version can stay the same here.
 
 A mistake in the source does not end `dev`, not even in its first build. It ends when changing the source cannot help: for a missing dependency, an output folder that holds something else, or a lock that an interrupted build left behind. Stop it, like every command, with Ctrl+C. The build that is running is then dropped and leaves no lock. If a command does not end, press Ctrl+C again after a second.
 

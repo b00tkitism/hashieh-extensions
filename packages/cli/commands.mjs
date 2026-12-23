@@ -47,9 +47,17 @@ const commands = {
     },
   },
   all: {
-    options: { out, sourcemap },
+    options: { out, sourcemap, "allow-same-version": { type: "boolean" } },
     none: true,
-    async run(_, { out = "catalog", ...options }, signal) {
+    async run(
+      _,
+      {
+        out = "catalog",
+        "allow-same-version": sameVersion = false,
+        ...options
+      },
+      signal,
+    ) {
       const root = resolve("plugins");
       const folders = (await readdir(root, { withFileTypes: true }))
         .filter((entry) => entry.isDirectory())
@@ -60,6 +68,7 @@ const commands = {
         ...options,
         signal,
         source: true,
+        sameVersion,
       });
     },
   },

@@ -1280,6 +1280,29 @@ test("all builds a folder named flashcards like any other", async (t) => {
   }
 });
 
+test("changed files need a higher version than in the last catalog", async (t) => {
+  const root = await workspace(t);
+  await mkdir(join(root, "plugins"));
+  const dir = await scaffold(root, provider, "plugins/one");
+  const index = join(root, "catalog/index.json");
+  succeed(plugin(root, "all"));
+  // The same files are no new release.
+  assert.doesNotMatch(succeed(plugin(root, "all")).stderr, /differs/);
+  const before = await readFile(index, "utf8");
+  await writeFile(join(dir, "renderer.ts"), "export const activate = () => 2;");
+  fail(plugin(root, "all"), /provider 1\.0\.0 differs[^]*--allow-same-version/);
+  assert.equal(await readFile(index, "utf8"), before);
+  await change(dir, { version: "0.9.0" });
+  fail(plugin(root, "all"), /0\.9\.0 differs from 1\.0\.0/);
+  const { stderr } = succeed(plugin(root, "catalog", "plugins/one"));
+  assert.match(stderr, /Warning: .*0\.9\.0 differs from 1\.0\.0/);
+  await writeFile(join(dir, "renderer.ts"), "export const activate = () => 3;");
+  const allowed = plugin(root, "all", "--allow-same-version");
+  assert.match(succeed(allowed).stderr, /Warning: .*differs/);
+  await change(dir, { version: "1.0.1" });
+  assert.doesNotMatch(succeed(plugin(root, "all")).stderr, /differs/);
+});
+
 test("doctor and types need only the package of a dependency", async (t) => {
   const root = await workspace(t);
   const dir = await scaffold(root, provider);

@@ -11,6 +11,7 @@ import type { ClipboardAccess, Files } from "./files.js";
 import type { Network } from "./net.js";
 import type { Permissions } from "./permissions.js";
 import type { PanelUI } from "./panels.js";
+import type { PluginInfo } from "./plugin.js";
 import type { PluginServices } from "./plugins.js";
 import type { Search } from "./search.js";
 import type { Secrets } from "./secrets.js";
@@ -25,7 +26,7 @@ export interface PluginUI extends AppearanceUI, PanelUI, EditorUI, ExternalUI {
 }
 /** Passed to activate(). */
 export interface PluginContext extends Assets, Workers {
-  plugin: { id: string; version: string };
+  plugin: PluginInfo;
   readonly ai: AI;
   readonly signal: AbortSignal;
   readonly env: Readonly<{

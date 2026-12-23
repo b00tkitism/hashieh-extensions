@@ -131,6 +131,27 @@ These are declarations that the host checks, not a sandbox. Plugins run with the
 
 With a list, an update shows only the entries after the version the user approved. Each entry holds up to 2,000 characters, and all of them together 20,000.
 
+## Updates
+
+A new version never replaces the approved one by itself. In **Settings → Plugins** the user reviews the changes, then updates or keeps the old version. Until then the plugin is paused, and so are plugins that depend on it. If the new version cannot run on this device, because of `engines`, `platforms` or `sdkVersion`, the approved one keeps running. So raise `engines.affine` as soon as you need a newer AFFiNE.
+
+`ctx.plugin.activationReason` tells you why the plugin starts: `install`, `update`, `rollback` or `startup`. After an update or a rollback, `ctx.plugin.previousVersion` is the version that ran before:
+
+```ts
+export function activate(ctx: PluginContext) {
+  if (ctx.plugin.activationReason === "update") showNews(ctx);
+}
+```
+
+**Settings from older versions.** A saved value that the new schema rejects reads as its default and stays saved until that setting changes. To convert values, export `migrateSettings`. It must not be async:
+
+```ts
+export const migrateSettings: PluginModule["migrateSettings"] = (values, previousVersion) =>
+  typeof values.size === "string" ? { ...values, size: Number(values.size) } : values;
+```
+
+For records, use the `migrate` function of [local storage](../README.md#stable-patterns-in-the-seven-plugins). Check `ctx.env.supports("update-lifecycle")` if older hosts matter to you.
+
 ## Accepted, but without effect yet
 
 These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `author`, `homepage`, `repository`, `license`, `publisherKey`, `locales`, `lazyAssets`, `contributes.aiTools`, and `multiple`, `group`, `order` and `description` on its `editor`.

@@ -77,6 +77,11 @@ const oneOf = (label, names) =>
 
 export const packagePath = /^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/;
 const name = z.string().min(1).max(200);
+// AFFiNE puts it into its own sentences, which such characters could imitate.
+const pluginName = name.regex(
+  /^[^\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]*$/u,
+  "Use one line without control characters",
+);
 const token = z.string().regex(/^[\w.-]+$/);
 const isVersion = (value) => !!semver.valid(value);
 const isUnique = (items) => new Set(items).size === items.length;
@@ -207,7 +212,7 @@ const host = z
 const schema = object({
   $schema: z.string().optional(),
   id: z.string().refine(validId, "Invalid or reserved plugin ID"),
-  name,
+  name: pluginName,
   description: z.string().max(400).optional(),
   changelog: changelog.optional(),
   icon: icon.optional(),

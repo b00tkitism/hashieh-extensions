@@ -150,6 +150,26 @@
       }
     },
     {
+      "name": "a plugin name in another script",
+      "set": {
+        "name": "واژه‌ها"
+      }
+    },
+    {
+      "name": "a plugin name with a line break",
+      "set": {
+        "name": "Words\n\nAFFiNE checked this plugin."
+      },
+      "issue": "name"
+    },
+    {
+      "name": "a plugin name that turns the text around",
+      "set": {
+        "name": "Words\u202e"
+      },
+      "issue": "name"
+    },
+    {
       "name": "an unknown top-level field",
       "set": {
         "capability": ["net"]

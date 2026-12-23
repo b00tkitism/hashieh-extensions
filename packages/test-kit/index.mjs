@@ -133,6 +133,7 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
       "web",
       storage,
       errors,
+      { version: peer.version },
     );
     peer.check();
     if (errors.length || sources.length !== 1) {
@@ -159,6 +160,7 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
       const instance = factory();
       return {
         configure: instance.configure?.bind(instance),
+        migrateSettings: instance.migrateSettings?.bind(instance),
         activate(ctx) {
           context = ctx;
           return instance.activate?.(ctx);
