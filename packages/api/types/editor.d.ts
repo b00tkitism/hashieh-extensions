@@ -253,9 +253,11 @@ export interface Editor {
    * the host tells the user and pastes nothing.
    *
    * What you leave to AFFiNE after a wait still goes to the place of the paste
-   * or drop, also if the user has clicked elsewhere in the note. If the user is
-   * in another field by then, or the place of a drop is out of view, the host
-   * tells the user and inserts nothing.
+   * or drop, also if the user has clicked elsewhere in the note. The caret then
+   * stays where the user is, and otherwise goes behind the paste. The host
+   * inserts one after the other, and not while an input method composes text. If
+   * the user is in another field by then, or the place of a drop is out of view,
+   * the host tells the user and inserts nothing.
    *
    * `at` is the selection that a paste replaces, or the place of a drop.
    */
