@@ -306,7 +306,7 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
   };
 }
 
-function createStore(Y, spaceDoc, awareness) {
+function createStore(Y, spaceDoc, awareness, getSchema) {
   const blocks = spaceDoc.getMap("blocks");
   function model(id) {
     const map = blocks.get(id);
@@ -328,6 +328,7 @@ function createStore(Y, spaceDoc, awareness) {
     readonly: false,
     awarenessStore: { awareness },
     schema: {
+      get: getSchema,
       validate(type, parent) {
         if (
           type !== "affine:paragraph" ||
@@ -348,24 +349,33 @@ function createStore(Y, spaceDoc, awareness) {
         }
       }
     },
-    // The paragraph around a custom block, while it repeats the block's text.
+    // The paragraph around a custom block, while it repeats the block's text or
+    // the block shows that text itself.
     getMirror(target) {
       const block = model(target.id ?? target);
       const parent = block && this.getParent(block);
       return parent?.flavour === "affine:paragraph" &&
         /^(?!affine:).+:/.test(block.flavour) &&
         parent.children[0].id === block.id &&
-        parent.text.toString() === block.text.toString()
+        (this.framesOf(block).includes("text") ||
+          parent.text.toString() === block.text.toString())
         ? parent
         : null;
     },
-    // Lines below a custom block stay when it is moved or deleted.
+    framesOf: ({ flavour }) => getSchema(flavour)?.model.frames ?? [],
+    // Lines below a custom block stay when it is moved or deleted, unless they
+    // belong to it.
     detach(target) {
       const mirror = this.getMirror(target);
       const id = mirror?.id ?? target.id ?? target;
       const list = blocks.get(this.getParent(id).id).get("sys:children");
       const index = list.toArray().indexOf(id);
-      const others = mirror?.children.slice(1).map((child) => child.id) ?? [];
+      const keepsLines =
+        mirror &&
+        this.framesOf(model(target.id ?? target)).includes("children");
+      const others = keepsLines
+        ? []
+        : (mirror?.children.slice(1).map((child) => child.id) ?? []);
       if (others.length) {
         blocks.get(id).get("sys:children").delete(1, others.length);
       }
@@ -431,7 +441,7 @@ export async function createWorkspace({
       Text: Y.Text,
       internalPrimitives: { Text: (value) => new Y.Text(value) },
       defineBlockSchema: ({ flavour, props, metadata }) => ({
-        model: { flavour, props },
+        model: { ...metadata, flavour, props },
         metadata,
       }),
       BlockSchemaExtension: (schema) => ({ schema }),
@@ -507,7 +517,15 @@ export async function createWorkspace({
     const awareness = new EventEmitter();
     let changes = 1;
     doc.on("update", () => changes++);
-    const store = createStore(Y, doc, awareness);
+    // Each editor has the blocks of its own plugins.
+    const schemas = new Map();
+    const storeModule = modules["@blocksuite/affine/store"];
+    const defineBlockSchema = (spec) => {
+      const schema = storeModule.defineBlockSchema(spec);
+      schemas.set(spec.flavour, schema);
+      return schema;
+    };
+    const store = createStore(Y, doc, awareness, (type) => schemas.get(type));
     const history = new Y.UndoManager(doc.getMap("blocks"));
     const view = { store, isConnected: false, querySelector: () => undefined };
     const events = new EventEmitter();
@@ -521,7 +539,10 @@ export async function createWorkspace({
       states,
       awareness,
       version,
-      modules,
+      modules: {
+        ...modules,
+        "@blocksuite/affine/store": { ...storeModule, defineBlockSchema },
+      },
       ai,
       http,
       account: ai ? "test-account" : "local",
@@ -548,7 +569,8 @@ export async function createWorkspace({
           watch: () => () => {},
         };
         binding.docReadPermission = async () => peer.readable;
-        binding.docPermission = async () => () => peer.readable && !store.readonly;
+        binding.docPermission = async () => () =>
+          peer.readable && !store.readonly;
         binding.set(workspace, "doc", store.readonly);
         detachHistory = binding.attach(doc, history);
         binding.canWriteWorkspace = !store.readonly;

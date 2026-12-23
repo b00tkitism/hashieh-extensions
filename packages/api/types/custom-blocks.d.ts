@@ -1,4 +1,4 @@
-import type { Json } from "./common.js";
+import type { Disposable, Json } from "./common.js";
 import type { Mount } from "./mount.js";
 
 export type CustomProperties = Record<string, string | number | boolean>;
@@ -22,7 +22,7 @@ export interface CustomBlock<P extends CustomProperties = CustomProperties> {
   flavour: string;
   /**
    * Plain text for stock AFFiNE, export and disabled views. It must contain
-   * more than white space.
+   * more than white space, unless the block has `editableText`.
    */
   text: string;
   /** Fields that you leave out get their default. */
@@ -45,7 +45,8 @@ export type CustomBlockState<P extends CustomProperties = CustomProperties> =
  *
  * To name a custom block, use its own ID. The host puts such a block into a
  * paragraph with the same text and hides that paragraph. The block counts as
- * the whole of it, so nothing lands between the two.
+ * the whole of it, so nothing lands between the two. As a `parent`, it needs
+ * `children: true`.
  */
 export type BlockPosition = {
   before?: string;
@@ -103,6 +104,34 @@ export interface ConfigureHost {
     /** What the block is, such as "Flashcard", for screen readers. They read
      * the text of the block as its name. */
     label?: string;
+    /**
+     * Let the block hold lines, as a box or a toggle does. Call
+     * `renderChildren(el)` in the mount to show them in the view. They are
+     * normal blocks: the user types, selects, indents and drags there as
+     * elsewhere, and can put in any block that fits below a paragraph.
+     *
+     * The lines belong to the block. They move, copy and go with it, and
+     * `doc.insertBlock(id, …)` adds one. In the note, they are the other
+     * children of the paragraph around the block, `doc.parent(id)`. So clients
+     * without the plugin show the text of the block with the lines below it,
+     * and the user can edit both there.
+     *
+     * AFFiNE releases without this plugin system show them too. In those, a
+     * Backspace at the start of the text above the lines removes the lines,
+     * until Undo.
+     */
+    children?: boolean;
+    /**
+     * Let the user edit the text of the block in the view, with the formats,
+     * links and tokens of a normal line. Call `renderText(el)` in the mount to
+     * show it. Until then, it is a line below the view.
+     *
+     * The text can be empty. Backspace at its start takes the block away and
+     * leaves the line, and so does turning the line into a list, say. With
+     * `children`, Enter goes on in the first line. For `doc` methods that change
+     * a part of the text, such as `formatText`, use `doc.parent(id)`.
+     */
+    editableText?: boolean;
     /** Flat scalar schema. The text fallback is supplied by the host. */
     defaults: P;
     /** Keep original stored names/types across a rename or type
@@ -128,8 +157,26 @@ export interface ConfigureHost {
      * the stored fields do not match `defaults`, it shows the text alone; see
      * `readCustomBlock` for a repair.
      *
-     * Data that changes often, or is not a flat scalar, belongs in
-     * `doc.records` with `doc.watchRecords`. The mount gets no context and can
+     * With `children` or `editableText`, give `renderChildren` and `renderText`
+     * an empty element each. The host fills it, and empties it on `dispose`. You
+     * can call them later than the mount and move the element. Put the text
+     * before the lines. Return an `update`, or the user loses the caret when
+     * the view starts over. The text alone never causes that.
+     *
+     * ```ts
+     * mount(el, { renderText, renderChildren }) {
+     *   const title = el.appendChild(document.createElement("div"));
+     *   const body = el.appendChild(document.createElement("div"));
+     *   const slots = [renderText(title), renderChildren(body)];
+     *   return {
+     *     update: () => {},
+     *     dispose: () => slots.forEach((slot) => slot.dispose()),
+     *   };
+     * }
+     * ```
+     *
+     * Data that changes often, or is not a flat scalar, such as a list or
+     * nested JSON, belongs in `doc.records` with `doc.watchRecords`. The mount gets no context and can
      * run before `activate`. Declare `onBlock:<flavour>` and wait for it:
      *
      * ```ts
@@ -144,6 +191,10 @@ export interface ConfigureHost {
         docId: string;
         readonly: boolean;
         selected: boolean;
+        /** Needs `children: true` and shows the lines of the block in `el`. */
+        renderChildren(el: HTMLElement): Disposable;
+        /** Needs `editableText: true` and shows the text of the block in `el`. */
+        renderText(el: HTMLElement): Disposable;
       }
     >;
   }): void;

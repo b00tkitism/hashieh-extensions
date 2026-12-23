@@ -101,13 +101,14 @@ export interface DocBlocks {
   updateBlock(id: string, patch: NonNullable<NewBlock["props"]>): void;
   /**
    * Moves a native block, or a custom one of this plugin, with everything in
-   * it. Lines that the user indented below a custom block stay where they are.
+   * it. Lines that the user indented below a custom block stay where they are,
+   * unless it has `children`.
    */
   moveBlock(id: string, parent: string, before?: string): void;
   moveBlock(id: string, to: BlockPosition): void;
   /**
    * Deletes a native block, or a custom one of this plugin. Lines that the user
-   * indented below a custom block stay. A block with blocks in it needs
+   * indented below a custom block without `children` stay. A block with blocks in it needs
    * `recursive`. With `expected`, a custom block from customBlock(), it throws
    * `stale` if the block changed since.
    */

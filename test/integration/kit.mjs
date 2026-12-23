@@ -601,3 +601,47 @@ test("repeating an action finds what the plugin does not release", async (contex
     /task:poll \+5$/,
   );
 });
+
+test("a block with lines and editable text", async (t) => {
+  const lab = await setup(t);
+  const a = await lab.editor("A");
+  const flavour = manifest.id + ":box";
+  await a.install({
+    manifest: { ...manifest, contributes: { blockFlavours: [flavour] } },
+    create: () => ({
+      configure: (host) =>
+        host.registerBlock({
+          flavour,
+          version: 1,
+          defaults: { open: true },
+          children: true,
+          editableText: true,
+          mount: () => ({ dispose() {} }),
+        }),
+    }),
+  });
+  const { doc } = a;
+  let box;
+  doc.transact(() => {
+    box = doc.insertCustomBlock(
+      { flavour, text: "Title", props: { open: true } },
+      { after: "first" },
+    );
+    doc.moveBlock("first", box);
+  });
+  const line = doc.parent(box);
+  assert.deepEqual(doc.block(line).children, [box, "first"]);
+  doc.transact(() =>
+    doc.applyTextEdits([
+      { id: line, start: 5, expected: "", replacement: "s" },
+    ]),
+  );
+  assert.equal(doc.customBlock(box).text, "Titles");
+  doc.transact(() => doc.updateCustomBlock(box, { text: "" }));
+  assert.equal(doc.block(line).text, "");
+  assert.throws(() => doc.transact(() => doc.deleteBlock(box)), {
+    code: "invalid",
+  });
+  doc.transact(() => doc.deleteBlock(box, { recursive: true }));
+  assert.equal(doc.block("first"), undefined);
+});
