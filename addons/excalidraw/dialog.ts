@@ -577,9 +577,14 @@ export function editBoard(
           }
           if (
             alive() &&
-            (await ctx.ui.confirm(
-              "The board preview could not be saved. Leave and keep a local recovery draft?",
-            ))
+            (await ctx.ui.confirm({
+              title: "Leave without saving?",
+              message:
+                "The board preview could not be saved. A recovery draft stays on this device.",
+              confirmLabel: "Leave",
+              cancelLabel: "Keep editing",
+              signal,
+            }))
           ) {
             dispose();
           }
@@ -594,25 +599,13 @@ export function editBoard(
         dispose(true);
         return;
       }
-      const discard = await new Promise<boolean>((resolve) => {
-        const abort = () => panel.dispose();
-        const panel = ctx.ui.openPanel("Leave whiteboard?", (el) => {
-          el.innerHTML = `<p>Your changes haven’t been saved to the canvas.</p>
-            <div class="ext-footer"><button>Discard changes</button><button autofocus class="ext-accept">Keep editing</button></div>`;
-          const [remove, keep] = el.querySelectorAll("button");
-          remove.onclick = () => {
-            resolve(true);
-            panel.dispose();
-          };
-          keep.onclick = () => panel.dispose();
-          return {
-            dispose() {
-              signal.removeEventListener("abort", abort);
-              resolve(false);
-            },
-          };
-        });
-        signal.addEventListener("abort", abort, { once: true });
+      const discard = await ctx.ui.confirm({
+        title: "Leave whiteboard?",
+        message: "Your changes haven’t been saved to the canvas.",
+        confirmLabel: "Discard changes",
+        cancelLabel: "Keep editing",
+        danger: true,
+        signal,
       });
       if (discard && alive()) {
         dispose(true);
