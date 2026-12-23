@@ -129,7 +129,7 @@ Running a declared command, showing a declared view or calling a [declared AI to
 
 ## Startup
 
-A start waits for as little of your plugin as it can. It imports the code before the app opens only if the plugin declares `blockFlavours` or `inlineAttributes`, exports `configure` or `migrateSettings`, or has nothing that would activate it. Any other plugin is imported at its first activation, once it has run on the device and shown what it exports. A start that is still waiting for files after a few seconds opens without the plugin, which then runs after a reload.
+A start waits for as little of your plugin as it can. It imports the code before the app opens only if the plugin declares `blockFlavours` or `inlineAttributes`, exports `configure` or `migrateSettings`, or has nothing that would activate it. Any other plugin is imported at its first activation, once it has run on the device and shown what it exports. A start that is still waiting for files or an import after a few seconds opens without the plugin, which then runs after a reload. If the code of a plugin that was left for later cannot be read, the user is told, and AFFiNE tries again after a while, when the connection comes back, and when the plugin is next used.
 
 Put large files under `assets/` that not every run needs into `lazyAssets`. Installing downloads and checks them like all others, so they work offline, but a start does not read them; get them with [`ctx.readAsset`](../packages/api/types/assets.d.ts).
 
