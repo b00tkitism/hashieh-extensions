@@ -88,6 +88,31 @@ test("the arguments and the result of a tool follow its schemas", () => {
         outputSchema: { type: "object", properties: { title: { type: "string", maxLength: 99 } }, required: [], additionalProperties: false },
         run: (_, { docs, workspace, docId }) => ({ title: docs.title(workspace, docId) }),
       });
+      // A proposal needs no schema for its result.
+      ctx.ai.registerTool({
+        id: "words.remind",
+        description: "Suggest a reminder",
+        kind: "propose-action",
+        inputSchema: { type: "object", properties: { id: { type: "string", maxLength: 9 } }, required: ["id"], additionalProperties: false },
+        run: ({ id }) => ({ summary: "Remind", details: [{ label: "Word", value: id.trim() }] }),
+        confirm: async ({ id }, { signal }) => { id.trim(); signal.throwIfAborted(); },
+        onSettled: (status, { id }) => { const known: "applied" | "rejected" | "stale" | "failed" = status; id.trim() + known; },
+      });
+      void ctx.ai.review({
+        summary: "All operations",
+        documents: [{ docId: "a", operations: [
+          { type: "block.insert", at: { after: "a" }, blocks: [{ flavour: "affine:paragraph", text: "x" }] },
+          { type: "block.update", blockId: "a", expected: { props: { checked: false } }, patch: { checked: true } },
+          { type: "block.move", blockId: "a", expected: { text: "x" }, to: { parent: "b" } },
+          { type: "block.delete", blockId: "a", expected: { text: "x" }, recursive: true },
+          { type: "doc.meta", expected: { title: "x" }, patch: { title: "y" } },
+          { type: "canvas.frame", key: "f", bounds: [0, 0, 9, 9], children: [{ id: "a" }, { key: "b" }] },
+          { type: "canvas.update", id: "a", expected: { kind: "shape", text: "x" }, patch: { kind: "shape", text: "y" } },
+          { type: "canvas.remove", id: "a", expected: { kind: "shape" }, connectors: "remove" },
+        ] }],
+      }).then(async ({ status, results, undo }) => { if (status === "applied") await undo?.(); return results[0].docId; });
+      // @ts-expect-error An action has to say what it does.
+      ctx.ai.registerTool({ id: "a", description: "a", kind: "propose-action", inputSchema: { type: "object", properties: {}, required: [], additionalProperties: false }, run: () => ({ summary: "a", details: [] }) });
       // Tools from before this, whose schemas TypeScript does not know.
       const schema = {} as AIToolSchema;
       const old: AITool = { id: "a", description: "a", kind: "read", inputSchema: schema, outputSchema: schema, run: (input) => input };

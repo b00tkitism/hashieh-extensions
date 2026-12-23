@@ -336,8 +336,9 @@ other windows and edits do not matter to a read tool, unless it says so:
 | `"selection"` | a change of the user's selection |
 
 The change counts from the moment the model called the tool. The model hears that
-it may try again. Proposed edits depend on everything in the editor, including the
-selection, viewport and focus. Request IDs cannot run twice.
+it may try again. While a `propose-edit` tool runs, it depends on everything in the
+editor, including the selection, viewport and focus. Afterwards its proposal only
+depends on what it changes. Request IDs cannot run twice.
 
 At Stop, after ten seconds and at any of these changes, `signal` aborts. A tool
 that still runs a second later is hidden from chat until it ends, and the plugin's
@@ -393,15 +394,69 @@ pending checks. The boolean is not a permanent permission grant or a sandbox;
 normal local reads only leave out notes that the server already refused. Use
 `docs.access` to tell a refusal from a server that did not answer.
 
-`kind: "propose-edit"` additionally requires `workspace.write`. Its output must
-match both the tool's declared output schema and a supported `AIEditPlan`. Such
-tools stay hidden in hosts without the trusted proposal manager. Model output
-never grants approval; do not implement writes in a read tool.
+`kind: "propose-edit"` additionally requires `workspace.write`, and its output must
+be a supported `AIEditPlan`. Such tools stay hidden in hosts without the trusted
+proposal manager. Model output never grants approval; do not implement writes in a
+read tool.
 
 ## Reviewed edits
 
-The text operation replaces bounded plain-text ranges in paragraph, list
-and code blocks of the focused document:
+A plugin never changes a note without the user on behalf of a model. It describes
+the change in a plan, and the host shows it, checks it again and applies it once
+the user agrees. There are three ways, all with the same dialog:
+
+| | Who starts it | What happens after Apply |
+| --- | --- | --- |
+| a tool with `kind: "propose-edit"` | the chat | the host writes the plan |
+| a tool with `kind: "propose-action"` | the chat | the host calls `confirm` of the tool |
+| `ctx.ai.review(request, { signal })` | your plugin, with or without AI | the host writes the plan, then calls `action.confirm` |
+
+`ctx.env.supports("ai-review")` covers the last two and everything below except
+`text.replace`, `canvas.shape` and `canvas.connector` in the focused note. Hosts
+without it need an `outputSchema` on `propose-edit` tools.
+
+```ts
+const { status, results, undo } = await ctx.ai.review({
+  summary: "Move the finished task to the archive",
+  documents: [
+    {
+      docId: today,
+      operations: [
+        { type: "block.delete", blockId: task.id, expected: { text: task.text } },
+      ],
+    },
+    {
+      docId: archive,
+      operations: [
+        { type: "block.insert", blocks: [{ flavour: "affine:paragraph", text: task.text }] },
+        { type: "doc.meta", expected: { favorite: false }, patch: { favorite: true } },
+      ],
+    },
+  ],
+});
+```
+
+The notes need not be open. The host checks all of them before it writes the first
+one. If one has changed or may not be written, nothing is written, and `results`
+names that note. A plan of a tool may have `documents` too, or `operations` for the
+note beside the chat.
+
+### Operations
+
+| `type` | Does |
+| --- | --- |
+| `text.replace` | replaces a range of text in a paragraph, list or code block |
+| `block.insert` | adds blocks `{ before }`, `{ after }` or in a `{ parent }`; without `at`, at the end of the page |
+| `block.update` | changes properties, as `updateBlock` |
+| `block.move`, `block.delete` | as `moveBlock` and `deleteBlock` |
+| `doc.meta` | changes the title, tags, properties and so on, as `docs.updateMeta` |
+| `canvas.shape`, `canvas.connector`, `canvas.frame` | add elements; `key` lets others in the plan name them |
+| `canvas.update`, `canvas.remove` | change or remove an element, as `updateElement` and `removeElements` |
+
+`expected` says what you have read. The host compares only the fields that you give,
+once when it makes the preview and again right before it writes. Give those that your
+change depends on: with `{ text }` alone, a person can still tick the checkbox of the
+block meanwhile. `text.replace` always needs the exact old text.
 
 ```ts
 const plan: AIEditPlan = {
@@ -420,12 +475,71 @@ const plan: AIEditPlan = {
 
 `start` is a UTF-16 offset in the original block text. The expected text must match
 exactly; ranges cannot overlap, split Unicode characters or contain embedded
-objects. A plan contains 1–32 operations, each expected/replacement string is at
-most 16,384 code units, and the complete untruncated before/after preview must fit
-within 60,000 UTF-8 bytes. Multi-document writes are not supported.
+objects. Each expected/replacement string is at most 16,384 code units. A plan is
+refused as a whole if one operation cannot work. The code is `invalid_request` with
+the place, such as `At operations.2.`, or `conflict` if something is not as expected.
 
-In Edgeless, `canvas.shape` and `canvas.connector` add native editable shapes and
-connectors. Use `editor: "edgeless"` on diagram tools:
+| | From a tool | From `ctx.ai.review` |
+| --- | --- | --- |
+| Operations | 32 | 500 |
+| Notes | 8 | 50 |
+| Preview | 60,000 bytes | 1 MiB |
+
+### Actions of your own
+
+```ts
+ctx.ai.registerTool({
+  id: "reminders.add",
+  description: "Suggest a reminder for the user.",
+  kind: "propose-action",
+  inputSchema,
+  run: ({ text, day }) => ({
+    summary: "Add a reminder",
+    details: [{ label: "Text", value: text }, { label: "Day", value: day }],
+  }),
+  async confirm({ text, day }, { signal }) {
+    await addReminder(text, day, signal);
+  },
+  onSettled(status) {
+    refreshPanel(status);
+  },
+});
+```
+
+`run` only says what would happen. `confirm` runs at most once, after a real click
+or key press, and may use all of `ctx`. **`details` is all that the user sees, so
+put everything in it that `confirm` will do.** The host shows the text as it is,
+without Markdown, and cannot check that it is true. `onSettled` works for
+`propose-edit` too.
+
+### How long a proposal is valid
+
+A proposal of the chat waits for five minutes. It stays valid while the user
+scrolls, selects, types elsewhere, asks a follow-up question, or other people edit
+other places. It ends when:
+
+- something that it changes or stands beside changes, is locked or is removed;
+- the user opens another note, or leaves or closes the chat;
+- the user presses Stop while the answer that made it is still running;
+- the account, workspace, permission, plugin or tool changes.
+
+A request of `ctx.ai.review` does not depend on the open note or on a chat. Each
+plugin can have one open at a time; another rejects with `busy`.
+
+If the server cannot be reached at Apply, nothing is written, the dialog says so and
+the user can press Apply again. After Apply the dialog offers Undo for as long as it
+is open and the changed places are as they were written. It takes back all notes or
+none. In an open note, the changes are also one step for the editor's own Undo,
+except for `doc.meta`.
+
+The chat keeps on this device how the last proposals ended, without their content,
+and tells the model with the next question. On another device it says that this is
+not known.
+
+### Diagrams
+
+`canvas.shape` and `canvas.connector` add native editable shapes and connectors. Set
+`editor: "edgeless"` on a tool that only makes sense beside a canvas:
 
 ```ts
 const diagram: AIEditPlan = {
@@ -449,27 +563,18 @@ Forward references are supported; missing/self references, connector endpoints,
 locked shapes (including locked ancestors) and cross-document surfaces are not.
 
 The host stages actual native element data without live insertion or editing
-middleware, then rechecks the editor, source and locks before applying. Mixed
-text/canvas batches share the same 32-operation and preview-byte limits. The
+middleware, then rechecks the editor, source and locks before applying. The
 review shows a labeled schematic diagram and the exact native saved properties;
 the schematic is not a pixel-perfect rendering of AFFiNE's connector routing.
 
 The delegated call returns an inert proposal ID and preview. The user opens the
-host's review dialog from chat, sees the plugin identity, document and exact
+host's review dialog from chat, sees the plugin identity, notes and exact
 before/after content, and explicitly chooses Apply or Reject. There is no plugin
-API to approve a proposal. Synthetic DOM approval clicks are ignored. Closing the
-dialog, Stop, failed response delivery, navigation, permission loss, changed input
-context or a changed plugin revision prevents application. A provider's claim
-that changes were applied is not trusted by the UI.
-
-Proposals expire after five minutes, are single-use, and have a limit of eight
-pending per host. Immediately before applying, the host rechecks the account,
-session, document, editor/selection, installation, tool revision and live write
-permission. All operations are validated before one synchronous transaction;
-one Undo reverts the entire batch. Unchanged text retains its formatting, while
+API to approve a proposal, and synthetic DOM clicks are ignored. A provider's claim
+that changes were applied is not trusted by the UI. Proposals are single-use, with
+at most eight pending per host. Unchanged text retains its formatting, while
 replacement text is inserted without inherited links or formatting. No plugin
-handler runs during confirmation or mutation. Completed proposals release their
-editor/document callbacks and retain only bounded status metadata.
+handler runs while the host writes.
 
 Actual complete AFFiNE-editor/browser qualification, mobile chat, the diagram
 consumer and live provider round trips are still required before release. Native

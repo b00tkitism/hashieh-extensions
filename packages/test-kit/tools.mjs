@@ -41,6 +41,29 @@ export function createTools(peer, prepareAIEdit) {
     runtime = undefined;
     identity = undefined;
   }
+  function handle(id) {
+    const review = reviews.get(id);
+    if (!review) return;
+    // A review that a plugin asked for is forgotten once it has ended.
+    const state = () => api.proposal(id) ?? structuredClone(review.state);
+    return {
+      id,
+      preview: structuredClone(review.preview),
+      state,
+      async approve() {
+        if (review.ended) throw unavailable("stale_proposal");
+        await controls(id).confirm();
+        return state();
+      },
+      reject() {
+        controls(id).reject();
+      },
+      async undo() {
+        await controls(id).undo();
+        return state();
+      },
+    };
+  }
   const api = {
     list() {
       return current().ai.list(identity);
@@ -77,20 +100,11 @@ export function createTools(peer, prepareAIEdit) {
     },
     review(id) {
       current().proposals.review(id);
-      const review = reviews.get(id);
-      if (!review) return;
-      return {
-        id,
-        preview: structuredClone(review.preview),
-        state: () => api.proposal(id),
-        async approve() {
-          await controls(id).confirm();
-          return api.proposal(id);
-        },
-        reject() {
-          controls(id).reject();
-        },
-      };
+      return handle(id);
+    },
+    reviews() {
+      current();
+      return [...reviews.values()].filter(({ ended }) => !ended).map(({ id }) => handle(id));
     },
     cancel() {
       peer.check();
@@ -100,7 +114,7 @@ export function createTools(peer, prepareAIEdit) {
       current();
       if (part === "session") epoch++;
       else if (!Object.hasOwn(changes, part)) throw unavailable("invalid_request");
-      // Edits that wait for a review depend on everything.
+      // A tool that prepares an edit depends on everything while it runs.
       else changes = { ...changes, [part]: changes[part] + 1, editor: changes.editor + 1 };
       identity = { ...identity, editorStateId: crypto.randomUUID() };
     },
@@ -110,10 +124,19 @@ export function createTools(peer, prepareAIEdit) {
     options: {
       aiEdits: (...args) => prepareAIEdit(current().binding, "test:reviewed-ai")(...args),
       aiReview(state, preview, reviewControls) {
-        const review = { preview: structuredClone(preview), controls: reviewControls };
+        const review = {
+          id: state.id,
+          state,
+          preview: structuredClone(preview),
+          controls: reviewControls,
+        };
         reviews.set(state.id, review);
         review.unsubscribe = reviewControls.subscribe((next) => {
-          if (!["pending", "reviewing", "applying"].includes(next.status)) forget(next.id);
+          if (next.id !== state.id) return;
+          review.state = next;
+          review.ended = !["pending", "reviewing", "applying"].includes(next.status);
+          // What was applied can still be undone.
+          if (review.ended && next.status !== "applied") forget(next.id);
         });
         return { dispose: () => forget(state.id) };
       },

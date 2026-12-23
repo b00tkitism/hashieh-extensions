@@ -648,8 +648,8 @@
                 "pattern": "\\S"
               },
               "kind": {
-                "enum": ["read", "propose-edit"],
-                "description": "propose-edit suggests changes that the user reviews, and needs workspace.write."
+                "enum": ["read", "propose-edit", "propose-action"],
+                "description": "propose-edit suggests changes that the user reviews, and needs workspace.write. propose-action suggests something that the plugin does once the user has agreed."
               },
               "editor": {
                 "enum": ["page", "edgeless"],

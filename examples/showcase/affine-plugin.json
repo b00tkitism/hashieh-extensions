@@ -91,6 +91,17 @@
           "required": ["text"],
           "additionalProperties": false
         }
+      },
+      {
+        "id": "showcase.remember",
+        "description": "Suggest a sentence for the showcase to remember",
+        "kind": "propose-action",
+        "inputSchema": {
+          "type": "object",
+          "properties": { "text": { "type": "string", "maxLength": 200 } },
+          "required": ["text"],
+          "additionalProperties": false
+        }
       }
     ],
     "settings": { "$ref": "settings.schema.json" },

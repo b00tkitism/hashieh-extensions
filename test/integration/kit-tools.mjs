@@ -186,14 +186,65 @@ test("proposal fixture expiration uses the real single-use deadline", async (con
   assert.equal(editor.doc.block("first").text, "Hello world");
 });
 
-for (const change of ["selection", "source", "readonly", "permission", "unregister", "peer"]) {
+test("a proposal survives a change of the editor and an unrelated edit", async (context) => {
+  const { editor, propose } = await setup(context);
+  const review = editor.tools.review((await propose()).proposalId);
+  editor.tools.invalidate();
+  editor.doc.transact(() => editor.doc.setText("second", "Written meanwhile"));
+  assert.equal((await review.approve()).status, "applied");
+  assert.equal(editor.doc.block("first").text, "Hi world");
+  assert.equal((await review.undo()).status, "undone");
+  assert.equal(editor.doc.block("first").text, "Hello world");
+  assert.equal(editor.doc.block("second").text, "Written meanwhile");
+});
+
+test("a plugin can ask for a review itself, of an edit and of its own action", async (context) => {
+  const { editor } = await setup(context);
+  const ctx = editor.context;
+  const docId = editor.doc.id;
+  let confirmed = 0;
+  const answer = ctx.ai.review({
+    summary: "Greet",
+    documents: [
+      {
+        docId,
+        operations: [
+          { type: "text.replace", blockId: "first", start: 0, expected: "Hello", replacement: "Hi" },
+        ],
+      },
+    ],
+    action: {
+      details: [{ label: "Then", value: "count" }],
+      confirm() {
+        confirmed++;
+      },
+    },
+  });
+  let review;
+  while (!review) {
+    await new Promise((resolve) => setImmediate(resolve));
+    [review] = editor.tools.reviews();
+  }
+  assert.deepEqual(review.preview.details, [{ label: "Then", value: "count" }]);
+  assert.equal(confirmed, 0);
+  assert.equal((await review.approve()).status, "applied");
+  const result = await answer;
+  assert.equal(result.status, "applied");
+  assert.equal(result.action, "applied");
+  assert.equal(confirmed, 1);
+  assert.equal(editor.doc.block("first").text, "Hi world");
+  assert.deepEqual(editor.tools.reviews(), []);
+  await result.undo();
+  assert.equal(editor.doc.block("first").text, "Hello world");
+});
+
+for (const change of ["source", "readonly", "permission", "unregister", "peer"]) {
   test(`proposal fixtures reject stale ${change} state`, async (context) => {
     const { workspace, editor, propose } = await setup(context);
     const peer = change === "peer" ? await workspace.editor("Peer") : undefined;
     if (peer) await peer.install(release());
     const proposal = await propose();
     const review = editor.tools.review(proposal.proposalId);
-    if (change === "selection") editor.tools.invalidate();
     if (change === "source")
       editor.doc.transact(() => editor.doc.setText("first", "Source changed"));
     if (change === "readonly") editor.setWritable(false);

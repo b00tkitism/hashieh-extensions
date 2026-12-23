@@ -294,7 +294,7 @@ function toolSchemaIssue(schema) {
 const aiTool = object({
   id: z.string().regex(/^[a-z][a-z0-9._-]{0,63}$/),
   description: z.string().trim().min(1).max(400),
-  kind: oneOf("kind", ["read", "propose-edit"]),
+  kind: oneOf("kind", ["read", "propose-edit", "propose-action"]),
   editor: oneOf("editor", ["page", "edgeless"]).optional(),
   network: z.boolean().optional(),
   inputSchema: z

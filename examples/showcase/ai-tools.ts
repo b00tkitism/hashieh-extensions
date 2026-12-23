@@ -71,11 +71,15 @@ export const renameTool = defineAITool({
     required: ["text"],
     additionalProperties: false,
   },
+  // Not needed. This is for hosts from before reviews of several notes.
   outputSchema: {
     type: "object",
     properties: {},
     required: [],
     additionalProperties: false,
+  },
+  onSettled(status) {
+    console.info(`The proposed line was ${status}.`);
   },
   async run(input, tool) {
     const doc = await tool.docs.get(tool.workspace, tool.docId);
@@ -96,5 +100,37 @@ export const renameTool = defineAITool({
           ]
         : [],
     };
+  },
+});
+
+/** What chat has asked the showcase to remember. */
+export const reminders: string[] = [];
+
+export const remindTool = defineAITool({
+  id: "showcase.remember",
+  description: "Suggest a sentence for the showcase to remember",
+  kind: "propose-action",
+  dependsOn: "selection",
+  inputSchema: {
+    type: "object",
+    properties: { text: { type: "string", maxLength: 200 } },
+    required: ["text"],
+    additionalProperties: false,
+  },
+  outputSchema: {
+    type: "object",
+    properties: {},
+    required: [],
+    additionalProperties: false,
+  },
+  run: ({ text }) => ({
+    summary: "Remember this until the app closes",
+    details: [{ label: "Sentence", value: text }],
+  }),
+  confirm({ text }) {
+    reminders.push(text);
+  },
+  onSettled(status, { text }) {
+    console.info(`Remember "${text}": ${status}.`);
   },
 });

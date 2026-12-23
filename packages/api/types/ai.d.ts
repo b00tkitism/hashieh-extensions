@@ -1,3 +1,4 @@
+import type { AIReviewRequest, AIReviewResult } from "./ai-review.js";
 import type { AITool, AIToolSchema } from "./ai-tools.js";
 import type { Disposable, Json } from "./common.js";
 import { PluginError } from "./errors.js";
@@ -238,4 +239,29 @@ export interface AI {
   registerTool<const Input extends AIToolSchema, const Output extends AIToolSchema>(
     tool: AITool<Input, Output>,
   ): Disposable;
+  /**
+   * Shows changes of notes, or something that the plugin wants to do, in the
+   * review dialog of the host, and resolves once the user has answered. Nothing
+   * happens before that. Changes need `workspace.write`, and no AI has to be
+   * involved. Needs `supports("ai-review")`.
+   *
+   * ```ts
+   * const { status, undo } = await ctx.ai.review({
+   *   summary: "Rename the tag in 3 notes",
+   *   documents: notes.map(({ id, line }) => ({
+   *     docId: id,
+   *     operations: [
+   *       { type: "text.replace", blockId: line, start: 0, expected: "#old", replacement: "#new" },
+   *     ],
+   *   })),
+   * });
+   * ```
+   *
+   * All notes are checked before the first is written. A plan that is already out
+   * of date resolves with "stale" and asks nothing. Rejects with an AIError if
+   * the request is not valid (`invalid_request`), if the user may not change a
+   * note (`permission_denied`), if another review of this plugin is open (`busy`)
+   * and if `signal` aborts (`cancelled`). Chat tools cannot call it.
+   */
+  review(request: AIReviewRequest, options?: { signal?: AbortSignal }): Promise<AIReviewResult>;
 }

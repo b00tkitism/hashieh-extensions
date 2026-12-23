@@ -1,7 +1,7 @@
 import type { PluginContext } from "@affine-ext/api";
 
-import { countTool, renameTool } from "./ai-tools";
-import { cannot, type Area } from "./common";
+import { countTool, remindTool, renameTool } from "./ai-tools";
+import { cannot, playground, type Area } from "./common";
 
 async function provider(ctx: PluginContext) {
   const state = await ctx.ai.availability();
@@ -78,7 +78,7 @@ export const ai: Area = {
       id: "ai.tools",
       title: "Give AFFiNE chat new actions",
       sentence:
-        "A plugin can offer actions to AFFiNE chat: one that reads and one that proposes a change you approve.",
+        "A plugin can offer actions to AFFiNE chat: one that reads, one that proposes a change of your note and one that does something itself. You approve the last two.",
       needs: ["ai.tools", "storage", "net"],
       covers: [
         "AI.registerTool",
@@ -89,13 +89,21 @@ export const ai: Area = {
         "AIToolBase.description",
         "AIToolBase.editor",
         "AIToolBase.inputSchema",
-        "AIToolBase.outputSchema",
         "AIToolBase.network",
         "AIReadTool.kind",
         "AIReadTool.dependsOn",
         "AIReadTool.run",
+        "AIReadTool.outputSchema",
         "AIEditTool.kind",
         "AIEditTool.run",
+        "AIEditTool.outputSchema",
+        "AIEditTool.onSettled",
+        "AIActionTool.kind",
+        "AIActionTool.dependsOn",
+        "AIActionTool.outputSchema",
+        "AIActionTool.run",
+        "AIActionTool.confirm",
+        "AIActionTool.onSettled",
         "AIToolContext.net",
         "AIToolContext.net.fetch",
         "AIToolContext.docId",
@@ -125,10 +133,73 @@ export const ai: Area = {
           ctx.subscriptions.push(
             ctx.ai.registerTool(countTool),
             ctx.ai.registerTool(renameTool),
+            ctx.ai.registerTool(remindTool),
           );
           registered = true;
         }
-        return `AFFiNE chat can now use "${countTool.id}" and "${renameTool.id}". With a provider connected, ask chat to count the blocks of your note.`;
+        return `AFFiNE chat can now use "${countTool.id}", "${renameTool.id}" and "${remindTool.id}". With a provider connected, ask chat to count the blocks of your note.`;
+      },
+    },
+    {
+      id: "ai.review",
+      title: "Ask before something changes",
+      sentence:
+        "A plugin can show you exactly what it wants to change, in one note or in many. Nothing happens until you agree, and you can undo it.",
+      needs: ["workspace.write", "storage"],
+      covers: [
+        "AI.review",
+        "AIReviewRequest.summary",
+        "AIReviewRequest.documents",
+        "AIReviewRequest.action",
+        "AIReviewRequest.action.details",
+        "AIReviewRequest.action.confirm",
+        "AIReviewResult.status",
+        "AIReviewResult.results",
+        "AIReviewResult.action",
+        "AIReviewResult.code",
+        "AIReviewResult.undo",
+      ],
+      async run({ ctx, say, signal }) {
+        if (!ctx.env.supports("ai-review")) {
+          cannot("This version of the app cannot show such a review yet.");
+        }
+        const { id: docId } = await playground(ctx);
+        let told = "";
+        const answer = await ctx.ai.review(
+          {
+            summary: "Add a line to the playground and say hello",
+            documents: [
+              {
+                docId,
+                operations: [
+                  {
+                    type: "block.insert",
+                    blocks: [
+                      {
+                        flavour: "affine:paragraph",
+                        text: "You agreed to this line.",
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+            action: {
+              details: [{ label: "Afterwards", value: "Say hello here" }],
+              confirm() {
+                told = "Hello!";
+              },
+            },
+          },
+          { signal },
+        );
+        const { status, results, action, code, undo } = answer;
+        if (status !== "applied") {
+          return `Nothing was changed: ${status}${code ? ` (${code})` : ""}.`;
+        }
+        say(`${results.length} note changed, action ${action}. ${told}`);
+        await undo?.();
+        return "You agreed, the line was added, and it was taken back again.";
       },
     },
   ],

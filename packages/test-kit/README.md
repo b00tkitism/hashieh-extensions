@@ -136,8 +136,12 @@ review, whose detached `preview` cannot alter the prepared plan; `approve()` or
 single-use. These approval methods exist only on the **test driver**, never on a
 plugin's production `PluginContext`.
 
+`reviews()` lists the open reviews, also those that a plugin asked for with
+`ctx.ai.review`. `undo()` of an approved review is the Undo button of the dialog.
+
 `tools.cancel()` represents Stop and rejects pending proposals. `tools.invalidate()`
-simulates a change of the editor, such as a scroll, which voids proposed edits.
+simulates a change of the editor, such as a scroll, which voids a call that is
+preparing an edit. Finished proposals stay, as long as what they change is the same.
 `invalidate("document")`, `invalidate("selection")` and `invalidate("session")`
 also void the read tools whose `dependsOn` names it, or all of them. Actual document edits,
 `setWritable(false)`, `setReadable(false)`, peer sync, disposal, installs, rollback

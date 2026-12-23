@@ -95,7 +95,7 @@ export interface TestPermissions {
   set(permission: string, allowed: boolean): void;
 }
 
-export type TestTool = Omit<AITool, "run"> & {
+export type TestTool = Omit<AITool, "run" | "confirm" | "onSettled"> & {
   revision: string;
   owner: { id: string; name: string; version: string };
 };
@@ -106,25 +106,38 @@ export interface TestProposalState {
     | "reviewing"
     | "applying"
     | "applied"
+    | "undone"
     | "rejected"
     | "stale"
     | "expired"
     | "failed";
   owner: TestTool["owner"];
   summary: string;
-  document: { id: string; title: string };
+  /** Of a `propose-action` tool, or a request with an action alone. */
+  isAction?: boolean;
+  /** Missing if it is about several documents, or about none. */
+  document?: { id: string; title: string };
   expiresAt: number;
+  /** The server did not answer, so nothing has happened. Approve it again. */
+  notice?: "offline" | "timeout" | "undo-failed";
+}
+export interface TestDocumentPreview {
+  document: { id: string; title: string };
+  changes: { type?: string; target: string; label?: string; before: Json; after: Json }[];
 }
 export interface TestReview {
   readonly id: string;
-  readonly preview: {
-    document: { id: string; title: string };
+  readonly preview: Partial<TestDocumentPreview> & {
     summary: string;
-    changes: { target: string; before: Json; after: Json }[];
+    /** Instead of `document` and `changes` if there are several. */
+    documents?: TestDocumentPreview[];
+    details?: { label: string; value: string }[];
   };
   state(): TestProposalState | undefined;
   approve(): Promise<TestProposalState | undefined>;
   reject(): void;
+  /** The Undo button of the dialog. */
+  undo(): Promise<TestProposalState | undefined>;
 }
 export interface TestTools {
   list(): TestTool[];
@@ -135,12 +148,14 @@ export interface TestTools {
   ): Promise<Json>;
   proposal(id: string): TestProposalState | undefined;
   review(id: string): TestReview | undefined;
+  /** The open reviews, also those that a plugin asked for with `ctx.ai.review`. */
+  reviews(): TestReview[];
   cancel(): void;
   /**
    * As if this changed in the editor. "session" is the account or the note, and
    * voids every running call. "document" and "selection" void what `dependsOn`
    * them. All of these, and any other change of the editor, which is the
-   * default, void proposed edits.
+   * default, void a call that is preparing an edit. A finished proposal stays.
    */
   invalidate(change?: "session" | "document" | "selection" | "editor"): void;
 }

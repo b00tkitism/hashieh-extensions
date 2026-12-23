@@ -1,4 +1,4 @@
-import type { AIEditPlan } from "./ai-review.js";
+import type { AIActionPlan, AIEditPlan, AIReviewStatus } from "./ai-review.js";
 import type { DocAccess } from "./access.js";
 import type { Json, Workspace } from "./common.js";
 import type { DocMetadata } from "./doc-metadata.js";
@@ -142,7 +142,6 @@ interface AIToolBase<Input extends AIToolSchema, Output extends AIToolSchema> {
   editor?: "page" | "edgeless";
   /** Describes an object. The host checks arguments before it calls `run`. */
   inputSchema: Input;
-  outputSchema: Output;
   /**
    * The tool contacts servers, which needs the `net` capability. The host asks
    * the user before the first call, or earlier if the plugin requests the
@@ -156,6 +155,7 @@ export interface AIReadTool<
   Output extends AIToolSchema = AIToolSchema,
 > extends AIToolBase<Input, Output> {
   kind: "read";
+  outputSchema: Output;
   /**
    * Discard the answer if this changes while the tool runs, or since the model
    * called it. The model is then told to try again. "document" is any change of
@@ -182,14 +182,44 @@ export interface AIEditTool<
   Output extends AIToolSchema = AIToolSchema,
 > extends AIToolBase<Input, Output> {
   kind: "propose-edit";
-  /** As for a read tool. The plan is void after any change of the note, the
-   * selection, the view or the focus of the window. */
+  /** Not needed. Hosts without `supports("ai-review")` reject a tool without. */
+  outputSchema?: Output;
+  /**
+   * As for a read tool. While this runs, any change of the note, the selection,
+   * the view or the focus of the window ends the call. Afterwards only what the
+   * plan names has to stay as it is.
+   */
   run(input: FromSchema<Input>, tool: AIToolContext): AIEditPlan | Promise<AIEditPlan>;
+  /** Called once when the proposal has ended, with the arguments of `run`. */
+  onSettled?(status: AIReviewStatus, input: FromSchema<Input>): void | Promise<void>;
+}
+/**
+ * Suggests that the plugin does something itself, such as adding a reminder. The
+ * user reads the details first. Needs `supports("ai-review")`; register it only
+ * then.
+ */
+export interface AIActionTool<
+  Input extends AIToolSchema = AIToolSchema,
+  Output extends AIToolSchema = AIToolSchema,
+> extends AIToolBase<Input, Output> {
+  kind: "propose-action";
+  /** Not needed. */
+  outputSchema?: Output;
+  dependsOn?: "selection" | "document";
+  /** Says what `confirm` would do. It must not do it, and can only read. */
+  run(input: FromSchema<Input>, tool: AIToolContext): AIActionPlan | Promise<AIActionPlan>;
+  /**
+   * Does it. Runs at most once for each proposal, after the user has agreed, and
+   * may use all of `ctx`. `signal` aborts when the plugin stops, and after a
+   * minute.
+   */
+  confirm(input: FromSchema<Input>, options: { signal: AbortSignal }): void | Promise<void>;
+  onSettled?(status: AIReviewStatus, input: FromSchema<Input>): void | Promise<void>;
 }
 export type AITool<
   Input extends AIToolSchema = AIToolSchema,
   Output extends AIToolSchema = AIToolSchema,
-> = AIReadTool<Input, Output> | AIEditTool<Input, Output>;
+> = AIReadTool<Input, Output> | AIEditTool<Input, Output> | AIActionTool<Input, Output>;
 
 /**
  * Returns the tool unchanged, with the types of `run` taken from its schemas.
@@ -201,3 +231,6 @@ export function defineAITool<const Input extends AIToolSchema, const Output exte
 export function defineAITool<const Input extends AIToolSchema, const Output extends AIToolSchema>(
   tool: AIEditTool<Input, Output>,
 ): AIEditTool<Input, Output>;
+export function defineAITool<const Input extends AIToolSchema, const Output extends AIToolSchema>(
+  tool: AIActionTool<Input, Output>,
+): AIActionTool<Input, Output>;

@@ -77,8 +77,9 @@ export interface AIToolDeclaration {
   id: string;
   /** For the model and the user, up to 400 characters. */
   description: string;
-  /** "propose-edit" needs `workspace.write`. */
-  kind: "read" | "propose-edit";
+  /** "propose-edit" needs `workspace.write`. Hosts without
+   * `supports("ai-review")` refuse a plugin that declares "propose-action". */
+  kind: "read" | "propose-edit" | "propose-action";
   /** Offer it only in this view. */
   editor?: "page" | "edgeless";
   /** The tool contacts servers. Needs `net`. */

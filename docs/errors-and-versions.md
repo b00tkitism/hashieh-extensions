@@ -124,6 +124,7 @@ if (ctx.env.supports("errors")) {
 | `doc-metadata` | `docs.meta`, `docs.updateMeta`, `ctx.tags` and `ctx.properties`, and change events for all of these fields |
 | `doc-links` | `docs.link`, `docs.parseLink`, and a place and mode in `docs.open` |
 | `ai-tool-context` | The context that `run` of an AI tool receives, `network` and `dependsOn` on tools, tools that `contributes.aiTools` declares, and the permission `ai.tools.network` |
+| `ai-review` | `ctx.ai.review`, tools with `propose-action`, `onSettled`, proposals without `outputSchema`, `documents` in a plan, and the operations for blocks, `doc.meta`, `canvas.frame`, `canvas.update` and `canvas.remove` |
 | `doc-reads` | `docs.versions`, the options `records`, `flavours`, `since` and `requireContent`, and `version`, `Block.records`, `Block.custom` and `DocHandle.ready` |
 | `workspace-info` | Name, kind, `open`, `shared` and `writable` on workspaces, and `workspaces.onDidChange` |
 | `permissions`      | `ctx.permissions`, `optionalCapabilities`, and `hosts` as a limit                                                                                          |
