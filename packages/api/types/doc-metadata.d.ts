@@ -174,7 +174,8 @@ export interface Properties {
    * for something that needs it, and not at every start.
    *
    * A key has up to 64 letters, digits, "-" and "_". Rejects with "conflict" if
-   * the property exists with another type.
+   * the property exists with another type, even if the user has removed it. Use
+   * a new key for a new type.
    */
   create(
     ws: Workspace,
