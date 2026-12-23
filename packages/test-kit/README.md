@@ -45,6 +45,8 @@ Each editor models one plugin and one document with a separate in-memory Indexed
 
 The fixture uses a minimal paragraph and custom block store. It simulates awareness and transport. Use browser tests for actual rendering, browser storage quotas, Edgeless, module loading and synchronization with a server.
 
+There is one note, `doc`, and it is always open. `docs.scan`, `docs.versions` and `docs.readBlocks` work on it. What needs the app's own services rejects with `unavailable`: `docs.create`, `duplicate`, `trash`, `restore`, `meta`, `updateMeta`, `link` and `parseLink`, `ctx.tags` and `ctx.properties`. Test these in the app, or pass your code a stand-in.
+
 ## Services
 
 Pass `http: createHTTP()` to answer `ctx.net.fetch`. Without it every request

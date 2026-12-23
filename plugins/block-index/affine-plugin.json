@@ -3,12 +3,12 @@
   "name": "Block index",
   "description": "Finds tags and linked blocks on demand and checks which note each backlink points to.",
   "icon": "M4 6a8 3 0 0 0 16 0 8 3 0 0 0-16 0Zm0 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0",
-  "version": "2.2.0",
-  "changelog": "Expose permission-checked, read-only backlink lookup to AFFiNE chat with bounded excerpts, source links, cancellation and explicit partial-result reporting. Normal indexing remains on demand.",
+  "version": "2.3.0",
+  "changelog": "Start faster: the index of tags and links stays on this device, and only notes that changed are read again. It needs the storage permission for this. The index holds tags and block IDs, and no other text.",
   "tier": "stable",
   "sdkVersion": "1.0.0",
   "platforms": ["desktop", "web", "mobile"],
   "main": "dist/renderer.js",
   "activation": ["onWorkspace"],
-  "capabilities": ["ai.tools"]
+  "capabilities": ["ai.tools", "storage"]
 }

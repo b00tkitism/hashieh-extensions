@@ -317,8 +317,12 @@ export function activate(ctx: PluginContext) {
     }
     return { doc, block, metadata: metadata(doc, id), ...content(doc, block) };
   }
+  /** Without a card, `absent` tells whether the source may still arrive. */
   async function read(ws: Workspace, entry: Card) {
-    return sourceCard(await ctx.docs.get(ws, entry.doc), entry.block);
+    const doc = await ctx.docs.get(ws, entry.doc);
+    const card = sourceCard(doc, entry.block);
+    // Hosts before SDK feature "doc-reads" do not know.
+    return { card, absent: !card && doc.ready === false };
   }
   // Both the FSRS schedule and the live answer can change while a dialog
   // is open. Only compare this card, so unrelated reviews can still merge.
@@ -347,7 +351,7 @@ export function activate(ctx: PluginContext) {
     if (!ws || !entry || !ctx.docs.list(ws).includes(entry.doc)) {
       return;
     }
-    const card = await read(ws, entry);
+    const { card, absent } = await read(ws, entry);
     if (ctx.signal.aborted || ws.id !== ctx.workspaces.current?.id) {
       return;
     }
@@ -360,11 +364,18 @@ export function activate(ctx: PluginContext) {
         close();
       };
       const stop = ctx.workspaces.onDidClose(invalidate);
-      const changes = onInvalidate(ws, (id) => {
-        if (id === entry.doc) {
-          invalidate();
-        }
-      });
+      const changes = absent
+        ? ctx.docs.onDidChange(ws, ({ docId }) => {
+            if (docId === entry.doc && !stale) {
+              invalidate();
+              void editCard(key).catch(ctx.log.error);
+            }
+          })
+        : onInvalidate(ws, (id) => {
+            if (id === entry.doc) {
+              invalidate();
+            }
+          });
       const controls = element("div", "", "hsh-controls");
       const guard = (restored = false) => {
         if (ctx.signal.aborted || stale) {
@@ -445,10 +456,11 @@ export function activate(ctx: PluginContext) {
           }),
         );
       } else {
-        el.append(element("p", "Source block removed"));
+        el.append(
+          element("p", absent ? "Not downloaded yet" : "Source block removed"),
+        );
       }
-      controls.append(
-        action(
+      const remove = action(
           "Remove card",
           async () => {
             if (
@@ -462,7 +474,9 @@ export function activate(ctx: PluginContext) {
             if (stale || ctx.signal.aborted) {
               return;
             }
-            const cards = guard(!card && !!(await read(ws, entry)));
+            const cards = guard(
+              !card && !!(await read(ws, entry)).card,
+            );
             if (!cards) {
               return;
             }
@@ -487,8 +501,18 @@ export function activate(ctx: PluginContext) {
           },
           undefined,
           "hsh-danger",
-        ),
-      );
+        );
+      if (absent) {
+        el.append(
+          element(
+            "span",
+            "The note of this card is not on this device. The card appears here once it is.",
+            "hsh-muted",
+          ),
+        );
+      } else {
+        controls.append(remove);
+      }
       el.append(controls);
       return {
         dispose() {
@@ -567,11 +591,13 @@ export function activate(ctx: PluginContext) {
             let count = 0;
             const items = sortedCards();
             for (const [key, entry] of items) {
-              const info = await read(ws!, entry);
+              const { card: info, absent } = await read(ws!, entry);
               if (ticket !== revision || current !== seq) {
                 return;
               }
-              const question = info?.question ?? "Missing source";
+              const question = 
+                info?.question ??
+                (absent ? "Not downloaded yet" : "Missing source");
               if (!question.toLowerCase().includes(term)) {
                 continue;
               }
@@ -634,7 +660,7 @@ export function activate(ctx: PluginContext) {
               return;
             }
             const [key, entry] = queue[i];
-            const card = await read(ws!, entry);
+            const { card } = await read(ws!, entry);
             if (ticket !== revision) {
               return;
             }

@@ -8,7 +8,7 @@ import type { DocDelivery } from "./delivery.js";
 import type { DocLifecycle } from "./doc-lifecycle.js";
 import type { DocLinks, OpenTarget } from "./doc-links.js";
 import type { DocMetadata } from "./doc-metadata.js";
-import type { DocReads } from "./doc-reads.js";
+import type { DocContent, DocReads } from "./doc-reads.js";
 import type { Presence } from "./presence.js";
 import type { DocReferences } from "./search.js";
 import type { DocRecords } from "./storage.js";
@@ -23,7 +23,7 @@ export interface Docs
     DocReferences,
     DocsChanges {
   /** The note in the active editor. Undefined if there is none, or if this
-   * account may not read it. Waits as `get` does. */
+   * account may not read it. Waits as `get` does, see also `DocHandle.ready`. */
   current(options?: { signal?: AbortSignal }): Promise<DocHandle | undefined>;
   /**
    * Show a note, at this block if you pass one. This closes the settings, the
@@ -60,6 +60,7 @@ export interface Workspaces {
 export interface DocHandle
   extends
     DocBlocks,
+    DocContent,
     DocCustomBlocks,
     DocChanges,
     DocRecords,

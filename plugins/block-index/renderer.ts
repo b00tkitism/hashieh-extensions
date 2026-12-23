@@ -14,9 +14,9 @@ import { tagMatches } from "../../shared/tags";
 import { isBacklink } from "./backlinks";
 import { registerBacklinkTool } from "./ai";
 import type { BlockIndex } from "./exports";
+import { savedSummaries, type Summary } from "./saved";
 
 type Row = Block & { doc: string };
-type Summary = { ids: string[]; matches: Map<string, string[]> };
 const transclusion = "ir.abnoos.linked:transclusion";
 const backlinkBatch = 64;
 
@@ -70,11 +70,15 @@ function workspaceIndex(
   notify: (id: string) => void,
 ) {
   const summaries = new Map<string, Summary>();
+  // The version of a note that its summary is about, unless it changed since.
+  const versions = new Map<string, string>();
   const dirty = new Map<string, Set<string> | undefined>();
   // The recent documents also cover edits that AFFiNE search hasn't indexed yet.
   const recent = new Set<string>();
   const locations = new Map<string, string>();
   const lifetime = new AbortController();
+  const saved = savedSummaries(ctx, lifetime.signal);
+  let loading: Promise<void> | undefined;
   let started = false,
     closed = false,
     scan: Promise<void> | undefined;
@@ -97,6 +101,9 @@ function workspaceIndex(
       recent.delete(recent.values().next().value!);
     }
     const ids = [...added, ...changed, ...removed];
+    if (ids.length) {
+      versions.delete(docId);
+    }
     if (started) {
       if (!ids.length || !summaries.has(docId)) {
         dirty.set(docId, undefined);
@@ -139,7 +146,7 @@ function workspaceIndex(
         return;
       }
       if (!blocks) {
-        summaries.delete(doc);
+        forget(doc);
         return;
       }
       const old = ids && summaries.get(doc);
@@ -148,11 +155,26 @@ function workspaceIndex(
       summaries.set(doc, summary);
     } catch (error) {
       check();
-      summaries.delete(doc);
+      forget(doc);
       ctx.log.warn("Could not read note", doc, error);
     }
   }
+  function forget(doc: string) {
+    if (versions.delete(doc)) {
+      saved.remove(doc);
+    }
+    summaries.delete(doc);
+  }
+  async function load() {
+    const notes = await saved.load(new Set(ctx.docs.list(ws)));
+    check();
+    for (const [doc, { summary, version }] of notes) {
+      summaries.set(doc, summary);
+      versions.set(doc, version);
+    }
+  }
   async function drain(task: TaskControl) {
+    await (loading ??= load());
     // A user may keep typing throughout a scan. Bound the work per request
     // and leave any unstable documents queued for the next query.
     for (let pass = 0; dirty.size && pass < 3; pass++) {
@@ -170,12 +192,19 @@ function workspaceIndex(
       // paragraph edits so typing never causes a full document read.
       if (full.length) {
         const remaining = new Set(full);
+        const since: Record<string, string> = {};
         for (const id of full) {
           dirty.delete(id);
+          const version = versions.get(id);
+          if (version) {
+            since[id] = version;
+          }
         }
+        let complete = false;
         try {
           const snapshots = ctx.docs.scan(ws, {
             ids: full,
+            since,
             signal: lifetime.signal,
           });
           for await (const result of snapshots) {
@@ -190,22 +219,30 @@ function workspaceIndex(
               const summary: Summary = { ids: [], matches: new Map() };
               update(summary, result.blocks);
               summaries.set(id, summary);
+              if (result.version) {
+                versions.set(id, result.version);
+                saved.put(id, summary, result.version);
+              } else {
+                versions.delete(id);
+              }
             } else {
-              summaries.delete(id);
+              forget(id);
               if (status === "error") {
                 ctx.log.warn("Could not read note", id, result.message);
               }
             }
           }
+          complete = true;
         } finally {
-          // The host omits documents already in Trash when the scan starts.
+          // The host omits documents already in Trash when the scan starts,
+          // and those that still have the version it was given.
           if (!closed && remaining.size) {
             const live = new Set(ctx.docs.list(ws));
             for (const id of remaining) {
               if (!live.has(id)) {
                 dirty.delete(id);
-                summaries.delete(id);
-              } else {
+                forget(id);
+              } else if (!complete || !since[id]) {
                 dirty.set(id, undefined);
               }
             }
@@ -220,9 +257,10 @@ function workspaceIndex(
       }
     }
     for (const id of dirty.keys()) {
-      summaries.delete(id);
+      forget(id);
       dirty.set(id, undefined);
     }
+    saved.flush();
   }
   async function ready() {
     check();
@@ -500,6 +538,7 @@ function workspaceIndex(
       change.dispose();
       dirty.clear();
       summaries.clear();
+      versions.clear();
       locations.clear();
       recent.clear();
     },

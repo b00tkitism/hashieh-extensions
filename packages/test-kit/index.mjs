@@ -505,6 +505,8 @@ export async function createWorkspace({
     const self = { user: { id: name, name } };
     const states = new Map([[doc.clientID, self]]);
     const awareness = new EventEmitter();
+    let changes = 1;
+    doc.on("update", () => changes++);
     const store = createStore(Y, doc, awareness);
     const history = new Y.UndoManager(doc.getMap("blocks"));
     const view = { store, isConnected: false, querySelector: () => undefined };
@@ -631,6 +633,12 @@ export async function createWorkspace({
       engine: {
         doc: {
           waitForDocLoaded: async () => {},
+          // `docs.versions` counts every change of the note.
+          storage: {
+            subscribeDocUpdate: () => () => {},
+            getDocTimestamp: async () => ({ timestamp: new Date(changes) }),
+            getDocTimestamps: async () => ({ doc: new Date(changes) }),
+          },
           docState$: () => ({ subscribe: listen }),
           waitForSynced: (_, signal) => wait(waits, signal),
           waitForUpdated: async (_, signal) => {
