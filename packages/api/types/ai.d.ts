@@ -93,12 +93,15 @@ export interface AIRequestLimits {
    * The longest silence, from 1 to 60,000. The default is 30,000. Every sign of
    * life starts it again. While the model thinks or writes a tool call, the
    * server gives one every 5 seconds. It also limits how long you may take for
-   * one chunk.
+   * one chunk. The host adds time for sending a large request, so that only
+   * `maxDurationMs` limits the sending of large files.
    */
   timeoutMs?: number;
   /**
    * The longest time in all, from 1 to 300,000. The default is 120,000. Only
-   * this stops a model that hangs while its server still answers.
+   * this stops a model that hangs while its server still answers. It includes
+   * the sending: with 10 MB of files, the default needs an uplink of more than
+   * 1 Mbit/s, and the maximum more than 0.4 Mbit/s.
    */
   maxDurationMs?: number;
   /** From 1 to 32,768. The default is 8192. */

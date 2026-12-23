@@ -57,6 +57,12 @@ sign of life every 5 seconds, so a `timeoutMs` below about 10,000 can stop a mod
 still works. `maxDurationMs` (default 120,000, at most 300,000) limits the whole request,
 and only it stops a model that hangs while its server still answers.
 
+Sending counts too. The host adds time to `timeoutMs` until the first answer, one second
+for every 8 KB of the request, so a slow uplink does not look like a silent server. For
+large files only `maxDurationMs` is left as a limit, also if the server cannot be reached.
+10 MB of files need an uplink of more than 1 Mbit/s with the default of 120,000, and more
+than 0.4 Mbit/s with 300,000. Raise it for large files, and offer the user a way to stop.
+
 Stop with `controller.abort()`, iterator `return()` or a `break` from `for await`.
 Closing an iterator cancels a pending `next()`. Disposal, account,
 installation or approval changes and timeout cancel outstanding work. So does
