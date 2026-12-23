@@ -93,6 +93,7 @@
         }
       }
     ],
+    "settings": { "$ref": "settings.schema.json" },
     "blockFlavours": ["org.affine.showcase:card", "org.affine.showcase:board"],
     "inlineAttributes": ["showcaseHighlight", "showcaseChip", "showcaseTone"]
   }

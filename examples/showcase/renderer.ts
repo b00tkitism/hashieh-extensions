@@ -6,6 +6,8 @@ import { registerAll } from "./configure";
 import { mountPanel } from "./panel";
 import { cleanUp, runDemo } from "./runner";
 
+export { migrateSettings } from "./area-storage";
+
 export function configure(host: ConfigureHost) {
   registerAll(host);
 }

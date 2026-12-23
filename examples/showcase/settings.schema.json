@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "greeting": {
+      "type": "string",
+      "title": "Greeting",
+      "description": "Used by the showcase demo of settings.",
+      "default": "Hi",
+      "maxLength": 80
+    }
+  }
+}

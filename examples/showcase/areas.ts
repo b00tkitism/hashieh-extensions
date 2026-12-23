@@ -7,6 +7,7 @@ import { notes } from "./area-notes";
 import { people } from "./area-people";
 import { search } from "./area-search";
 import { start } from "./area-start";
+import { storage } from "./area-storage";
 
 /** Every area of the panel. A new area is one file and one line here. */
 export const areas: Area[] = [
@@ -18,4 +19,5 @@ export const areas: Area[] = [
   ai,
   search,
   people,
+  storage,
 ];
