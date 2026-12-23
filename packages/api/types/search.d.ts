@@ -1,10 +1,12 @@
 import type { Disposable, Workspace } from "./common.js";
 
 export interface Search {
+  /** Leaves out notes in Trash and notes that the server refused to this
+   * account. */
   query(
     ws: Workspace,
     text: string,
-    options?: { prefer?: "local" | "remote" },
+    options?: { prefer?: "local" | "remote"; signal?: AbortSignal },
   ): Promise<
     {
       docId: string;

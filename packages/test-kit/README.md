@@ -47,8 +47,10 @@ The fixture uses a minimal paragraph and custom block store. It simulates awaren
 
 ## Deterministic AI
 
-`setReadable(false)` makes the real host's `ctx.docs.canRead` check deny the test
-document. Set it back to `true` to restore access. This models an explicit read
+`setReadable(false)` makes the real host refuse the test document, as the server
+does after a role change: `ctx.docs.canRead` is false, reads fail with
+`permission_denied`, scans report `denied` and handles become read-only. Set it
+back to `true` to restore access. This models an explicit read
 permission decision, independently of write permission and network connectivity;
 it is not a substitute for testing server-side ACL propagation.
 

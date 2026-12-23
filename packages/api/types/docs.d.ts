@@ -1,4 +1,4 @@
-import type { DocAccess } from "./access.js";
+import type { DocAccess, DocWriteAccess } from "./access.js";
 import type { DocBlocks } from "./blocks.js";
 import type { CanvasImage } from "./canvas.js";
 import type { DocChanges, DocsChanges } from "./changes.js";
@@ -11,7 +11,9 @@ import type { Presence } from "./presence.js";
 import type { DocRecords } from "./storage.js";
 
 export interface Docs extends DocAccess, DocMetadata, DocReads, DocsChanges {
-  current(): Promise<DocHandle | undefined>;
+  /** The note in the active editor. Undefined if there is none, or if this
+   * account may not read it. Waits as `get` does. */
+  current(options?: { signal?: AbortSignal }): Promise<DocHandle | undefined>;
   open(ws: Workspace, id: string, blockId?: string): void;
   onDidChangeActive(fn: (ws: Workspace | undefined) => void): Disposable;
 }
@@ -23,9 +25,14 @@ export interface Workspaces {
 }
 /** One loaded document. Acquire it from docs.current() or docs.get(). */
 export interface DocHandle
-  extends DocBlocks, DocCustomBlocks, DocChanges, DocRecords, DocDelivery {
+  extends
+    DocBlocks,
+    DocCustomBlocks,
+    DocChanges,
+    DocRecords,
+    DocDelivery,
+    DocWriteAccess {
   id: string;
-  readonly canWrite: boolean;
   /** Detached native image metadata. Undefined for missing or invalid geometry. */
   image(id: string): Omit<CanvasImage, "size"> | undefined;
   presence: Presence;

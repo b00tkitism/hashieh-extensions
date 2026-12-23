@@ -452,6 +452,14 @@ export async function createWorkspace({
         view.isConnected = true;
         binding.editor = () => ({ store, Text: Y.Text });
         binding.view = () => ({ host: view, mode: "page" });
+        binding.access = {
+          known: () => ({
+            read: peer.readable ? "allowed" : "denied",
+            write: peer.readable && !store.readonly ? "allowed" : "denied",
+          }),
+          refresh() {},
+          watch: () => () => {},
+        };
         binding.docReadPermission = async () => peer.readable;
         binding.docPermission = async () => () => peer.readable && !store.readonly;
         binding.set(workspace, "doc", store.readonly);
@@ -598,7 +606,17 @@ export async function createWorkspace({
       },
       setReadable(value) {
         peer.check();
+        if (peer.readable === value) {
+          return;
+        }
         peer.readable = value;
+        binding?.changes.emit({
+          docId: "doc",
+          added: [],
+          changed: [],
+          removed: [],
+        });
+        binding?.accessChanged.emit();
       },
       setWritable(value) {
         peer.check();

@@ -51,9 +51,18 @@ test("AI fixtures use real approvals, exact revisions, streaming, errors and off
   await editor.install(release());
   const workspace = editor.context.workspaces.current;
   assert.equal(await editor.context.docs.canRead(workspace, "doc"), true);
+  const writable = [];
+  editor.doc.onDidChangeWritable((value) => writable.push(value));
   editor.setReadable(false);
   assert.equal(await editor.context.docs.canRead(workspace, "doc"), false);
+  assert.deepEqual(await editor.context.docs.access(workspace, "doc"), {
+    read: "denied",
+    write: "denied",
+  });
+  assert.throws(() => editor.doc.blocks(), { code: "permission_denied" });
   editor.setReadable(true);
+  assert.equal(await editor.context.docs.canRead(workspace, "doc"), true);
+  assert.deepEqual(writable, [false, true]);
   assert.deepEqual(await editor.context.ai.availability(), {
     available: false,
     reason: "permission_denied",

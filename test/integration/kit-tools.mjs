@@ -185,6 +185,8 @@ for (const change of ["selection", "source", "readonly", "permission", "unregist
     }
     assert.equal(review.state().status, "stale");
     await assert.rejects(review.approve(), { code: "stale_proposal" });
+    // A refused note cannot be read either. Look at it with access restored.
+    editor.setReadable(true);
     assert.notEqual(editor.doc.block("first").text, "Hi world");
   });
 }

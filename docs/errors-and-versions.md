@@ -87,3 +87,4 @@ if (ctx.env.supports("errors")) {
 | Feature  | Adds                                 |
 | -------- | ------------------------------------ |
 | `errors` | `PluginError` codes on host failures |
+| `access` | `docs.access`, `DocHandle.onDidChangeWritable`, the `denied` scan status, and `signal` on `docs.get`, `docs.current`, `docs.readBlocks` and `search.query` |

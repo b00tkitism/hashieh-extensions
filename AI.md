@@ -178,7 +178,8 @@ permission services, failures and a five-second timeout fail closed. Shared-mode
 documents are not authorized through this helper; local workspaces need no server
 request. Cancellation, disposal and workspace/document replacement invalidate
 pending checks. The boolean is not a permanent permission grant or a sandbox;
-normal trusted-plugin local/offline reads retain their existing contract.
+normal local reads only leave out notes that the server already refused. Use
+`docs.access` to tell a refusal from a server that did not answer.
 
 `kind: "propose-edit"` additionally requires `workspace.write`. Its output must
 match both the tool's declared output schema and a supported `AIEditPlan`. Such
