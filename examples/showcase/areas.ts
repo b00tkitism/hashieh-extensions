@@ -5,6 +5,7 @@ import { blocks } from "./area-blocks";
 import { canvasArea } from "./area-canvas";
 import { commands } from "./area-commands";
 import { databases } from "./area-databases";
+import { developer } from "./area-developer";
 import { files } from "./area-files";
 import { network } from "./area-network";
 import { notes } from "./area-notes";
@@ -30,4 +31,5 @@ export const areas: Area[] = [
   panels,
   commands,
   background,
+  developer,
 ];
