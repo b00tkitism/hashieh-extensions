@@ -344,6 +344,14 @@ function createStore(Y, spaceDoc, awareness, getSchema) {
           throw new Error("Unsupported test block structure");
         }
       },
+      safeValidate(type, parent) {
+        try {
+          this.validate(type, parent);
+          return true;
+        } catch {
+          return false;
+        }
+      },
     },
     getModelsByFlavour: (type) =>
       [...blocks.keys()].map(model).filter((m) => m.flavour === type),
