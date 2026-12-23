@@ -31,6 +31,48 @@ export const limits = {
 /** Optional types of a plugin's exports, for the authors of other plugins. */
 export const typesFile = "exports.d.ts";
 
+/**
+ * Find a reference to another file in TypeScript declarations. Skips comments,
+ * which can show how to import the types, and text that is itself a type.
+ */
+export function localReference(source) {
+  const token =
+    /(\/\/[^\n\r]*|\/\*[^]*?(?:\*\/|$))|"((?:\\[^]|[^"\\\n\r])*)"|'((?:\\[^]|[^'\\\n\r])*)'|`(?:\\[^]|[^`\\])*`/g;
+  let started = false;
+  let before = "";
+  let end = 0;
+  for (const match of source.matchAll(token)) {
+    const [text, comment, double, single] = match;
+    before = (before + source.slice(end, match.index)).trimEnd().slice(-20);
+    started ||= before !== "";
+    end = match.index + text.length;
+    if (comment) {
+      // TypeScript reads these only above the first statement.
+      const [, path] =
+        /^\/\/\/\s*<reference\s[^>]*?\bpath\s*=\s*["']([^"']*)/.exec(text) ??
+        [];
+      if (path && !started) {
+        return path;
+      }
+      before += " ";
+      continue;
+    }
+    const path = double ?? single;
+    if (
+      path !== undefined &&
+      /^(?:\.{0,2}\/|\.{1,2}$)/.test(path) &&
+      /(?:^|[^.\w$])(?:from|import|module|(?:import|require)\s*\()\s*$/.test(
+        before,
+      )
+    ) {
+      return path;
+    }
+    before = '""';
+    started = true;
+  }
+  return undefined;
+}
+
 export function encodeCatalog(entries, pretty = false) {
   if (entries.length > limits.plugins) {
     throw Error("Too many plugins");

@@ -78,19 +78,26 @@ function startDev(t, cwd, ...args) {
       child.emit("output");
     });
   }
+  let ended = false;
+  child.on("close", () => {
+    ended = true;
+    child.emit("output");
+  });
   return {
+    /** Complete after `stop`: errors and results arrive separately. */
+    output: () => output,
     /** Wait for text printed after the last match. */
-    async until(pattern) {
-      const signal = AbortSignal.timeout(30000);
+    async until(pattern, time = 30000) {
+      const signal = AbortSignal.timeout(time);
       for (;;) {
         const found = output.slice(from).match(pattern);
         if (found) {
           from += found.index + found[0].length;
           return found;
         }
-        await once(child, "output", { signal }).catch(() => {
-          throw Error(`Expected ${pattern} in:\n${output}`);
-        });
+        const more =
+          !ended && (await once(child, "output", { signal }).catch(() => {}));
+        assert.ok(more, `Expected ${pattern} in:\n${output}`);
       }
     },
     async stop() {
@@ -355,6 +362,248 @@ test("dev waits for a fix when the first build fails", async (t) => {
   assert.ok(!(await readdir(dir)).includes(".dist-lock"));
   fail(plugin(root, "dev", "nowhere"), /affine-plugin\.json/);
   fail(plugin(dir, "dev", "--out", "dist/feed"), /output inside dist/);
+});
+
+test("dev finds an imported file that was missing or incomplete", async (t) => {
+  const root = await workspace(t);
+  const dir = await scaffold(root, provider);
+  const use = (path, more = "") =>
+    writeFile(
+      join(dir, "renderer.ts"),
+      `import { value } from "${path}"; ${more}export const read = () => value;`,
+    );
+  const built = async () => {
+    await dev.until(/Rebuilt/);
+    const file = join(dir, ".affine-dev", provider, "dist/renderer.js");
+    return readFile(file, "utf8");
+  };
+  await writeFile(join(root, "ext.ts"), "export const other = 1;");
+  await use("../ext");
+  const dev = startDev(t, dir);
+  await dev.until(/No matching export[^]*Waiting for changes/);
+  await writeFile(join(root, "ext.ts"), "export const value = 'complete';");
+  assert.match(await built(), /complete/);
+  // The same after a build that succeeded.
+  await use("../gone.js");
+  await dev.until(/Could not resolve/);
+  await writeFile(join(root, "gone.ts"), "export const value = 'created';");
+  assert.match(await built(), /created/);
+  await use("../new/folder/file");
+  await dev.until(/Could not resolve/);
+  await mkdir(join(root, "new/folder"), { recursive: true });
+  await writeFile(
+    join(root, "new/folder/file.ts"),
+    "export const value = 'nested';",
+  );
+  let code = "";
+  while (!code.includes("nested")) {
+    code = await built();
+  }
+  await use("../ext", 'import "../look.css"; ');
+  await dev.until(/Could not resolve/);
+  await writeFile(join(root, "look.css"), ".look { color: red }");
+  await dev.until(/Rebuilt/);
+  assert.match(
+    await readFile(
+      join(dir, ".affine-dev", provider, "dist/style.css"),
+      "utf8",
+    ),
+    /\.look/,
+  );
+  assert.equal(await dev.stop(), 0);
+});
+
+test("dev ends when changing the source cannot help", async (t) => {
+  const root = await workspace(t);
+  const dir = await scaffold(root, provider);
+  const lock = join(dir, ".dist-lock");
+  await mkdir(lock);
+  fail(plugin(dir, "dev"), /already in progress or recovery needed/);
+  await rm(lock, { recursive: true });
+  await writeFile(join(dir, "dist"), "a file");
+  fail(plugin(dir, "dev"), /dist must be a directory/);
+  await rm(join(dir, "dist"));
+  await mkdir(join(dir, ".affine-dev/.build-lock"), { recursive: true });
+  fail(plugin(dir, "dev"), /already in progress or recovery needed/);
+});
+
+test("dev follows sources that share a folder with its output", async (t) => {
+  const root = await workspace(t);
+  const dir = await scaffold(root, provider);
+  await mkdir(join(dir, "src"));
+  await writeFile(join(dir, "renderer.ts"), 'export * from "./src/value";');
+  let count = 0;
+  for (const [cwd, folder, out] of [
+    [dir, ".", "."],
+    [root, "provider", "."],
+    [dir, ".", "src"],
+  ]) {
+    const source = join(dir, "src/value.ts");
+    await writeFile(source, `export const value = ${++count};`);
+    const dev = startDev(t, cwd, folder, "--out", out);
+    await dev.until(/Rebuilt/);
+    await writeFile(source, `export const value = "edit ${++count}";`);
+    await dev.until(/Rebuilt/);
+    assert.match(
+      await readFile(join(cwd, out, provider, "dist/renderer.js"), "utf8"),
+      new RegExp(`edit ${count}`),
+    );
+    // Its own output is no change, or this would never end.
+    await assert.rejects(dev.until(/Rebuilt/, 1000), /Expected/);
+    assert.equal(await dev.stop(), 0);
+  }
+});
+
+test("catalogs that share a dependency can be used together", async (t) => {
+  const root = await workspace(t);
+  await scaffold(root, provider);
+  const dir = await scaffold(root, consumer);
+  for (const name of ["x", "y"]) {
+    await scaffold(root, `org.example.${name}`);
+    succeed(plugin(root, "catalog", "provider", name, "--out", `with-${name}`));
+  }
+  const ids = [provider, "org.example.x", "org.example.y"];
+  await change(dir, {
+    dependencies: Object.fromEntries(ids.map((id) => [id, "^1"])),
+  });
+  const both = ["--with", "../with-x", "--with", "../with-y"];
+  const feed = join(dir, ".affine-dev");
+  const start = async (...args) => {
+    const dev = startDev(t, dir, ...args);
+    await dev.until(/Rebuilt/);
+    await dev.stop();
+    assert.deepEqual((await listed(feed)).sort(), [consumer, ...ids].sort());
+    return dev.output();
+  };
+  succeed(plugin(dir, "doctor", ...both));
+  assert.doesNotMatch(await start(...both), /Warning/);
+  succeed(plugin(root, "catalog", "with-x", "with-y", "--out", "joined"));
+  assert.deepEqual((await listed(join(root, "joined"))).sort(), ids);
+  // Different copies: the first counts, for dev and for doctor.
+  await change(join(root, "provider"), { version: "2.0.0" });
+  succeed(plugin(root, "catalog", "provider", "y", "--out", "with-y"));
+  assert.match(
+    await start(...both),
+    /Warning: org\.example\.provider is given more than once.*with-y/,
+  );
+  succeed(plugin(dir, "doctor", ...both));
+  const reversed = ["--with", "../with-y", "--with", "../with-x"];
+  const wrong = /requires org\.example\.provider@\^1; 2\.0\.0/;
+  fail(plugin(dir, "doctor", ...reversed), wrong);
+  fail(plugin(dir, "dev", ...reversed), wrong);
+  // Source that the author names counts before any built copy.
+  const source = [...both, "--with", "../provider"];
+  fail(plugin(dir, "doctor", ...source), wrong);
+  fail(plugin(dir, "dev", ...source), wrong);
+  fail(
+    plugin(root, "catalog", "with-x", "with-y", "--out", "joined"),
+    /org\.example\.provider is given more than once/,
+  );
+});
+
+test("CSS modules of different plugins do not share names", async (t) => {
+  const root = await workspace(t);
+  const css = `.title { color: red; animation: turn 1s }
+.panel { composes: base from "./base.module.css"; color: blue }
+@keyframes turn { to { top: 0 } }`;
+  const names = [];
+  for (const id of [provider, consumer]) {
+    const dir = await scaffold(root, id);
+    await writeFile(join(dir, "panel.module.css"), css);
+    await writeFile(join(dir, "base.module.css"), ".base { margin: 0 }");
+    // A package can hide the kind of file behind another name.
+    const lib = join(dir, "node_modules/lib");
+    await mkdir(lib, { recursive: true });
+    await writeFile(
+      join(lib, "package.json"),
+      JSON.stringify({ name: "lib", exports: { "./box": "./box.module.css" } }),
+    );
+    await writeFile(join(lib, "box.module.css"), ".box { margin: 1px }");
+    await writeFile(
+      join(dir, "renderer.ts"),
+      `import styles from "./panel.module.css";
+import box from "lib/box";
+export function activate(context: unknown) {
+  const longName = context;
+  return [longName, longName, styles, box];
+}`,
+    );
+    const seen = [];
+    for (const options of [{}, { development: true }, { sourcemap: true }]) {
+      await compile(dir, options);
+      const file = join(dir, "dist/renderer.js");
+      const code = await readFile(file, "utf8");
+      const sheet = await readFile(join(dir, "dist/style.css"), "utf8");
+      const { activate } = await import(
+        `${pathToFileURL(file)}?${seen.length}`
+      );
+      const [, , styles, box] = activate();
+      const used = [...Object.values(styles), box.box].flatMap((name) =>
+        name.split(" "),
+      );
+      const defined = [
+        ...sheet.matchAll(/(?:^|[}\s])(?:\.|@keyframes )([\w-]+)/g),
+      ].map(([, name]) => name);
+      for (const name of used) {
+        assert.ok(defined.includes(name), name);
+      }
+      seen.push([...new Set([...used, ...defined])].sort());
+      const map = code.match(/sourceMappingURL=data:[^,]+,(\S+)/);
+      assert.equal(Boolean(map), Object.keys(options).length > 0);
+      if (map) {
+        const { sources } = JSON.parse(Buffer.from(map[1], "base64"));
+        assert.ok(sources.includes("../renderer.ts"), sources);
+        assert.ok(!sources.some((path) => path.includes(root)), sources);
+        assert.match(code, /sourceURL=affine-plugin:/);
+      }
+      if (!options.development) {
+        assert.doesNotMatch(sheet, new RegExp(root));
+        assert.doesNotMatch(code.replace(/\/\/# .*/g, ""), /longName/);
+      }
+    }
+    names.push(seen);
+  }
+  const [[first], [second]] = names;
+  assert.equal(first.length, 5);
+  assert.deepEqual(
+    first.filter((name) => second.includes(name)),
+    [],
+  );
+  // The author tests the names that are published.
+  for (const [release, ...others] of names) {
+    assert.deepEqual(others, [release, release]);
+  }
+});
+
+test("exports.d.ts may mention files but not import them", async (t) => {
+  const root = await workspace(t);
+  const dir = await scaffold(root, provider);
+  const pack = async (text) => {
+    await writeFile(join(dir, "exports.d.ts"), text);
+    return packagePlugin(dir, join(dir, "catalog"));
+  };
+  for (const text of [
+    `/** import type { X } from "./types/${provider}"; */\nexport type X = string;`,
+    '// import "./types"\nexport type X = "./a" | \'from "./b"\' | `from "./c"`;',
+    'export type X = { from: "./a"; import: ".." };',
+    '/// <reference types="node" />\nimport type { Json } from "@affine-ext/api";\nexport type X = Json;',
+    'export type X = string;\n/* /// <reference path="./other.d.ts" /> */',
+  ]) {
+    await pack(text);
+  }
+  for (const text of [
+    '/// <reference path="./other.d.ts" />\nexport type X = string;',
+    "// Types\n///<reference path='other.d.ts'/>\nexport type X = string;",
+    'import type { A } from ".";\nexport type X = A;',
+    "export * from '..';",
+    'export type X = import("./other").X;',
+    'export type X = import(/* it\'s */ "./other").X;',
+    'import other = require("../other");\nexport type X = other.X;',
+    'import /* "x" */ "./other";',
+    'export type X = "a";\nexport type { Y } from\n  "./other";',
+  ]) {
+    await assert.rejects(pack(text), /is published alone/, text);
+  }
 });
 
 test("CSS that a renderer imports is applied before style.css", async (t) => {

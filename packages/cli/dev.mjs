@@ -1,10 +1,11 @@
-import { existsSync, watch } from "node:fs";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { existsSync, readdirSync, statSync, watch } from "node:fs";
+import { basename, dirname, join, relative, sep } from "node:path";
 import {
   checkOutput,
   checkTogether,
   explain,
   publishFeed,
+  sourceErrors,
   stagePackages,
   writePackage,
 } from "./build.mjs";
@@ -12,6 +13,13 @@ import { isSource } from "./catalog.mjs";
 
 const generated =
   /^(?:dist|catalog|node_modules|\.git|\.affine-dev|\.dist-lock)(?:[\\/]|$)|(?:^|[\\/])\.build-lock(?:[\\/]|$)/;
+const isInside = (path, folder) => path.startsWith(folder + sep);
+
+/** The first part of a path that exists or could be created next. */
+function nearest(path) {
+  const parent = dirname(path);
+  return existsSync(parent) ? path : nearest(parent);
+}
 
 /**
  * Keep a development catalog up to date with a plugin and the plugins that it
@@ -31,36 +39,30 @@ export async function develop({ folder, extras, out }) {
     output = target;
   }
   const stop = new AbortController();
-  // Files outside these folders that the last build read, by their folder.
+  // The output folder can also hold sources, so know what is written there.
+  const written = new Set(["index.json", "revision.json"]);
+  // Names of imported files outside the source folders, by their folder.
   const imported = new Map();
   let timer;
   let queue = Promise.resolve();
-  let broken;
 
   async function rebuild() {
     if (stop.signal.aborted) {
       return;
     }
-    const inputs = new Set();
-    broken = undefined;
-    const compiled = async (source, stage) => {
-      try {
-        return await writePackage(source, stage, { development: true, inputs });
-      } catch (error) {
-        broken = error;
-        throw error;
-      }
-    };
+    // File times can be a little behind the clock.
+    const started = Date.now() - 20;
+    const inputs = { files: new Set(), wanted: new Set() };
     try {
       const [own, ...others] = await publishFeed(out, async (stage) => {
-        const entries = [await compiled(folder, stage)];
-        for (const path of extras) {
+        const entries = [];
+        for (const source of sources.keys()) {
           entries.push(
-            ...(sources.has(path)
-              ? [await compiled(path, stage)]
-              : await stagePackages(path, stage, entries[0].id)),
+            await writePackage(source, stage, { development: true, inputs }),
           );
         }
+        const packages = extras.filter((path) => !sources.has(path));
+        await stagePackages(packages, stage, entries, true);
         const { dependencyErrors, conflicts } = checkTogether(stage, entries);
         if (dependencyErrors.length) {
           throw Error(
@@ -70,14 +72,19 @@ export async function develop({ folder, extras, out }) {
         for (const conflict of conflicts) {
           console.warn(`Warning: ${conflict}`);
         }
+        for (const { id } of entries) {
+          written.add(id).add(id + ".zip");
+        }
         return entries;
       });
       const more = others.length
         ? ` with ${others.map(({ id }) => id).join(", ")}`
         : "";
       console.log(`Rebuilt ${own.id}${more} in ${out}`);
-    } finally {
-      follow(inputs);
+      follow(inputs.files, started);
+    } catch (error) {
+      follow([...inputs.files, ...inputs.wanted], started);
+      throw error;
     }
   }
   const report = async (error) => console.error((await explain(error)).message);
@@ -93,27 +100,82 @@ export async function develop({ folder, extras, out }) {
       (error) => console.error(`Cannot watch ${path}: ${error.message}`),
     );
   }
+  function isOutput(path) {
+    return (
+      (isInside(path, output) &&
+        written.has(relative(output, path).split(sep)[0])) ||
+      [...sources.values()].some(
+        (dir) => isInside(path, dir) && generated.test(relative(dir, path)),
+      )
+    );
+  }
   // Editors replace files, so watch the folder of an imported file.
-  function follow(inputs) {
-    for (const file of stop.signal.aborted ? [] : inputs) {
+  function watchNames(parent) {
+    const names = new Set();
+    const matches = (changed) =>
+      !isOutput(join(parent, changed)) &&
+      [...names].some(
+        (name) => changed === name || changed.startsWith(name + "."),
+      );
+    const watcher = listen(parent, {}, (_, changed) => {
+      if (!changed || matches(changed)) {
+        change();
+      }
+    });
+    return { inode: statSync(parent).ino, names, matches, watcher };
+  }
+  /**
+   * Watch files outside the source folders. One that does not exist can get
+   * any extension, and its folder can be missing too.
+   */
+  function follow(files, started) {
+    if (stop.signal.aborted) {
+      return;
+    }
+    // A folder that was replaced has lost its watcher.
+    for (const [parent, { inode, watcher }] of imported) {
+      if (statSync(parent, { throwIfNoEntry: false })?.ino !== inode) {
+        watcher.close();
+        imported.delete(parent);
+      }
+    }
+    const added = new Set();
+    for (const file of files) {
       if (
-        [...sources.values()].some((dir) => file.startsWith(dir + sep)) ||
+        [...sources.values()].some((dir) => isInside(file, dir)) ||
         file.includes(`${sep}node_modules${sep}`)
       ) {
         continue;
       }
-      const parent = dirname(file);
-      const names = imported.get(parent);
-      if (names) {
-        names.add(basename(file));
-      } else if (existsSync(parent)) {
-        const added = new Set([basename(file)]);
-        imported.set(parent, added);
-        listen(parent, {}, (_, name) => {
-          if (!name || added.has(name)) {
-            change();
-          }
-        });
+      const path = nearest(file);
+      const parent = dirname(path);
+      // TypeScript lets "./a.js" stand for a.ts.
+      const name = existsSync(path)
+        ? basename(path)
+        : basename(path).replace(/\.[cm]?jsx?$/, "");
+      try {
+        if (!imported.has(parent)) {
+          imported.set(parent, watchNames(parent));
+        }
+        const { names } = imported.get(parent);
+        if (!names.has(name)) {
+          names.add(name);
+          added.add(parent);
+        }
+      } catch (error) {
+        console.error(`Cannot watch ${parent}: ${error.message}`);
+      }
+    }
+    // The build can have missed a change from before the watcher.
+    for (const parent of added) {
+      const { matches } = imported.get(parent);
+      const missed = readdirSync(parent).some((name) => {
+        const file = matches(name) && join(parent, name);
+        const info = file && statSync(file, { throwIfNoEntry: false });
+        return info?.ctimeMs >= started;
+      });
+      if (missed) {
+        change();
       }
     }
   }
@@ -127,11 +189,7 @@ export async function develop({ folder, extras, out }) {
   process.once("SIGTERM", finish);
   for (const source of sources.values()) {
     listen(source, { recursive: true }, (_, file) => {
-      if (
-        file &&
-        !generated.test(file) &&
-        !resolve(source, file).startsWith(output + sep)
-      ) {
+      if (file && !isOutput(join(source, file))) {
         change();
       }
     });
@@ -141,7 +199,7 @@ export async function develop({ folder, extras, out }) {
   try {
     await first;
   } catch (error) {
-    if (error !== broken) {
+    if (!sourceErrors.has(error)) {
       finish();
       throw error;
     }

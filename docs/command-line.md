@@ -34,6 +34,15 @@ npm run dev
 
 **Styles.** You can also import CSS in the renderer, and so can a component library: `import "./panel.css"`. All of it goes into one style sheet, with `style.css` last so that it can override the rest. Images and fonts that imported CSS names are stored inside it. `style.css` alone is copied as it is, so write complete URLs there. A worker cannot import CSS.
 
+The sheet applies to the whole page, so start your class names with something of your own. Or import a CSS module, `import styles from "./panel.module.css"`: its class and animation names get a prefix that no other plugin has, the same in every kind of build. For TypeScript, add a `css.d.ts`:
+
+```ts
+declare module "*.module.css" {
+  const names: Record<string, string>;
+  export default names;
+}
+```
+
 ## Publish a catalog
 
 ```sh
@@ -41,7 +50,7 @@ affine-plugin catalog --out release
 affine-plugin catalog plugins/one other.zip old-release --out release
 ```
 
-The app installs from a folder with an `index.json`. `catalog` writes one from any mix of plugin folders, ZIPs, unpacked packages and other catalogs. It checks every package and keeps the bytes of ZIPs that already exist. The new catalog replaces the previous one in that folder, including plugins that you no longer name.
+The app installs from a folder with an `index.json`. `catalog` writes one from any mix of plugin folders, ZIPs, unpacked packages and other catalogs. It checks every package and keeps the bytes of ZIPs that already exist. The new catalog replaces the previous one in that folder, including plugins that you no longer name. Catalogs that contain the same package can be joined, but two different copies of a plugin are an error.
 
 It warns when a required plugin is missing or when two plugins define the same command. That is no error, because a marketplace can join several catalogs. `affine-plugin all` does the same for every folder in `./plugins`.
 
@@ -51,7 +60,7 @@ Serve the contents over HTTPS and allow cross-origin requests without credential
 
 `dev` rebuilds after each change to your plugin or to a file that it imports from elsewhere. Serve `.affine-dev/` over HTTPS and connect it like a catalog. Reload the app and approve the change after each build.
 
-A mistake in the source does not end `dev`, not even in its first build. It ends when changing the source cannot help: for a missing dependency or an output folder that holds something else. Stop it with Ctrl+C, so that a running build can finish.
+A mistake in the source does not end `dev`, not even in its first build. It ends when changing the source cannot help: for a missing dependency, an output folder that holds something else, or a lock that an interrupted build left behind. Stop it with Ctrl+C, so that a running build can finish.
 
 **Debugging.** Builds from `dev` are readable and contain a source map. In the developer tools of a browser or of the desktop app, find `renderer.ts` under `affine-plugin://<your plugin ID>`. For Android, open `chrome://inspect` in Chrome on a computer that is connected to the device; this needs a debug build of the app. Set breakpoints in handlers instead of `activate`, because the app stops a plugin whose activation takes more than ten seconds.
 
@@ -75,7 +84,7 @@ affine-plugin dev --with block-index.zip
   ```
 
 - `doctor --with` finds dependencies in the package. `--catalog` is another name for the same option.
-- `dev --with` adds the package to the catalog for testing, because the app reads one catalog at a time. Repeat the option for more packages. With the source folder of another plugin, `dev` follows its changes too. With a catalog, all of its plugins are added, except an older copy of your own.
+- `dev --with` adds the package to the catalog for testing, because the app reads one catalog at a time. Repeat the option for more packages. With the source folder of another plugin, `dev` follows its changes too. With a catalog, all of its plugins are added, except an older copy of your own. If a plugin is given more than once, its source folder counts first, and then the copy that you name first. `doctor` chooses the same way.
 
 To publish types for your own exports, write `exports.d.ts` next to the manifest. It is published alone: import types from `@affine-ext/api`, but not from your other files. Use it in `activate` so that TypeScript compares the two:
 

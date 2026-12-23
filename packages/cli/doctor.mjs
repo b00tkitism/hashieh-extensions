@@ -318,6 +318,7 @@ export function diagnose(manifests, { affine, platform, published } = {}) {
   return { report, warnings, errors, dependencyErrors };
 }
 
+// The same choice as dev makes: source first, then the first built package.
 function addPackages(packages, path) {
   if (isSource(path)) {
     const { manifest } = inspectSource(path);
@@ -325,7 +326,9 @@ function addPackages(packages, path) {
     return;
   }
   for (const { id, read } of findPackages(path)) {
-    packages.set(id, () => read().manifest);
+    if (!packages.has(id)) {
+      packages.set(id, () => read().manifest);
+    }
   }
 }
 

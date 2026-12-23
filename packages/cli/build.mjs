@@ -1,15 +1,7 @@
 import { build, formatMessages } from "esbuild";
 import { zipSync } from "fflate";
 import { createHash } from "node:crypto";
-import {
-  readFile,
-  writeFile,
-  mkdir,
-  lstat,
-  readdir,
-  cp,
-  realpath,
-} from "node:fs/promises";
+import { writeFile, mkdir, lstat, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
@@ -18,6 +10,7 @@ import {
   findPackages,
   isSource,
   limits,
+  localReference,
   readBounded,
   readIndexedPackage,
   readPackage,
@@ -33,6 +26,19 @@ import {
 } from "./manifest.mjs";
 import { publishOutput } from "./output.mjs";
 import { resolveShared } from "./shared-modules.mjs";
+import { scopeModules, usesModules, writeStyles } from "./styles.mjs";
+
+/** Failures that a change to the plugin's own files can end. */
+export const sourceErrors = new WeakSet();
+
+async function fromSource(work) {
+  try {
+    return await work();
+  } catch (error) {
+    sourceErrors.add(error);
+    throw error;
+  }
+}
 
 async function statIfPresent(file) {
   try {
@@ -101,52 +107,76 @@ const loader = Object.fromEntries(
 );
 
 /**
- * The app applies only dist/style.css. Put the CSS that the renderer imports
- * first, so that the plugin's own style.css can override it.
+ * Note every file that a build reads, also if it fails, and the relative paths
+ * that it looks for, because a missing file has no other name.
  */
-async function writeStyles(dir, dist, opts, imported, own) {
-  if (!imported) {
-    if (own) {
-      await cp(join(dir, "style.css"), join(dist, "style.css"));
-    }
-    return;
+function recordInputs({ files, wanted }) {
+  return {
+    name: "record-inputs",
+    setup(builder) {
+      builder.onResolve({ filter: /.*/ }, ({ path, kind, resolveDir }) => {
+        const css = kind === "import-rule" || kind === "url-token";
+        if (/^\.{0,2}\//.test(path) || /^\.{1,2}$/.test(path) || css) {
+          if (!/^(?:[a-z][a-z\d+.-]+:|\/\/|#)/i.test(path)) {
+            wanted.add(resolve(resolveDir, path));
+          }
+        }
+        return undefined;
+      });
+      builder.onLoad({ filter: /.*/, namespace: "file" }, ({ path }) => {
+        files.add(path);
+        return undefined;
+      });
+    },
+  };
+}
+
+/**
+ * Bundle one entry point. Shortened names of CSS modules would be the same in
+ * every plugin, so with modules only the script's names are shortened.
+ */
+async function bundle(id, options, inputs) {
+  const result = await build({
+    ...options,
+    plugins: [...(inputs ? [recordInputs(inputs)] : []), ...options.plugins],
+  });
+  if (!usesModules(Object.keys(result.metafile.inputs))) {
+    return result;
   }
-  let css = imported;
-  if (own) {
-    // Joining the text would disable an @import in the second part.
-    const parts = { imported, own: await readFile(join(dir, "style.css")) };
-    const { outputFiles } = await build({
-      ...opts,
+  const { minify, footer, plugins, outfile, target, sourcemap } = options;
+  const { outputFiles } = await build({
+    ...options,
+    minify: false,
+    minifySyntax: minify,
+    minifyWhitespace: minify,
+    footer: minify ? {} : footer,
+    plugins: [...plugins, scopeModules(id)],
+  });
+  if (minify) {
+    const index = outputFiles.findIndex(({ path }) => path === outfile);
+    const script = await build({
+      stdin: {
+        contents: outputFiles[index].contents,
+        resolveDir: dirname(outfile),
+        sourcefile: basename(outfile),
+      },
+      format: "esm",
+      logLevel: "silent",
       write: false,
-      sourcemap: false,
-      stdin: { contents: '@import "imported"; @import "own";', loader: "css" },
-      plugins: [
-        {
-          name: "join-styles",
-          setup(builder) {
-            builder.onResolve({ filter: /.*/ }, ({ path, kind, importer }) =>
-              importer === "<stdin>"
-                ? { path, namespace: "styles" }
-                : kind === "import-rule" || kind === "url-token"
-                  ? { path, external: true }
-                  : undefined,
-            );
-            builder.onLoad(
-              { filter: /.*/, namespace: "styles" },
-              ({ path }) => ({ contents: parts[path], loader: "css" }),
-            );
-          },
-        },
-      ],
+      minify,
+      footer,
+      outfile,
+      target,
+      sourcemap,
     });
-    css = outputFiles[0].contents;
+    outputFiles[index] = script.outputFiles[0];
   }
-  await writeFile(join(dist, "style.css"), css);
+  return { ...result, outputFiles };
 }
 
 /**
  * `development` keeps the code readable. It and `sourcemap` add a source map
- * and a name for the debugger. `inputs` receives every file that was read.
+ * and a name for the debugger. `inputs` receives what the build reads.
  */
 async function compileTo(
   dir,
@@ -191,9 +221,9 @@ async function compileTo(
   for (const [name, source] of sources) {
     const file = join(dir, source);
     const outfile = join(dir, "dist", name + ".js");
-    let result;
-    try {
-      result = await build({
+    const { metafile, outputFiles, warnings } = await bundle(
+      m.id,
+      {
         ...opts,
         entryPoints: [file],
         // The paths in a source map start here, not in the staging folder.
@@ -205,22 +235,9 @@ async function compileTo(
           : {},
         platform: "browser",
         plugins: [rewrite(m.tier, name === "renderer")],
-      });
-    } catch (error) {
-      for (const { location } of error.errors ?? []) {
-        if (location?.file) {
-          inputs?.add(resolve(location.file));
-        }
-      }
-      throw error;
-    }
-    const { metafile, outputFiles, warnings } = result;
-    const read = Object.keys(metafile.inputs)
-      .filter((path) => !/^(?:shared|\(disabled\)):/.test(path))
-      .map((path) => resolve(path));
-    for (const path of read) {
-      inputs?.add(path);
-    }
+      },
+      inputs,
+    );
     const own = warnings.filter(
       (w) => w.pluginName === "affine-shared-modules",
     );
@@ -239,7 +256,9 @@ async function compileTo(
       } else if (name === "renderer") {
         importedStyles = contents;
         // It is already included if the renderer imports it too.
-        ownStyles &&= !read.includes(join(dir, "style.css"));
+        ownStyles &&= !Object.keys(metafile.inputs).some(
+          (path) => resolve(path) === join(dir, "style.css"),
+        );
       } else {
         throw Error(`${source} imports CSS, but a worker has no page to style`);
       }
@@ -260,7 +279,9 @@ async function buildPlugin(dir, consume, options) {
       if (current && !current.isDirectory()) {
         throw Error("dist must be a directory");
       }
-      const manifest = await compileTo(source, join(stage, "dist"), options);
+      const manifest = await fromSource(() =>
+        compileTo(source, join(stage, "dist"), options),
+      );
       return {
         next: ["dist"],
         replace: current ? ["dist"] : [],
@@ -322,7 +343,8 @@ export async function writePackage(dir, out, options) {
   const { source } = await checkOutput(dir, out);
   return buildPlugin(
     source,
-    (manifest, generated) => stagePackage(source, out, manifest, generated),
+    (manifest, generated) =>
+      fromSource(() => stagePackage(source, out, manifest, generated)),
     options,
   );
 }
@@ -333,12 +355,16 @@ async function stagePackage(dir, out, m, generated) {
   if (!isDeepStrictEqual(JSON.parse(files.get("affine-plugin.json")), m)) {
     throw Error("Manifest changed during compilation");
   }
-  const types = files.get(typesFile)?.toString();
-  if (/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']\.{1,2}\//.test(types)) {
-    throw Error(`${typesFile} is published alone, so it cannot import a file`);
+  const local = localReference(files.get(typesFile)?.toString() ?? "");
+  if (local) {
+    throw Error(
+      `${typesFile} is published alone, so it cannot import a file: ${local}`,
+    );
   }
   return stageFiles(out, m, files);
 }
+
+const sha = (b) => createHash("sha256").update(b).digest("hex");
 
 /** Write a package and its ZIP, and return its entry for the index. */
 async function stageFiles(out, m, files, zip) {
@@ -349,7 +375,6 @@ async function stageFiles(out, m, files, zip) {
   if (bytes.length > limits.package) {
     throw Error("Plugin ZIP too large");
   }
-  const sha = (b) => createHash("sha256").update(b).digest("hex");
   const entry = {
     id: m.id,
     version: m.version,
@@ -376,16 +401,39 @@ async function stageFiles(out, m, files, zip) {
   return entry;
 }
 
-/** Add packages that are already built, without the plugin named `except`. */
-export async function stagePackages(path, out, except) {
-  const entries = [];
-  for (const { id, read } of findPackages(path)) {
-    if (id !== except) {
+/**
+ * Add packages that are already built to those in `entries`. Catalogs can share
+ * a dependency, so the same package may be given again. `useFirst` also allows
+ * a different copy, but prefers what `entries` held already.
+ */
+export async function stagePackages(paths, out, entries, useFirst = false) {
+  const built = new Set(entries.map(({ id }) => id));
+  for (const path of paths) {
+    for (const { id, read } of findPackages(path)) {
+      if (useFirst && built.has(id)) {
+        continue;
+      }
       const { manifest, files, zip } = read();
-      entries.push(await stageFiles(out, manifest, files, zip));
+      const first = entries.find((entry) => entry.id === id);
+      if (!first) {
+        entries.push(await stageFiles(out, manifest, files, zip));
+        continue;
+      }
+      const digests = Object.fromEntries(
+        [...files].map(([name, body]) => [name, sha(body)]),
+      );
+      const same = isDeepStrictEqual(digests, first.files);
+      if (useFirst) {
+        if (!same) {
+          console.warn(
+            `Warning: ${id} is given more than once. Not using the different copy in ${path}`,
+          );
+        }
+      } else if (!same || (zip && sha(zip) !== first.zipSha256)) {
+        throw Error(`${id} is given more than once, and the copies differ`);
+      }
     }
   }
-  return entries;
 }
 
 export async function packagePlugin(dir, out, options) {
@@ -417,15 +465,17 @@ export function packageCatalog(
 ) {
   return buildCatalog(out, async (stage) => {
     const entries = [];
+    const built = [];
     for (const path of paths) {
-      const added =
-        source || isSource(path)
-          ? [await writePackage(path, stage, options)]
-          : await stagePackages(path, stage);
-      for (const entry of added) {
-        entries.push(entry);
-        console.log(entry.id);
+      if (source || isSource(path)) {
+        entries.push(await writePackage(path, stage, options));
+      } else {
+        built.push(path);
       }
+    }
+    await stagePackages(built, stage, entries);
+    for (const { id } of entries) {
+      console.log(id);
     }
     // A marketplace can add the rest, so this can be intended.
     const { dependencyErrors, conflicts } = checkTogether(stage, entries);
