@@ -43,7 +43,10 @@ export interface SearchOptions {
   cursor?: string;
   /** Search only these notes. */
   docIds?: string[];
-  /** Match only blocks of these types. `affine:page` is the title. */
+  /**
+   * Match only blocks of these types. `affine:page` is the title. At most 80
+   * with `remote`; more fail with `invalid`.
+   */
   flavours?: string[];
   /** Cancels the work in the index too, for example on the next keystroke. */
   signal?: AbortSignal;
