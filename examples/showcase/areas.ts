@@ -1,5 +1,6 @@
 import type { Area } from "./common";
 import { ai } from "./area-ai";
+import { background } from "./area-background";
 import { blocks } from "./area-blocks";
 import { canvasArea } from "./area-canvas";
 import { commands } from "./area-commands";
@@ -28,4 +29,5 @@ export const areas: Area[] = [
   network,
   panels,
   commands,
+  background,
 ];
