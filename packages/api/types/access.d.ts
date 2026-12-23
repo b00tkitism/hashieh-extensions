@@ -17,6 +17,11 @@ export type Access = "allowed" | "denied" | "unknown";
  * leaves it out. When a note is refused or allowed again, `docs.onDidChange`
  * reports it with three empty lists, so read it again and drop what you kept.
  *
+ * A refusal older than a minute is checked again in the background when one of
+ * these calls meets it. Right after someone grants access, the first call can
+ * therefore still fail. The same applies to a user who was removed from the
+ * workspace: every note asked about is refused.
+ *
  * Most of these calls use what is already known and never wait for a server,
  * so a scan can include a note whose rights nobody has looked up. Before
  * content leaves the device, ask with `canRead` or `access`.
@@ -55,11 +60,12 @@ export interface DocWriteAccess {
    * Whether `transact` works now. False without `workspace.write`, in a
    * read-only editor, and while the right to write is denied or unknown.
    *
-   * A role can change at any time. The host hears of a new workspace role at
-   * once. Handles are then read-only until the server says what is left. Nothing
-   * announces a change to a single note. The host asks again when you use an
-   * answer older than a minute, so that change can be noticed one write late.
-   * The server decides in the end.
+   * Rights can change at any time. The host hears of a new workspace role at
+   * once. Handles are then read-only until the server says what is left. It
+   * also hears of changes to this one note while `onDidChangeWritable` is in
+   * use and the account can read the note. Otherwise it asks again when you use
+   * an answer older than a minute, so a change can be noticed one use late. The
+   * server decides in the end.
    */
   readonly canWrite: boolean;
   /**
