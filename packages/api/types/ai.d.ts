@@ -91,11 +91,15 @@ export interface AIRequestLimits {
   signal?: AbortSignal;
   /**
    * The longest silence, from 1 to 60,000. The default is 30,000. Every sign of
-   * life starts it again, also while the model thinks. It also limits how long
-   * you may take for one chunk.
+   * life starts it again. While the model thinks or writes a tool call, the
+   * server gives one every 5 seconds. It also limits how long you may take for
+   * one chunk.
    */
   timeoutMs?: number;
-  /** The longest time in all, from 1 to 300,000. The default is 120,000. */
+  /**
+   * The longest time in all, from 1 to 300,000. The default is 120,000. Only
+   * this stops a model that hangs while its server still answers.
+   */
   maxDurationMs?: number;
   /** From 1 to 32,768. The default is 8192. */
   maxOutputChars?: number;

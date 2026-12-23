@@ -51,9 +51,11 @@ operations per plugin and four per host may run, including availability checks.
 
 Two times limit a request. `timeoutMs` (default 30,000, at most 60,000) is the longest
 silence: each sign of life starts it again, also while the model thinks or calls
-tools, and so does taking the next chunk. `maxDurationMs` (default 120,000, at most
-300,000) limits the whole request. A loop that stops reading a stream therefore gives
-its place back after `timeoutMs`.
+tools, and so does taking the next chunk. A loop that stops reading a stream therefore
+gives its place back after `timeoutMs`. While the model is silent, the server gives a
+sign of life every 5 seconds, so a `timeoutMs` below about 10,000 can stop a model that
+still works. `maxDurationMs` (default 120,000, at most 300,000) limits the whole request,
+and only it stops a model that hangs while its server still answers.
 
 Stop with `controller.abort()`, iterator `return()` or a `break` from `for await`.
 Closing an iterator cancels a pending `next()`. Disposal, account,
