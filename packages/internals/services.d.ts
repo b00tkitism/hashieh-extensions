@@ -260,10 +260,13 @@ export interface CoreServices {
  * draft.scope(WorkspaceScope).scope(DocScope).service(PerPage);
  * ```
  *
+ * AFFiNE creates a service when something first asks for it. Call
+ * `framework.get(Mine)` to start one, for each workspace or page.
+ *
  * `override` replaces one of the services above in the same way, for the whole
  * app. The app uses more members than these types declare, and a replacement
- * needs all of them. A plugin that registers one outside `WorkspaceScope`
- * fails.
+ * needs all of them. A plugin fails to start when it registers one outside
+ * `WorkspaceScope`, or uses `DocScope` outside `WorkspaceScope`.
  */
 export interface CoreScopes {
   /** One for each open workspace. */

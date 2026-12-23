@@ -86,26 +86,45 @@ export function activate(ctx: InternalsContext) {
 - They skip the capability checks of the stable API and can change with every AFFiNE minor version. Use `ctx.docs`, `ctx.workspaces` and `ctx.storage` where they are enough.
 - Only the members in [`services.d.ts`](../packages/internals/services.d.ts) are checked when AFFiNE changes.
 
-Add a service of your own to a scope, and it starts with a workspace or page and ends with it. `framework.scopes` has `WorkspaceScope`, and `DocScope` for a page inside one:
+Add a service of your own to a scope, and each workspace or page has an instance of it. `framework.scopes` has `WorkspaceScope`, and `DocScope` for a page inside one:
 
 ```ts
-import type { InternalsConfigureHost } from "@affine-ext/internals";
+import type {
+  DocsService,
+  InternalsConfigureHost,
+  InternalsContext,
+} from "@affine-ext/internals";
 import { Service } from "@toeverything/infra";
 
-export function configure({ framework, services }: InternalsConfigureHost) {
-  const { WorkspaceScope } = framework.scopes;
-  const { DocsService } = services;
-  class Stamps extends Service {
-    constructor(readonly docs: InstanceType<typeof DocsService>) {
-      super();
-    }
+class Stamps extends Service {
+  constructor(readonly docs: DocsService) {
+    super();
   }
+}
+class PageStamps extends Service {}
+
+export function configure({ framework, services }: InternalsConfigureHost) {
+  const { WorkspaceScope, DocScope } = framework.scopes;
   framework.configure((draft) => {
-    draft.scope(WorkspaceScope).service(Stamps, [DocsService]);
+    draft.scope(WorkspaceScope).service(Stamps, [services.DocsService]);
+    draft.scope(WorkspaceScope).scope(DocScope).service(PageStamps);
   });
+}
+
+export function activate({ docs, framework, workspaces }: InternalsContext) {
+  const start = () => {
+    if (workspaces.current) framework.get(Stamps);
+    if (workspaces.current?.activeDocId) framework.get(PageStamps);
+  };
+  start();
+  workspaces.onDidOpen(start);
+  docs.onDidChangeActive(start);
 }
 ```
 
-`draft.scope(WorkspaceScope).override(TagService, …)` replaces a service of AFFiNE for the whole app. The app uses more members than `services.d.ts` declares, and a replacement needs all of them. Without the scope your plugin fails, because the app would never use the replacement.
+- **Nothing starts a service on its own.** AFFiNE creates it when something first asks for it, and disposes of it with its workspace or page. If it has work to do from the start, ask for it as `activate` does above. `framework.get` looks in the active page and its workspace.
+- `DocScope` goes inside `WorkspaceScope`, as above. Your plugin fails to start when it uses one of these scopes anywhere else, because the app never opens it there.
+
+`draft.scope(WorkspaceScope).override(TagService, …)` replaces a service of AFFiNE for the whole app. The app uses more members than `services.d.ts` declares, and a replacement needs all of them. Extend AFFiNE's class to keep the rest. That works for `TagService`, `OrganizeService` and `WorkbenchService`: the constructors of the others need stores that plugins cannot get. Your plugin fails to start when it registers one of the seven services in any other scope, or with `service` instead of `override`.
 
 Do not define new element types for the canvas. A note that contains an unknown type does not open for anyone without your plugin. Use the stable canvas API, or a block of your own.

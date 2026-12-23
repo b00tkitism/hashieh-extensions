@@ -97,16 +97,32 @@ import { BaseTool, GfxControllerIdentifier } from "@blocksuite/affine/std/gfx";
 import { Service } from "@toeverything/infra";
 
 class InWorkspace extends Service {
-  constructor(readonly docs: unknown) { super(); }
+  constructor(readonly docs: unknown) {
+    super();
+    record.started.push("workspace");
+  }
 }
-class InPage extends Service {}
+class InPage extends Service {
+  constructor() {
+    super();
+    record.started.push("page");
+  }
+}
 class Stamp extends BaseTool {
   static override toolName = "org.example.stamp";
 }
-const record = { keys: 0, tool: false };
+const record = { keys: 0, tool: false, replaced: 0, started: [] as string[] };
 export function configure(host: InternalsConfigureHost) {
   const { WorkspaceScope, DocScope } = host.framework.scopes;
+  // The clients register this one after all the others.
+  class Workbench extends host.services.WorkbenchService {
+    constructor() {
+      super();
+      record.replaced++;
+    }
+  }
   host.framework.configure((draft) => {
+    draft.scope(WorkspaceScope).override(host.services.WorkbenchService, Workbench, []);
     draft.scope(WorkspaceScope).service(InWorkspace, [host.services.DocsService]);
     draft.scope(WorkspaceScope).scope(DocScope).service(InPage);
   });
@@ -135,6 +151,13 @@ export function configure(host: InternalsConfigureHost) {
   ]);
 }
 export function activate(ctx: InternalsContext) {
+  const start = () => {
+    if (ctx.workspaces.current) ctx.framework.get(InWorkspace);
+    if (ctx.workspaces.current?.activeDocId) ctx.framework.get(InPage);
+  };
+  start();
+  ctx.workspaces.onDidOpen(start);
+  ctx.docs.onDidChangeActive(start);
   Object.assign(globalThis, { insideContext: ctx, insideRecord: record, insideServices: { InWorkspace, InPage } });
 }`,
   },
@@ -287,6 +310,10 @@ try {
     "WorkbenchService",
     "WorkspacePropertyService",
   ]);
+  // The app itself uses the replacement, and the plugin started its own.
+  const { replaced, started } = await page.evaluate(() => window.insideRecord);
+  assert(replaced > 0, "WorkbenchService was not replaced");
+  assert.deepEqual([...new Set(started)].sort(), ["page", "workspace"]);
   const scoped = await page.evaluate(() => {
     const { framework, services } = window.insideContext;
     const { InWorkspace, InPage } = window.insideServices;
@@ -362,7 +389,7 @@ try {
   assert.deepEqual(errors, []);
   console.log(
     `${mobile ? "Mobile" : "Web"}: a portal, a decorated Lit element, repeat, ` +
-      "a block, a keymap, a canvas tool, seven services and two of its own work. Zero page errors.",
+      "a block, a keymap, a canvas tool, seven services, a replaced one and two of its own work. Zero page errors.",
   );
 } catch (error) {
   const page = browser?.contexts()[0]?.pages()[0];
