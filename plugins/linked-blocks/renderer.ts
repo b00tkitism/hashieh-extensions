@@ -284,9 +284,9 @@ export function activate(ctx: PluginContext) {
       }
     },
     click(text) {
-      if (ctx.commands.has("blocks.tags")) {
+      if (ctx.commands.has("workbench.tags")) {
         void ctx.commands
-          .execute("blocks.tags", text.slice(1))
+          .execute("workbench.tags", text.slice(1))
           .catch(ctx.log.error);
       }
     },

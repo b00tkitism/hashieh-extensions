@@ -14,7 +14,7 @@
   "contributes": {
     "slots": [
       {
-        "id": "annotation.layer",
+        "id": "annotations.layer",
         "slot": "viewer.pdf.overlay",
         "title": "PDF highlights"
       }

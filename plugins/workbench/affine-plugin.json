@@ -15,19 +15,19 @@
   "contributes": {
     "commands": [
       {
-        "id": "blocks.dashboard",
+        "id": "workbench.dashboard",
         "title": "Open live dashboard",
         "icon": "M4 4h6v9H4zM14 4h6v5h-6zM4 17h6v3H4zM14 13h6v7h-6z",
         "editor": { "title": "Live dashboard", "surfaces": ["slash"] }
       },
       {
-        "id": "blocks.tags",
+        "id": "workbench.tags",
         "title": "Browse block tags",
         "icon": "M10 3 6 21M18 3l-4 18M4 9h17M3 15h17",
         "editor": { "title": "Browse tags", "surfaces": ["slash"] }
       },
       {
-        "id": "blocks.inspect",
+        "id": "workbench.inspect",
         "title": "Inspect block properties and backlinks",
         "icon": "M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-6 3v4",
         "editor": {
@@ -37,13 +37,13 @@
         }
       },
       {
-        "id": "blocks.properties",
+        "id": "workbench.properties",
         "title": "Edit block properties",
         "icon": "M5 12h14M12 5v14"
       }
     ],
     "slots": [
-      { "id": "blocks.dashboard", "slot": "app.sidebar", "title": "Dashboard" }
+      { "id": "workbench.dashboard", "slot": "app.sidebar", "title": "Dashboard" }
     ]
   }
 }

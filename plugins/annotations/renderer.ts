@@ -157,7 +157,7 @@ export function activate(ctx: PluginContext) {
       body.append(form);
     });
   }
-  ctx.ui.slots.register<Page>("annotation.layer", (el, page) => {
+  ctx.ui.slots.register<Page>("annotations.layer", (el, page) => {
     const layer = document.createElement("div");
     layer.style.cssText = "position:absolute;inset:0;pointer-events:none";
     el.append(layer);

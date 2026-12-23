@@ -92,6 +92,39 @@ test("operator catalogs reject conflicting availability and ambiguous descriptor
   }
 });
 
+test("two published plugins cannot define the same command", async (t) => {
+  const ids = ["org.first.tasks", "org.second.tasks"];
+  const { change, selection } = await setup(
+    t,
+    await extraCatalog(
+      t,
+      ids.map((id) => ({
+        id,
+        platforms: ["web"],
+        changelog: [
+          { version: "1.0.0", notes: "First release.", breaking: true },
+        ],
+        contributes: { commands: [{ id: "tasks.add", title: "Add a task" }] },
+      })),
+    ),
+  );
+  assert.equal((await change(ids[0], "enabled")).status, 200);
+  const refused = await change(ids[1], "enabled");
+  assert.equal(refused.status, 409);
+  const { error } = await refused.json();
+  for (const text of [...ids, "tasks.add"]) {
+    assert(error.includes(text), error);
+  }
+  const { items, state } = await selection();
+  assert.equal(state.web[ids[1]], undefined);
+  assert.equal(
+    items.find(({ id }) => id === ids[1]).changelog,
+    "1.0.0: Breaking. First release.",
+  );
+  assert.equal((await change(ids[0], "disabled")).status, 200);
+  assert.equal((await change(ids[1], "enabled")).status, 200);
+});
+
 test("one verified descriptor serves the same revision on every route", async (t) => {
   const { get, change, selection } = await setup(t);
   const item = (await selection()).items.find((entry) => entry.id === graph);

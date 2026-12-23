@@ -24,7 +24,7 @@ import {
   validId,
   verifyArchive,
 } from "./catalog.mjs";
-import { validateManifest } from "./manifest.mjs";
+import { referencedFiles, validateManifest } from "./manifest.mjs";
 import { publishOutput } from "./output.mjs";
 
 export const shared = new Set([
@@ -158,9 +158,8 @@ export function compile(dir) {
 async function packageNames(dir, manifest, stage) {
   const names = new Set(await collectFiles(stage, ["dist"]));
   names.add("affine-plugin.json");
-  const settings = manifest.contributes?.settings?.$ref;
-  if (settings !== undefined) {
-    names.add(settings.replace(/^\.\//, ""));
+  for (const name of referencedFiles(manifest)) {
+    names.add(name);
   }
   if (await exists(join(dir, "THIRD-PARTY.txt"))) {
     names.add("THIRD-PARTY.txt");

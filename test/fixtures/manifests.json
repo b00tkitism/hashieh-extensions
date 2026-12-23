@@ -1,0 +1,633 @@
+{
+  "base": {
+    "id": "org.example.words",
+    "name": "Words",
+    "version": "1.0.0",
+    "sdkVersion": "1.0.0",
+    "tier": "stable",
+    "main": "dist/renderer.js",
+    "platforms": ["web"]
+  },
+  "cases": [
+    {
+      "name": "the smallest manifest",
+      "set": {}
+    },
+    {
+      "name": "every field",
+      "set": {
+        "$schema": "./node_modules/@affine-ext/api/affine-plugin.schema.json",
+        "description": "Counts words.",
+        "changelog": [
+          {
+            "version": "1.0.0",
+            "date": "2026-01-31",
+            "notes": "First.",
+            "breaking": false
+          }
+        ],
+        "icon": "M0 0h24v24z",
+        "author": {
+          "name": "Example",
+          "url": "https://example.org"
+        },
+        "homepage": "https://example.org/words",
+        "repository": "https://example.org/words.git",
+        "license": "MIT",
+        "publisherKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "engines": {
+          "affine": "~0.27.5"
+        },
+        "platforms": ["web", "desktop", "mobile", "android", "ios"],
+        "capabilities": ["storage", "workspace.write"],
+        "optionalCapabilities": ["net", "ai.generate", "ai.tools"],
+        "hosts": ["api.example.org", "*.example.org", "example.org:8443", "*"],
+        "activation": [
+          "onStartup",
+          "onDoc",
+          "onWorkspace",
+          "onCommand:words.count",
+          "onSlot:words.panel",
+          "onBlock:affine:paragraph",
+          "onView:words.main",
+          "onAITool:words.find"
+        ],
+        "dependencies": {
+          "org.example.base": "^1"
+        },
+        "optionalDependencies": {
+          "org.example.extra": "*"
+        },
+        "locales": {
+          "en": "locales/en.json",
+          "zh-Hans": "./locales/zh.json"
+        },
+        "lazyAssets": ["assets/words.bin"],
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.count",
+              "title": "Count",
+              "keybinding": "$mod+Shift+KeyY",
+              "icon": "M0 0",
+              "menus": ["doc.menu"],
+              "editor": {
+                "surfaces": ["slash", "more", "mobile"],
+                "title": "Count",
+                "aliases": ["count"],
+                "flavours": ["affine:paragraph"],
+                "selection": "text",
+                "write": true,
+                "multiple": true,
+                "group": "words",
+                "order": -1.5,
+                "description": "Counts."
+              }
+            }
+          ],
+          "slots": [
+            {
+              "id": "words.panel",
+              "slot": "doc.sidebar",
+              "title": "Words"
+            },
+            {
+              "id": "org.example.words.panel",
+              "slot": "app.sidebar",
+              "title": "Words"
+            }
+          ],
+          "views": [
+            {
+              "id": "words.main",
+              "title": "Words",
+              "icon": "M0 0",
+              "location": "main",
+              "keepMounted": true
+            }
+          ],
+          "aiTools": [
+            {
+              "id": "words.find",
+              "description": "Find words.",
+              "kind": "read"
+            }
+          ],
+          "settings": {
+            "$ref": "./settings.json"
+          },
+          "blockFlavours": ["org.example.words:card"],
+          "inlineAttributes": ["wordsRef", "org.example.words.ref"]
+        }
+      }
+    },
+    {
+      "name": "a changelog in one string",
+      "set": {
+        "changelog": "Counts words."
+      }
+    },
+    {
+      "name": "the same ID for a command and a slot",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.main",
+              "title": "A"
+            }
+          ],
+          "slots": [
+            {
+              "id": "words.main",
+              "slot": "settings",
+              "title": "B"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an unknown top-level field",
+      "set": {
+        "capability": ["net"]
+      },
+      "issue": ""
+    },
+    {
+      "name": "contributes.command",
+      "set": {
+        "contributes": {
+          "command": []
+        }
+      },
+      "issue": "contributes"
+    },
+    {
+      "name": "a misspelled command field",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.count",
+              "title": "Count",
+              "keybindings": "g"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0"
+    },
+    {
+      "name": "a misspelled editor field",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.count",
+              "title": "Count",
+              "editor": {
+                "surfaces": ["slash"],
+                "flavors": ["affine:paragraph"]
+              }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0.editor"
+    },
+    {
+      "name": "an extra slot field",
+      "set": {
+        "contributes": {
+          "slots": [
+            {
+              "id": "words.a",
+              "slot": "settings",
+              "title": "A",
+              "order": 1
+            }
+          ]
+        }
+      },
+      "issue": "contributes.slots.0"
+    },
+    {
+      "name": "an extra settings field",
+      "set": {
+        "contributes": {
+          "settings": {
+            "$ref": "a.json",
+            "title": "A"
+          }
+        }
+      },
+      "issue": "contributes.settings"
+    },
+    {
+      "name": "an extra engine",
+      "set": {
+        "engines": {
+          "affine": "*",
+          "node": "*"
+        }
+      },
+      "issue": "engines"
+    },
+    {
+      "name": "a misspelled slot",
+      "set": {
+        "contributes": {
+          "slots": [
+            {
+              "id": "words.a",
+              "slot": "app.sidbar",
+              "title": "A"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.slots.0.slot"
+    },
+    {
+      "name": "a foreign command ID",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "graph.open",
+              "title": "A"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0.id",
+      "schema": false
+    },
+    {
+      "name": "a prefix without its dot",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "wordsCount",
+              "title": "A"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0.id",
+      "schema": false
+    },
+    {
+      "name": "a prefix alone",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.",
+              "title": "A"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0.id",
+      "schema": false
+    },
+    {
+      "name": "a foreign slot ID",
+      "set": {
+        "contributes": {
+          "slots": [
+            {
+              "id": "panel",
+              "slot": "settings",
+              "title": "A"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.slots.0.id",
+      "schema": false
+    },
+    {
+      "name": "a foreign view ID",
+      "set": {
+        "contributes": {
+          "views": [
+            {
+              "id": "main",
+              "title": "A"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.views.0.id",
+      "schema": false
+    },
+    {
+      "name": "a foreign tool ID",
+      "set": {
+        "contributes": {
+          "aiTools": [
+            {
+              "id": "find",
+              "description": "A",
+              "kind": "read"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.aiTools.0.id",
+      "schema": false
+    },
+    {
+      "name": "two commands with one ID",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.a",
+              "title": "A"
+            },
+            {
+              "id": "words.a",
+              "title": "A"
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.1.id",
+      "schema": false
+    },
+    {
+      "name": "an empty icon",
+      "set": {
+        "icon": ""
+      },
+      "issue": "icon"
+    },
+    {
+      "name": "an SVG icon",
+      "set": {
+        "icon": "<svg/>"
+      },
+      "issue": "icon"
+    },
+    {
+      "name": "no editor surface",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.count",
+              "title": "Count",
+              "editor": {
+                "surfaces": []
+              }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0.editor.surfaces"
+    },
+    {
+      "name": "two toolbar placements",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.count",
+              "title": "Count",
+              "editor": {
+                "surfaces": ["toolbar", "more"]
+              }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0.editor.surfaces",
+      "schema": false
+    },
+    {
+      "name": "a write command without the capability",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.count",
+              "title": "Count",
+              "editor": {
+                "surfaces": ["slash"],
+                "write": true
+              }
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0.editor.write",
+      "schema": false
+    },
+    {
+      "name": "an unknown menu",
+      "set": {
+        "contributes": {
+          "commands": [
+            {
+              "id": "words.count",
+              "title": "Count",
+              "menus": ["doc.footer"]
+            }
+          ]
+        }
+      },
+      "issue": "contributes.commands.0.menus.0"
+    },
+    {
+      "name": "an unknown capability",
+      "set": {
+        "capabilities": ["node"]
+      },
+      "issue": "capabilities.0"
+    },
+    {
+      "name": "a capability both required and optional",
+      "set": {
+        "capabilities": ["net"],
+        "optionalCapabilities": ["net"]
+      },
+      "issue": "optionalCapabilities.0",
+      "schema": false
+    },
+    {
+      "name": "hosts without net",
+      "set": {
+        "hosts": ["example.org"]
+      },
+      "issue": "hosts",
+      "schema": false
+    },
+    {
+      "name": "a host with a scheme",
+      "set": {
+        "capabilities": ["net"],
+        "hosts": ["https://example.org"]
+      },
+      "issue": "hosts.0"
+    },
+    {
+      "name": "a wildcard for a whole top-level domain",
+      "set": {
+        "capabilities": ["net"],
+        "hosts": ["*.org"]
+      },
+      "issue": "hosts.0"
+    },
+    {
+      "name": "a port out of range",
+      "set": {
+        "capabilities": ["net"],
+        "hosts": ["example.org:70000"]
+      },
+      "issue": "hosts.0",
+      "schema": false
+    },
+    {
+      "name": "an unknown activation event",
+      "set": {
+        "activation": ["onDocument"]
+      },
+      "issue": "activation.0"
+    },
+    {
+      "name": "internals without engines",
+      "set": {
+        "tier": "internals"
+      },
+      "issue": "engines",
+      "schema": false
+    },
+    {
+      "name": "a dependency on itself",
+      "set": {
+        "optionalDependencies": {
+          "org.example.words": "*"
+        }
+      },
+      "issue": "optionalDependencies.org.example.words",
+      "schema": false
+    },
+    {
+      "name": "an invalid range",
+      "set": {
+        "dependencies": {
+          "org.example.base": "latest?"
+        }
+      },
+      "issue": "dependencies.org.example.base",
+      "schema": false
+    },
+    {
+      "name": "a changelog entry without a version",
+      "set": {
+        "changelog": [
+          {
+            "notes": "A"
+          }
+        ]
+      },
+      "issue": "changelog.0.version"
+    },
+    {
+      "name": "a misspelled changelog field",
+      "set": {
+        "changelog": [
+          {
+            "version": "1.0.0",
+            "note": "A",
+            "notes": "A"
+          }
+        ]
+      },
+      "issue": "changelog.0"
+    },
+    {
+      "name": "two changelog entries for one version",
+      "set": {
+        "changelog": [
+          {
+            "version": "1.0.0",
+            "notes": "A"
+          },
+          {
+            "version": "1.0.0",
+            "notes": "A"
+          }
+        ]
+      },
+      "issue": "changelog",
+      "schema": false
+    },
+    {
+      "name": "a homepage without HTTPS",
+      "set": {
+        "homepage": "http://example.org"
+      },
+      "issue": "homepage"
+    },
+    {
+      "name": "a hexadecimal publisher key",
+      "set": {
+        "publisherKey": "abababababababababababababababababababababababababababababababab"
+      },
+      "issue": "publisherKey"
+    },
+    {
+      "name": "a locale that is not JSON",
+      "set": {
+        "locales": {
+          "fa": "locales/fa.js"
+        }
+      },
+      "issue": "locales.fa"
+    },
+    {
+      "name": "a lazy file outside assets",
+      "set": {
+        "lazyAssets": ["dist/worker.js"]
+      },
+      "issue": "lazyAssets.0"
+    },
+    {
+      "name": "a path outside the package",
+      "set": {
+        "contributes": {
+          "settings": {
+            "$ref": "../settings.json"
+          }
+        }
+      },
+      "issue": "contributes.settings.$ref"
+    },
+    {
+      "name": "a foreign block flavour",
+      "set": {
+        "contributes": {
+          "blockFlavours": ["org.example.other:card"]
+        }
+      },
+      "issue": "contributes.blockFlavours.0",
+      "schema": false
+    },
+    {
+      "name": "a foreign inline attribute",
+      "set": {
+        "contributes": {
+          "inlineAttributes": ["bold"]
+        }
+      },
+      "issue": "contributes.inlineAttributes.0",
+      "schema": false
+    }
+  ]
+}

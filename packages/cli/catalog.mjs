@@ -2,7 +2,12 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
 import { unzipSync } from "fflate";
-import { packagePath, validId, validateManifest } from "./manifest.mjs";
+import {
+  packagePath,
+  referencedFiles,
+  validId,
+  validateManifest,
+} from "./manifest.mjs";
 
 export { validId };
 
@@ -92,13 +97,12 @@ export function readIndexedPackage(root, entry) {
   }
   const manifest = JSON.parse(bytes.get("affine-plugin.json"));
   validateManifest(manifest);
-  const settings = manifest.contributes?.settings?.$ref;
   if (
     manifest.id !== id ||
     manifest.version !== version ||
     !bytes.has(manifest.main) ||
     entry.sha256 !== files[manifest.main] ||
-    (settings && !bytes.has(settings.replace(/^\.\//, "")))
+    referencedFiles(manifest).some((name) => !bytes.has(name))
   ) {
     throw Error(`Manifest disagrees with catalog: ${id}`);
   }

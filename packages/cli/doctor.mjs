@@ -1,8 +1,17 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import semver from "semver";
 import { limits, readBounded } from "./catalog.mjs";
-import { validateManifest } from "./manifest.mjs";
+import {
+  findConflicts,
+  owns,
+  pendingFields,
+  referencedFiles,
+  slotNames,
+  suggest,
+  validateManifest,
+} from "./manifest.mjs";
+import { checkShortcut } from "./shortcuts.mjs";
 
 export { sdkVersion } from "./manifest.mjs";
 
@@ -17,6 +26,163 @@ export function inspectSource(dir) {
     throw Error(`Missing renderer.ts or renderer.tsx in ${dir}`);
   }
   return { file, manifest, renderer: join(dir, renderer) };
+}
+
+const ids = (items) => (items ?? []).map((item) => item.id);
+
+// An event that nothing fires leaves the plugin inactive without an error.
+function activationIssue(m, event, packages) {
+  const [kind, target] = event.split(/:(.*)/s);
+  const { contributes = {} } = m;
+  const missing = (field, names) =>
+    names.includes(target)
+      ? undefined
+      : `"${target}" is not declared in contributes.${field}.${
+          names.length ? ` ${suggest(target, names)}` : ""
+        }`;
+  if (kind === "onSlot") {
+    const own = ids(contributes.slots);
+    return slotNames.includes(target) || own.includes(target)
+      ? undefined
+      : `Unknown slot "${target}". ${suggest(target, [...own, ...slotNames])}`;
+  }
+  if (kind === "onView") {
+    return missing("views", ids(contributes.views));
+  }
+  if (kind === "onAITool") {
+    return missing("aiTools", ids(contributes.aiTools));
+  }
+  const provider = [
+    ...Object.keys(m.dependencies ?? {}),
+    ...Object.keys(m.optionalDependencies ?? {}),
+  ].find((id) =>
+    kind === "onBlock" ? target?.startsWith(id + ":") : owns(id, target ?? ""),
+  );
+  if (kind === "onCommand") {
+    const own = ids(contributes.commands);
+    // AFFiNE's own commands contain a colon, which a plugin's cannot.
+    if (own.includes(target) || target.includes(":")) {
+      return undefined;
+    }
+    if (!provider || owns(m.id, target)) {
+      return missing("commands", own);
+    }
+    const source = packages.get(provider);
+    return !source || ids(source.contributes?.commands).includes(target)
+      ? undefined
+      : `${provider} does not declare the command "${target}"`;
+  }
+  if (kind === "onBlock") {
+    if (target.startsWith("affine:")) {
+      return undefined;
+    }
+    if (!provider) {
+      return missing("blockFlavours", contributes.blockFlavours ?? []);
+    }
+    const source = packages.get(provider);
+    return !source || source.contributes?.blockFlavours?.includes(target)
+      ? undefined
+      : `${provider} does not declare the block "${target}"`;
+  }
+  return undefined;
+}
+
+function inspectManifest(m, packages) {
+  const errors = [];
+  const warnings = [];
+  for (const event of m.activation ?? []) {
+    const issue = activationIssue(m, event, packages);
+    if (issue) {
+      errors.push(`${m.id}: activation ${event}: ${issue}`);
+    }
+  }
+  for (const { id, keybinding, editor } of m.contributes?.commands ?? []) {
+    if (keybinding) {
+      const found = checkShortcut(keybinding, { editor: !!editor });
+      const label = (text) => `${m.id}: shortcut of ${id}: ${text}`;
+      errors.push(...found.errors.map(label));
+      warnings.push(...found.warnings.map(label));
+    }
+  }
+  if (
+    Array.isArray(m.changelog) &&
+    !m.changelog.some(({ version }) => version === m.version)
+  ) {
+    warnings.push(`${m.id}: changelog has no entry for ${m.version}`);
+  }
+  for (const field of pendingFields(m)) {
+    warnings.push(`${m.id}: ${field} is accepted but has no effect yet`);
+  }
+  return { errors, warnings };
+}
+
+function sourceText(dir) {
+  const parts = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!/^(?:dist|catalog|node_modules|assets|\..*)$/.test(entry.name)) {
+        parts.push(sourceText(path));
+      }
+    } else if (entry.isFile() && /\.[cm]?[jt]sx?$/.test(entry.name)) {
+      parts.push(readFileSync(path, "utf8"));
+    }
+  }
+  return parts.join("\n");
+}
+
+/** Compare a manifest with the files beside it, without running any code. */
+export function inspectFiles(dir, m) {
+  const errors = [];
+  const warnings = [];
+  const settings = m.contributes?.settings?.$ref.replace(/^\.\//, "");
+  const locales = Object.values(m.locales ?? {}).map((path) =>
+    path.replace(/^\.\//, ""),
+  );
+  for (const path of referencedFiles(m)) {
+    try {
+      const bytes = readBounded(join(dir, path), limits.asset);
+      if (path !== settings && !locales.includes(path)) {
+        continue;
+      }
+      const value = JSON.parse(bytes);
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw Error("Expected a JSON object");
+      }
+      if (path !== settings) {
+        continue;
+      }
+      // The host refuses to load a plugin when this is anything else.
+      if (value.type !== "object") {
+        throw Error('The settings schema needs "type": "object"');
+      }
+      const unknown = (value.required ?? []).filter(
+        (key) => !Object.hasOwn(value.properties ?? {}, key),
+      );
+      if (unknown.length) {
+        throw Error(`Required but not described: ${unknown.join(", ")}`);
+      }
+    } catch (error) {
+      errors.push(
+        `${m.id}: ${path}: ${error.code === "ENOENT" ? "File not found" : error.message}`,
+      );
+    }
+  }
+  const source = sourceText(dir);
+  for (const [kind, items] of [
+    ["command", m.contributes?.commands],
+    ["slot", m.contributes?.slots],
+  ]) {
+    for (const item of items ?? []) {
+      // A plugin can also register a slot by its name, or build an ID.
+      if (![item.id, item.slot].some((name) => name && source.includes(name))) {
+        warnings.push(
+          `${m.id}: ${kind} ${item.id} is declared, but its ID is not in the source`,
+        );
+      }
+    }
+  }
+  return { errors, warnings };
 }
 
 // Inspect manifests without executing plugins, fetching packages or changing dist.
@@ -40,6 +206,12 @@ export function diagnose(manifests, { affine, platform } = {}) {
       errors.push(`Duplicate plugin ${m.id}`);
     }
     packages.set(m.id, m);
+  }
+  errors.push(...findConflicts(packages.values()));
+  for (const m of packages.values()) {
+    const found = inspectManifest(m, packages);
+    errors.push(...found.errors);
+    warnings.push(...found.warnings);
   }
   const visited = new Set();
   function visit(m, path) {
@@ -115,11 +287,23 @@ export function doctor(args) {
       dirs.push(arg);
     }
   }
-  const sources = (dirs.length ? dirs : ["."]).map(inspectSource);
-  const { report, warnings, errors } = diagnose(
-    sources.map((s) => s.manifest),
-    options,
-  );
+  const manifests = [];
+  const found = { errors: [], warnings: [] };
+  for (const dir of dirs.length ? dirs : ["."]) {
+    try {
+      const { manifest } = inspectSource(dir);
+      manifests.push(manifest);
+      const { errors, warnings } = inspectFiles(dir, manifest);
+      found.errors.push(...errors);
+      found.warnings.push(...warnings);
+    } catch (error) {
+      // Keep going, so that one run covers every plugin.
+      found.errors.push(`${dir}: ${error.message}`);
+    }
+  }
+  const { report, warnings, errors } = diagnose(manifests, options);
+  warnings.push(...found.warnings);
+  errors.unshift(...found.errors);
   for (const line of report) {
     console.log(line);
   }

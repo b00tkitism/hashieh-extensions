@@ -11,7 +11,7 @@ import {
 import { tagMatches } from "../../shared/tags";
 
 export function activate(ctx: PluginContext) {
-  ctx.commands.present("blocks.inspect", (_, surface) =>
+  ctx.commands.present("workbench.inspect", (_, surface) =>
     surface === "mobile" ? "Block info" : undefined,
   );
   ctx.ui.injectStyle(
@@ -607,18 +607,18 @@ export function activate(ctx: PluginContext) {
       },
     };
   }
-  ctx.commands.register("blocks.properties", selectProperty);
-  ctx.commands.register("blocks.inspect", inspect);
-  ctx.commands.register("blocks.tags", browseTags);
-  ctx.commands.register("blocks.dashboard", () =>
+  ctx.commands.register("workbench.properties", selectProperty);
+  ctx.commands.register("workbench.inspect", inspect);
+  ctx.commands.register("workbench.tags", browseTags);
+  ctx.commands.register("workbench.dashboard", () =>
     ctx.ui.openPanel("Live dashboard", dashboard, { width: 580 }),
   );
-  ctx.ui.slots.register("blocks.dashboard", (el) => {
+  ctx.ui.slots.register("workbench.dashboard", (el) => {
     const open = button(
       "Dashboard",
       () => {
         ctx.ui.dismiss(el);
-        return ctx.commands.execute("blocks.dashboard");
+        return ctx.commands.execute("workbench.dashboard");
       },
       "dashboard",
       "hsh-nav",

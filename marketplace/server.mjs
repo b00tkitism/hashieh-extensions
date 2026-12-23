@@ -15,6 +15,10 @@ import {
   readBounded,
   readIndexedPackage,
 } from "create-affine-plugin/catalog.mjs";
+import {
+  changelogText,
+  findConflicts,
+} from "create-affine-plugin/manifest.mjs";
 import semver from "semver";
 
 const here = import.meta.dirname;
@@ -130,6 +134,15 @@ function validate(packages, state) {
       check(id);
     }
   }
+  // Users of this catalog could never enable both.
+  const [conflict] = findConflicts(
+    [...packages.values()]
+      .map(({ manifest }) => manifest)
+      .filter(({ id }) => selection[id] === "enabled"),
+  );
+  if (conflict) {
+    throw Error(`${conflict}. Publish only one of these plugins.`);
+  }
 }
 
 export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
@@ -179,7 +192,7 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
     optionalDependencies: m.optionalDependencies ?? {},
     sdkVersion: m.sdkVersion,
     affine: m.engines?.affine,
-    changelog: m.changelog,
+    changelog: changelogText(m),
     tier: m.tier,
     zipSha256: entry.zipSha256,
   }));

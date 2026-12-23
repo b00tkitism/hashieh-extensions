@@ -42,7 +42,7 @@ export function draw(
 }
 
 export function activate(ctx: PluginContext) {
-  ctx.commands.register("example.diagram", async () => {
+  ctx.commands.register("diagram.insert", async () => {
     const canvas = await ctx.canvas.open();
     const doc = await ctx.docs.current();
     if (

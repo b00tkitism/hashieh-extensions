@@ -26,9 +26,16 @@ import {
   readPackage,
 } from "../packages/cli/catalog.mjs";
 import { publishOutput } from "../packages/cli/output.mjs";
-import { validateManifest } from "../packages/cli/manifest.mjs";
+import {
+  findConflicts,
+  manifestIssues,
+  pendingFields,
+  validateManifest,
+} from "../packages/cli/manifest.mjs";
+import { checkShortcut } from "../packages/cli/shortcuts.mjs";
 import {
   diagnose,
+  inspectFiles,
   inspectSource,
   sdkVersion,
 } from "../packages/cli/doctor.mjs";
@@ -57,6 +64,245 @@ test("doctor distinguishes generation consent from tool consent on every support
   assert.throws(
     () => validateManifest({ ...manifest, capabilities: ["ai.execute"] }),
     /Invalid manifest/,
+  );
+});
+
+const table = JSON.parse(await readFile("test/fixtures/manifests.json"));
+for (const { name, set, issue } of table.cases) {
+  // The host runs the same table in plugin-host/test/sdk-manifest.mjs.
+  test(`manifest: ${name}`, () => {
+    const input = { ...table.base, ...set };
+    if (issue === undefined) {
+      validateManifest(input);
+      return;
+    }
+    const paths = manifestIssues(input).map(({ path }) => path);
+    assert(paths.includes(issue), `${issue} not in ${paths}`);
+    assert.throws(
+      () => validateManifest(input),
+      (error) =>
+        error.message.includes(`Invalid manifest at ${issue || "root"}: `),
+    );
+  });
+}
+
+test("one report lists every problem in a manifest and suggests names", () => {
+  const input = {
+    ...table.base,
+    capabilites: ["net"],
+    contributes: {
+      command: [],
+      commands: [
+        { id: "graph.open", title: "", editor: { surface: ["slash"] } },
+      ],
+      slots: [{ id: "words.a", title: "A", slot: "app.sidbar" }],
+    },
+  };
+  const issues = manifestIssues(input);
+  const at = (path) =>
+    issues.filter((issue) => issue.path === path).map((x) => x.message);
+  assert.match(at("")[0], /"capabilites".*"capabilities"/);
+  assert.match(at("contributes")[0], /"command".*"commands"/);
+  assert.match(at("contributes.commands.0.id")[0], /"words\."/);
+  assert.equal(at("contributes.commands.0.title").length, 1);
+  assert.match(at("contributes.commands.0.editor")[0], /"surface".*"surfaces"/);
+  assert.match(
+    at("contributes.slots.0.slot")[0],
+    /"app\.sidbar".*"app\.sidebar"/,
+  );
+  assert.throws(
+    () => validateManifest(input),
+    (error) => error.message.split("\n").length === issues.length,
+  );
+  for (const value of [null, [], "text", { contributes: [] }]) {
+    assert.notEqual(manifestIssues(value).length, 0);
+  }
+  const [slot] = manifestIssues({
+    ...table.base,
+    contributes: {
+      slots: [{ id: "words.a", title: "A", slot: "edgeless.toolbar" }],
+    },
+  });
+  assert.match(
+    slot.message,
+    /one of: app\.sidebar, doc\.sidebar, settings, viewer/,
+  );
+});
+
+test("doctor rejects activation events that nothing fires", () => {
+  const manifest = (activation, more) => ({
+    ...table.base,
+    contributes: {
+      commands: [{ id: "words.count", title: "Count" }],
+      slots: [{ id: "words.panel", title: "Words", slot: "doc.sidebar" }],
+      blockFlavours: ["org.example.words:card"],
+    },
+    activation,
+    ...more,
+  });
+  const provider = {
+    ...table.base,
+    id: "org.example.base",
+    contributes: {
+      commands: [{ id: "base.open", title: "Open" }],
+      blockFlavours: ["org.example.base:card"],
+    },
+  };
+  const dependencies = { [provider.id]: "*" };
+  assert.deepEqual(
+    diagnose([
+      manifest(
+        [
+          "onStartup",
+          "onCommand:words.count",
+          "onCommand:affine:open-settings",
+          "onCommand:base.open",
+          "onSlot:words.panel",
+          "onSlot:app.sidebar",
+          "onBlock:affine:paragraph",
+          "onBlock:org.example.words:card",
+          "onBlock:org.example.base:card",
+        ],
+        { dependencies },
+      ),
+      provider,
+    ]).errors,
+    [],
+  );
+  for (const [event, message] of [
+    ["onCommand:words.cuont", /Did you mean "words\.count"/],
+    ["onCommand:graph.open", /"graph\.open" is not declared/],
+    ["onCommand:base.close", /org\.example\.base does not declare/],
+    ["onSlot:doc.sidebr", /Did you mean "doc\.sidebar"/],
+    ["onSlot:words.pane", /Did you mean "words\.panel"/],
+    ["onBlock:org.example.words:crad", /Did you mean/],
+    ["onBlock:org.example.base:row", /org\.example\.base does not declare/],
+    ["onView:words.main", /not declared in contributes\.views/],
+    ["onAITool:words.find", /not declared in contributes\.aiTools/],
+  ]) {
+    const { errors } = diagnose([
+      manifest([event], { dependencies }),
+      provider,
+    ]);
+    assert.equal(errors.length, 1, event);
+    assert.match(errors[0], message);
+    assert(errors[0].includes(event));
+  }
+});
+
+test("doctor names both plugins that define one command, and fields without effect", () => {
+  const make = (id, contributes) => ({ ...table.base, id, contributes });
+  const commands = [{ id: "graph.open", title: "Open" }];
+  const slots = [{ id: "graph.panel", slot: "settings", title: "Graph" }];
+  const rivals = ["com.first.graph", "org.second.graph"];
+  for (const order of [rivals, rivals.toReversed()]) {
+    const { errors } = diagnose(
+      order.map((id) => make(id, { commands, slots })),
+    );
+    assert.deepEqual(errors, [
+      `${order[0]} and ${order[1]} both define the command graph.open`,
+    ]);
+    assert.deepEqual(findConflicts(order.map((id) => make(id, { slots }))), []);
+  }
+  const { set } = table.cases.find(({ name }) => name === "every field");
+  const complete = { ...table.base, ...set };
+  assert.deepEqual(pendingFields(table.base), []);
+  const { warnings } = diagnose([complete]);
+  for (const field of pendingFields(complete)) {
+    assert(warnings.some((line) => line.includes(`${field} is accepted`)));
+  }
+  assert(pendingFields(complete).includes("hosts"));
+  assert.match(
+    diagnose([{ ...complete, version: "1.1.0" }]).warnings.join("\n"),
+    /changelog has no entry for 1\.1\.0/,
+  );
+});
+
+test("doctor explains shortcuts that would never run", () => {
+  const editor = { editor: true };
+  for (const value of [
+    "$mod+Shift+KeyY",
+    "$mod+k",
+    "g i",
+    "?",
+    "F2",
+    "$mod++",
+  ]) {
+    assert.deepEqual(checkShortcut(value, editor), {
+      errors: [],
+      warnings: [],
+    });
+  }
+  for (const [value, message] of [
+    ["Ctrl+K", /"Ctrl".*\$mod or Control/],
+    ["cmd+K", /\$mod or Meta/],
+    ["shift+K", /Use Shift/],
+    ["$mod+Esc", /Unknown key "Esc"/],
+    ["$mod+", /Unknown key|Missing key/],
+    ["g  i", /Missing key/],
+    ["Alt+Alt+F2", /Repeated modifier/],
+  ]) {
+    assert.match(checkShortcut(value).errors.join("\n"), message, value);
+  }
+  const warn = (value, options) =>
+    checkShortcut(value, options).warnings.join("\n");
+  assert.match(warn("Alt+Shift+W"), /Use "KeyW"/);
+  assert.match(warn("Alt+KeyW", editor), /Add \$mod/);
+  assert.equal(warn("Alt+KeyW"), "");
+  assert.equal(warn("$mod+Alt+KeyW", editor), "");
+  assert.match(warn("$mod+Shift+1"), /Digit1/);
+});
+
+test("doctor compares the manifest with the plugin's files and covers every folder", async (t) => {
+  const dir = await create(t);
+  const { file, manifest } = inspectSource(dir);
+  assert.deepEqual(inspectFiles(dir, manifest), { errors: [], warnings: [] });
+  const { commands } = manifest.contributes;
+  const changed = {
+    ...manifest,
+    locales: { fa: "./locales/fa.json" },
+    contributes: {
+      commands: [...commands, { id: "template.lost", title: "Lost" }],
+      settings: { $ref: "./settings.json" },
+    },
+  };
+  const inspect = () => inspectFiles(dir, changed);
+  assert.equal(inspect().errors.length, 2);
+  assert.match(inspect().errors[0], /settings\.json: File not found/);
+  assert.match(inspect().warnings[0], /template\.lost is declared/);
+  await mkdir(join(dir, "locales"));
+  await writeFile(join(dir, "locales/fa.json"), "{}");
+  for (const [text, message] of [
+    ["{", /JSON/],
+    ["[]", /JSON object/],
+    ['{"type":"array"}', /"type": "object"/],
+    ['{"type":"object","required":["size"]}', /not described: size/],
+  ]) {
+    await writeFile(join(dir, "settings.json"), text);
+    assert.equal(inspect().errors.length, 1);
+    assert.match(inspect().errors[0], message);
+  }
+  await writeFile(join(dir, "settings.json"), '{"type":"object"}');
+  assert.deepEqual(inspect().errors, []);
+  await writeFile(file, JSON.stringify(changed));
+  const { files } = await packagePlugin(dir, join(dir, "catalog"));
+  assert(files["locales/fa.json"] && files["settings.json"]);
+  const other = join(dir, "../other");
+  await mkdir(other);
+  await writeFile(
+    join(other, "affine-plugin.json"),
+    JSON.stringify({ ...manifest, id: "bad" }),
+  );
+  await rm(join(dir, "settings.json"));
+  assert.throws(
+    () =>
+      execFileSync(
+        process.execPath,
+        ["packages/cli/build.mjs", "doctor", other, dir],
+        { encoding: "utf8", stdio: "pipe" },
+      ),
+    ({ stderr }) =>
+      /plugin ID/.test(stderr) && /settings\.json: File not found/.test(stderr),
   );
 });
 
@@ -135,6 +381,8 @@ test("doctor checks the exact SDK, Android support, engines and dependency order
     ...manifest,
     id: "org.example.provider",
     version: "1.1.0",
+    activation: [],
+    contributes: {},
   };
   const required = { ...manifest, dependencies: { [provider.id]: "^1" } };
   const valid = diagnose([required, provider]);
@@ -510,6 +758,7 @@ test("standalone packs cannot invalidate indexed plugins or replace a ZIP with a
   const path = join(dir, "affine-plugin.json");
   const manifest = JSON.parse(await readFile(path));
   manifest.id += ".zip";
+  manifest.contributes = {};
   await writeFile(path, JSON.stringify(manifest));
   await assert.rejects(packagePlugin(dir, out), /indexed plugin/);
   assert.equal(await readFile(index, "utf8"), listing);
@@ -633,7 +882,7 @@ test("host-incompatible manifests cannot replace a working plugin", async (t) =>
   const entry = await packagePlugin(dir, out);
   const zip = join(out, entry.id + ".zip");
   const previous = await readFile(zip);
-  const slot = { id: "example", title: "Test", slot: "sidebar" };
+  const slot = { id: "template.example", title: "Test", slot: "app.sidebar" };
   await writeFile(join(dir, "node.ts"), "export const version = 1;");
   for (const change of [
     { version: "next" },

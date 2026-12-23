@@ -87,7 +87,7 @@ Review the source URL, ID, permissions and fingerprint. Web and mobile web check
 
 ## Contracts
 
-[`packages/api/index.d.ts`](packages/api/index.d.ts) is the stable contract. The SDK provides React and Lit slot mounts. Declare every command, slot, platform, dependency and requested capability. Return a disposable from every mount. Use `DocHandle.transact` for writes. Uninstall clears plugin device preferences and SDK local collections. Synced block, workspace and blob data remain.
+[`packages/api/index.d.ts`](packages/api/index.d.ts) is the stable contract. The SDK provides React and Lit slot mounts. Declare every command, slot, platform, dependency and requested capability. [The manifest guide](docs/manifest.md) lists the slots with their props, the rules for IDs, activation events and shortcuts. Return a disposable from every mount. Use `DocHandle.transact` for writes. Uninstall clears plugin device preferences and SDK local collections. Synced block, workspace and blob data remain.
 
 ### Building a collaborative editor
 
@@ -119,7 +119,7 @@ node --test marketplace/test/*.test.mjs test/browser/excalidraw.mjs
 
 After building `@affine/web` with `PUBLIC_PATH=/` in the candidate checkout and installing its Playwright browsers, run `npm run test:native -- ../affine` and `npm run test:native -- ../affine --webkit`. These tests use an isolated npm installation. A local run expects a populated npm cache; CI may fetch missing dependencies.
 
-`doctor` checks source manifests, the exact SDK version, platforms, required dependencies and cycles offline without executing renderers or changing `dist`. Missing optional providers produce warnings. The upgrade check imports host version and limit definitions, checks the shared module table, checks both source directories and compares generated declarations **without writing**. Review any upstream differences before adding `--write` to regenerate the declarations. `--bump` also changes the engine ranges for internals plugins. Review the diff and rerun the read-only check.
+`doctor` checks source manifests, slot names, activation events, shortcuts, the files a manifest names, the exact SDK version, platforms, required dependencies, cycles and command IDs that two plugins share. It works offline without executing renderers or changing `dist`. Missing optional providers and fields without effect yet produce warnings. The upgrade check imports host version and limit definitions, checks the shared module table, checks both source directories and compares generated declarations **without writing**. Review any upstream differences before adding `--write` to regenerate the declarations. `--bump` also changes the engine ranges for internals plugins. Review the diff and rerun the read-only check.
 
 The contract check compares SDK methods with actual runtime objects. The [consumer fixture](test/integration/host.mjs) uses the fork’s own host and Yjs instance with disposable workspaces and IndexedDB. Internals plugins must declare `engines.affine`. For new editor contributions use the stable adapters below. The compiler rewrites shared imports to the host table so editor services and data types keep their identity.
 
@@ -141,11 +141,11 @@ Use `doc.records(blockId)` for JSON fields. Each key merges independently, inclu
 
 ### A contextual command
 
-To add a word count to the selection menu, use this declaration in `contributes.commands` and register its handler in `activate`. Add `"onCommand:example.count"` to `activation` to activate on first use.
+To add a word count to the selection menu, use this declaration in `contributes.commands` and register its handler in `activate`. The ID starts with the last segment of the plugin ID, here `org.example.words`. Running the command activates the plugin.
 
 ```json
 {
-  "id": "example.count",
+  "id": "words.count",
   "title": "Count selected words",
   "editor": { "surfaces": ["more", "mobile"], "selection": "text" }
 }
@@ -155,7 +155,7 @@ To add a word count to the selection menu, use this declaration in `contributes.
 import type { PluginContext, Selection } from "@affine-ext/api";
 
 export function activate(ctx: PluginContext) {
-  ctx.commands.register("example.count", arg => {
+  ctx.commands.register("words.count", arg => {
     const at = (arg as Selection | undefined) ?? ctx.selection.get();
     const words = at?.selected.trim().match(/\S+/gu);
     ctx.ui.notify(words ? `${words.length} words` : "Select some text first");

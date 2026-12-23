@@ -5,6 +5,8 @@ export const sdkVersion = "1.0.0";
 
 // Match the host's manifest contract without importing an AFFiNE checkout.
 // Validate the parsed input but keep the author's original bytes for the ZIP.
+// The host's test/sdk-manifest.mjs runs test/fixtures/manifests.json through
+// both validators and packages/api/affine-plugin.schema.json.
 const identifier = z
   .string()
   .max(160)
@@ -17,9 +19,67 @@ export function validId(id) {
   );
 }
 
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(
+        next[j - 1] + 1,
+        row[j] + 1,
+        row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    row = next;
+  }
+  return row.at(-1);
+}
+
+/** Say which valid name was probably meant, or list them all. */
+export function suggest(value, names) {
+  const [best] = names
+    .map((name) => [
+      distance(String(value).toLowerCase(), name.toLowerCase()),
+      name,
+    ])
+    .sort(([a], [b]) => a - b);
+  return best && best[0] <= Math.max(2, best[1].length / 4)
+    ? `Did you mean "${best[1]}"?`
+    : `Expected one of: ${names.join(", ")}`;
+}
+
+// Unknown fields are errors at every level. Ignoring one would leave a
+// healthy report for a feature that never appears.
+function object(shape) {
+  const names = Object.keys(shape);
+  return z
+    .object(shape, {
+      errorMap: (issue, { defaultError }) => ({
+        message:
+          issue.code === "unrecognized_keys"
+            ? issue.keys
+                .map((key) => `Unknown field "${key}". ${suggest(key, names)}`)
+                .join(". ")
+            : defaultError,
+      }),
+    })
+    .strict();
+}
+const oneOf = (label, names) =>
+  z.enum(names, {
+    errorMap: (issue, { data, defaultError }) => ({
+      message:
+        issue.code === "invalid_enum_value"
+          ? `Unknown ${label} "${data}". ${suggest(data, names)}`
+          : defaultError,
+    }),
+  });
+
 export const packagePath = /^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/;
 const name = z.string().min(1).max(200);
 const token = z.string().regex(/^[\w.-]+$/);
+const isVersion = (value) => !!semver.valid(value);
+const isUnique = (items) => new Set(items).size === items.length;
 const range = z
   .string()
   .min(1)
@@ -28,137 +88,427 @@ const icon = z
   .string()
   .max(2048)
   .regex(/^[Mm][MmLlHhVvCcSsQqTtAaZz\d.,\s+-]*$/, "Expected SVG path data");
+const link = z
+  .string()
+  .max(2048)
+  .regex(/^https:\/\//, "Expected an HTTPS address")
+  .url();
+const file = z
+  .string()
+  .transform((path) => path.replace(/^\.\//, ""))
+  .pipe(z.string().regex(packagePath, "Expected a path inside the package"));
+
+export const slotNames = [
+  "app.sidebar",
+  "doc.sidebar",
+  "settings",
+  "viewer.pdf.overlay",
+];
+const capability = oneOf("capability", [
+  "storage",
+  "workspace.write",
+  "net",
+  "ai.generate",
+  "ai.tools",
+]);
 const surfaces = z
-  .array(z.enum(["toolbar", "more", "slash", "mobile"]))
+  .array(oneOf("surface", ["toolbar", "more", "slash", "mobile"]))
   .nonempty()
   .refine(
     (items) =>
-      new Set(items).size === items.length &&
-      !(items.includes("toolbar") && items.includes("more")),
+      isUnique(items) && !(items.includes("toolbar") && items.includes("more")),
     "Duplicate editor placement",
   );
-const command = z.object({
+const command = object({
   id: token,
   title: name,
   keybinding: name.optional(),
   icon: icon.optional(),
-  editor: z
-    .object({
-      surfaces,
-      title: name.optional(),
-      aliases: z.array(name).optional(),
-      flavours: z.array(name).nonempty().optional(),
-      selection: z.enum(["text", "caret", "block"]).optional(),
-      write: z.boolean().optional(),
-    })
+  menus: z
+    .array(
+      oneOf("menu", ["doc.header", "doc.menu", "docs.context", "app.export"]),
+    )
+    .nonempty()
+    .refine(isUnique, "Duplicate menu")
     .optional(),
+  editor: object({
+    surfaces,
+    title: name.optional(),
+    aliases: z.array(name).optional(),
+    flavours: z.array(name).nonempty().optional(),
+    selection: oneOf("selection", ["text", "caret", "block"]).optional(),
+    write: z.boolean().optional(),
+    multiple: z.boolean().optional(),
+    group: name.optional(),
+    order: z.number().finite().optional(),
+    description: z.string().min(1).max(400).optional(),
+  }).optional(),
 });
-const slot = z.object({ id: token, title: name, slot: token });
-const uniqueIds = (items) =>
-  new Set(items.map((item) => item.id)).size === items.length;
-const settings = z.object({
-  $ref: z
-    .string()
-    .transform((path) => path.replace(/^\.\//, ""))
-    .pipe(z.string().regex(packagePath)),
+const slot = object({
+  id: token,
+  title: name,
+  slot: oneOf("slot", slotNames),
 });
-const schema = z
-  .object({
-    id: z.string().refine(validId, "Invalid or reserved plugin ID"),
-    name,
-    description: z.string().max(400).optional(),
-    changelog: z.string().max(2000).optional(),
-    icon: icon.optional(),
-    version: z
-      .string()
-      .refine((value) => !!semver.valid(value), "Invalid version"),
-    sdkVersion: z.literal(sdkVersion),
-    engines: z.object({ affine: range }).optional(),
-    tier: z.enum(["stable", "internals"]),
-    main: z.literal("dist/renderer.js"),
-    activation: z
-      .array(
-        z
+const view = object({
+  id: token,
+  title: name,
+  icon: icon.optional(),
+  location: oneOf("location", ["main", "sidebar"]).optional(),
+  keepMounted: z.boolean().optional(),
+});
+const aiTool = object({
+  id: z.string().regex(/^[a-z][a-z0-9._-]{0,63}$/),
+  description: z.string().trim().min(1).max(400),
+  kind: oneOf("kind", ["read", "propose-edit"]),
+});
+const changelog = z.union([
+  z.string().max(2000),
+  z
+    .array(
+      object({
+        version: z.string().refine(isVersion, "Invalid version"),
+        date: z
           .string()
-          .regex(/^on(Startup|Workspace|Doc|(?:Command|Block|Slot):[\w.:-]+)$/),
-      )
-      .optional(),
-    dependencies: z.record(identifier, range).optional(),
-    optionalDependencies: z.record(identifier, range).optional(),
-    capabilities: z
-      .array(
-        z.enum([
-          "storage",
-          "workspace.write",
-          "net",
-          "ai.generate",
-          "ai.tools",
-        ]),
-      )
-      .default([]),
-    platforms: z
-      .array(z.enum(["desktop", "web", "mobile", "ios", "android"]))
-      .nonempty(),
-    contributes: z
-      .object({
-        commands: z
-          .array(command)
-          .refine(uniqueIds, "Duplicate command ID")
-          .default([]),
-        slots: z.array(slot).refine(uniqueIds, "Duplicate slot ID").optional(),
-        settings: settings.optional(),
-        blockFlavours: z
-          .array(z.string().regex(/^[\w.-]+:[\w-]+$/))
-          .default([]),
-        inlineAttributes: z.array(z.string().regex(/^[\w.-]+$/)).default([]),
-      })
-      .default({}),
-  })
-  .strict();
+          .regex(
+            /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/,
+            "Expected YYYY-MM-DD",
+          )
+          .optional(),
+        notes: z.string().min(1).max(2000),
+        breaking: z.boolean().optional(),
+      }),
+    )
+    .nonempty()
+    .max(100)
+    .refine(
+      (items) => isUnique(items.map((item) => item.version)),
+      "Duplicate version",
+    )
+    .refine(
+      (items) =>
+        items.reduce((sum, { notes }) => sum + notes.length, 0) <= 20_000,
+      "Expected at most 20,000 characters of notes",
+    ),
+]);
+const host = z
+  .string()
+  .max(260)
+  .regex(
+    /^(?:\*|(?:\*\.(?=[^.]+\.))?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::[1-9]\d{0,4})?)$/,
+    'Expected a lowercase host such as "api.example.org", "*.example.org" or "*"',
+  )
+  .refine((value) => !(Number(value.split(":")[1]) > 65535), "Invalid port");
 
-export function validateManifest(input) {
-  const result = schema.safeParse(input);
-  if (!result.success) {
-    const { path, message } = result.error.issues[0];
-    throw Error(`Invalid manifest at ${path.join(".") || "root"}: ${message}`);
+const schema = object({
+  $schema: z.string().optional(),
+  id: z.string().refine(validId, "Invalid or reserved plugin ID"),
+  name,
+  description: z.string().max(400).optional(),
+  changelog: changelog.optional(),
+  icon: icon.optional(),
+  author: object({ name, url: link.optional() }).optional(),
+  homepage: link.optional(),
+  repository: link.optional(),
+  license: z.string().min(1).max(100).optional(),
+  publisherKey: z
+    .string()
+    .regex(
+      /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/,
+      "Expected a 32-byte Ed25519 public key in base64",
+    )
+    .optional(),
+  version: z.string().refine(isVersion, "Invalid version"),
+  sdkVersion: z.literal(sdkVersion),
+  engines: object({ affine: range }).optional(),
+  tier: oneOf("tier", ["stable", "internals"]),
+  main: z.literal("dist/renderer.js"),
+  activation: z
+    .array(
+      z
+        .string()
+        .regex(
+          /^on(Startup|Workspace|Doc|(?:Command|Block|Slot|View|AITool):[\w.:-]+)$/,
+          "Unknown activation event",
+        ),
+    )
+    .optional(),
+  dependencies: z.record(identifier, range).optional(),
+  optionalDependencies: z.record(identifier, range).optional(),
+  capabilities: z.array(capability).optional(),
+  optionalCapabilities: z
+    .array(capability)
+    .refine(isUnique, "Duplicate capability")
+    .optional(),
+  hosts: z.array(host).max(64).refine(isUnique, "Duplicate host").optional(),
+  platforms: z
+    .array(oneOf("platform", ["desktop", "web", "mobile", "ios", "android"]))
+    .nonempty(),
+  locales: z
+    .record(
+      z
+        .string()
+        .regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, "Expected a language tag"),
+      file.refine((path) => path.endsWith(".json"), "Expected a JSON file"),
+    )
+    .optional(),
+  lazyAssets: z
+    .array(
+      file.refine(
+        (path) => path.startsWith("assets/"),
+        "Expected a file under assets/",
+      ),
+    )
+    .refine(isUnique, "Duplicate asset")
+    .optional(),
+  contributes: object({
+    commands: z.array(command).optional(),
+    slots: z.array(slot).optional(),
+    views: z.array(view).optional(),
+    aiTools: z.array(aiTool).optional(),
+    settings: object({ $ref: file }).optional(),
+    blockFlavours: z.array(z.string().regex(/^[\w.-]+:[\w-]+$/)).optional(),
+    inlineAttributes: z.array(token).optional(),
+  }).optional(),
+});
+
+const isObject = (value) =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+const fields = (value) => (isObject(value) ? value : {});
+const list = (value) => (Array.isArray(value) ? value : []);
+const strings = (value) =>
+  list(value).map((item) => (typeof item === "string" ? item : ""));
+const prefixOf = (id) => id.slice(id.lastIndexOf(".") + 1);
+/** Whether a command, slot, view or tool ID belongs to a plugin. */
+export function owns(pluginId, id) {
+  return [pluginId, prefixOf(pluginId)].some(
+    (prefix) => id.startsWith(prefix + ".") && id.length > prefix.length + 1,
+  );
+}
+
+// Rules that span fields. These read the raw input, so that one report also
+// covers a manifest that breaks the schema elsewhere.
+function relations(input, report) {
+  const id = typeof input.id === "string" ? input.id : "";
+  const contributes = fields(input.contributes);
+  const capabilities = strings(input.capabilities);
+  const optional = strings(input.optionalCapabilities);
+  if (input.tier === "internals" && !input.engines) {
+    report(["engines"], "Internals require engines.affine");
   }
-  const { id, tier, engines, capabilities, contributes } = result.data;
-  for (const key of Object.keys(result.data.optionalDependencies ?? {})) {
-    if (key === id || Object.hasOwn(result.data.dependencies ?? {}, key)) {
-      throw Error(`Invalid optional dependency ${key}`);
+  for (const key of Object.keys(fields(input.optionalDependencies))) {
+    if (key === id || Object.hasOwn(fields(input.dependencies), key)) {
+      report(
+        ["optionalDependencies", key],
+        `Invalid optional dependency ${key}`,
+      );
     }
   }
-  if (tier === "internals" && !engines) {
-    throw Error("Invalid manifest: internals require engines.affine");
-  }
-  for (const command of contributes.commands) {
-    if (command.editor?.write && !capabilities.includes("workspace.write")) {
-      throw Error(`Invalid manifest: ${command.id} requires workspace.write`);
+  optional.forEach((value, index) => {
+    if (value && capabilities.includes(value)) {
+      report(["optionalCapabilities", index], `${value} is already required`);
     }
-  }
-  const { blockFlavours, inlineAttributes } = contributes;
+  });
   if (
-    new Set(blockFlavours).size !== blockFlavours.length ||
-    new Set(inlineAttributes).size !== inlineAttributes.length
+    input.hosts !== undefined &&
+    ![...capabilities, ...optional].includes("net")
   ) {
-    throw Error("Invalid manifest: duplicate editor contribution");
+    report(["hosts"], "hosts requires the net capability");
   }
-  for (const flavour of blockFlavours) {
-    if (!flavour.startsWith(id + ":")) {
-      throw Error(`Invalid manifest: invalid block flavour ${flavour}`);
-    }
-  }
-  const prefix = id.split(".").at(-1);
-  for (const field of inlineAttributes) {
+  list(contributes.commands).forEach((item, index) => {
     if (
-      tier !== "stable" ||
+      fields(fields(item).editor).write &&
+      !capabilities.includes("workspace.write")
+    ) {
+      report(
+        ["contributes", "commands", index, "editor", "write"],
+        `${item.id} requires workspace.write`,
+      );
+    }
+  });
+  for (const key of ["commands", "slots", "views", "aiTools"]) {
+    const seen = new Set();
+    list(contributes[key]).forEach((item, index) => {
+      const value = fields(item).id;
+      if (typeof value !== "string") {
+        return;
+      }
+      const path = ["contributes", key, index, "id"];
+      if (id && !owns(id, value)) {
+        report(
+          path,
+          `"${value}" must start with "${prefixOf(id)}." or "${id}."`,
+        );
+      }
+      if (seen.has(value)) {
+        report(path, `Duplicate ID "${value}"`);
+      }
+      seen.add(value);
+    });
+  }
+  const blockFlavours = strings(contributes.blockFlavours);
+  const inlineAttributes = strings(contributes.inlineAttributes);
+  if (!isUnique(blockFlavours) || !isUnique(inlineAttributes)) {
+    report(["contributes"], "Duplicate editor contribution");
+  }
+  blockFlavours.forEach((flavour, index) => {
+    if (!flavour.startsWith(id + ":")) {
+      report(
+        ["contributes", "blockFlavours", index],
+        `Invalid block flavour ${flavour}; it must start with "${id}:"`,
+      );
+    }
+  });
+  const prefix = prefixOf(id);
+  inlineAttributes.forEach((field, index) => {
+    if (
+      input.tier !== "stable" ||
       !(
         field.startsWith(id + ".") ||
         (field.startsWith(prefix) &&
           /^[A-Z]\w*$/.test(field.slice(prefix.length)))
       )
     ) {
-      throw Error(`Invalid manifest: invalid inline attribute ${field}`);
+      report(
+        ["contributes", "inlineAttributes", index],
+        `Invalid inline attribute ${field}`,
+      );
+    }
+  });
+}
+
+// A union reports only that no form matched. Show the problems inside the
+// form the author chose.
+function expand(issue) {
+  if (issue.code !== "invalid_union") {
+    return [issue];
+  }
+  const chosen = issue.unionErrors.find(({ issues }) =>
+    issues.every(
+      ({ code, path }) =>
+        code !== "invalid_type" || path.length > issue.path.length,
+    ),
+  );
+  return chosen?.issues.flatMap(expand) ?? [issue];
+}
+
+/** Every problem in a parsed manifest, as `{ path, message }`. */
+export function manifestIssues(input) {
+  const result = schema.safeParse(input);
+  const issues = (result.error?.issues ?? [])
+    .flatMap(expand)
+    .map(({ path, message }) => ({ path: path.join("."), message }));
+  if (isObject(input)) {
+    relations(input, (path, message) =>
+      issues.push({ path: path.join("."), message }),
+    );
+  }
+  return issues;
+}
+
+export function validateManifest(input) {
+  const issues = manifestIssues(input);
+  if (issues.length) {
+    throw Error(
+      issues
+        .map(
+          ({ path, message }) =>
+            `Invalid manifest at ${path || "root"}: ${message}`,
+        )
+        .join("\n"),
+    );
+  }
+}
+
+/** Files the manifest names, besides those every package contains. */
+export function referencedFiles(manifest) {
+  const paths = [
+    manifest.contributes?.settings?.$ref,
+    ...Object.values(manifest.locales ?? {}),
+    ...(manifest.lazyAssets ?? []),
+  ];
+  return [
+    ...new Set(
+      paths
+        .filter((path) => path !== undefined)
+        .map((path) => path.replace(/^\.\//, "")),
+    ),
+  ];
+}
+
+/**
+ * IDs that two plugins cannot both use. The host refuses to enable the second
+ * one. Slots, views and AI tools are kept per plugin, so those never clash.
+ */
+export function findConflicts(manifests) {
+  const owners = new Map();
+  const conflicts = [];
+  for (const { id, contributes = {} } of manifests) {
+    const claims = [
+      ...(contributes.commands ?? []).map((item) => `command ${item.id}`),
+      ...(contributes.inlineAttributes ?? []).map(
+        (key) => `inline attribute ${key}`,
+      ),
+    ];
+    for (const claim of claims) {
+      const owner = owners.get(claim);
+      if (owner !== undefined && owner !== id) {
+        conflicts.push(`${owner} and ${id} both define the ${claim}`);
+      } else {
+        owners.set(claim, id);
+      }
     }
   }
+  return conflicts;
+}
+
+/** The changelog as plain text, newest release first. */
+export function changelogText({ changelog }) {
+  if (!Array.isArray(changelog)) {
+    return changelog;
+  }
+  return [...changelog]
+    .sort((a, b) => semver.compare(b.version, a.version))
+    .map(({ version, date, notes, breaking }) => {
+      const heading = date ? `${version} (${date})` : version;
+      return `${heading}: ${breaking ? "Breaking. " : ""}${notes}`;
+    })
+    .join("\n");
+}
+
+// Accepted now so that adding the feature later cannot make a manifest
+// invalid. Delete an entry in the change that makes the host act on it.
+const pending = [
+  ["author", (m) => m.author],
+  ["homepage", (m) => m.homepage],
+  ["repository", (m) => m.repository],
+  ["license", (m) => m.license],
+  ["publisherKey", (m) => m.publisherKey],
+  ["hosts", (m) => m.hosts],
+  ["optionalCapabilities", (m) => m.optionalCapabilities],
+  ["locales", (m) => m.locales],
+  ["lazyAssets", (m) => m.lazyAssets],
+  ["contributes.views", (m) => m.contributes?.views?.length],
+  ["contributes.aiTools", (m) => m.contributes?.aiTools?.length],
+  [
+    "activation onView",
+    (m) => m.activation?.some((event) => event.startsWith("onView:")),
+  ],
+  [
+    "activation onAITool",
+    (m) => m.activation?.some((event) => event.startsWith("onAITool:")),
+  ],
+  [
+    "contributes.commands menus",
+    (m) => m.contributes?.commands?.some((item) => item.menus),
+  ],
+  ...["multiple", "group", "order", "description"].map((key) => [
+    `contributes.commands editor.${key}`,
+    (m) =>
+      m.contributes?.commands?.some((item) => item.editor?.[key] !== undefined),
+  ]),
+];
+
+/** Fields in use that this SDK release accepts but no host reads yet. */
+export function pendingFields(manifest) {
+  return pending.filter(([, used]) => used(manifest)).map(([field]) => field);
 }

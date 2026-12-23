@@ -1,0 +1,75 @@
+# The plugin manifest
+
+`affine-plugin.json` tells the host what a plugin is and where it appears. [`Manifest`](../packages/api/types/manifest.d.ts) documents every field. For completion and checks in your editor, start the file with:
+
+```json
+{ "$schema": "./node_modules/@affine-ext/api/affine-plugin.schema.json" }
+```
+
+Unknown fields are errors at every level, in the CLI and in the host. Run `affine-plugin doctor` to see all problems at once. It also reads the settings and locale files the manifest names, checks activation events and shortcuts, and warns when a declared command or slot does not occur in the source. It never runs your code.
+
+## IDs
+
+Command, slot, view and AI tool IDs start with the plugin ID or its last segment, followed by a dot. `org.example.words` can declare `words.count` or `org.example.words.count`.
+
+Slots, views and tools are kept per plugin, so two plugins can use the same ID. Command IDs and inline attributes are shared by all plugins. Two authors can pick the same last segment and then the same command. The host does not start the second plugin and names the one to disable. This does not count as a failed start. Doctor reports it for the folders you pass, and the marketplace refuses to publish both. Use the full plugin ID to rule it out.
+
+Renaming a command after a release breaks plugins that call it with `ctx.commands.execute`.
+
+## Slots
+
+| `slot` | Where | On mobile | Props |
+|---|---|---|---|
+| `app.sidebar` | Main sidebar, above Favorites | Plugins sheet of an open note | None |
+| `doc.sidebar` | Plugins tab beside a note | Plugins sheet of that note | `docId`, `workspaceId` |
+| `settings` | The plugin's section in Settings → Plugins | Same | None |
+| `viewer.pdf.overlay` | Over each rendered page of a PDF | Same | `blobId`, `page` (from 0), `width`, `height`, `transform` |
+
+These are all the slots. None exists on the Edgeless canvas. Use editor commands, `ctx.canvas` or `ctx.ui.openPanel` there.
+
+```json
+"activation": ["onSlot:doc.sidebar"],
+"contributes": {
+  "slots": [{ "id": "words.panel", "slot": "doc.sidebar", "title": "Words" }]
+}
+```
+
+```ts
+ctx.ui.slots.register("doc.sidebar", (el, { docId, workspaceId }) => {
+  el.textContent = ctx.docs.title({ id: workspaceId }, docId) ?? "";
+  return { dispose: () => el.replaceChildren() };
+});
+```
+
+Registering by slot name gives the mount typed props from `SlotProps`. If you declare several entries for one slot, register each by its `id` and name the slot as a type argument: `register<"doc.sidebar">("words.panel", …)`. The slot stays empty until the plugin is active, so declare `onSlot`, `onDoc` or another event. When a prop changes, the host disposes the mount and calls it again.
+
+## Activation
+
+Running a declared command always activates its plugin. Other events are `onStartup`, `onWorkspace`, `onDoc`, `onSlot:<slot name or own slot ID>`, `onBlock:<flavour>` and `onCommand:<command ID>`. To follow a command or block of another plugin, declare that plugin as a dependency. AFFiNE's own names, such as `affine:paragraph`, need no declaration.
+
+## Shortcuts
+
+Write modifiers first, then a character or a [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code): `$mod+Shift+KeyY`. `$mod` is Command on Apple devices and Control elsewhere. The other modifiers are `Shift`, `Alt`, `Control` and `Meta`. Separate the presses of a sequence with a space: `g KeyI`.
+
+On macOS, Option with a letter types another character. `Alt+W` never matches there; `Alt+KeyW` does, except while the cursor is in text. Add `$mod` to shortcuts for editor commands.
+
+## Permissions
+
+`capabilities` lists what the plugin cannot work without. The user sees a description of each before installing. Every plugin can read the notes stored on the device, and the prompt says so.
+
+## Changelog
+
+`changelog` is text for this release, or a list with one entry per release:
+
+```json
+"changelog": [
+  { "version": "1.3.0", "date": "2026-05-02", "notes": "Counts Chinese words." },
+  { "version": "1.2.0", "notes": "Settings moved to each workspace.", "breaking": true }
+]
+```
+
+With a list, an update shows only the entries after the version the user approved. Each entry holds up to 2,000 characters, and all of them together 20,000.
+
+## Accepted, but without effect yet
+
+These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `author`, `homepage`, `repository`, `license`, `publisherKey`, `hosts`, `optionalCapabilities`, `locales`, `lazyAssets`, `contributes.views`, `contributes.aiTools`, `menus` on a command, and `multiple`, `group`, `order` and `description` on its `editor`. In particular, `hosts` does not limit `ctx.net.fetch` yet.

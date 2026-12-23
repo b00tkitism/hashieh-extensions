@@ -229,7 +229,7 @@ test("stale property changes preserve nested values, deletions and the draft", a
   );
   metadata.set("Orbit", { rank: 1 });
   const newer = { rank: 2, planet: { rings: true } };
-  await command("blocks.inspect");
+  await command("workbench.inspect");
   await click("Edit");
   const field = find((el) => el.tag === "input" && !el.readOnly);
   field.value = '{"rank":3}';
@@ -242,14 +242,14 @@ test("stale property changes preserve nested values, deletions and the draft", a
   await click("Save property");
   assert.equal(metadata.has("Orbit"), false);
   metadata.set("Orbit", newer);
-  await command("blocks.inspect");
+  await command("workbench.inspect");
   ui.confirm = async () => {
     metadata.set("Orbit", false);
     return true;
   };
   await click("Delete");
   assert.equal(metadata.get("Orbit"), false);
-  await command("blocks.inspect");
+  await command("workbench.inspect");
   await click("Edit");
   find((el) => el.tag === "input" && !el.readOnly).value = "true";
   current.activeDocId = "other";
@@ -415,7 +415,7 @@ test("a PDF dialog protects the selected highlight and merges unrelated edits", 
   const other = { ...original, id: "other" };
   const mount = async () => {
     const root = new Element("root");
-    slots.get("annotation.layer")(root, { blobId: "pdf", page: 0 });
+    slots.get("annotations.layer")(root, { blobId: "pdf", page: 0 });
     await new Promise(setImmediate);
     root.find((el) => el.title === "Original").onclick();
   };

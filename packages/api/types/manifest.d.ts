@@ -1,38 +1,143 @@
 import type { Command } from "./commands.js";
 import type { Platform } from "./common.js";
+import type { SlotName } from "./views.js";
 
+/**
+ * What the host lets a plugin do, shown to the user before installation.
+ * Reading notes stored on the device needs no capability.
+ */
 export type Capability =
+  /** Change notes and other synced data. */
   | "workspace.write"
+  /** Use storage.device, storage.local, storage.workspace and storage.blobs. */
   | "storage"
+  /** Call net.fetch. */
   | "net"
+  /** Send text to AFFiNE AI. */
   | "ai.generate"
+  /** Offer tools to AFFiNE chat. */
   | "ai.tools";
+
+export interface ChangelogEntry {
+  version: string;
+  /** YYYY-MM-DD. */
+  date?: string;
+  /** Plain text, up to 2,000 characters. */
+  notes: string;
+  /** Users have to act, or lose something they had. */
+  breaking?: boolean;
+}
+
+/** A place in the app that one plugin fills with its own UI. */
+export interface SlotDeclaration {
+  /** Starts with the plugin ID or its last segment, then a dot. */
+  id: string;
+  slot: SlotName;
+  title: string;
+}
+
+/** @experimental Accepted, but no host opens views yet. */
+export interface ViewDeclaration {
+  id: string;
+  title: string;
+  /** SVG path data, 24 by 24 view box. */
+  icon?: string;
+  /** "main" opens a tab. "sidebar" adds one beside the document. */
+  location?: "main" | "sidebar";
+  /** Keep the view alive while another tab is visible. */
+  keepMounted?: boolean;
+}
+
+/** @experimental Accepted, but tools still appear only after activation. */
+export interface AIToolDeclaration {
+  id: string;
+  description: string;
+  kind: "read" | "propose-edit";
+}
+
+/**
+ * The contents of affine-plugin.json. Unknown fields are errors at every
+ * level. `affine-plugin doctor` reports every problem, and names each field
+ * that is accepted before a host acts on it. Those are marked "No effect yet".
+ *
+ * Command, slot, view and AI tool IDs start with the plugin ID or its last
+ * segment, then a dot: org.example.words can use "words.count". Two plugins
+ * can still share a last segment. If both declare the same command, the host
+ * asks the user to disable one before enabling the other. Use the full plugin
+ * ID to rule that out.
+ */
 export interface Manifest {
+  /** For editors: "./node_modules/@affine-ext/api/affine-plugin.schema.json". */
+  $schema?: string;
   id: string;
   name: string;
   description?: string;
-  changelog?: string;
+  /**
+   * Text for this release, up to 2,000 characters, or one entry per release.
+   * With entries, an update shows only those after the approved version.
+   */
+  changelog?: string | ChangelogEntry[];
+  /** SVG path data, 24 by 24 view box. */
   icon?: string;
+  /** No effect yet. */
+  author?: { name: string; url?: string };
+  /** An HTTPS address. No effect yet. */
+  homepage?: string;
+  /** An HTTPS address. No effect yet. */
+  repository?: string;
+  /** An SPDX expression such as "MIT". No effect yet. */
+  license?: string;
+  /** Raw 32-byte Ed25519 public key in base64. No effect yet. */
+  publisherKey?: string;
   version: string;
   sdkVersion: "1.0.0";
   engines?: { affine: string };
   tier: "stable" | "internals";
   main: "dist/renderer.js";
   platforms: Platform[];
+  /** The plugin does not work without these. */
   capabilities?: Capability[];
+  /** Asked for when the plugin first needs them. No effect yet. */
+  optionalCapabilities?: Capability[];
+  /**
+   * Servers that net.fetch may contact, in lower case without a scheme:
+   * "api.example.org", "*.example.org" for its subdomains, or "*" for servers
+   * the user enters. Add ":8443" for another port. Needs the net capability.
+   * No effect yet: net.fetch is not limited to this list.
+   */
+  hosts?: string[];
+  /**
+   * When to activate. Running a declared command always activates its owner.
+   * onSlot takes a slot name or one of this plugin's slot IDs. onCommand and
+   * onBlock can name something that a dependency or AFFiNE provides. onView
+   * and onAITool have no effect yet.
+   */
   activation?: (
     | "onStartup"
     | "onDoc"
     | "onWorkspace"
-    | `on${"Block" | "Slot" | "Command"}:${string}`
+    | `on${"Block" | "Slot" | "Command" | "View" | "AITool"}:${string}`
   )[];
   dependencies?: Record<string, string>;
   /** Observed only while active. Does not install or activate the provider. */
   optionalDependencies?: Record<string, string>;
+  /**
+   * Translations by language tag, such as { "fa": "locales/fa.json" }. The
+   * first is the fallback. No effect yet.
+   */
+  locales?: Record<string, string>;
+  /** Files under assets/ to read on demand. No effect yet. */
+  lazyAssets?: string[];
   contributes?: {
     commands?: Command[];
-    slots?: { id: string; slot: string; title: string }[];
+    slots?: SlotDeclaration[];
+    /** No effect yet. */
+    views?: ViewDeclaration[];
+    /** No effect yet. */
+    aiTools?: AIToolDeclaration[];
+    /** A JSON Schema file that describes an object. */
     settings?: { $ref: string };
+    /** Each starts with the plugin ID and a colon. */
     blockFlavours?: string[];
     /** Use plugin.id.field names for new attributes. */
     inlineAttributes?: string[];

@@ -14,7 +14,8 @@
     "./errors": {
       "types": "./errors.d.ts",
       "default": "./errors.js"
-    }
+    },
+    "./affine-plugin.schema.json": "./affine-plugin.schema.json"
   },
   "peerDependencies": {
     "react": "^19",

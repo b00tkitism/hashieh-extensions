@@ -7,11 +7,11 @@
   "main": "dist/renderer.js",
   "platforms": ["web", "desktop", "mobile"],
   "capabilities": ["workspace.write"],
-  "activation": ["onCommand:example.diagram"],
+  "activation": ["onCommand:diagram.insert"],
   "contributes": {
     "commands": [
       {
-        "id": "example.diagram",
+        "id": "diagram.insert",
         "title": "Quick diagram",
         "keybinding": "Alt+Shift+D",
         "editor": {

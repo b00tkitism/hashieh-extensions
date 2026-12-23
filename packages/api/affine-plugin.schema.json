@@ -1,0 +1,556 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AFFiNE plugin manifest",
+  "description": "affine-plugin.json for SDK 1.0.0. `affine-plugin doctor` also checks rules that span fields, such as ID prefixes and activation targets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "version",
+    "sdkVersion",
+    "tier",
+    "main",
+    "platforms"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$",
+      "description": "A lowercase, dotted name that never changes, such as org.example.words."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Shown to users."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 400
+    },
+    "changelog": {
+      "description": "Text for this release, or one entry per release.",
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 2000
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["version", "notes"],
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])$",
+                "description": "YYYY-MM-DD."
+              },
+              "notes": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "description": "Plain text."
+              },
+              "breaking": {
+                "type": "boolean",
+                "description": "Users have to act, or lose something they had."
+              }
+            }
+          }
+        }
+      ]
+    },
+    "icon": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "pattern": "^[Mm][MmLlHhVvCcSsQqTtAaZz\\d.,\\s+-]*$",
+      "description": "SVG path data, 24 by 24 view box."
+    },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "An HTTPS address."
+        }
+      },
+      "description": "Who publishes the plugin. No effect yet."
+    },
+    "homepage": {
+      "type": "string",
+      "maxLength": 2048,
+      "format": "uri",
+      "pattern": "^https://",
+      "description": "An HTTPS address. No effect yet."
+    },
+    "repository": {
+      "type": "string",
+      "maxLength": 2048,
+      "format": "uri",
+      "pattern": "^https://",
+      "description": "An HTTPS address. No effect yet."
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "An SPDX expression such as MIT. No effect yet."
+    },
+    "publisherKey": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$",
+      "description": "Raw 32-byte Ed25519 public key in base64. No effect yet."
+    },
+    "version": {
+      "type": "string",
+      "description": "The plugin's own semantic version."
+    },
+    "sdkVersion": {
+      "const": "1.0.0",
+      "description": "The exact SDK version the plugin was built for."
+    },
+    "engines": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["affine"],
+      "properties": {
+        "affine": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A range of AFFiNE versions. Required for internals plugins."
+        }
+      }
+    },
+    "tier": {
+      "enum": ["stable", "internals"],
+      "description": "Use stable unless the plugin needs BlockSuite or framework internals."
+    },
+    "main": {
+      "const": "dist/renderer.js"
+    },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": ["desktop", "web", "mobile", "ios", "android"]
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "const": "storage",
+            "description": "Keep data on this device and in workspaces, and read files attached to notes."
+          },
+          {
+            "const": "workspace.write",
+            "description": "Change notes and other synced data."
+          },
+          {
+            "const": "net",
+            "description": "Call net.fetch."
+          },
+          {
+            "const": "ai.generate",
+            "description": "Send text to AFFiNE AI."
+          },
+          {
+            "const": "ai.tools",
+            "description": "Offer tools to AFFiNE chat."
+          }
+        ]
+      },
+      "description": "Shown to the user before installation. Reading notes needs none."
+    },
+    "optionalCapabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "anyOf": [
+          {
+            "const": "storage",
+            "description": "Keep data on this device and in workspaces, and read files attached to notes."
+          },
+          {
+            "const": "workspace.write",
+            "description": "Change notes and other synced data."
+          },
+          {
+            "const": "net",
+            "description": "Call net.fetch."
+          },
+          {
+            "const": "ai.generate",
+            "description": "Send text to AFFiNE AI."
+          },
+          {
+            "const": "ai.tools",
+            "description": "Offer tools to AFFiNE chat."
+          }
+        ]
+      },
+      "description": "Asked for when first needed. No effect yet."
+    },
+    "hosts": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 260,
+        "pattern": "^(?:\\*|(?:\\*\\.(?=[^.]+\\.))?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::[1-9]\\d{0,4})?)$"
+      },
+      "description": "Servers net.fetch may contact: api.example.org, *.example.org, or * for servers the user enters. Not enforced yet."
+    },
+    "activation": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "enum": ["onStartup", "onWorkspace", "onDoc"]
+          },
+          {
+            "type": "string",
+            "pattern": "^on(?:Command|Block|Slot|View|AITool):[\\w.:-]+$"
+          }
+        ]
+      },
+      "description": "When to activate. Running a declared command always activates the plugin."
+    },
+    "dependencies": {
+      "type": "object",
+      "propertyNames": {
+        "maxLength": 160,
+        "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Required plugins and version ranges."
+    },
+    "optionalDependencies": {
+      "type": "object",
+      "propertyNames": {
+        "maxLength": 160,
+        "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Plugins to observe when present. They are never installed or activated for you."
+    },
+    "locales": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+      },
+      "additionalProperties": {
+        "allOf": [
+          {
+            "type": "string",
+            "pattern": "^(?:\\./)?(?:[A-Za-z0-9_-][\\w.-]*/)*[A-Za-z0-9_-][\\w.-]*$"
+          },
+          {
+            "type": "string",
+            "pattern": "\\.json$"
+          }
+        ]
+      },
+      "description": "Translation files by language tag. The first is the fallback. No effect yet."
+    },
+    "lazyAssets": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "allOf": [
+          {
+            "type": "string",
+            "pattern": "^(?:\\./)?(?:[A-Za-z0-9_-][\\w.-]*/)*[A-Za-z0-9_-][\\w.-]*$"
+          },
+          {
+            "type": "string",
+            "pattern": "^(?:\\./)?assets/"
+          }
+        ]
+      },
+      "description": "Files under assets/ to read on demand. No effect yet."
+    },
+    "contributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[\\w.-]+$",
+                "description": "Starts with the plugin ID or its last segment, then a dot."
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "keybinding": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Modifiers, then a character or KeyboardEvent.code, such as $mod+Shift+KeyY."
+              },
+              "icon": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "pattern": "^[Mm][MmLlHhVvCcSsQqTtAaZz\\d.,\\s+-]*$",
+                "description": "SVG path data, 24 by 24 view box."
+              },
+              "menus": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "doc.header",
+                    "doc.menu",
+                    "docs.context",
+                    "app.export"
+                  ]
+                },
+                "description": "Other menus that show the command. No effect yet."
+              },
+              "editor": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["surfaces"],
+                "properties": {
+                  "surfaces": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": ["slash", "toolbar", "more", "mobile"]
+                    },
+                    "description": "Where the editor offers the command. Use toolbar or more, not both."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "A shorter title for the editor."
+                  },
+                  "aliases": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "description": "Extra words to search for in the slash menu."
+                  },
+                  "flavours": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "description": "Block types it applies to, such as affine:paragraph."
+                  },
+                  "selection": {
+                    "enum": ["text", "caret", "block"]
+                  },
+                  "write": {
+                    "type": "boolean",
+                    "description": "Hide the command in read-only notes. Needs workspace.write."
+                  },
+                  "multiple": {
+                    "type": "boolean",
+                    "description": "Also offer it for several blocks at once. No effect yet."
+                  },
+                  "group": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Commands with the same group appear together. No effect yet."
+                  },
+                  "order": {
+                    "type": "number",
+                    "description": "Position within the group, lowest first. No effect yet."
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "description": "A second line in the slash menu. No effect yet."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "slot"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[\\w.-]+$",
+                "description": "Starts with the plugin ID or its last segment, then a dot."
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "slot": {
+                "anyOf": [
+                  {
+                    "const": "app.sidebar",
+                    "description": "The main sidebar."
+                  },
+                  {
+                    "const": "doc.sidebar",
+                    "description": "The Plugins tab beside a note."
+                  },
+                  {
+                    "const": "settings",
+                    "description": "This plugin's section in Settings."
+                  },
+                  {
+                    "const": "viewer.pdf.overlay",
+                    "description": "Over each rendered PDF page."
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[\\w.-]+$",
+                "description": "Starts with the plugin ID or its last segment, then a dot."
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "icon": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "pattern": "^[Mm][MmLlHhVvCcSsQqTtAaZz\\d.,\\s+-]*$",
+                "description": "SVG path data, 24 by 24 view box."
+              },
+              "location": {
+                "enum": ["main", "sidebar"]
+              },
+              "keepMounted": {
+                "type": "boolean",
+                "description": "Keep the view alive while another tab is visible."
+              }
+            }
+          },
+          "description": "Full tabs and sidebar tabs. No effect yet."
+        },
+        "aiTools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "description", "kind"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{0,63}$",
+                "description": "Starts with the plugin ID or its last segment, then a dot."
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400,
+                "pattern": "\\S"
+              },
+              "kind": {
+                "enum": ["read", "propose-edit"]
+              }
+            }
+          },
+          "description": "Tools for AFFiNE chat. No effect yet."
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$ref"],
+          "properties": {
+            "$ref": {
+              "type": "string",
+              "pattern": "^(?:\\./)?(?:[A-Za-z0-9_-][\\w.-]*/)*[A-Za-z0-9_-][\\w.-]*$",
+              "description": "A JSON Schema file that describes an object."
+            }
+          }
+        },
+        "blockFlavours": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[\\w.-]+:[\\w-]+$"
+          },
+          "description": "Each starts with the plugin ID and a colon."
+        },
+        "inlineAttributes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[\\w.-]+$"
+          },
+          "description": "Stable tier only. Name each plugin.id.field."
+        }
+      }
+    }
+  }
+}

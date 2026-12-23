@@ -44,6 +44,7 @@ await write("tsconfig.json", {
   include: ["*.ts", "*.tsx"],
 });
 await write("affine-plugin.json", {
+  $schema: "./node_modules/@affine-ext/api/affine-plugin.schema.json",
   id,
   name: id,
   version: "1.0.0",
