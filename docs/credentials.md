@@ -17,12 +17,16 @@ On desktop and Android, secrets are encrypted with a key from the operating syst
 Declare `net` for the sign-in and `storage` for the tokens, name the provider in `hosts`, and add `onStartup` to `activation` so that a sign-in can finish after a restart.
 
 ```ts
-import type { AuthorizeResult, PluginContext } from "@affine-ext/api";
+import type { AccountSecrets, AuthorizeResult, PluginContext } from "@affine-ext/api";
 
 const provider = "https://login.example.org";
 const client = "your-public-client-id";
 
-async function requestTokens(ctx: PluginContext, body: Record<string, string>) {
+async function requestTokens(
+  ctx: PluginContext,
+  secrets: AccountSecrets,
+  body: Record<string, string>,
+) {
   const response = await ctx.net.fetch(`${provider}/token`, {
     method: "POST",
     credentials: "omit",
@@ -31,16 +35,16 @@ async function requestTokens(ctx: PluginContext, body: Record<string, string>) {
   if (!response.ok) {
     throw new Error(`Token request failed: ${response.status}`);
   }
-  await ctx.secrets.set("tokens", await response.text());
+  await secrets.set("tokens", await response.text());
 }
 
 async function finish(ctx: PluginContext, result: AuthorizeResult) {
-  const { params, redirectUri, codeVerifier } = result;
+  const { params, redirectUri, codeVerifier, secrets } = result;
   if (!params.code || !codeVerifier) {
     ctx.ui.notify(params.error_description ?? "The sign-in was refused.");
     return;
   }
-  await requestTokens(ctx, {
+  await requestTokens(ctx, secrets, {
     grant_type: "authorization_code",
     code: params.code,
     redirect_uri: redirectUri,
@@ -60,7 +64,29 @@ export async function connect(ctx: PluginContext) {
   );
   await finish(ctx, await ctx.auth.authorize({ url: url.href }));
 }
+
+// Assumes that every token response has a refresh token.
+export function refresh(ctx: PluginContext) {
+  // Before the first await: this refresh belongs to the account active now.
+  const secrets = ctx.secrets.pin();
+  const renew = async () => {
+    const saved = await secrets.get("tokens");
+    if (saved) {
+      await requestTokens(ctx, secrets, {
+        grant_type: "refresh_token",
+        refresh_token: JSON.parse(saved).refresh_token,
+      });
+    }
+  };
+  // One tab at a time, because many providers accept a refresh token once.
+  // Browsers have no locks on a server without HTTPS.
+  return navigator.locks
+    ? navigator.locks.request(`${ctx.plugin.id}:refresh`, renew)
+    : renew();
+}
 ```
+
+On desktop, Android and iOS, people can open another account's workspace while the plugin waits for the provider. From then on `ctx.secrets` holds the other account's values. Save what a request returns through the secrets it began with: `result.secrets` after a sign-in, and `ctx.secrets.pin()` for anything else.
 
 The provider's token endpoint must allow requests from the app's origin (CORS). Every web server and the iOS app have their own origin. The desktop and Android apps do not need it. Without CORS the request fails with `unavailable`; exchange the code through a server of yours instead. An AFFiNE page on HTTPS cannot call plain HTTP addresses.
 

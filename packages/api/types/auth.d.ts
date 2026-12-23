@@ -1,4 +1,5 @@
 import type { Disposable } from "./common.js";
+import type { AccountSecrets } from "./secrets.js";
 
 export interface AuthorizeRequest {
   /**
@@ -31,6 +32,13 @@ export interface AuthorizeResult {
   redirectUri: string;
   /** Send this as `code_verifier` with the token request. */
   codeVerifier?: string;
+  /**
+   * Save the tokens here, not in `ctx.secrets`: these are the plugin's secrets
+   * of the account that started the sign-in. On desktop, Android and iOS people
+   * can open another account's workspace during the token request, and
+   * `ctx.secrets` then belongs to that account. Needs `storage`.
+   */
+  readonly secrets: AccountSecrets;
 }
 /**
  * Sign-in at another service, such as OAuth 2.0 with PKCE. Needs the `net`
@@ -61,10 +69,11 @@ export interface Auth {
   authorize(request: AuthorizeRequest): Promise<AuthorizeResult>;
   /**
    * Finish a sign-in whose `authorize()` call is gone, because the app or tab
-   * restarted while people were at the provider. Android does this when memory
-   * is short. Register one handler in `activate()` and add `onStartup` to
-   * `activation`, then save the tokens there as after `authorize()`. Each
-   * answer arrives once. On desktop, Android and iOS it waits until a workspace
+   * closed or restarted while people were at the provider. Android does this
+   * when memory is short. Register one handler in `activate()` and add
+   * `onStartup` to `activation`, then save the tokens there as after
+   * `authorize()`. Each answer arrives once, in one of the open tabs; the
+   * others hear of the tokens through Secrets.onDidChange. On desktop, Android and iOS it waits until a workspace
    * of the account that started the sign-in is open, for at most 15 minutes
    * after the start.
    */
