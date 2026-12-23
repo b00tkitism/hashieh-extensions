@@ -628,6 +628,32 @@
       },
       "issue": "contributes.inlineAttributes.0",
       "schema": false
+    },
+    {
+      "name": "an inline attribute of an internals plugin",
+      "set": {
+        "tier": "internals",
+        "engines": {
+          "affine": "~0.27.5"
+        },
+        "contributes": {
+          "inlineAttributes": ["wordsRef", "org.example.words.ref"]
+        }
+      }
+    },
+    {
+      "name": "a foreign inline attribute of an internals plugin",
+      "set": {
+        "tier": "internals",
+        "engines": {
+          "affine": "~0.27.5"
+        },
+        "contributes": {
+          "inlineAttributes": ["bold"]
+        }
+      },
+      "issue": "contributes.inlineAttributes.0",
+      "schema": false
     }
   ]
 }

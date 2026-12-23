@@ -1,0 +1,89 @@
+# Libraries that the app supplies
+
+A renderer runs in the same page as AFFiNE. React, Lit, Yjs and a few other libraries must exist once in that page: a second React breaks hooks, a second Lit never updates, and a second Yjs stops documents from syncing. `affine-plugin build` therefore takes these imports from the app, also when a library in `node_modules` makes them. Everything else goes into your bundle.
+
+## What you can import
+
+| Package                | Versions     | Modules                                                                                                                                                                                                                                                                          |
+| ---------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React                  | `^19.2.0`    | `react`, `react/jsx-runtime`, `react/jsx-dev-runtime`, `react/compiler-runtime`                                                                                                                                                                                                  |
+| React DOM              | `^19.2.0`    | `react-dom`, `react-dom/client`                                                                                                                                                                                                                                                  |
+| Lit                    | `^3.3.0`     | `lit`, `lit/decorators.js`, `lit/directive.js`, `lit/async-directive.js`, `lit/directive-helpers.js`, `lit/static-html.js`                                                                                                                                                       |
+| Lit directives         | `^3.3.0`     | `lit/directives/<name>.js` with `async-append`, `async-replace`, `cache`, `choose`, `class-map`, `guard`, `if-defined`, `join`, `keyed`, `live`, `map`, `range`, `ref`, `repeat`, `style-map`, `template-content`, `unsafe-html`, `unsafe-mathml`, `unsafe-svg`, `until`, `when` |
+| Yjs                    | `^13.6.21`   | `yjs`                                                                                                                                                                                                                                                                            |
+| Signals                | `^1.8.0`     | `@preact/signals-core`                                                                                                                                                                                                                                                           |
+| Zod                    | `^3.25.76`   | `zod`                                                                                                                                                                                                                                                                            |
+| AFFiNE, internals only | With the app | `@toeverything/infra`, `@blocksuite/affine/ext-loader`, `@blocksuite/affine/std`, `@blocksuite/affine/std/gfx`, `@blocksuite/affine/std/inline`, `@blocksuite/affine/store`                                                                                                      |
+
+Lit's other names work too: `lit-html`, `lit-element`, `@lit/reactive-element`, and their directives and decorators, such as `lit/decorators/property.js`. Packages like `@lit/context` and `@lit/task` are bundled and use the shared Lit.
+
+React component libraries work, including those that use portals. Portals mount in `document.body`, outside your panel, so give them their own styles.
+
+## Versions
+
+- SDK 1.0.0 promises a version in the range above. A new major version of one of these libraries needs a new SDK version, so your plugin does not load on a host that has it.
+- **Install the lowest version of a range** for its types. The build stops when another major version is installed. It warns when yours has a newer minor version, because not every supported app has those additions.
+- `ctx.env.modules` lists the versions that run now, by import path. Check it before you use something newer than the range promises.
+- AFFiNE's own modules change with every AFFiNE minor version. Limit them with `engines.affine`.
+
+**Zod 4.** Schemas never cross the plugin API, so a second copy does no harm. Import `zod/v4` to bundle the one you installed. A dependency that brings its own Zod 4 keeps it.
+
+**Workers** run apart from the page. They bundle every library, in any version.
+
+`import { sharedModules } from "create-affine-plugin/shared-modules.mjs"` gives the same table to a build of your own: a frozen object from import path to range. Read each module from `globalThis.__AFFINE_EXT__.modules[path]`.
+
+## The internals tier
+
+`configure` receives the stable adapters and the raw ones together. Register blocks with `registerBlock` and keep editing them through document handles, and add the rest with BlockSuite's own classes:
+
+```ts
+import type { InternalsConfigureHost } from "@affine-ext/internals";
+import { KeymapExtension } from "@blocksuite/affine/std";
+import { BaseTool, GfxControllerIdentifier } from "@blocksuite/affine/std/gfx";
+
+class Stamp extends BaseTool {
+  static override toolName = "org.example.stamp";
+}
+
+export function configure(host: InternalsConfigureHost) {
+  host.registerBlock({
+    flavour: "org.example.stamps:card",
+    version: 1,
+    defaults: { count: 0 },
+    mount: (el, block) => {
+      el.textContent = block.text;
+      return { dispose: () => el.replaceChildren() };
+    },
+  });
+  host.editor.registerView(["edgeless"], () => [
+    Stamp,
+    KeymapExtension((std) => ({
+      "Mod-Shift-9": () => {
+        std.get(GfxControllerIdentifier).tool.setTool(Stamp);
+        return true;
+      },
+    })),
+  ]);
+}
+```
+
+`services` holds the classes of `DocsService`, `TagService`, `WorkspacePropertyService`, `JournalService`, `CollectionService`, `OrganizeService` and `WorkbenchService`. A class is the key that finds the running service:
+
+```ts
+import type { InternalsContext } from "@affine-ext/internals";
+
+export function activate(ctx: InternalsContext) {
+  ctx.commands.register("stamps.file", () => {
+    const { DocsService, OrganizeService } = ctx.services;
+    const doc = ctx.framework.get(DocsService).createDoc({ title: "Stamps" });
+    const { rootFolder } = ctx.framework.get(OrganizeService).folderTree;
+    rootFolder.createFolder(doc.title$.value, rootFolder.indexAt("after"));
+  });
+}
+```
+
+- They need an open workspace. Without one, `get` throws a `PluginError` with the code `unavailable`. Call `get` each time, because another workspace has other instances.
+- They skip the capability checks of the stable API and can change with every AFFiNE minor version. Use `ctx.docs`, `ctx.workspaces` and `ctx.storage` where they are enough.
+- Only the members in [`services.d.ts`](../packages/internals/services.d.ts) are checked when AFFiNE changes.
+
+Do not define new element types for the canvas. A note that contains an unknown type does not open for anyone without your plugin. Use the stable canvas API, or a block of your own.

@@ -26,22 +26,8 @@ import {
 } from "./catalog.mjs";
 import { referencedFiles, validateManifest } from "./manifest.mjs";
 import { publishOutput } from "./output.mjs";
+import { resolveShared } from "./shared-modules.mjs";
 
-export const shared = new Set([
-  "react",
-  "react-dom/client",
-  "react/jsx-runtime",
-  "lit",
-  "lit/static-html.js",
-  "yjs",
-  "zod",
-  "@preact/signals-core",
-  "@toeverything/infra",
-  "@blocksuite/affine/ext-loader",
-  "@blocksuite/affine/std",
-  "@blocksuite/affine/std/inline",
-  "@blocksuite/affine/store",
-]);
 async function statIfPresent(file) {
   try {
     return await lstat(file);
@@ -59,9 +45,9 @@ export function rewrite(tier, renderer = true) {
       builder.onResolve(
         {
           filter:
-            /^(?:react(?:-dom)?|lit(?:-html|-element)?|@lit|yjs|zod|@preact\/signals-core|@blocksuite|@affine|@affine-ext\/host|@toeverything\/infra)(?:\/|$)/,
+            /^(?:react(?:-dom)?|lit(?:-html|-element)?|@lit\/reactive-element|yjs|zod|@preact\/signals-core|@blocksuite|@affine|@affine-ext\/host|@toeverything\/infra)(?:\/|$)/,
         },
-        ({ path }) => {
+        ({ path, resolveDir }) => {
           if (!renderer) {
             if (
               /^@(?:affine|affine-ext\/host|blocksuite|toeverything\/infra)(?:\/|$)/.test(
@@ -72,16 +58,8 @@ export function rewrite(tier, renderer = true) {
             }
             return;
           }
-          if (!shared.has(path)) {
-            throw Error(`Unlisted shared module: ${path}`);
-          }
-          if (
-            tier === "stable" &&
-            /^@(?:blocksuite|toeverything)\//.test(path)
-          ) {
-            throw Error(`Internals tier required: ${path}`);
-          }
-          return { path, namespace: "shared" };
+          const found = resolveShared(path, { tier, resolveDir });
+          return found && { ...found, namespace: "shared" };
         },
       );
       builder.onLoad({ filter: /.*/, namespace: "shared" }, ({ path }) => ({
@@ -123,13 +101,19 @@ async function compileTo(dir, dist) {
   }
   for (const [name, source] of sources) {
     const file = join(dir, source);
-    await build({
+    const { warnings } = await build({
       ...opts,
       entryPoints: [file],
       outfile: join(dist, name + ".js"),
       platform: "browser",
       plugins: [rewrite(m.tier, name === "renderer")],
     });
+    const own = warnings.filter(
+      (w) => w.pluginName === "affine-shared-modules",
+    );
+    for (const text of new Set(own.map((warning) => warning.text))) {
+      console.warn(text);
+    }
   }
   if (await exists(join(dir, "style.css"))) {
     await cp(join(dir, "style.css"), join(dist, "style.css"));

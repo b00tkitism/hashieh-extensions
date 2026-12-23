@@ -15,11 +15,13 @@ export declare class Schema {
             parent?: string[] | undefined;
             children?: string[] | undefined;
             isFlatData?: boolean | undefined;
+            lazyDefaults?: boolean | undefined;
             props?: ((args_0: import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
             toModel?: ((...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
         };
         transformer?: ((args_0: Map<string, unknown>, ...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BaseBlockTransformer<object>) | undefined;
     }>;
+    private readonly _unknownSchemas;
     /**
      * Safely validates the schema relationship for a given flavour, parent, and children.
      * Returns true if valid, false otherwise (does not throw).
@@ -44,6 +46,31 @@ export declare class Schema {
             parent?: string[] | undefined;
             children?: string[] | undefined;
             isFlatData?: boolean | undefined;
+            lazyDefaults?: boolean | undefined;
+            props?: ((args_0: import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
+            toModel?: ((...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
+        };
+        transformer?: ((args_0: Map<string, unknown>, ...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BaseBlockTransformer<object>) | undefined;
+    } | undefined;
+    /**
+     * Whether a flavour belongs to a plugin that registered no schema here. Its
+     * real parent and child rules are not known, so existing content that uses
+     * it must be accepted as it is.
+     */
+    isUnknown(flavour: string): boolean;
+    /**
+     * Retrieves the registered schema, or a passive placeholder for the block of
+     * an absent plugin. Use `get` to ask whether a flavour is registered.
+     */
+    resolve(flavour: string): {
+        version: number;
+        model: {
+            role: string;
+            flavour: string;
+            parent?: string[] | undefined;
+            children?: string[] | undefined;
+            isFlatData?: boolean | undefined;
+            lazyDefaults?: boolean | undefined;
             props?: ((args_0: import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
             toModel?: ((...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
         };
@@ -59,6 +86,12 @@ export declare class Schema {
      * @throws {SchemaValidateError} If the schema relationship is invalid.
      */
     validate: (flavour: string, parentFlavour?: string, childFlavours?: string[]) => void;
+    /**
+     * Validates content that already exists somewhere, such as an imported or
+     * pasted block. Only the absent plugin knows where its blocks may go, so
+     * their recorded position is accepted. Editor commands use {@link validate}.
+     */
+    validateExisting(flavour: string, parentFlavour?: string): void;
     /**
      * Returns an object mapping each registered flavour to its version number.
      */

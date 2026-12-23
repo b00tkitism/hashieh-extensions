@@ -15,6 +15,7 @@
     "test:kit": "node test/integration/kit.mjs",
     "test:kit:packed": "node test/integration/kit-packed.mjs",
     "test:native": "node test/integration/native.mjs",
+    "test:shared": "node test/integration/shared-modules.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc -p addons/excalidraw",
     "upgrade": "node scripts/check-upgrade.mjs"
   },

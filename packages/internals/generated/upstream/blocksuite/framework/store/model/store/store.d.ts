@@ -498,7 +498,7 @@ export declare class Store {
      */
     getParent(target: BlockModel | string): BlockModel | null;
     /**
-     * Get the previous sibling block of a given block
+     * Get the previous sibling block of a given block, skipping blocks of absent plugins
      * @param block - Block model or block ID to find previous sibling for
      * @returns The previous sibling block model if found, null otherwise
      *
@@ -514,7 +514,7 @@ export declare class Store {
      */
     getPrevs(block: BlockModel | string): BlockModel<object>[];
     /**
-     * Get the next sibling block of a given block
+     * Get the next sibling block of a given block, skipping blocks of absent plugins
      * @param block - Block model or block ID to find next sibling for
      * @returns The next sibling block model if found, null otherwise
      *

@@ -20,6 +20,8 @@ export declare class BlockModel<Props extends object = object> {
     id: string;
     schema: BlockSchemaType;
     isEmpty(): boolean;
+    /** Whether this block's plugin is absent. See `UnknownBlockModel`. */
+    get isUnknown(): boolean;
     keys: string[];
     [modelLabel]: Props;
     pop: (prop: keyof Props & string) => void;
@@ -41,7 +43,9 @@ export declare class BlockModel<Props extends object = object> {
     get role(): string;
     constructor();
     dispose(): void;
+    /** The first child a user can see. Blocks of an absent plugin are skipped. */
     firstChild(): BlockModel | null;
+    /** The last descendant a user can see. See {@link firstChild}. */
     lastChild(): BlockModel | null;
     [Symbol.dispose](): void;
 }

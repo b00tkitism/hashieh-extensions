@@ -35,6 +35,11 @@ export interface PluginContext extends Assets, Workers {
     /** Whether this host has a named addition. Each addition documents its
      * name; unknown names return false. "errors": PluginError codes. */
     supports(feature: string): boolean;
+    /** The version behind each module that a renderer can import from the
+     * app, by import path: `env.modules["react-dom"]`. SDK 1.0.0 promises at
+     * least the versions in docs/shared-modules.md and the same major. A host
+     * without `supports("modules")` leaves this out. */
+    modules: Readonly<Record<string, string>>;
   }>;
   /** The console, with this plugin's ID before each message. */
   log: Console;

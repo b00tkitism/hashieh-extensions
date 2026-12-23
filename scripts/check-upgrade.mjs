@@ -3,7 +3,6 @@ import { resolve, join, relative, dirname, sep } from "node:path";
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { shared } from "../packages/cli/build.mjs";
 import { limits } from "../packages/cli/catalog.mjs";
 import {
   diagnose,
@@ -11,6 +10,11 @@ import {
   sdkVersion,
 } from "../packages/cli/doctor.mjs";
 import { publishOutput } from "../packages/cli/output.mjs";
+import {
+  checkHostModules,
+  installedVersion,
+  packageOf,
+} from "../packages/cli/shared-modules.mjs";
 const args = process.argv.slice(2);
 const bump = args.includes("--bump");
 const write = bump || args.includes("--write");
@@ -38,15 +42,26 @@ const limitsFile = join(host, "limits.ts");
   }
   console.log("Catalog limits match the host");
 }
-const table = await readFile(join(host, "shared.ts"), "utf8");
-const listed = new Set(
-  [...table.matchAll(/\bfrom ['"]([^'"]+)['"]/g)].map((m) => m[1]),
+// TypeScript compares this table with the modules in shared.ts.
+const { moduleVersions } = await import(
+  pathToFileURL(join(host, "module-versions.ts")).href
 );
-for (const spec of [...listed, ...shared]) {
-  if (!listed.has(spec) || !shared.has(spec)) {
-    throw Error(`Shared module mismatch: ${spec}`);
+const versions = moduleVersions(pkg.version);
+const listed = new Set(Object.keys(versions));
+const mismatches = checkHostModules(versions);
+for (const [spec, version] of Object.entries(versions)) {
+  const actual = installedVersion(packageOf(spec), host);
+  // AFFiNE's own packages are linked, and follow its version.
+  if (actual && actual !== version) {
+    mismatches.push(
+      `The fork installs ${spec} ${actual}, but module-versions.ts says ${version}`,
+    );
   }
 }
+if (mismatches.length) {
+  throw Error(mismatches.join("\n"));
+}
+console.log("Shared module versions match the SDK");
 const generated = resolve("packages/internals/generated");
 const declarations = [...listed]
   .map((name) => `  '${name}': typeof import('${name}');`)

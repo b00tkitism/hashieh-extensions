@@ -17,6 +17,7 @@ export declare const BlockSchema: z.ZodObject<{
         parent: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
         children: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
         isFlatData: z.ZodOptional<z.ZodBoolean>;
+        lazyDefaults: z.ZodOptional<z.ZodBoolean>;
         props: z.ZodOptional<z.ZodFunction<z.ZodTuple<[z.ZodType<InternalPrimitives, z.ZodTypeDef, InternalPrimitives>], z.ZodUnknown>, z.ZodRecord<z.ZodString, z.ZodAny>>>;
         toModel: z.ZodOptional<z.ZodFunction<z.ZodTuple<[], z.ZodUnknown>, z.ZodType<BlockModel<object>, z.ZodTypeDef, BlockModel<object>>>>;
     }, "strip", z.ZodTypeAny, {
@@ -25,6 +26,7 @@ export declare const BlockSchema: z.ZodObject<{
         parent?: string[] | undefined;
         children?: string[] | undefined;
         isFlatData?: boolean | undefined;
+        lazyDefaults?: boolean | undefined;
         props?: ((args_0: InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
         toModel?: ((...args: unknown[]) => BlockModel<object>) | undefined;
     }, {
@@ -33,6 +35,7 @@ export declare const BlockSchema: z.ZodObject<{
         parent?: string[] | undefined;
         children?: string[] | undefined;
         isFlatData?: boolean | undefined;
+        lazyDefaults?: boolean | undefined;
         props?: ((args_0: InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
         toModel?: ((...args: unknown[]) => BlockModel<object>) | undefined;
     }>;
@@ -45,6 +48,7 @@ export declare const BlockSchema: z.ZodObject<{
         parent?: string[] | undefined;
         children?: string[] | undefined;
         isFlatData?: boolean | undefined;
+        lazyDefaults?: boolean | undefined;
         props?: ((args_0: InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
         toModel?: ((...args: unknown[]) => BlockModel<object>) | undefined;
     };
@@ -57,6 +61,7 @@ export declare const BlockSchema: z.ZodObject<{
         parent?: string[] | undefined;
         children?: string[] | undefined;
         isFlatData?: boolean | undefined;
+        lazyDefaults?: boolean | undefined;
         props?: ((args_0: InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
         toModel?: ((...args: unknown[]) => BlockModel<object>) | undefined;
     };
@@ -70,6 +75,12 @@ export declare function defineBlockSchema<Flavour extends string, Role extends R
     parent?: string[];
     children?: string[];
     isFlatData?: boolean;
+    /**
+     * Supply missing props from the defaults on read, and never write them to
+     * the document. Without this, opening a block that predates a prop writes
+     * its default, which can replace the value another client has set.
+     */
+    lazyDefaults?: boolean;
 }>, Model extends BlockModel<Props>, Transformer extends BaseBlockTransformer<Props>>(options: {
     flavour: Flavour;
     metadata: Metadata;

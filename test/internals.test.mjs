@@ -23,20 +23,34 @@ const manifest = {
   engines: { affine: "~0.27.5" },
   main: "dist/renderer.js",
   platforms: ["web"],
+  contributes: { inlineAttributes: ["internalsMention"] },
 };
 const renderer = `
 import type { ConfigureHost, InternalsContext } from "@affine-ext/internals";
 import { PluginError, type PluginErrorCode } from "@affine-ext/api";
 import { LifeCycleWatcher } from "@blocksuite/affine/std";
+import { BaseTool } from "@blocksuite/affine/std/gfx";
 
 class Watcher extends LifeCycleWatcher {
   static override key = "org.example.internals";
 }
+class Stamp extends BaseTool {
+  static override toolName = "org.example.stamp";
+}
 export function configure(host: ConfigureHost) {
+  host.registerInline({ name: "internalsMention", mark: "mark" });
   host.editor.registerView(["page"], () => [Watcher]);
+  host.editor.registerView(["edgeless"], () => [Stamp]);
 }
 export function activate(context: InternalsContext) {
   const { Text } = context.modules["@blocksuite/affine/store"];
+  const { TagService } = context.services;
+  const tags = context.framework.get(TagService).tagList.tags$.value;
+  tags.map((tag): string => tag.value$.value);
+  // @ts-expect-error A service is typed by its class.
+  context.framework.get(TagService).folderTree;
+  // @ts-expect-error Blocks are registered during configure only.
+  context.registerBlock;
   context.log.info(new Text("Hello").length, context.env.supports("errors"));
   // @ts-expect-error Upstream types reach the author instead of any.
   new Text("Hello").missing;
@@ -104,6 +118,12 @@ test(
       JSON.stringify(manifest),
     );
     await writeFile(join(plugin, "renderer.ts"), renderer);
+    const guide = await readFile("docs/shared-modules.md", "utf8");
+    const examples = [...guide.matchAll(/```ts\n([\s\S]*?)```/g)];
+    assert.equal(examples.length, 2);
+    for (const [index, [, code]] of examples.entries()) {
+      await writeFile(join(plugin, `example-${index}.ts`), code);
+    }
     await writeFile(
       join(plugin, "tsconfig.json"),
       JSON.stringify({
@@ -117,13 +137,14 @@ test(
           skipLibCheck: true,
           noEmit: true,
         },
-        include: ["renderer.ts"],
+        include: ["*.ts"],
       }),
     );
     run(plugin, process.execPath, [resolve("node_modules/typescript/bin/tsc")]);
     await compile(plugin);
     const built = await readFile(join(plugin, "dist/renderer.js"), "utf8");
     assert(built.includes('modules["@blocksuite/affine/std"]'));
+    assert(built.includes('modules["@blocksuite/affine/std/gfx"]'));
     assert(!built.includes("react"), "Only mounts need React");
   },
 );

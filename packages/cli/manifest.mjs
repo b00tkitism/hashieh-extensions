@@ -361,11 +361,10 @@ function relations(input, report) {
   const prefix = prefixOf(id);
   inlineAttributes.forEach((field, index) => {
     if (
-      input.tier !== "stable" ||
+      !field.startsWith(id + ".") &&
       !(
-        field.startsWith(id + ".") ||
-        (field.startsWith(prefix) &&
-          /^[A-Z]\w*$/.test(field.slice(prefix.length)))
+        field.startsWith(prefix) &&
+        /^[A-Z]\w*$/.test(field.slice(prefix.length))
       )
     ) {
       report(

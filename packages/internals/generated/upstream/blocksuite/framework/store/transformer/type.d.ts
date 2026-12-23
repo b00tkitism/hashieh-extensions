@@ -8,6 +8,8 @@ export type BlockSnapshot = {
     version?: number;
     props: Record<string, unknown>;
     children: BlockSnapshot[];
+    /** Metadata an embedder attached on export. The embedder validates it. */
+    pluginData?: unknown;
 };
 export declare const BlockSnapshotSchema: z.ZodType<BlockSnapshot>;
 export type SliceSnapshot = {

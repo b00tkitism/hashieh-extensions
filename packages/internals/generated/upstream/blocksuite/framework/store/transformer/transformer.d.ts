@@ -19,6 +19,11 @@ export declare class Transformer {
     private readonly _schema;
     private readonly _docCRUD;
     private readonly _disposables;
+    /**
+     * Flavours of snapshot blocks that could not be converted. An import leaves
+     * these blocks out, so tell the user about them.
+     */
+    readonly skipped: Set<string>;
     private readonly _slots;
     blockToSnapshot: (model: DraftModel | BlockModel) => BlockSnapshot | undefined;
     docToSnapshot: (doc: Store) => DocSnapshot | undefined;

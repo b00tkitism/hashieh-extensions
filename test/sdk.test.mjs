@@ -18,7 +18,6 @@ import {
   buildCatalog,
   compile,
   packagePlugin,
-  shared,
 } from "../packages/cli/build.mjs";
 import {
   encodeCatalog,
@@ -26,6 +25,7 @@ import {
   readPackage,
 } from "../packages/cli/catalog.mjs";
 import { publishOutput } from "../packages/cli/output.mjs";
+import { sharedModules } from "../packages/cli/shared-modules.mjs";
 import {
   findConflicts,
   manifestIssues,
@@ -799,8 +799,15 @@ test("a failed compatibility check preserves the working declarations", async (t
   }
   await writeFile(join(core, "package.json"), '{"version":"0.28.0"}');
   await writeFile(
-    join(host, "shared.ts"),
-    [...shared].map((name) => `export * from '${name}';`).join("\n"),
+    join(host, "module-versions.ts"),
+    `export const moduleVersions = () => (${JSON.stringify(
+      Object.fromEntries(
+        Object.entries(sharedModules).map(([name, range]) => [
+          name,
+          range.replace("^", "").replace("*", "0.28.0"),
+        ]),
+      ),
+    )});`,
   );
   const modules = join(generated, "modules.d.ts");
   await writeFile(modules, "// working declarations\n");

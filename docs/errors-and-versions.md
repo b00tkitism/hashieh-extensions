@@ -91,6 +91,7 @@ if (ctx.env.supports("errors")) {
 | `secrets` | `ctx.secrets` |
 | `auth` | `ctx.auth` |
 | `open-external` | `ctx.ui.openExternal` |
+| `modules` | `env.modules`, and the React DOM, Lit and `std/gfx` entries in [shared modules](shared-modules.md) |
 | `blob-refs` | `storage.blobs.retain`, `release` and `list`, the options of `put`, and error codes for uploads |
 | `access` | `docs.access`, `DocHandle.onDidChangeWritable`, the `denied` scan status, and `signal` on `docs.get`, `docs.current`, `docs.readBlocks` and `search.query` |
 | `search-index` | `docs.references`, pages, ranges and filters in `search.query`, `search.onDidChangeIndex`, and content providers with an `id`, a `version` and `invalidate` |
