@@ -144,6 +144,19 @@ try {
   await meter.filter({ hasText: "1" }).waitFor({ timeout: 60_000 });
   console.log(engine.name(), "internals: inserted, updated, kept");
 
+  // The schema allows the meter in a note alone, also from a nested line.
+  await newNote("Nested");
+  // A paragraph stays at the top, for newNote to wait on.
+  await page.keyboard.type("A list:", { delay: 30 });
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("- one", { delay: 30 });
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("/meter", { delay: 30 });
+  await page.getByText("Add a meter", { exact: true }).last().click();
+  await meter.waitFor();
+  console.log(engine.name(), "internals: inserted from a nested line");
+
   // React: beside the note, follows its headings.
   await newNote("Plan");
   await page.keyboard.type("# Heat", { delay: 30 });

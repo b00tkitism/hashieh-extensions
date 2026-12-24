@@ -94,8 +94,14 @@ export function activate(ctx: InternalsContext) {
   ctx.commands.register("org.example.meter.insert", (arg) => {
     const at = arg as Selection | undefined;
     const std = [...editors].find((item) => item.store.id === at?.doc);
-    const block = std && at && std.store.getBlock(at.id)?.model;
-    const parent = block && std.store.getParent(block);
+    // The schema allows the meter in a note alone. A caret in a list or another
+    // nested line puts it after that whole part of the note.
+    let block = std && at && std.store.getBlock(at.id)?.model;
+    let parent = block && std?.store.getParent(block);
+    while (std && parent && parent.flavour !== "affine:note") {
+      block = parent;
+      parent = std.store.getParent(parent);
+    }
     if (!std || !block || !parent) {
       ctx.ui.notify("Open a note and put the caret where the meter goes");
       return;

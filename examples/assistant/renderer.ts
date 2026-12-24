@@ -1,7 +1,12 @@
 // A panel that answers questions about a note, and two tools for AFFiNE chat.
 // It sends only what the user chose, streams the answer with Stop, says what
 // each failure means, and changes a note only after the user agreed.
-import { AIError, type PluginContext, type ViewProps } from "@affine-ext/api";
+import {
+  AIError,
+  type PluginContext,
+  type Selection,
+  type ViewProps,
+} from "@affine-ext/api";
 
 import { messages } from "./messages";
 
@@ -14,17 +19,21 @@ const noArguments = {
 } as const;
 
 export function activate(ctx: PluginContext) {
-  /** The last selected text. A click in the panel ends the selection. */
-  let selected = "";
+  // What the user selected last, in any note. Typing in a field of the panel
+  // ends the selection in the note. That is no new choice, so keep the last
+  // one. A caret in the note is one: it selects no text.
+  let chosen: Selection[] = [];
+  const choose = (selection: Selection[]) => {
+    if (selection.length) chosen = selection;
+  };
+  ctx.selection.onDidChangeAll(choose);
+  // The plugin can start with text selected, when its panel is opened.
+  choose(ctx.selection.getAll());
   ctx.commands.register("org.example.assistant.open", () => {
-    selected = ctx.selection
-      .getAll()
-      .map((item) => item.selected)
-      .join("\n");
     ctx.ui.views.open(PANEL);
   });
   ctx.ui.views.register(PANEL, (el, props) =>
-    panel(ctx, el, props, () => selected),
+    panel(ctx, el, props, () => chosen),
   );
   tools(ctx);
 }
@@ -33,7 +42,7 @@ function panel(
   ctx: PluginContext,
   el: HTMLElement,
   props: ViewProps,
-  selected: () => string,
+  chosen: () => Selection[],
 ) {
   let docId = props.docId;
   let running: AbortController | undefined;
@@ -66,7 +75,12 @@ function panel(
 
   async function context() {
     if (source.value === "selection") {
-      const text = selected();
+      // Only from the note beside the panel, and only as it was selected:
+      // isValid is false once the text has changed or is gone.
+      const selection = chosen().filter((item) => item.doc === docId);
+      const text = ctx.selection.isValid(selection)
+        ? selection.map((item) => item.selected).join("\n")
+        : "";
       return text ? [{ label: "Selection", text }] : [];
     }
     const blocks = await ctx.docs.readBlocks({ id: props.workspaceId }, docId!);
@@ -79,21 +93,28 @@ function panel(
   async function run() {
     if (running) return;
     const own = (running = new AbortController());
+    // Another note, or a closed panel, ends this run. It may still be waiting,
+    // and the status then belongs to what came after it.
+    const left = () => running !== own;
     buttons(true);
     answer.textContent = "";
     status.textContent = "Reading";
     try {
       // The user can take AI away again in Settings.
-      if (!(await ctx.permissions.request("ai.generate"))) {
+      const allowed = await ctx.permissions.request("ai.generate");
+      if (left()) return;
+      if (!allowed) {
         status.textContent = messages.permission_denied;
         return;
       }
       const available = await ctx.ai.availability();
+      if (left()) return;
       if (!available.available) {
         status.textContent = messages.unavailable;
         return;
       }
       const sent = await context();
+      if (left()) return;
       if (!sent.length) {
         status.textContent = "There is no text to send.";
         return;
@@ -104,11 +125,11 @@ function panel(
         context: sent,
         signal: AbortSignal.any([own.signal, props.view.signal]),
       })) {
-        if (running === own) answer.textContent += part;
+        if (!left()) answer.textContent += part;
       }
-      status.textContent = "Done";
+      if (!left()) status.textContent = "Done";
     } catch (error) {
-      if (running !== own || props.view.signal.aborted) return;
+      if (left() || props.view.signal.aborted) return;
       // Text that came before a failure stays, marked as incomplete.
       const partial = answer.textContent ? " The answer is incomplete." : "";
       if (error instanceof AIError) {
@@ -146,6 +167,7 @@ function panel(
     },
     dispose() {
       running?.abort();
+      running = undefined;
       el.replaceChildren();
     },
   };

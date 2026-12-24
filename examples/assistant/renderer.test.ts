@@ -74,3 +74,67 @@ test("chat reads the headings and renames one after the user agrees", async (t) 
   editor.undo();
   assert.equal(headings().length, 0);
 });
+
+test("the selection that is sent is the one of the note, as it is now", async (t) => {
+  const { ai, editor, page, ask, shows } = await setup(t);
+  const source = page.element.querySelector("select")!;
+  source.value = "selection";
+  const sent = async () => {
+    const before = ai.calls.length;
+    ai.enqueue({ chunks: ["Yes."] });
+    ask.click();
+    await shows(/^(Done|There is no text to send\.)$/);
+    if (ai.calls.length === before) return undefined;
+    return ai.calls.at(-1)!.context![0].text;
+  };
+  // Selected while the panel was already there, without its command.
+  editor.select({ id: "first", offset: 0, length: 7 });
+  assert.equal(await sent(), "Entropy");
+  editor.select({ id: "first", offset: 8, length: 5 });
+  assert.equal(await sent(), "grows");
+  // A field of the panel ends the selection in the note. The choice stays.
+  editor.select([]);
+  assert.equal(await sent(), "grows");
+  // A caret is a new choice: nothing is selected.
+  editor.select({ id: "first", offset: 1, length: 0 });
+  assert.equal(await sent(), undefined);
+  // Text that changed after it was selected is not sent.
+  editor.select({ id: "first", offset: 0, length: 7 });
+  editor.doc.transact(() => editor.doc.replaceText("first", 0, 7, "Heat"));
+  editor.select([]);
+  assert.equal(await sent(), undefined);
+});
+
+test("text selected in one note is not sent from another", async (t) => {
+  const { ai, editor, page, ask, shows } = await setup(t);
+  page.element.querySelector("select")!.value = "selection";
+  editor.select({ id: "first", offset: 0, length: 7 });
+  // The kit has no sidebar to open: the command fails after it has run.
+  await editor.runCommand("org.example.assistant.open").catch(() => {});
+  editor.select([]);
+  page.update({ docId: "other" });
+  ask.click();
+  await shows(/^There is no text to send\.$/);
+  assert.equal(ai.calls.length, 0);
+});
+
+test("a question left behind with its note says nothing", async (t) => {
+  const { ai, editor, page, ask, stop, shows } = await setup(t);
+  const status = page.element.querySelector('[role="status"]')!;
+  for (const source of ["selection", "note"]) {
+    page.element.querySelector("select")!.value = source;
+    ask.click();
+    // Before the permission, the server and the note have answered.
+    page.update({ docId: source });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(status.textContent, "");
+    assert.equal(ask.disabled, false);
+    assert.equal(stop.disabled, true);
+  }
+  assert.equal(ai.calls.length, 0);
+  // The next question has the status to itself.
+  page.update({ docId: editor.docId });
+  ai.enqueue({ chunks: ["Yes."] });
+  ask.click();
+  await shows(/^Done$/);
+});

@@ -64,7 +64,7 @@ export function activate(ctx: PluginContext) {
   ctx.editor.onKeyDown((event) => {
     const [at] = event.selections;
     if (event.key !== ";" || !event.ctrlKey || !at?.writable) return false;
-    void insert(ctx, at, new Date().toISOString().slice(0, 10));
+    void insert(ctx, at, today());
     return true;
   });
 
@@ -79,6 +79,13 @@ export function activate(ctx: PluginContext) {
       );
     });
   });
+}
+
+/** The date where the user is, as YYYY-MM-DD. toISOString gives that of UTC. */
+function today() {
+  const now = new Date();
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
 async function insert(ctx: PluginContext, at: Selection, text: string) {
