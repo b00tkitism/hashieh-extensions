@@ -231,7 +231,15 @@ export type VirtualList = HTMLDivElement & {
   /**
    * Draw the rows again from your data, which may have another length. The
    * focus and the caret stay in the same control of the row, or on the row
-   * itself where that control is gone.
+   * itself where that control is gone. Give a control that can move within its
+   * row an `id` or a `name`.
+   *
+   * The rows are not always drawn before this returns. Called while the focus
+   * moves from a control of a row, as from its `change` or `blur` listener,
+   * they are drawn once it has arrived. While the user types in a date, time,
+   * number or email field, where a new element would lose the caret, the row
+   * of that field is drawn when the focus leaves the field, or on Enter. While
+   * an input method composes a word, its row is drawn once the word is done.
    */
   update(count?: number): void;
   /** Bring a row to the top. */
