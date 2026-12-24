@@ -429,6 +429,55 @@ test("a main view keeps its address over a reload", async (t) => {
   await editor.ui.waitFor(() => fifth.params.item === "still");
 });
 
+test("an update is not undone by what the view set just before it", async (t) => {
+  const handles = {};
+  let views;
+  const editor = await open(t, (ctx) => {
+    views = ctx.ui.views;
+    for (const name of ["page", "aside"]) {
+      views.register(`${id}.${name}`, (el, { params, view }) => {
+        handles[name] = view;
+        const draw = ({ item = "" }) => {
+          el.textContent = item;
+          // As a view that tidies what it is given.
+          if (item !== item.trim()) view.setParams({ item: item.trim() });
+        };
+        draw(params);
+        return { update: (next) => draw(next.params), dispose() {} };
+      });
+    }
+  });
+  // Lets every queued repaint run.
+  const repainted = () => new Promise((resolve) => setImmediate(resolve));
+  for (const name of ["page", "aside"]) {
+    const panel = await editor.mount(`${id}.${name}`);
+    const shows = async (item) => {
+      await repainted();
+      assert.equal(panel.element.textContent, item, name);
+      assert.deepEqual(panel.params, { item }, name);
+    };
+    handles[name].setParams({ item: "typed" });
+    panel.update({ params: { item: "new" } });
+    await shows("new");
+
+    // The first update makes the view set "b", which the second one replaces.
+    panel.update({ params: { item: " b " } });
+    panel.update({ params: { item: "c" } });
+    await shows("c");
+
+    if (name === "page") {
+      views.open(`${id}.page`, { params: { item: "opened" } });
+      panel.update({ params: { item: "later" } });
+      await shows("later");
+    } else {
+      // The pane has what the mount showed last.
+      await restart(editor);
+      const again = await editor.mount(`${id}.aside`);
+      assert.deepEqual(again.params, { item: "c" });
+    }
+  }
+});
+
 test("a sidebar view keeps what mount and update gave it until a reload", async (t) => {
   let views;
   const asides = [];

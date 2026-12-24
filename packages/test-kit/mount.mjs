@@ -166,14 +166,19 @@ export async function mountContribution({
   let title = view?.declaration.title ?? "";
   let failure;
   const sidebar = view?.declaration.location === "sidebar";
-  // The app draws again after the call, not inside it.
+  // The app has new parameters at once and draws again after the call, not
+  // inside it. What is drawn later is the newest, also after an `update`.
+  const change = (params) => {
+    current = { ...current, params };
+    queueMicrotask(show);
+  };
   const place =
     view &&
     viewPlace(
       runtime,
       pages,
       { ...view, lifetime },
-      (params) => queueMicrotask(() => draw({ params })),
+      change,
       () => current.params,
     );
   let current = view
