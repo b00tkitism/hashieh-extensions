@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { transformSync } from "esbuild";
 import semver from "semver";
 import { findPackages, isSource, limits, readBounded } from "./catalog.mjs";
 import {
@@ -244,19 +245,85 @@ function inspectTexts(dir, m, errors, warnings) {
   });
 }
 
-function sourceText(dir) {
-  const parts = [];
+function sourceFiles(dir) {
+  const files = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
       if (!/^(?:dist|catalog|node_modules|assets|\..*)$/.test(entry.name)) {
-        parts.push(sourceText(path));
+        files.push(...sourceFiles(path));
       }
     } else if (entry.isFile() && /\.[cm]?[jt]sx?$/.test(entry.name)) {
-      parts.push(readFileSync(path, "utf8"));
+      files.push([path, readFileSync(path, "utf8")]);
     }
   }
-  return parts.join("\n");
+  return files;
+}
+
+/** The end of the literal that starts at `start` with a bracket. */
+function closing(code, start) {
+  let depth = 0;
+  // What a string contains is not a bracket.
+  const token = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|[{}[\]()]/g;
+  token.lastIndex = start;
+  for (let match; (match = token.exec(code)); ) {
+    if (match[0].length > 1) continue;
+    depth += "{[(".includes(match[0]) ? 1 : -1;
+    if (!depth) return match.index + 1;
+  }
+  return code.length;
+}
+
+/** The object literals in `code` that say `kind: "propose-…"` themselves. */
+function* proposals(code) {
+  for (let start = code.indexOf("{"); start >= 0; start = code.indexOf("{", start + 1)) {
+    const text = code.slice(start, closing(code, start));
+    // Only the fields of the literal itself, with their nested values apart.
+    const fields = new Map();
+    for (let at = 1, from = 1; at < text.length; at++) {
+      if ("{[(".includes(text[at])) {
+        at = closing(text, at) - 1;
+      } else if (/["'`]/.test(text[at])) {
+        const quote = text[at];
+        while (++at < text.length && text[at] !== quote) if (text[at] === "\\") at++;
+      } else if (text[at] === "," || at === text.length - 1) {
+        const [, name, value] = /^\s*(\w+)\s*:([^]*)$/.exec(text.slice(from, at)) ?? [];
+        if (name) fields.set(name, value.trim());
+        from = at + 1;
+      }
+    }
+    if (/^"propose-(?:edit|action)"$/.test(fields.get("kind"))) yield fields;
+  }
+}
+
+/**
+ * The host refuses a proposal whose `outputSchema` fits no plan. This finds one
+ * that is written in the call. The types and the test kit find the others.
+ */
+function inspectProposals(dir, m, errors) {
+  for (const [path, source] of sourceFiles(dir)) {
+    if (!source.includes("propose-") || !source.includes("outputSchema")) continue;
+    let code;
+    try {
+      code = transformSync(source, {
+        loader: /x$/.test(path) ? "tsx" : "ts",
+        jsx: "preserve",
+        // Without comments, which can contain brackets.
+        legalComments: "none",
+        minifyWhitespace: true,
+      }).code;
+    } catch {
+      continue; // The build says what is wrong with it.
+    }
+    for (const fields of proposals(code)) {
+      const schema = fields.get("outputSchema");
+      if (schema?.startsWith("{") && !/\bsummary\b/.test(schema)) {
+        errors.push(
+          `${m.id}: the outputSchema of ${fields.get("id") ?? "a tool"} fits no plan, so the host refuses the tool. Leave outputSchema out of a tool with kind ${fields.get("kind")}`,
+        );
+      }
+    }
+  }
 }
 
 /** Compare a manifest with the files beside it, without running any code. */
@@ -308,7 +375,10 @@ export function inspectFiles(dir, m) {
     }
   }
   inspectTexts(dir, m, errors, warnings);
-  const source = sourceText(dir);
+  inspectProposals(dir, m, errors);
+  const source = sourceFiles(dir)
+    .map(([, text]) => text)
+    .join("\n");
   for (const [kind, items] of [
     ["command", m.contributes?.commands],
     ["slot", m.contributes?.slots],

@@ -446,6 +446,28 @@ test("doctor compares the manifest with the plugin's files and covers every fold
     );
   assert.match(early(["onCommand:template.run"])[0], /Add onDoc/);
   assert.deepEqual(early(["onCommand:template.run", "onDoc"]), []);
+  // A proposal returns a plan, whatever else its schema says.
+  const proposal = async (kind, schema) => {
+    await writeFile(
+      join(dir, "tools.ts"),
+      `export const tool = defineAITool({
+        id: "template.propose", // { not a bracket
+        kind: "${kind}",
+        inputSchema: { type: "object", properties: { text: { type: "string" } } },
+        ${schema}
+        run: ({ text }: { text: string }) => ({ summary: \`}\${text}\`, operations: [] }),
+      });`,
+    );
+    return inspect().errors;
+  };
+  const empty = 'outputSchema: { type: "object", properties: {}, required: [] },';
+  for (const kind of ["propose-edit", "propose-action"]) {
+    const [error] = await proposal(kind, empty);
+    assert.match(error, /"template\.propose" fits no plan.*Leave outputSchema out/);
+    assert.deepEqual(await proposal(kind, ""), []);
+    assert.deepEqual(await proposal(kind, "outputSchema: plan,"), []);
+  }
+  assert.deepEqual(await proposal("read", empty), []);
   await writeFile(file, JSON.stringify(changed));
   const { files } = await packagePlugin(dir, join(dir, "catalog"));
   assert(files["locales/fa.json"] && files["settings.json"]);

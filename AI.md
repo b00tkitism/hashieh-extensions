@@ -494,7 +494,10 @@ normal local reads only leave out notes that the server already refused. Use
 
 `kind: "propose-edit"` additionally requires `workspace.write`, and its output must
 be a supported `AIEditPlan`. Such tools stay hidden in hosts without the trusted
-proposal manager. Model output never grants approval; do not implement writes in a
+proposal manager. Leave `outputSchema` out of a proposal: the host knows what a plan
+looks like. A schema that fits no plan, such as an object without `summary`, is refused
+with `invalid_schema` when the tool is registered, and `affine-plugin doctor` finds it
+before. Model output never grants approval; do not implement writes in a
 read tool.
 
 ## Reviewed edits
@@ -511,7 +514,9 @@ the user agrees. There are three ways, all with the same dialog:
 
 `ctx.env.supports("ai-review")` covers the last two and everything below except
 `text.replace`, `canvas.shape` and `canvas.connector` in the focused note. Hosts
-without it need an `outputSchema` on `propose-edit` tools.
+without it need an `outputSchema` on `propose-edit` tools, one that describes the plan
+itself. `addons/excalidraw/ai.ts` has a complete one. Leave it out if your plugin
+requires `ai-review`.
 
 ```ts
 const { status, results, undo } = await ctx.ai.review({

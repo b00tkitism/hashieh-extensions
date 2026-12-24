@@ -234,6 +234,19 @@ export interface AIWorkspaceReadTool<
     tool: AIWorkspaceToolContext,
   ): AIToolResult<FromSchema<Output>> | Promise<AIToolResult<FromSchema<Output>>>;
 }
+/**
+ * A schema of the plan that `run` returns. The host knows and checks plans
+ * itself, so leave `outputSchema` out of a proposal, unless the plugin also has
+ * to work in hosts without `supports("ai-review")`. They need one for
+ * "propose-edit". A schema that no plan fits is refused.
+ */
+export type AIPlanSchema<S extends AIToolSchema> = [AIToolSchema] extends [S]
+  ? S
+  : S extends { type: "object"; properties: infer Properties }
+    ? "summary" extends keyof Properties
+      ? S
+      : never
+    : never;
 /** Suggests a change that the user reviews. Needs `workspace.write`. */
 export interface AIEditTool<
   Input extends AIToolSchema = AIToolSchema,
@@ -241,8 +254,8 @@ export interface AIEditTool<
 > extends AIToolBase<Input, Output> {
   kind: "propose-edit";
   scope?: "document";
-  /** Not needed. Hosts without `supports("ai-review")` reject a tool without. */
-  outputSchema?: Output;
+  /** Leave it out. See `AIPlanSchema`. */
+  outputSchema?: AIPlanSchema<Output>;
   /**
    * As for a read tool. While this runs, any change of the note, the selection,
    * the view or the focus of the window ends the call. Afterwards only what the
@@ -263,8 +276,8 @@ export interface AIActionTool<
 > extends AIToolBase<Input, Output> {
   kind: "propose-action";
   scope?: "document";
-  /** Not needed. */
-  outputSchema?: Output;
+  /** Leave it out. See `AIPlanSchema`. */
+  outputSchema?: AIPlanSchema<Output>;
   dependsOn?: "selection" | "document";
   /** Says what `confirm` would do. It must not do it, and can only read. */
   run(input: FromSchema<Input>, tool: AIToolContext): AIActionPlan | Promise<AIActionPlan>;

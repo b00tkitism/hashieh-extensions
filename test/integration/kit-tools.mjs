@@ -57,7 +57,7 @@ function release(version = 1, options = {}) {
             kind: "propose-edit",
             description: "Propose a synthetic replacement",
             inputSchema: object({ value: text(64) }),
-            outputSchema,
+            outputSchema: options.planSchema === null ? undefined : (options.planSchema ?? outputSchema),
             run: (input) => ({
               summary: "Replace the first word",
               operations: options.operations ?? [
@@ -93,6 +93,14 @@ async function setup(context, options = {}) {
     propose: () => editor.tools.invoke(tool("propose-edit"), { value: "Hi" }),
   };
 }
+
+test("a proposal whose outputSchema fits no plan fails when its plugin starts", async (context) => {
+  await assert.rejects(setup(context, { planSchema: object({ text: text(9) }) }), (error) => {
+    assert.match(`${error.message} ${error.cause?.message}`, /outputSchema: no plan of a propose-edit tool/);
+    return true;
+  });
+  await setup(context, { planSchema: null });
+});
 
 test("tool fixtures discover real namespaced descriptors and validate input/output and duplicates", async (context) => {
   const { editor, tool } = await setup(context);

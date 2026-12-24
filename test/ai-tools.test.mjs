@@ -73,7 +73,6 @@ test("the arguments and the result of a tool follow its schemas", () => {
         description: "Fix words",
         kind: "propose-edit",
         inputSchema: { type: "object", properties: { id: { type: "string", maxLength: 9 } }, required: ["id"], additionalProperties: false },
-        outputSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
         run: ({ id }) => ({
           summary: id.trim(),
           operations: [{ type: "text.replace", blockId: id, start: 0, expected: "a", replacement: "b" }],
@@ -135,6 +134,11 @@ test("the arguments and the result of a tool follow its schemas", () => {
       const schema = {} as AIToolSchema;
       const old: AITool = { id: "a", description: "a", kind: "read", inputSchema: schema, outputSchema: schema, run: (input) => input };
       ctx.ai.registerTool(old);
+      const plan = { type: "object", properties: { summary: { type: "string", maxLength: 9 }, operations: { type: "array", maxItems: 0, items: schema } }, required: ["summary", "operations"], additionalProperties: false } as const;
+      const edit = { id: "b", description: "b", kind: "propose-edit", run: () => ({ summary: "a", operations: [] }) } as const;
+      ctx.ai.registerTool({ ...edit, inputSchema: schema, outputSchema: plan });
+      ctx.ai.registerTool({ ...edit, inputSchema: schema, outputSchema: schema });
+      ctx.ai.registerTool({ ...edit, inputSchema: schema });
       same<FromSchema<AIToolSchema>, FromSchema<typeof schema>>(true);
     }
   `;
@@ -165,9 +169,15 @@ test("the arguments and the result of a tool follow its schemas", () => {
       docId.trim();
       return { count: 1 };
     } });
+    // The host refuses a schema that no plan fits.
+    const empty = { type: "object", properties: {}, required: [], additionalProperties: false } as const;
+    const plan = { summary: "a", operations: [] };
+    defineAITool({ ...base, kind: "propose-edit", inputSchema, outputSchema: empty, run: () => plan });
+    defineAITool({ ...base, kind: "propose-action", inputSchema, outputSchema: shown, run: () => ({ summary: "a", details: [] }), confirm() {} });
   `;
   assert.deepEqual(
-    rejected(wrong).map((line) => line.replace(/;$/, "")),
+    // One line can have an error for each form of a tool.
+    [...new Set(rejected(wrong).map((line) => line.replace(/;$/, "")))],
     [
       "word.trim()",
       'defineAITool({ ...base, kind: "read", inputSchema, outputSchema, run: ({ other }) => "" })',
@@ -175,6 +185,8 @@ test("the arguments and the result of a tool follow its schemas", () => {
       'storage.device.set("a", 1)',
       'docs.append(workspace, docId, "a")',
       "docId.trim()",
+      'defineAITool({ ...base, kind: "propose-edit", inputSchema, outputSchema: empty, run: () => plan })',
+      'defineAITool({ ...base, kind: "propose-action", inputSchema, outputSchema: shown, run: () => ({ summary: "a", details: [] }), confirm() {} })',
     ],
   );
 });
