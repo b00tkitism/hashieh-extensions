@@ -22,7 +22,10 @@ const cardSchema = {
 
 function validText(value: unknown, maximum: number): value is string {
   return (
-    typeof value === "string" && !!value.trim() && value.length <= maximum && value.isWellFormed()
+    typeof value === "string" &&
+    !!value.trim() &&
+    value.length <= maximum &&
+    value.isWellFormed()
   );
 }
 
@@ -103,15 +106,18 @@ function failure(reason: unknown) {
   const messages: Record<string, string> = {
     cancelled: "Stopped. No card was saved. You can retry.",
     offline: "AI is offline. Your normal flashcards still work.",
-    unavailable: "AI is not configured or available here. Normal flashcards still work.",
-    permission_denied: "AI permission is required. Normal flashcards still work.",
+    unavailable:
+      "AI is not configured or available here. Normal flashcards still work.",
+    permission_denied:
+      "AI permission is required. Normal flashcards still work.",
     quota: "AI usage limit reached. Try again later.",
     rate_limited: "AI is busy. Try again shortly.",
     invalid_output:
       "AI returned an invalid draft. No card was saved. Retry to generate a new draft.",
     timeout: "AI timed out. No card was saved. You can retry.",
     busy: "AI is busy. Try again shortly.",
-    stale_context: "The source context changed. Reopen this block to draft a card.",
+    stale_context:
+      "The source context changed. Reopen this block to draft a card.",
   };
   return typeof reason === "string" && Object.hasOwn(messages, reason)
     ? messages[reason]
@@ -155,10 +161,17 @@ export function registerAIDrafts(ctx: PluginContext) {
       !records.get("question") &&
       selectionMatches();
     if (!unchanged()) {
-      return ctx.ui.notify("Source changed or already has a card. Reopen it to continue.");
+      return ctx.ui.notify(
+        "Source changed or already has a card. Reopen it to continue.",
+      );
     }
-    if (!validText(block.text, sourceLimit) || !validText(selected, sourceLimit)) {
-      return ctx.ui.notify("Choose a nonempty source block of at most 8,192 characters.");
+    if (
+      !validText(block.text, sourceLimit) ||
+      !validText(selected, sourceLimit)
+    ) {
+      return ctx.ui.notify(
+        "Choose a nonempty source block of at most 8,192 characters.",
+      );
     }
     if (
       at?.selected &&
@@ -166,7 +179,8 @@ export function registerAIDrafts(ctx: PluginContext) {
         (at.offset === -1
           ? at.selected !== block.text
           : at.offset < 0 ||
-            block.text.slice(at.offset, at.offset + at.selected.length) !== at.selected))
+            block.text.slice(at.offset, at.offset + at.selected.length) !==
+              at.selected))
     ) {
       return ctx.ui.notify("Selection changed. Select the source again.");
     }
@@ -207,7 +221,14 @@ export function registerAIDrafts(ctx: PluginContext) {
         const controls = document.createElement("div");
         controls.className = "hsh-controls";
         controls.append(generate, stop, reject, save);
-        element.append(explanation, sourcePreview, status, questionLabel, answerLabel, controls);
+        element.append(
+          explanation,
+          sourcePreview,
+          status,
+          questionLabel,
+          answerLabel,
+          controls,
+        );
         let disposed = false;
         let stale = false;
         let complete = false;
@@ -294,7 +315,8 @@ export function registerAIDrafts(ctx: PluginContext) {
             question.value = draft.question;
             answer.value = draft.answer;
             complete = true;
-            status.textContent = "Draft ready. Check the facts and edit both fields before saving.";
+            status.textContent =
+              "Draft ready. Check the facts and edit both fields before saving.";
             refresh();
             question.focus();
           } catch (error) {
@@ -309,7 +331,9 @@ export function registerAIDrafts(ctx: PluginContext) {
             }
           } finally {
             if (request === controller) request = undefined;
-            generate.textContent = complete ? "Draft generated" : "Retry generation";
+            generate.textContent = complete
+              ? "Draft generated"
+              : "Retry generation";
             refresh();
           }
         };

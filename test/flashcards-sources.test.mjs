@@ -5,7 +5,13 @@ import { build } from "esbuild";
 // As much of the DOM as a list and a dialog without layout need.
 class Element {
   constructor(tag) {
-    Object.assign(this, { tag, children: [], style: {}, dataset: {}, className: "" });
+    Object.assign(this, {
+      tag,
+      children: [],
+      style: {},
+      dataset: {},
+      className: "",
+    });
   }
   set textContent(value) {
     this.children = value === "" ? [] : [String(value)];
@@ -26,7 +32,8 @@ class Element {
   }
   find(test) {
     for (const child of this.children) {
-      const found = child instanceof Element && (test(child) ? child : child.find(test));
+      const found =
+        child instanceof Element && (test(child) ? child : child.find(test));
       if (found) {
         return found;
       }
@@ -34,7 +41,9 @@ class Element {
     return undefined;
   }
   button(label) {
-    return this.find(({ tag, textContent }) => tag === "button" && textContent.includes(label));
+    return this.find(
+      ({ tag, textContent }) => tag === "button" && textContent.includes(label),
+    );
   }
   setAttribute() {}
   removeAttribute() {}
@@ -60,7 +69,8 @@ const { outputFiles } = await build({
   write: false,
 });
 const { activate } = await import(
-  "data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64")
+  "data:text/javascript;base64," +
+    Buffer.from(outputFiles[0].contents).toString("base64")
 );
 const settle = () => new Promise(setImmediate);
 
@@ -125,11 +135,16 @@ function fixture(t) {
       injectStyle() {},
       registerBlockMarkers: () => ({ set() {} }),
       slots: { register() {} },
-      controls: { field: () => Object.assign(new Element("input"), { value: "" }) },
+      controls: {
+        field: () => Object.assign(new Element("input"), { value: "" }),
+      },
       dismiss: (el) => dispose(panels.find((panel) => panel.el === el)),
       openPanel(title, mount) {
         const panel = { title, el: new Element("div") };
-        panel.view = mount(panel.el, { close: () => dispose(panel), onKeyDown() {} });
+        panel.view = mount(panel.el, {
+          close: () => dispose(panel),
+          onKeyDown() {},
+        });
         panels.push(panel);
       },
     },
@@ -161,7 +176,13 @@ test("a card whose note has not arrived is kept, and shows up when it does", asy
   assert.equal(panels[0].el.button("Remove card"), undefined);
 
   note.ready = true;
-  note.block = { id: "one", text: "Paris", flavour: "affine:paragraph", children: [], props: {} };
+  note.block = {
+    id: "one",
+    text: "Paris",
+    flavour: "affine:paragraph",
+    children: [],
+    props: {},
+  };
   note.records = { question: "Capital of France?" };
   emit();
   await settle();

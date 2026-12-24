@@ -130,7 +130,10 @@ export interface Tags {
    * Gives the ID. Every call makes a new tag, so look for the name first.
    * Without a color, AFFiNE's colors are used at random.
    */
-  create(ws: Workspace, tag: { name: string; color?: TagColor }): Promise<string>;
+  create(
+    ws: Workspace,
+    tag: { name: string; color?: TagColor },
+  ): Promise<string>;
   update(
     ws: Workspace,
     id: string,

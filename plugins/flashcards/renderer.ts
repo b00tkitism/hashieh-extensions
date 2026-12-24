@@ -75,8 +75,7 @@ export function activate(ctx: PluginContext) {
   `,
   );
   const scheduler = fsrs();
-  const deck = (): Deck =>
-    ctx.workspaces.current ? openDeck(ctx) : {};
+  const deck = (): Deck => (ctx.workspaces.current ? openDeck(ctx) : {});
   const badges = new Set<HTMLElement>();
   const markers = ctx.ui.registerBlockMarkers("flashcards.edit");
   // The host asks for both toolbar labels as the selection moves. Reuse
@@ -463,47 +462,45 @@ export function activate(ctx: PluginContext) {
         );
       }
       const remove = action(
-          "Remove card",
-          async () => {
-            if (
-              !(await ctx.ui.confirm(
-                "Remove this card? The source block is kept.",
-              ))
-            ) {
-              return;
-            }
-            // A missing source may have arrived through sync since Manage opened.
-            if (stale || ctx.signal.aborted) {
-              return;
-            }
-            const cards = guard(
-              !card && !!(await read(ws, entry)).card,
-            );
-            if (!cards) {
-              return;
-            }
-            if (card) {
-              card.doc.transact(() => {
-                const ext = card.doc.records(entry.block);
-                for (const field of [
-                  "question",
-                  "cloze",
-                  "children",
-                  "prompt",
-                  "answer",
-                  "answerSource",
-                ]) {
-                  ext.delete(field);
-                }
-              });
-            }
-            removeCard(ctx, key);
-            close();
-            ctx.ui.notify("Card removed");
-          },
-          undefined,
-          "hsh-danger",
-        );
+        "Remove card",
+        async () => {
+          if (
+            !(await ctx.ui.confirm(
+              "Remove this card? The source block is kept.",
+            ))
+          ) {
+            return;
+          }
+          // A missing source may have arrived through sync since Manage opened.
+          if (stale || ctx.signal.aborted) {
+            return;
+          }
+          const cards = guard(!card && !!(await read(ws, entry)).card);
+          if (!cards) {
+            return;
+          }
+          if (card) {
+            card.doc.transact(() => {
+              const ext = card.doc.records(entry.block);
+              for (const field of [
+                "question",
+                "cloze",
+                "children",
+                "prompt",
+                "answer",
+                "answerSource",
+              ]) {
+                ext.delete(field);
+              }
+            });
+          }
+          removeCard(ctx, key);
+          close();
+          ctx.ui.notify("Card removed");
+        },
+        undefined,
+        "hsh-danger",
+      );
       if (absent) {
         el.append(
           element(
@@ -597,7 +594,7 @@ export function activate(ctx: PluginContext) {
               if (ticket !== revision || current !== seq) {
                 return;
               }
-              const question = 
+              const question =
                 info?.question ??
                 (absent ? "Not downloaded yet" : "Missing source");
               if (!question.toLowerCase().includes(term)) {
