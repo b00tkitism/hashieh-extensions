@@ -1,6 +1,7 @@
 {
   "name": "@affine-ext/internals",
   "version": "0.27.5",
+  "description": "Types of AFFiNE's editor and services for plugins of the internals tier",
   "type": "module",
   "types": "index.d.ts",
   "dependencies": {
@@ -20,5 +21,16 @@
     "y-protocols": "1.0.6",
     "yjs": "13.6.21",
     "zod": "3.25.76"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "files": [
+    "index.d.ts",
+    "services.d.ts",
+    "generated"
+  ],
+  "scripts": {
+    "prepublishOnly": "node ../../scripts/publish-check.mjs ."
   }
 }

@@ -1,6 +1,7 @@
 {
   "name": "@affine-ext/test-kit",
   "version": "1.0.0",
+  "description": "Test AFFiNE plugins in Node against the real extension host",
   "type": "module",
   "exports": {
     ".": {
@@ -38,5 +39,8 @@
     "playwright-core": {
       "optional": true
     }
+  },
+  "scripts": {
+    "prepublishOnly": "node ../../scripts/publish-check.mjs ."
   }
 }

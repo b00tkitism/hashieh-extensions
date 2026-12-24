@@ -1,6 +1,7 @@
 {
   "name": "@affine-ext/api",
   "version": "1.0.0",
+  "description": "Types and runtime of the AFFiNE extension SDK",
   "type": "module",
   "sideEffects": false,
   "dependencies": {
@@ -44,5 +45,17 @@
     "yjs": {
       "optional": true
     }
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "files": [
+    "*.js",
+    "*.d.ts",
+    "types",
+    "affine-plugin.schema.json"
+  ],
+  "scripts": {
+    "prepublishOnly": "node ../../scripts/publish-check.mjs ."
   }
 }
