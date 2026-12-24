@@ -110,15 +110,21 @@ async function fixture(t) {
     registerInline: (spec) => specs.set(spec.name, spec),
   });
   let changed;
+  let edited;
   const plugins = {
     exports: () => index,
     status: () => ({ status: "missing" }),
     onDidChange: (_, callback) => {
       changed = callback;
     },
+    on(id, event, callback) {
+      assert.deepEqual([id, event], ["ir.abnoos.annotations", "labels"]);
+      edited = callback;
+    },
     call: assert.fail,
   };
   plugin.activate({
+    env: { supports: (feature) => feature === "plugin-services" },
     signal: new AbortController().signal,
     log: console,
     workspaces: {
@@ -155,6 +161,7 @@ async function fixture(t) {
     specs,
     plugins,
     providerChanged: () => changed(),
+    labelsChanged: () => edited({ doc: "sourceDoc", block: "shared" }),
     mount(flavour, expression, sourceDoc = "") {
       const spec = views.get("ir.abnoos.linked:" + flavour);
       const el = {};
@@ -269,6 +276,27 @@ test("PDF labels fall back to the original token when the service is absent or w
   pending.resolve("stale");
   await new Promise(setImmediate);
   assert.equal(link.textContent, "((shared#highlight))");
+});
+
+test("a PDF label follows an edit of the highlight", async (t) => {
+  const { reference, plugins, labelsChanged } = await fixture(t);
+  let label = "PDF · p. 3 · Notes";
+  let calls = 0;
+  plugins.status = () => ({ status: "available" });
+  plugins.call = async () => {
+    calls++;
+    return label;
+  };
+  const link = reference("shared#highlight", "sourceDoc");
+  await new Promise(setImmediate);
+  assert.equal(link.textContent, label);
+  label = "PDF · p. 3 · Better notes";
+  // Several edits at once need one new label.
+  labelsChanged();
+  labelsChanged();
+  await new Promise((done) => setTimeout(done, 200));
+  assert.equal(link.textContent, label);
+  assert.equal(calls, 2);
 });
 
 test("inline, PDF, synced and tag links navigate to the displayed note even when IDs coincide", async (t) => {

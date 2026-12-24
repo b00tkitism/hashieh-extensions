@@ -205,7 +205,18 @@ export function activate(ctx: PluginContext) {
           ) {
             return "The PDF is no longer available for editing.";
           }
-          return saveHighlight(doc, block.id, page.page, mark, original);
+          const problem = saveHighlight(
+            doc,
+            block.id,
+            page.page,
+            mark,
+            original,
+          );
+          // For references to this highlight, such as those of Linked blocks.
+          if (!problem && ctx.env.supports("plugin-services")) {
+            ctx.plugins.emit("labels", { doc: doc.id, block: block.id });
+          }
+          return problem;
         };
         const draw = () => {
           reset();

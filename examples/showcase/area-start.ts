@@ -137,13 +137,19 @@ export const start: Area = {
         "contributes slots",
         "contributes views",
       ],
-      async run({ ctx }) {
+      async run({ ctx, say }) {
         // The sidebar button, this page and the command "showcase.open" are
         // registered when the plugin starts (renderer.ts).
         extras ??= addExtras(ctx);
         ctx.ui.views.open(VIEW);
         const answer = await ctx.commands.execute("showcase.hello");
         const mine = ctx.commands.list().map((command) => command.title);
+        const app = ctx.commands
+          .list({ includeApp: true })
+          .filter((c) => c.app);
+        say(
+          `AFFiNE itself has ${app.length} commands that a plugin can start.`,
+        );
         return `The command "${COMMAND}" (there: ${ctx.commands.has(COMMAND) ? "yes" : "no"}) and the sidebar button "${SIDEBAR}" open the page "${VIEW}". The command "showcase.hello" answered "${show(answer)}". Commands now: ${mine.join(", ")}.`;
       },
     },
@@ -180,7 +186,9 @@ export const start: Area = {
         const busy = new PluginError("busy", "Try later", {
           retryAfterMs: 1000,
         });
-        say(`${busy.name}: ${busy.code}, try again in ${busy.retryAfterMs} ms.`);
+        say(
+          `${busy.name}: ${busy.code}, try again in ${busy.retryAfterMs} ms.`,
+        );
         const quota = new AIError("quota", "The AI allowance is used up");
         return `${quota.name}: ${quota.code}.`;
       },

@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { test } from "node:test";
+
+import ts from "typescript";
+
+import { packagePlugin } from "../packages/cli/build.mjs";
+
+// The author of a consumer has the package of the provider, not its source.
+test("the types in a package check what other plugins ask of it", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "service-types-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const out = join(dir, "catalog");
+  await mkdir(out);
+  await packagePlugin("examples/live-counter", out);
+  execFileSync(process.execPath, [
+    "packages/cli/bin.mjs",
+    "types",
+    join(out, "org.example.live-counter.zip"),
+    "--out",
+    join(dir, "types"),
+  ]);
+  await mkdir(join(dir, "node_modules/@affine-ext"), { recursive: true });
+  await symlink(
+    resolve("packages/api"),
+    join(dir, "node_modules/@affine-ext/api"),
+  );
+  const source = `import type { PluginContext, ServiceMethods, ServiceValue } from "@affine-ext/api";
+import "./types/org.example.live-counter";
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+const same = <A, B>(_: Equal<A, B>) => {};
+const other = "org.example.live-counter";
+
+declare module "@affine-ext/api" {
+  interface PluginContracts {
+    "org.example.required": {
+      exports: { find(id: string): string };
+      services: { find(id: string, limit?: number): Promise<{ id: string }[]> };
+    };
+  }
+}
+
+export async function activate(ctx: PluginContext) {
+  const { plugins } = ctx;
+  const count = await plugins.invoke(other, "count", [], { timeoutMs: 10 });
+  same<typeof count, number>(true);
+  const called = await plugins.call("org.example.required", "find", "a", 2);
+  same<typeof called, { id: string }[]>(true);
+  same<string, ReturnType<typeof api.find>>(true);
+  const api = plugins.exports("org.example.required");
+  plugins.on(other, "added", ({ doc, count }) => {
+    same<typeof doc, string>(true);
+    same<typeof count, number>(true);
+  });
+  // @ts-expect-error It has no such method.
+  await plugins.invoke(other, "counts", []);
+  // @ts-expect-error The method takes text.
+  await plugins.call("org.example.required", "find", 1);
+  // @ts-expect-error It has no such event.
+  plugins.on(other, "removed", () => {});
+
+  // Plugins without published types still work, as do explicit ones.
+  const unknown = await plugins.invoke("org.example.untyped", "x", [new Blob()]);
+  same<typeof unknown, ServiceValue>(true);
+  const text = await plugins.call<string>("org.example.untyped", "x", 1);
+  same<typeof text, string>(true);
+  const chosen = await plugins.invoke<string>(other, "newer-method");
+  same<typeof chosen, string>(true);
+  plugins.on<{ a: 1 }>("org.example.untyped", "x", ({ a }) => a);
+  const old = plugins.exports<{ a: 1 }>("org.example.untyped");
+  same<typeof old, { a: 1 }>(true);
+  // @ts-expect-error Functions cannot be passed on.
+  await plugins.invoke("org.example.untyped", "x", [() => {}]);
+
+  plugins.provide({
+    greet: ([name]: [string], { id, signal, callSignal }) =>
+      [name, id, signal.aborted, callSignal.aborted],
+    plain: (args) => {
+      same<typeof args, ServiceValue[]>(true);
+    },
+  });
+  type Mine = { add(a: number, b: number): number };
+  plugins.provide({ add: async ([a, b]) => a + b } satisfies ServiceMethods<Mine>);
+  // @ts-expect-error The contract promises a number.
+  plugins.provide({ add: () => "3" } satisfies ServiceMethods<Mine>);
+  plugins.emit("done");
+  // @ts-expect-error A Map cannot be passed on.
+  plugins.emit("done", new Map());
+}
+`;
+  const file = join(dir, "renderer.ts");
+  await writeFile(file, source);
+  const program = ts.createProgram([file], {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    target: ts.ScriptTarget.ES2023,
+    lib: ["lib.esnext.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
+    types: [],
+    strict: true,
+    noEmit: true,
+    noUncheckedSideEffectImports: true,
+  });
+  const problems = ts.getPreEmitDiagnostics(program).map((item) => {
+    const at = item.file?.getLineAndCharacterOfPosition(item.start ?? 0).line;
+    const line = item.file?.text.split("\n")[at ?? 0];
+    return `${ts.flattenDiagnosticMessageText(item.messageText, "\n")}: ${line}`;
+  });
+  assert.deepEqual(problems, []);
+});

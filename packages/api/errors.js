@@ -15,10 +15,11 @@ export class PluginError extends Error {
     );
   }
   name = "PluginError";
-  constructor(code, message, { retryAfterMs, cause } = {}) {
+  constructor(code, message, { retryAfterMs, provider, cause } = {}) {
     super(message, cause === undefined ? undefined : { cause });
     this.code = code;
     this.retryAfterMs = retryAfterMs;
+    this.provider = provider;
   }
 }
 

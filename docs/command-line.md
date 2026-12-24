@@ -156,6 +156,22 @@ import type { Greeter } from "./exports";
 export function activate(ctx: PluginContext): Greeter {
 ```
 
+To have calls of `plugins.invoke`, `plugins.call`, `plugins.exports` and `plugins.on` checked without naming a type each time, also describe your plugin in `PluginContracts`:
+
+```ts
+declare module "@affine-ext/api" {
+  interface PluginContracts {
+    "org.example.provider": {
+      exports: Greeter;
+      services: { greet(name: string): string };
+      events: { greeted: { name: string } };
+    };
+  }
+}
+```
+
+A project that uses it imports the file once, with `import "./types/org.example.provider";`. The [Live counter example](../examples/live-counter/exports.d.ts) does this.
+
 ## In a build script
 
 `create-affine-plugin/build.mjs` exports `compile(folder, options)`, `packagePlugin(folder, out, options)` and `packageCatalog(paths, out, options)`. The options are `sourcemap`, `development`, which makes the readable builds of `dev`, and `signal`, an `AbortSignal` that stops a build before it replaces anything.

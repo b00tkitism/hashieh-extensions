@@ -36,7 +36,7 @@ export async function save(items: LocalCollection, next: string) {
 | `missing_capability` | The manifest does not declare the capability                 | Fix the manifest                          |
 | `permission_denied`  | The user or host does not allow this now                     | Explain, then wait for the user           |
 | `read_only`          | The document, canvas, item or workspace cannot be changed    | Offer reading only                        |
-| `closed`             | The document, view, session or workspace is no longer open   | Acquire a new handle                      |
+| `closed`             | The document, view, session or workspace is no longer open, or the plugin you called stopped | Acquire a new handle, or check `plugins.status` |
 | `not_found`          | No such document, block, element, command or asset           | Remove the reference or skip it           |
 | `not_downloaded`     | The content is not on this device yet                        | Wait for sync. Do not treat it as deleted |
 | `stale`              | The target changed since you read it                         | Read it again                             |
@@ -128,6 +128,7 @@ if (ctx.env.supports("errors")) {
 | `ai-chat-surfaces` | `ctx.ai.openChat`, `scope` on AI tools, and `display` in what a tool returns |
 | `doc-reads` | `docs.versions`, the options `records`, `flavours`, `since` and `requireContent`, and `version`, `Block.records`, `Block.custom` and `DocHandle.ready` |
 | `workspace-info` | Name, kind, `open`, `shared` and `writable` on workspaces, and `workspaces.onDidChange` |
+| `plugin-services` | `plugins.invoke`, `provide`, `emit`, `on` and `activate`, `reason` in `ProviderStatus`, `provider` on errors, bytes and Blobs in calls, and `includeApp` in `commands.has` and `commands.list` |
 | `permissions`      | `ctx.permissions`, `optionalCapabilities`, and `hosts` as a limit                                                                                          |
 | `sockets`          | `net.connect`, `net.mode`, and `PluginError` codes from `net.fetch`                                                                                        |
 | `blob-refs`        | `storage.blobs.retain`, `release` and `list`, the options of `put`, and error codes for uploads                                                            |

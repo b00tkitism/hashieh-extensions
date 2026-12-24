@@ -1,8 +1,21 @@
-import type { PluginContext } from "@affine-ext/api";
+import type { PluginContext, ServiceMethods } from "@affine-ext/api";
 
 import { openCounter } from "./counter";
+import type { LiveCounterEvents, LiveCounterServices } from "./exports";
 
 export function activate(ctx: PluginContext) {
+  let clicks = 0;
+  // For other plugins, such as the SDK showcase. An older app has no provide().
+  if (ctx.env.supports("plugin-services")) {
+    ctx.plugins.provide({
+      count: () => clicks,
+    } satisfies ServiceMethods<LiveCounterServices>);
+  }
+  const added = (event: LiveCounterEvents["added"]) => {
+    if (ctx.env.supports("plugin-services")) {
+      ctx.plugins.emit("added", event);
+    }
+  };
   ctx.commands.register("live-counter.open", async () => {
     const target = ctx.selection.get();
     const doc = await ctx.docs.current();
@@ -33,6 +46,7 @@ export function activate(ctx: PluginContext) {
         add.onclick = () => {
           try {
             counter.add();
+            added({ doc: doc.id, block: target.id, count: ++clicks });
           } catch (error) {
             ctx.ui.notify(String(error), { kind: "error" });
           }

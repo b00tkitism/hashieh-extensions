@@ -9,7 +9,7 @@ import type { AIErrorCode } from "./ai.js";
  * - `permission_denied`: the user or host does not allow this now.
  * - `read_only`: the document, canvas, item or workspace cannot be changed.
  * - `closed`: the document, view, session or workspace is no longer open.
- *   Acquire a new handle.
+ *   Acquire a new handle. Or the plugin that you called stopped meanwhile.
  * - `not_found`: no such document, block, element, command or asset.
  * - `not_downloaded`: the content is not on this device yet.
  * - `stale`: the target changed since you read it. Read it again.
@@ -58,7 +58,7 @@ export class PluginError extends Error {
   constructor(
     code: PluginErrorCode,
     message: string,
-    options?: { retryAfterMs?: number; cause?: unknown },
+    options?: { retryAfterMs?: number; provider?: string; cause?: unknown },
   );
   /** "AIError" for the AIError subclass. */
   readonly name: string;
@@ -66,4 +66,9 @@ export class PluginError extends Error {
   readonly code: PluginErrorCode | AIErrorCode;
   /** Wait at least this long before a retry, when the host knows. */
   readonly retryAfterMs?: number;
+  /**
+   * The ID of the other plugin, if a call to it failed, such as one with
+   * `plugins.invoke`. Missing on an error that the other plugin threw itself.
+   */
+  readonly provider?: string;
 }

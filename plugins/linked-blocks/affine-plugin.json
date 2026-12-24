@@ -13,7 +13,8 @@
     "ir.abnoos.block-index": "^2.1.0"
   },
   "optionalDependencies": {
-    "ir.abnoos.annotations": "^1"
+    "ir.abnoos.annotations": "^1",
+    "ir.abnoos.workbench": "^1"
   },
   "activation": ["onWorkspace"],
   "capabilities": ["workspace.write"],

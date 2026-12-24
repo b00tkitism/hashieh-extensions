@@ -340,7 +340,7 @@ export function activate(ctx: PluginContext) {
   };
   const refresh = () => views.forEach((fn) => fn());
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const sub: Disposable = index.onDidChange(() => {
+  const refreshSoon = () => {
     if (!views.size || timer !== undefined) {
       return;
     }
@@ -348,7 +348,8 @@ export function activate(ctx: PluginContext) {
       timer = undefined;
       refresh();
     }, 120);
-  });
+  };
+  const sub: Disposable = index.onDidChange(refreshSoon);
   annotation = async (docId, block, anchor) => {
     const fallback = `((${block}#${anchor}))`;
     if (ctx.plugins.status(annotations).status !== "available") {
@@ -375,6 +376,10 @@ export function activate(ctx: PluginContext) {
     }
   };
   ctx.plugins.onDidChange(annotations, refresh);
+  // Block index reads a changed note again first, which takes longer.
+  if (ctx.env.supports("plugin-services")) {
+    ctx.plugins.on(annotations, "labels", refreshSoon);
+  }
   ctx.onDispose(() => {
     sub.dispose();
     index = undefined;

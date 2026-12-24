@@ -206,9 +206,23 @@ export type CommandPresenter = (
   selection: Selection & Selection[],
   source: Surface | "palette" | "shortcut",
 ) => string | false | undefined | CommandState;
+/** `app` marks a command of AFFiNE itself. */
+export interface ListedCommand extends Command {
+  app?: true;
+}
 export interface Commands {
-  has(id: string): boolean;
-  list(): Command[];
+  /**
+   * Whether a plugin that is on has this command. With `includeApp`, also
+   * whether AFFiNE has it.
+   */
+  has(id: string, options?: { includeApp?: boolean }): boolean;
+  /**
+   * The commands of all plugins that are on. With `includeApp`, those of AFFiNE
+   * follow, with only an ID and a title in the user's language. Their IDs can
+   * change with the version of AFFiNE, and some exist only while a note is open.
+   * `includeApp` needs `env.supports("plugin-services")`.
+   */
+  list(options?: { includeApp?: boolean }): ListedCommand[];
   /**
    * What a menu offers for these targets, in its order. The default is the
    * current selection. Empty if one of them has changed or gone since.
@@ -260,6 +274,27 @@ export interface Commands {
     fn: (target: DocsTarget) => string | false | undefined,
   ): Disposable;
   register(id: string, fn: (...args: Json[]) => unknown): Disposable;
+  /**
+   * Run a command of your own, of another plugin or of AFFiNE, and wait for it.
+   * Starts the plugin that owns it. If your plugin counts on a command of
+   * another one, name that plugin in `optionalDependencies`, so that users see
+   * it, and check `has` first.
+   *
+   * Another plugin gets a copy of the arguments, and you get a copy of the
+   * result, as with `plugins.invoke`; other values than JSON, ArrayBuffer and
+   * Blob are refused with `invalid`. The result is `undefined` if it cannot be
+   * copied, because the command has worked. There is no time limit, since
+   * commands often ask the user something. Rejects with `closed` if the other
+   * plugin stops meanwhile, and with `disposed` if yours does. Your own commands
+   * get and return the values themselves.
+   *
+   * AFFiNE's commands take no arguments, which fail with `invalid`, and return
+   * nothing. An unknown ID fails with `not_found`.
+   *
+   * In `activate`, a command of your own, or of a plugin that waits for yours,
+   * fails at once with `unavailable`: it could only run after `activate`. Call
+   * your function directly there.
+   */
   execute(id: string, ...args: Json[]): Promise<unknown>;
 }
 export interface SelectionAccess {
