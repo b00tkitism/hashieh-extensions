@@ -96,8 +96,12 @@ try {
   let kit = await readFile(join(sdk, "test/integration/kit.mjs"), "utf8");
   for (const [line, file] of kit.matchAll(/import "\.\/(kit-.+\.mjs)";\n/g)) {
     const checks = await readFile(join(sdk, "test/integration", file), "utf8");
-    if (checks.includes('from "esbuild"') || checks.includes('"../.."')) {
-      // These checks build examples of this repository, so they stay there.
+    if (
+      ['from "esbuild"', '"../.."', 'from "../../'].some((use) =>
+        checks.includes(use),
+      )
+    ) {
+      // These checks use files of this repository, so they stay there.
       kit = kit.replace(line, "");
     } else {
       await writeFile(join(root, file), checks);
