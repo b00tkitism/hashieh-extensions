@@ -1,5 +1,7 @@
 // Use only packed SDK tools in an independent author directory. The host
 // and its browser executable come from the checkout being verified.
+//
+//   node test/integration/native.mjs ../affine [--webkit] [--language=fa]
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
@@ -28,11 +30,35 @@ const { chromium, webkit } = createRequire(join(checkout, "package.json"))(
   "playwright",
 );
 const engine = process.argv.includes("--webkit") ? webkit : chromium;
+const language = process.argv
+  .find((arg) => arg.startsWith("--language="))
+  ?.slice("--language=".length);
 const site = "http://localhost:33141";
 const feed = "https://author.example.test";
 const id = "org.example.counter";
 const root = await mkdtemp(join(tmpdir(), "affine-author-"));
 const bin = join(root, "node_modules/.bin");
+/** What the app calls this in the chosen language. */
+const texts = await Promise.all(
+  ["en", language ?? "en"].map(async (name) =>
+    JSON.parse(
+      await readFile(
+        join(checkout, `packages/frontend/i18n/src/resources/${name}.json`),
+        "utf8",
+      ),
+    ),
+  ),
+);
+const shown = (label) => {
+  const [english, translated] = texts;
+  const [, version = ""] = label.match(/ (\d\S*)$/) ?? [];
+  const text = version ? label.replace(version, "{{version}}") : label;
+  const key = Object.keys(english).find(
+    (key) => key.startsWith("com.affine.plugins.") && english[key] === text,
+  );
+  assert(key, `No text ${text}`);
+  return translated[key].replace("{{version}}", version);
+};
 const run = (cwd, command, ...args) =>
   execFileSync(command, args, { cwd, encoding: "utf8", timeout: 90000 });
 let browser;
@@ -186,6 +212,16 @@ export function configure(host: ConfigureHost) {
         const props = ${version === 1 ? "{count:Number(before.props.count)+1}" : "{amount:String(Number(before.props.amount)+1)}"};
         doc.transact(() => doc.updateCustomBlock(block.id, {...before, props}, before));
       };
+      // Save a file, and read one that the user picks.
+      card.onkeydown = async ({key}) => {
+        if (key === "s") {
+          const saved = await ctx.files.save("متن.txt", new Blob(["Portable متن"]));
+          card.title = String(saved);
+        } else if (key === "o") {
+          const [file] = await ctx.files.pick({accept: [".txt"]});
+          card.title = file ? [file.name, await file.text()].join(": ") : "none";
+        }
+      };
       el.append(card);
       return {dispose(){card.remove();}};
     }
@@ -239,9 +275,15 @@ export function activate(context: PluginContext) {
   });
   page.setDefaultTimeout(22000);
   await page.addInitScript(
-    ({ feed, approvals }) => {
+    ({ feed, approvals, language }) => {
+      // Nobody can answer the save window of the browser here. Without it, the
+      // file is a download.
+      delete window.showSaveFilePicker;
       if (window !== top || localStorage.getItem("profile")) {
         return;
+      }
+      if (language) {
+        localStorage.setItem("global-cache:i18n_lng", JSON.stringify(language));
       }
       localStorage.setItem("profile", "created");
       localStorage.setItem("app_config", '{"onBoarding":false}');
@@ -254,7 +296,7 @@ export function activate(context: PluginContext) {
         localStorage.setItem("extensions:local:enabled:" + id, token);
       }
     },
-    { feed, approvals: release.approvals },
+    { feed, approvals: release.approvals, language },
   );
   await page.route(/^https?:/, async (route) => {
     const { origin, pathname } = new URL(route.request().url());
@@ -319,6 +361,34 @@ export function activate(context: PluginContext) {
   const key = await card.getAttribute("data-card");
   assert.equal(await card.innerText(), "v1 Portable متن 7");
   const doc = await persist();
+  await card.focus();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    keyboard("s"),
+  ]);
+  assert.equal(download.suggestedFilename(), "متن.txt");
+  const downloaded = await download.path();
+  assert.equal(await readFile(downloaded, "utf8"), "Portable متن");
+  await page.waitForFunction(
+    () => document.querySelector("button[data-card]").title === "started",
+  );
+  await card.focus();
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    keyboard("o"),
+  ]);
+  assert.equal(chooser.isMultiple(), false);
+  await chooser.setFiles({
+    name: "back.txt",
+    mimeType: "text/plain",
+    buffer: await readFile(downloaded),
+  });
+  await page.waitForFunction(
+    () =>
+      document.querySelector("button[data-card]").title ===
+      "back.txt: Portable متن",
+  );
+  console.log(engine.name(), "saved a file and read the one that was picked");
   release = builds[1];
   await page.reload({ waitUntil: "domcontentloaded" });
   await page
@@ -333,7 +403,7 @@ export function activate(context: PluginContext) {
     await page.getByTestId("plugin-settings").first().click();
     const button = page
       .locator(`article[data-plugin="${id}"]`)
-      .getByRole("button", { name: label, exact: true });
+      .getByRole("button", { name: shown(label), exact: true });
     await button.click();
     const review = page.locator("dialog").filter({ hasText: approval });
     await Promise.all([
@@ -366,6 +436,15 @@ export function activate(context: PluginContext) {
   await dialog.getByText("No matching diagrams").waitFor();
   await keyboard("Escape");
   assert.equal(await picker.inputValue(), "");
+  if (language) {
+    // Everything of the plugin follows the page, not only the toolbar below.
+    const { direction } = await dialog.evaluate((el) => getComputedStyle(el));
+    assert.equal(
+      direction,
+      await page.evaluate(() => document.documentElement.dir),
+    );
+    console.log("Language", language, direction);
+  }
   const straight = dialog.getByRole("button", { name: "Straight" });
   const toolbar = dialog.getByRole("toolbar");
   await toolbar.evaluate((el) => {
