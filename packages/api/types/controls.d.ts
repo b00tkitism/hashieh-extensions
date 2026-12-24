@@ -253,10 +253,19 @@ export type VirtualList = HTMLDivElement & {
    * Draw the rows again from your data, which may have another length.
    *
    * A row that the user is busy in is not replaced: one with the focus in a
-   * field, in editable text or on an open picker, or with a pointer down on it.
-   * It keeps its element, so the caret, undo and an input method go on, moves
-   * with its item (see `key`), and is drawn anew once the user is done. To
-   * change it before that, give `refresh`.
+   * field, in editable text or on an open picker, or that is being pressed,
+   * until the `click`. It keeps its element, so the caret, undo and an input
+   * method go on, moves with its item (see `key`), and is drawn anew once the
+   * user is done. To change it before that, give `refresh`.
+   *
+   * So a field stays until the focus leaves it, also when `render` would no
+   * longer draw it. To close it from its `keydown` listener, as on Enter or
+   * Escape, first give the focus to its row:
+   *
+   * ```ts
+   * field.closest<HTMLElement>("[role=listitem]")?.focus();
+   * list.update();
+   * ```
    *
    * A button, a link or a box that has the focus is replaced at once, and the
    * focus goes to the one with the same `id` or `name`, or else the one at the
@@ -265,9 +274,14 @@ export type VirtualList = HTMLDivElement & {
    * control or the item is gone, the row at that place has the focus, and no
    * key acts on another control.
    *
-   * The rows are not always drawn before this returns: called while the focus
-   * moves, as from a `change` or `blur` listener, they are drawn once it has
-   * arrived. A call without `count` keeps the count.
+   * Called from the `click` of a button or a link, or from the `change` of a
+   * checkbox or radio button, the rows are drawn before this returns, so you can
+   * focus a field that the press has opened. That is not always so elsewhere.
+   * Called while the focus moves, as from the `change` or `blur` listener of a
+   * field, they are drawn once it has arrived. The pressed row is drawn after
+   * the press when called from its `pointerdown`, `pointerup` or `keyup`, or
+   * from the `click` or `input` of a checkbox, a radio button or their label. A
+   * call without `count` keeps the count.
    */
   update(count?: number): void;
   /** Bring a row to the top. */
