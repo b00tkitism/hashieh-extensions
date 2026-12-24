@@ -438,8 +438,10 @@ export interface Canvas extends CanvasContent, CanvasViewExtensions {
   onSelectionChange(fn: (ids: string[]) => void): Disposable;
   /** Unmodified click or tap on an unlocked element with the selection tool.
    * `flavour` limits it to blocks of that kind, and so excludes shapes,
-   * connectors and other native elements. */
-  onActivate(fn: (id: string) => void, flavour?: string): Disposable;
+   * connectors and other native elements. Return true if your plugin opens
+   * something for it: a double click then does not also open the app's own
+   * preview. Older hosts ignore the result. */
+  onActivate(fn: (id: string) => unknown, flavour?: string): Disposable;
   outlineImages(captionPrefix: string): Disposable;
   /**
    * Mount an element over the canvas. It is above everything on the canvas and

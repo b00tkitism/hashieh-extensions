@@ -1,5 +1,10 @@
-import type { Canvas, Disposable, PluginContext } from "@affine-ext/api";
-import { prefix, type Board } from "./canvas";
+import type {
+  Canvas,
+  Disposable,
+  DocHandle,
+  PluginContext,
+} from "@affine-ext/api";
+import { boardAt, prefix, type Board } from "./canvas";
 import { followTheme, icon } from "./controls";
 import { releaseEditor, warmEditor } from "./dialog";
 
@@ -18,6 +23,7 @@ export function canvasActions(
   add.onclick = create;
   list.onclick = () => browse();
   let mounted: Canvas | undefined;
+  let doc: DocHandle | undefined;
   const resources: Disposable[] = [];
   let hover: ReturnType<typeof setTimeout> | undefined;
   // Only load the editor on intent.
@@ -38,6 +44,7 @@ export function canvasActions(
     }
     releaseEditor(ctx);
     mounted = undefined;
+    doc = undefined;
   }
   function mount(canvas?: Canvas) {
     if (mounted && mounted !== canvas) {
@@ -52,12 +59,26 @@ export function canvasActions(
       resources.push(canvas.outlineImages(prefix));
       resources.push(
         canvas.onActivate((id) => {
-          if (!canvas.readonly && !canvas.suspended) {
+          if (canvas.readonly) {
+            return false;
+          }
+          if (!canvas.suspended) {
             browse(id);
           }
+          // A double click must not open the app's picture preview as well.
+          return doc !== undefined && boardAt(doc, id) !== undefined;
         }, "affine:image"),
       );
       mounted = canvas;
+      doc = undefined;
+      ctx.docs
+        .current()
+        .then((current) => {
+          if (mounted === canvas && current?.id === canvas.docId) {
+            doc = current;
+          }
+        })
+        .catch((error) => ctx.log.error("canvas note", error));
     }
     add.hidden = canvas.readonly;
     if (canvas.readonly) {
