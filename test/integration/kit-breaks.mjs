@@ -481,9 +481,10 @@ const breaks = {
     ["a form in a selector", "node[PropertySymbol.proxy] ?? node", "node"],
     [
       "an answer that is remembered",
-      "if (changing.test(selector))",
-      "if (false)",
+      "changing.test(selector) ||\n        //",
+      "//",
     ],
+    ["one that comes in front", 'selector.includes("+") &&', "false &&"],
     [
       "escaped names",
       "parse.call(this, readable(selector))",

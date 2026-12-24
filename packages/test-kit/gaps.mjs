@@ -254,7 +254,13 @@ function selectors(dom, modals, disabled) {
     const run = QuerySelector[method];
     QuerySelector[method] = function (node, selector, ...rest) {
       const found = run.call(this, node, selector, ...rest);
-      if (changing.test(selector))
+      if (
+        changing.test(selector) ||
+        // Nor does it see one that comes directly in front.
+        (method === "matches" &&
+          selector.includes("+") &&
+          isAbout(selector, node))
+      )
         node[PropertySymbol.cache][method].delete(selector);
       return found;
     };

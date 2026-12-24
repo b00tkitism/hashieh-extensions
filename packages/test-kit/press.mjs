@@ -202,6 +202,7 @@ export function createHands(window, body) {
     if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
     if (/^\d$/.test(key)) return `Digit${key}`;
     if (key === " ") return "Space";
+    if (/^(Alt|Control|Meta|Shift)$/.test(key)) return `${key}Left`;
     return key.length > 1 ? key : "";
   };
   /** Press a key on it and let go. */

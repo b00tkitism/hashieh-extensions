@@ -350,6 +350,11 @@ const states = {
     '<p id="c"><i><b>A</b></i></p>',
     (c) => (c.querySelector("b").innerHTML = "<u>A</u>"),
   ],
+  "one directly in front": [
+    "u + .m",
+    button,
+    (c) => c.after(document.createElement("u")),
+  ],
   "one that goes": [".m:first-child", button, (c) => c.remove()],
   "nothing in it": ["#c:empty + .m", button, (c) => (c.textContent = "")],
   "an element that is defined": [

@@ -371,6 +371,10 @@ computed styles, `DragEvent` and `CompositionEvent`.
   the `hidden` attribute. Rules in `@layer` and nested ones, such as
   `.menu { &.closed { … } }`, do not apply, so what they hide counts as shown.
   `element.style` drops values with `min()`, `max()`, `clamp()`, `env()` or `dvh`.
+  `insertRule`, `deleteRule` and `replaceSync` on a sheet in use do not renew a
+  style that was read before. `:host(:first-child)` and `:host(:last-child)` keep
+  their first answer, and so does the `direction` of an element with `dir="auto"`
+  when the text in it changes.
 - **Popovers:** `showPopover()` does not exist, and an element with the `popover`
   attribute always counts as closed.
 - **Elements:** what `connectedCallback` and the other callbacks throw reaches the

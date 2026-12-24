@@ -66,6 +66,28 @@ test("a chooser is answered once", limit, async (t) => {
   await assert.rejects(ui.chooseFiles(new File(["b"], "b.txt")), /Timed out/);
 });
 
+test("an error that comes in front hides the hint", limit, async (t) => {
+  const { ui, open } = await setup(t);
+  const content = await open(
+    "<style>.error + .hint{display:none}</style><button>Check</button><p class=hint>Six letters</p>",
+  );
+  const [, check, hint] = content.children;
+  let count = 0;
+  check.onclick = () => {
+    if (++count < 2) return;
+    const error = document.createElement("p");
+    error.className = "error";
+    error.textContent = "Too short";
+    hint.before(error);
+  };
+  const [panel] = ui.panels();
+  for (const isShown of [true, false]) {
+    ui.click("Check");
+    assert.equal(panel.text.includes("Six letters"), isShown);
+  }
+  assert.match(panel.text, /Too short/);
+});
+
 test("another window defines its own elements", limit, async (t) => {
   await setup(t);
   customElements.define("x-known", class extends HTMLElement {});

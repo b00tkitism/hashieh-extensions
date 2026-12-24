@@ -567,10 +567,9 @@ export const flows = [
     },
     steps: [
       ["fill", "Text", "a"],
-      ...["a", "Z", "7", " ", "Enter", "ArrowDown", "F2"].map((key) => [
-        "press",
-        key,
-      ]),
+      ...["a", "Z", "7", " ", "Enter", "ArrowDown", "F2", "Shift", "Alt"].map(
+        (key) => ["press", key],
+      ),
     ],
   },
   {
