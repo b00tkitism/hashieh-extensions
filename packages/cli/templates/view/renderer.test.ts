@@ -20,5 +20,10 @@ test("the view lists the notes and filters them", async (t) => {
   assert.deepEqual(titles(), ["Recipes"]);
   assert.equal(page.title, "Notes: rec");
   assert.equal(page.element.querySelector("input"), field);
+  assert.equal(field?.value, "rec");
+  // Its command opens the view without a filter.
+  await editor.runCommand("__ID__.open");
+  await editor.ui.waitFor(() => titles().length === 2);
+  assert.equal(field?.value, "");
   page.dispose();
 });

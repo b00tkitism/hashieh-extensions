@@ -33,6 +33,9 @@ export function activate(ctx: PluginContext) {
       update(next) {
         if (next.workspaceId !== workspaceId) return false;
         params = next.params;
+        // Writing the same text again would move the caret.
+        const filter = params.filter ?? "";
+        if (field.value !== filter) field.value = filter;
         draw();
       },
       dispose() {
