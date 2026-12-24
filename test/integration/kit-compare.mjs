@@ -1,14 +1,17 @@
 // Runs the pages of kit-pages.mjs in the kit and in Chromium, and compares.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { createWorkspace } from "@affine-ext/test-kit";
 import { openBrowser } from "@affine-ext/test-kit/browser";
 import { build } from "esbuild";
 import { look } from "../../packages/test-kit/page.mjs";
+import { askAll } from "./kit-facts.mjs";
 import * as pages from "./kit-pages.mjs";
 
 const checkout = resolve(process.argv[2] ?? "../affine");
+const frontend = join(checkout, "packages/frontend");
 const id = "org.example.pages";
 const settled = () => new Promise((done) => setTimeout(done, 30));
 
@@ -37,6 +40,7 @@ async function openKit(t) {
   const named = (names) => names.map((name) => new File([name], name));
   const steps = {
     click: (name) => ui.click(name),
+    notice: (name) => ui.notices()[0].click(name),
     fill: (name, value) => ui.fill(name, value),
     files: (name, names) => ui.fill(name, named(names)),
     choose: (names) => ui.chooseFiles(named(names)),
@@ -63,6 +67,7 @@ async function openKit(t) {
 /** Does the steps, and notes what a person could not do. */
 async function perform(all, seen, steps, focused) {
   for (const [name, ...values] of all) {
+    await steps.before?.();
     if (name === "wait") await settled();
     else if (name === "focus") await seen.push(`focus: ${await focused()}`);
     else if (name === "blur") await steps.blur?.();
@@ -77,6 +82,24 @@ async function perform(all, seen, steps, focused) {
   }
 }
 
+/** The texts of the host in English, as the kit has them. */
+const english = {
+  name: "english",
+  setup({ onResolve, onLoad }) {
+    onResolve({ filter: /^@affine\/i18n$/ }, ({ path }) => ({
+      path,
+      namespace: "english",
+    }));
+    onLoad({ filter: /./, namespace: "english" }, async () => ({
+      contents: `const texts = ${await readFile(join(frontend, "i18n/src/resources/en.json"), "utf8")};
+        export const I18n = new Proxy(texts, {
+          get: (_, key) => (values = {}) =>
+            (texts[key] ?? key).replace(/{{(\\w+)}}/g, (_, name) => values[name]),
+        });`,
+    }));
+  },
+};
+
 async function openChromium(t) {
   const { page, close } = await openBrowser();
   t.after(close);
@@ -85,10 +108,20 @@ async function openChromium(t) {
       contents: `import * as React from "react";
         import { createRoot } from "react-dom/client";
         import * as lit from "lit";
+        import { Lifetime } from "${frontend}/plugin-host/src/lifetime";
+        import { platformUI } from "${frontend}/plugin-host/src/platform-ui";
+        import { ui } from "${frontend}/plugin-host/src/ui";
+        export * from "./kit-facts.mjs";
         export * from "./kit-pages.mjs";
-        export const libs = { ...lit, React, createRoot };`,
+        export const libs = { ...lit, React, createRoot };
+        /** \`ctx.ui\` of the host, by the code that the kit runs. */
+        export const sdk = () => {
+          const lifetime = new Lifetime();
+          return { ...ui(lifetime), ...platformUI(lifetime) };
+        };`,
       resolveDir: import.meta.dirname,
     },
+    plugins: [english],
     nodePaths: [
       join(checkout, "node_modules"),
       join(
@@ -116,6 +149,7 @@ async function openChromium(t) {
   }
   const steps = {
     click: (name) => control(name).click(options),
+    notice: (name) => control(name).click(options),
     async fill(name, value) {
       const field = control(name);
       // As the kit does, and as a person does.
@@ -221,6 +255,11 @@ export async function compare(t) {
   await names(kit, chromium, check);
   await reach(kit, chromium, check);
   await ownPanels(kit, chromium, check);
+  await chromium.start();
+  const real = await chromium.page.evaluate(() => pages.askAll());
+  for (const [title, own] of Object.entries(await askAll())) {
+    check(title, own, real[title]);
+  }
   console.log(`${different.length} differences`);
   assert.equal(different.length, 0, different.join("\n"));
 }
@@ -293,75 +332,49 @@ async function reach({ ui }, { page, start }, check) {
   }
 }
 
-/** Panels that the SDK draws, with the same HTML in both. */
+/** What the SDK draws, by the same code in both. */
 async function ownPanels({ ctx, ui, steps }, chromium, check) {
-  const { ui: made } = ctx;
   const { page } = chromium;
-  const field = (...args) => made.controls.formField(...args);
-  const form = (element) => {
-    element.append(
-      field("Email", made.controls.field("x"), { required: true }),
-      field("Kind", made.controls.select("y", ["a", "b"])),
-      made.controls.checkbox("Pin"),
-      made.controls.toolbar("Tools", [{ label: "Bold", onClick() {} }]),
-    );
-    return { dispose() {} };
-  };
-  const panels = [
-    [() => made.confirm("Sure?"), [["focus"], ["press", "Enter"]]],
-    [() => made.confirm("Sure?"), [["click", "Cancel"]]],
-    [
-      () => made.confirm({ title: "Delete?", danger: true }),
-      [["focus"], ["press", "Enter"]],
-    ],
-    [() => made.input("Your name"), [["focus"]]],
-    [
-      () => made.openPanel("Form", form),
-      [
-        ["focus"],
-        ["fill", "Email", "a@b.c"],
-        ["focus"],
-        ["fill", "Kind", "b"],
-        ["click", "Pin"],
-        ["press", " "],
-        ["click", "Bold"],
-      ],
-    ],
-  ];
-  for (const [open, all] of panels) {
+  const html = () => pages.htmlOf(document.querySelector("dialog[open]"));
+  for (const [index, { title, open, steps: all }] of pages.panels.entries()) {
+    const end = pages.watchAll(ui.body);
+    open(ctx.ui, pages.tell);
+    await settled();
+    const [own, ...seen] = [html()];
+    const named = { ...steps, before: () => pages.label(ui.body) };
+    await perform(all, window.seen, named, () => pages.focused());
+    await settled();
+    seen.push(...window.seen);
+    end();
+    for (const each of ui.panels().reverse()) each.close();
+    for (const each of ui.notices()) each.element.remove();
+
     await chromium.start();
-    void open();
-    const { element } = ui.panels().at(-1);
-    const page_ = look(window);
-    for (const each of element.querySelectorAll("button,input,select")) {
-      each.dataset.n = page_.nameOf(each).replace("*", "");
-    }
-    const html = element.outerHTML.replace(/ open(="")?/, "");
-    pages.watch(element);
-    window.seen = [];
-    await perform(all, window.seen, steps, () => pages.focused());
-    const own = [...window.seen];
-    ui.panels().at(-1)?.close();
-    await page.evaluate((html) => {
-      const root = document.querySelector("main");
-      root.innerHTML = html;
-      pages.watch(root.firstChild);
-      window.seen = [];
-      root.firstChild.showModal();
-      window.seen = [];
-    }, html);
-    const seen = {
-      push: (text) => page.evaluate((text) => window.seen.push(text), text),
-    };
-    await perform(all, seen, chromium.steps, () =>
-      page.evaluate(() => pages.focused()),
-    );
+    await page.evaluate((index) => {
+      pages.watchAll(document.body);
+      pages.panels[index].open(pages.sdk(), pages.tell);
+    }, index);
+    await settled();
     check(
-      `panel ${JSON.stringify(all)}`,
-      own.filter((each) => !each.startsWith("focusout")),
-      (await page.evaluate(() => window.seen)).filter(
-        (each) => !each.startsWith("focusout"),
+      `HTML of ${title}`,
+      own,
+      await page.evaluate(() =>
+        pages.htmlOf(document.querySelector("dialog[open]")),
       ),
     );
+    const real = {
+      push: (text) => page.evaluate((text) => pages.tell(text), text),
+    };
+    const labelled = {
+      ...chromium.steps,
+      before: () => page.evaluate(() => pages.label(document.body)),
+    };
+    await perform(all, real, labelled, () =>
+      page.evaluate(() => pages.focused()),
+    );
+    await settled();
+    // The mouse of Chromium is over what comes up under it.
+    const told = (some) => some.filter((each) => !/enter|^focusout/.test(each));
+    check(title, told(seen), told(await page.evaluate(() => window.seen)));
   }
 }

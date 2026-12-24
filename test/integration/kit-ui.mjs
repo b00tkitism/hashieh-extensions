@@ -242,6 +242,151 @@ test("ui helpers refuse what a person cannot do", async (t) => {
   assert.throws(() => panel.click("Send"), /is not shown/);
 });
 
+test("Enter gives the answer that has the focus", async (t) => {
+  const { ctx, ui, open } = await setup(t);
+  const answer = async (asked, key = "Enter") => {
+    await settled();
+    ui.press(key);
+    return asked;
+  };
+  assert.equal(await answer(ctx.ui.confirm("Sure?")), true);
+  assert.equal(await answer(ctx.ui.confirm("Sure?"), "Escape"), false);
+  const danger = { title: "Delete?", danger: true };
+  assert.equal(await answer(ctx.ui.confirm(danger)), false);
+  assert.equal(await answer(ctx.ui.input("Name", "Ada")), "Ada");
+  assert.equal(await answer(ctx.ui.quickPick(["a", "b"])), "a");
+  const many = Array.from({ length: 30 }, (_, index) => `Item ${index}`);
+  assert.equal(await answer(ctx.ui.quickPick(many)), "Item 0");
+
+  const content = await open("<dialog><button>No</button></dialog>");
+  const dialog = content.querySelector("dialog");
+  const button = document.createElement("button");
+  button.textContent = "Yes";
+  button.autofocus = true;
+  dialog.append(button);
+  const own = new Promise((done) => {
+    button.onclick = () => dialog.close("yes");
+    dialog.onclose = () => done(dialog.returnValue);
+  });
+  dialog.showModal();
+  assert.equal(await answer(own), "yes");
+});
+
+test("a notice can be answered while a dialog is open", async (t) => {
+  const { ctx, ui, open } = await setup(t);
+  await open("<button>Delete</button>");
+  const undone = [];
+  const run = () => undone.push("Undo");
+  ctx.ui.notify("Deleted", { action: { label: "Undo", run } });
+  ui.notices()[0].click("Undo");
+  await settled();
+  assert.deepEqual(undone, ["Undo"]);
+});
+
+test("a dialog keeps people away only if it is modal", async (t) => {
+  const { ui, open } = await setup(t);
+  const content = await open("<button>Behind</button><dialog>x</dialog>");
+  const [behind, dialog] = content.children;
+  const [panel] = ui.panels();
+  let presses = 0;
+  behind.onclick = () => presses++;
+  dialog.show();
+  panel.click("Behind");
+  assert.equal(presses, 1);
+  dialog.close();
+  dialog.showModal();
+  assert.throws(() => panel.click("Behind"), /behind a dialog/);
+});
+
+test("press says that the focus is in another editor", async (t) => {
+  const { lab, ctx, ui } = await setup(t);
+  const other = await lab.editor("B");
+  const answer = ctx.ui.confirm("Sure?");
+  await settled();
+  assert.throws(
+    () => other.ui.press("Enter"),
+    /"OK" has the focus, which is not in this editor/,
+  );
+  ui.press("Enter");
+  assert.equal(await answer, true);
+});
+
+test("a press is that of a mouse, and window.event ends with it", async (t) => {
+  const { ui, open } = await setup(t);
+  const content = await open(
+    '<button>Save as</button><button>Save</button><select aria-label="Kind"><option>a</option><optgroup label="Later" disabled><option>b</option></optgroup></select>',
+  );
+  const seen = [];
+  for (const type of ["pointerdown", "pointerup", "click"]) {
+    content.addEventListener(type, (event) =>
+      seen.push([type, event.pointerType, window.event === event]),
+    );
+  }
+  content.children[0].onclick = () => seen.push("Save as");
+  // Also part of the other name, which comes first.
+  ui.click("Save");
+  assert.deepEqual(seen, [
+    ["pointerdown", "mouse", true],
+    ["pointerup", "mouse", true],
+    ["click", "mouse", true],
+  ]);
+  assert.equal(window.event, undefined);
+  assert.throws(() => ui.fill("Kind", "b"), /"b" of "Kind" is disabled/);
+});
+
+test("an element that draws later is not hurried", async (t) => {
+  const { lab, ui, open } = await setup(t);
+  const { LitElement, html } = lab.modules.lit;
+  let go;
+  const wait = new Promise((done) => (go = done));
+  const drawn = [];
+  customElements.define(
+    "x-later",
+    class extends LitElement {
+      count = 0;
+      async scheduleUpdate() {
+        if (this.count) await wait;
+        super.scheduleUpdate();
+      }
+      render() {
+        drawn.push(this.count);
+        const more = () => {
+          this.count++;
+          this.requestUpdate();
+        };
+        return html`<button @click=${more}>More</button>`;
+      }
+    },
+  );
+  await open("<x-later></x-later>");
+  ui.click("More");
+  await settled();
+  assert.deepEqual(drawn, [0]);
+  go();
+  await settled();
+  assert.deepEqual(drawn, [0, 1]);
+});
+
+test("a field that is ready only later can be filled then", async (t) => {
+  const { ui, open } = await setup(t);
+  const content = await open(
+    '<input aria-label="Late"><input aria-label="Locked" readonly>',
+  );
+  const [late, locked] = content.children;
+  late.onmousedown = (event) => {
+    event.preventDefault();
+    setTimeout(() => late.focus());
+  };
+  assert.throws(() => ui.fill("Late", "x"), /did not get the focus/);
+  await settled();
+  ui.fill("Late", "x");
+  locked.onfocus = () => (locked.readOnly = false);
+  assert.throws(() => ui.fill("Locked", "y"), /is read-only/);
+  locked.focus();
+  ui.fill("Locked", "y");
+  assert.deepEqual([late.value, locked.value], ["x", "y"]);
+});
+
 test("fill finds a field of a view if no dialog is open", async (t) => {
   const { editor, ui } = await setup(t);
   const view = await editor.mount(`${id}.view`);

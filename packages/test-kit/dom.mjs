@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { fillGaps } from "./gaps.mjs";
 import { inside, look, outward } from "./page.mjs";
 import { stopPlatform } from "./runtime.mjs";
 
@@ -21,6 +22,9 @@ const replaced = [
   "navigator",
   "reportError",
 ];
+
+// Its own, as a test can put a clock in the place of these.
+const { setImmediate: later } = globalThis;
 
 let page;
 let users = 0;
@@ -51,12 +55,29 @@ function findHappyDOM(checkout) {
 
 async function happyDOM(checkout) {
   const entry = findHappyDOM(checkout);
-  const [{ Window, PropertySymbol }, context] = await Promise.all([
+  // Not exported, and the only way to all cookies of a window, to what a
+  // selector finds and to what a computed style comes from.
+  const inner = [
+    "window/WindowBrowserContext",
+    "query-selector/QuerySelector",
+    "query-selector/SelectorItem",
+    "query-selector/SelectorParser",
+    "css/declaration/computed-style/CSSComputedStyle",
+  ];
+  const [{ Window, PropertySymbol }, ...parts] = await Promise.all([
     import(entry),
-    // Not exported, and the only way to all cookies of a window.
-    import(new URL("window/WindowBrowserContext.js", entry)),
+    ...inner.map((path) => import(new URL(`${path}.js`, entry))),
   ]);
-  return { Window, PropertySymbol, WindowBrowserContext: context.default };
+  return {
+    Window,
+    PropertySymbol,
+    ...Object.fromEntries(
+      parts.map((part, index) => [
+        inner[index].split("/").at(-1),
+        part.default,
+      ]),
+    ),
+  };
 }
 
 // Enough for code that places things. There is no layout.
@@ -95,10 +116,20 @@ function context2d(window, canvas) {
   return {
     ...Object.fromEntries(draws.map((name) => [name, nothing])),
     canvas,
-    font: "",
+    fillStyle: "#000000",
+    font: "10px sans-serif",
+    globalAlpha: 1,
+    lineWidth: 1,
+    strokeStyle: "#000000",
+    textAlign: "start",
+    textBaseline: "alphabetic",
     measureText(text) {
-      const [size] = this.font.match(/\d+(?=px)/) ?? [16];
-      return { width: (text.length * size) / 2 };
+      const size = Number(this.font.match(/[\d.]+(?=px)/)?.[0] ?? 10);
+      return {
+        width: (text.length * size) / 2,
+        fontBoundingBoxAscent: size,
+        fontBoundingBoxDescent: size / 4,
+      };
     },
     createLinearGradient: gradient,
     createRadialGradient: gradient,
@@ -364,16 +395,19 @@ function opens(window) {
   const { document, HTMLDialogElement, HTMLInputElement } = window;
   const modals = new Set();
   const choosers = new Map();
+  let visit = 0;
   opened.set(window, { modals, choosers });
 
   const dialog = HTMLDialogElement.prototype;
-  const { close } = dialog;
   const before = new WeakMap();
   const open = (run, isModal) =>
     function () {
-      const wasOpen = this.open;
+      if (this.open && modals.has(this) === isModal) return;
+      if (this.open || (isModal && !this.isConnected)) {
+        const why = this.open ? "open already" : "not on the page";
+        throw new DOMException(`The dialog is ${why}`, "InvalidStateError");
+      }
       run.call(this);
-      if (wasOpen) return;
       before.set(this, deepActive(document));
       if (isModal) modals.add(this);
       const { isShown } = look(window);
@@ -385,17 +419,28 @@ function opens(window) {
     };
   dialog.showModal = open(dialog.showModal, true);
   dialog.show = open(dialog.show, false);
-  dialog.close = function (...args) {
+  dialog.close = function (value) {
+    if (!this.open) return;
     const hasFocus = () => {
       const active = deepActive(document);
       return !!active && outward(active).includes(this);
     };
     const had = hasFocus();
-    if (this.open && (modals.delete(this) || had)) {
+    if (modals.delete(this) || had) {
       before.get(this)?.focus();
       if (hasFocus()) deepActive(document).blur();
     }
-    return close.apply(this, args);
+    this.open = false;
+    if (value !== undefined) this.returnValue = value;
+    // After what runs now, as in a browser, but not when the page has gone.
+    const now = visit;
+    later(() => {
+      if (now === visit) this.dispatchEvent(new window.Event("close"));
+    });
+  };
+  dialog.requestClose = function (value) {
+    const cancel = new window.Event("cancel", { cancelable: true });
+    if (this.open && this.dispatchEvent(cancel)) this.close(value);
   };
 
   const input = HTMLInputElement.prototype;
@@ -409,6 +454,7 @@ function opens(window) {
     return goesOn;
   };
   return () => {
+    visit++;
     modals.clear();
     choosers.clear();
   };
@@ -840,8 +886,10 @@ async function create(checkout) {
   shareClasses(window, dom);
   reportErrors(window, dom);
   keepScheduling(window);
-  // Before the globals are noted, as this replaces two classes.
+  // Before the globals are noted, as these replace classes.
   const navigatorObjects = navigatorState(window);
+  const forgetOpened = opens(window);
+  fillGaps(window, dom, openOf(window).modals, disabled);
   const globals = new Map();
   for (const key of Object.getOwnPropertyNames(window)) {
     if (!(key in globalThis) || replaced.includes(key))
@@ -862,7 +910,6 @@ async function create(checkout) {
   measure(window);
   currentEvent(window);
   labels(window);
-  const forgetOpened = opens(window);
   const state = pageState(window, dom, navigatorObjects);
   /** The editors whose host runs on this page. */
   const running = new Set();

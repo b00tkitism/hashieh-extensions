@@ -15,6 +15,15 @@ const breaks = {
       "    return goesOn;",
     ],
     ["React is not drawn", 'modules["react-dom"].flushSync()', "modules"],
+    [
+      "one update asks for another",
+      "round < 9",
+      "round < 1",
+      "a test gets there after a promise, when Lit has drawn it",
+    ],
+    ["Lit is hurried", "element.scheduleUpdate();", "element.performUpdate();"],
+    ["Lit is asked again", " && !later.has(each)", ""],
+    ["the pointer of a finger", 'pointerType: "mouse"', 'pointerType: "touch"'],
     ["Lit is not drawn", "if (!waiting.length) return;", "return;"],
     ["no pointerover", 'tell("over", [target], { relatedTarget: from });', ""],
     [
@@ -189,6 +198,7 @@ const breaks = {
     ],
   ],
   "page.mjs": [
+    ["what a variable hides", "|pointer-events|var\\(/", "|pointer-events/"],
     ["the host of a link", "if (parent.nodeType === 11)", "if (parent.host)"],
     [
       "a slot shows nothing",
@@ -263,14 +273,10 @@ const breaks = {
       "false",
     ],
     [
-      "hidden, but flex",
-      "(element.hidden && !/flex|grid/.test(display))",
-      "element.hidden",
-    ],
-    [
-      "hidden, but not flex",
-      "(element.hidden && !/flex|grid/.test(display))",
-      "false",
+      "hidden, but off the page",
+      "|| (element.hidden && !display)",
+      "",
+      "only the text of a panel that is closed would tell",
     ],
     [
       "the content of a script",
@@ -350,6 +356,27 @@ const breaks = {
   ],
   "ui.mjs": [
     [
+      "part of a name before the whole",
+      "plain(own) === plain(name)",
+      "plain(own).includes(plain(name))",
+    ],
+    [
+      "a disabled group of options",
+      ' || option.closest("optgroup[disabled]")',
+      "",
+    ],
+    [
+      "a chooser that stays open",
+      "openOf(window).choosers.delete(input);",
+      "",
+      "only a second answer without a press would tell",
+    ],
+    [
+      "the focus in another editor",
+      "if (!isFree && !outward(active).includes(body))",
+      "if (false)",
+    ],
+    [
       "a field without the focus",
       "if (!outward(deepActive(window.document)).includes(element))",
       "if (false)",
@@ -392,6 +419,32 @@ const breaks = {
   ],
   "dom.mjs": [
     ["window.event", "    window.event = event;\n", ""],
+    ["window.event stays", "      window.event = before;\n", ""],
+    [
+      "a dialog that keeps nobody away",
+      "if (isModal) modals.add(this);",
+      "modals.add(this);",
+    ],
+    [
+      "a dialog says at once that it closed",
+      "    later(() => {",
+      "    [0].forEach(() => {",
+    ],
+    [
+      "a dialog closes twice",
+      "    if (!this.open) return;\n    const hasFocus",
+      "    const hasFocus",
+    ],
+    [
+      "a dialog that cannot open",
+      "if (this.open || (isModal && !this.isConnected)) {",
+      "if (false) {",
+    ],
+    [
+      "requestClose asks nobody",
+      "if (this.open && this.dispatchEvent(cancel)) this.close(value);",
+      "this.close(value);",
+    ],
     [
       "a label gives no focus",
       "if (isFocusable(control) && look(window).isShown(control)) control.focus();",
@@ -413,6 +466,45 @@ const breaks = {
       "if (!event.defaultPrevented) choosers",
       "choosers",
     ],
+  ],
+  "gaps.mjs": [
+    ["autofocus as a property", 'autofocus: boolean("autofocus"),', ""],
+    ["aria properties", "nullable(`aria-${name.toLowerCase()}`)", "[]"],
+    ["draggable", 'this.setAttribute("draggable", !!value);', ""],
+    ["spellcheck of what it is in", "this.closest(`[${attribute}]`)", "this"],
+    [
+      ":modal",
+      "modals.has(element) && element.open && element.isConnected",
+      "false",
+    ],
+    [":enabled", '!element.matches(":disabled"),\n  "focus', 'true,\n  "focus'],
+    [
+      ":dir",
+      "(element, wanted) => direction(element) === wanted.trim()",
+      "() => false",
+    ],
+    ["a form in a selector", "node[PropertySymbol.proxy] ?? node", "node"],
+    [
+      "an answer that is remembered",
+      "if (changes.test(selector))",
+      "if (false)",
+    ],
+    [
+      "escaped names",
+      "parse.call(this, readable(selector))",
+      "parse.call(this, selector)",
+    ],
+    ["hidden in a style", ":where([hidden]), ", ""],
+    ["dir in a style", ":where([dir]:dir(rtl)) { direction: rtl; }", ""],
+    [
+      "a variable from outside",
+      "element.parentElement ?? element.parentNode.host",
+      "undefined",
+    ],
+    ["overflow", 'return name === "overflow-x" ? x : y;', 'return "visible";'],
+    ["the files of a drop", "init?.dataTransfer ?? null", "null"],
+    ["the kinds of a drop", '.concat(files ? "Files" : [])', ""],
+    ["the way of a selection", '? "forward"', '? "backward"'],
   ],
 };
 const all = Object.entries(breaks).flatMap(([file, some]) =>
@@ -455,9 +547,12 @@ if (index === "none") {
       execFile(
         process.execPath,
         ["--import", import.meta.url, join(import.meta.dirname, name), ...args],
-        { env: { ...process.env, ...env }, maxBuffer: 1e9, timeout: 300_000 },
-        (error, output, errors) =>
-          done(error ? `${output}${errors}` : undefined),
+        { env: { ...process.env, ...env }, maxBuffer: 1e9, timeout: 600_000 },
+        (error, output, errors) => {
+          // One that never ends says nothing about the break.
+          if (error?.killed) done("NO ANSWER");
+          else done(error ? `${output}${errors}` : undefined);
+        },
       ),
     );
   for (const test of tests) {
@@ -474,6 +569,7 @@ if (index === "none") {
       const [index, { file, title, reason }] = next;
       const env = { KIT_BREAK: String(index) };
       let by;
+      let isLate = false;
       for (const test of tests) {
         const said = await run(test, env);
         // That breaks more than the one place.
@@ -481,12 +577,13 @@ if (index === "none") {
         // What first says so, to see that it is for this break.
         const [, first] =
           said?.match(/^not ok[^]*? error: (?:\|-\n +)?(.+)/m) ?? [];
-        if (said) by = `${test[0]}, ${first}`;
+        if (said === "NO ANSWER") isLate = true;
+        else if (said) by = `${test[0]}, ${first}`;
         if (by) break;
       }
       if (by && reason) by += `, although "${reason}"`;
       console.log(
-        `${file}, ${title}: ${by ?? `NOT NOTICED${reason ? `, ${reason}` : ""}`}`,
+        `${file}, ${title}: ${by ?? `${isLate ? "NO ANSWER" : "NOT NOTICED"}${reason ? `, ${reason}` : ""}`}`,
       );
       if (!by && !reason) missed.push(`${file}, ${title}`);
     }

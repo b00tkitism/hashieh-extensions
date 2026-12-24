@@ -19,18 +19,45 @@ export function watch(root) {
     element?.closest?.("[data-n]")?.dataset.n ??
     (/down|up|click/.test(type) ? element?.tagName : undefined);
   const types =
-    "pointerenter mouseenter pointerdown mousedown focusin focusout pointerup mouseup click input submit reset";
-  for (const type of types.split(" ")) {
-    root.addEventListener(
-      type,
-      (event) => {
-        const name = nameOf(event.composedPath()[0], type);
-        if (name) window.seen.push(`${type} ${name}`);
-      },
-      true,
+    "pointerenter mouseenter pointerdown mousedown focusin focusout pointerup mouseup click input submit reset".split(
+      " ",
     );
+  const note = (event) => {
+    const name = nameOf(event.composedPath()[0], event.type);
+    if (name) window.seen.push(`${event.type} ${name}`);
+  };
+  for (const type of types) root.addEventListener(type, note, true);
+  return () => {
+    for (const type of types) root.removeEventListener(type, note, true);
+  };
+}
+
+/** Does so for what the SDK draws, which has no \`data-n\` of its own. */
+export function watchAll(root) {
+  window.seen = [];
+  return watch(root);
+}
+/** Gives each control the name that a person reads. */
+export function label(root) {
+  for (const each of root.querySelectorAll(
+    "button,input,select,textarea,[role=option]",
+  )) {
+    const own = each.getAttribute("aria-label") ?? each.textContent;
+    const text = each.matches("button,[role=option]")
+      ? own
+      : (document.getElementById(each.getAttribute("aria-labelledby"))
+          ?.textContent ??
+        each.closest("label")?.textContent ??
+        each.placeholder);
+    each.dataset.n = text.replace("*", "").trim();
   }
 }
+/** Its HTML without what is counted up. */
+export const htmlOf = (element) =>
+  element?.outerHTML
+    .replace(/ (id|for|name|aria-[a-z]+|list)="[^"]*\d[^"]*"/g, " $1")
+    .replace(/ style="[^"]*"| class=""/g, "");
+export const tell = (text) => window.seen.push(String(text));
 
 /** What has the focus. */
 export function focused() {
@@ -96,6 +123,8 @@ const places = {
   "hidden but flex": '<div hidden class="flex">*</div>',
   "display: none": '<div class="off">*</div>',
   "display: none inline": '<div style="display:none">*</div>',
+  "display: none by a variable":
+    '<div style="--d:none;display:var(--d)">*</div>',
   "visibility: hidden": '<div class="unseen">*</div>',
   "visible in hidden": '<div class="unseen"><div class="seen">*</div></div>',
   inert: "<div inert>*</div>",
@@ -751,6 +780,7 @@ export const flows = [
       ["focus"],
       ["click", "Behind"],
       ["press", "Escape"],
+      ["wait"],
       ["focus"],
       ["click", "Open"],
       ["press", "Enter"],
@@ -911,4 +941,88 @@ export const flows = [
       ["focus"],
     ],
   },
+];
+
+/** Tells what a dialog of the SDK answers. */
+const answer = (asked, tell) =>
+  asked.then((value) => tell(`answer: ${JSON.stringify(value)}`));
+const form = (ui) => (element) => {
+  const { controls } = ui;
+  const field = (...args) => controls.formField(...args);
+  element.append(
+    field("Email", controls.field("x"), { required: true }),
+    field("Kind", controls.select("y", ["a", "b"])),
+    controls.checkbox("Pin"),
+    controls.toolbar("Tools", [{ label: "Bold", onClick() {} }]),
+  );
+  return { dispose() {} };
+};
+const pick = (count) => (ui, tell) =>
+  answer(
+    ui.quickPick(
+      Array.from({ length: count }, (_, index) => ({ label: `Item ${index}` })),
+    ),
+    tell,
+  );
+
+/** What the SDK draws, as `open` calls it, and what a person does there. */
+export const panels = [
+  ...[
+    [["focus"], ["press", "Enter"]],
+    [["click", "OK"]],
+    [["click", "Cancel"]],
+    [["press", "Escape"]],
+  ].map((steps) => ({
+    title: `a question, ${JSON.stringify(steps)}`,
+    open: (ui, tell) => answer(ui.confirm("Sure?"), tell),
+    steps,
+  })),
+  {
+    title: "a question about something dangerous",
+    open: (ui, tell) =>
+      answer(ui.confirm({ title: "Delete?", danger: true }), tell),
+    steps: [["focus"], ["press", "Enter"]],
+  },
+  {
+    title: "a question for a text",
+    open: (ui, tell) => answer(ui.input("Your name"), tell),
+    steps: [["focus"], ["press", "Enter"]],
+  },
+  ...[3, 30].map((count) => ({
+    title: `a list of ${count}`,
+    open: pick(count),
+    steps: [["focus"], ["press", "ArrowDown"], ["focus"], ["press", "Enter"]],
+  })),
+  {
+    title: "a form",
+    open: (ui) => ui.openPanel("Form", form(ui)),
+    steps: [
+      ["focus"],
+      ["fill", "Email", "a@b.c"],
+      ["focus"],
+      ["fill", "Kind", "b"],
+      ["click", "Pin"],
+      ["press", " "],
+      ["click", "Bold"],
+    ],
+  },
+  ...["dialog", "popover"].map((presentation) => ({
+    title: `a notice beside a ${presentation}`,
+    open: (ui, tell) =>
+      ui.openPanel(
+        "Notes",
+        (element) => {
+          const button = document.createElement("button");
+          button.textContent = "Delete";
+          button.onclick = () =>
+            ui.notify("Deleted", {
+              action: { label: "Undo", run: () => tell("undone") },
+            });
+          element.append(button);
+          return { dispose() {} };
+        },
+        { presentation },
+      ),
+    steps: [["click", "Delete"], ["wait"], ["notice", "Undo"], ["wait"]],
+  })),
 ];

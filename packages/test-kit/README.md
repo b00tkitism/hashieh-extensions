@@ -314,7 +314,11 @@ await close();
 
 ### Where the simulated page differs from a browser
 
-These come from happy-dom, and the kit leaves them as they are:
+These come from happy-dom, and the kit leaves them as they are. Where happy-dom
+gives a wrong answer without an error, the kit corrects what the SDK and its
+examples use: properties with an attribute, such as `autofocus` and `ariaLabel`,
+selectors such as `:modal` and `:enabled`, dialogs, `dir` and hidden elements in
+computed styles, `DragEvent` and `CompositionEvent`.
 
 - **Stubs:** a function on `window` and its bare name are two. Stub both:
   `for (const place of [window, globalThis]) t.mock.method(place, "matchMedia", fake)`.
@@ -324,8 +328,12 @@ These come from happy-dom, and the kit leaves them as they are:
   nothing. Check `event.defaultPrevented`, not the address.
 - **Pictures:** an `Image` with a `blob:` address never loads, and a broken one
   fires `load`. Use a `data:` address, or test it in a browser.
-- **Dropped files:** a new `DragEvent` has no `dataTransfer`. Add it with
-  `Object.defineProperty(event, "dataTransfer", { value: transfer })`.
+- **Not there at all:** these throw, so ask first whether they exist:
+  `Option`, `Highlight`, `Worker`, `indexedDB`, `requestIdleCallback`,
+  `visualViewport`, `document.fonts`, `document.execCommand`,
+  `document.caretRangeFromPoint` and `navigator.storage`.
+- **Observers and scrolling:** `ResizeObserver` and `IntersectionObserver` never
+  report. A changed `scrollTop` is kept but sends no `scroll`: dispatch one.
 - **Chosen files:** `input.files` that a test set itself has no `item()`. Use
   `ui.fill` or `ui.chooseFiles`.
 - **Listeners:** `return false` prevents nothing, so call `preventDefault()`. A
@@ -338,21 +346,34 @@ These come from happy-dom, and the kit leaves them as they are:
   over something also comes then. And a menu whose effect adds a `click` listener
   to `document` closes at once in a browser, with the click that opened it, but not
   here. Test such a menu in a browser.
-- **Focus:** `focus()` works on a hidden element. One that is removed gets no
-  `blur`. A form with a wrong field is not sent, but the field does not get the
-  focus.
+- **Focus:** `focus()` works on a hidden element, and on a `div` without
+  `tabindex`. An element that is removed gets no `blur`, and one that a script
+  disables or hides keeps the focus until the next press. A form with a wrong
+  field is not sent, but the field does not get the focus.
+- **Fields that `ui.fill` refuses:** it types at once after the press. If your
+  field takes the focus only in a timeout or an animation frame, wait and call
+  `ui.fill` again. A field that is `readonly` until it has the focus is refused
+  before the press: give it the focus with `focus()`, then call `ui.fill`.
 - **Shadow roots:** a listener outside gets the inner element as `event.target`,
   and a browser gives it the host. Use `event.composedPath()[0]`. Focus events
-  between two elements of one shadow root also reach that listener.
+  between two elements of one shadow root also reach that listener. There is no
+  `assignedSlot`, and no `slotchange` is sent.
+- **Selectors:** `:hover`, `:active`, `:default`, `:in-range`, `:out-of-range` and
+  `:popover-open` fit nothing.
+- **Selection:** `selectionchange` is sent at once for each change, not later for
+  all. A selection or range in text that is removed stays in that text.
 - **Styles:** `:host { display: none }` can lose against the styles of AFFiNE. Use
   the `hidden` attribute. Rules in `@layer` and nested ones, such as
   `.menu { &.closed { … } }`, do not apply, so what they hide counts as shown.
+  `element.style` drops values with `min()`, `max()`, `clamp()`, `env()` or `dvh`.
 - **Popovers:** `showPopover()` does not exist, and an element with the `popover`
   attribute always counts as closed.
 - **Elements:** what `connectedCallback` and the other callbacks throw reaches the
   caller of `append`, `remove` or `setAttribute`. Do not catch it there.
 - **Text fields:** `setRangeText(text, start, end, "end")` puts the caret at the end
-  of all text. Check the caret in a browser.
+  of all text. Check the caret in a browser. A `<textarea>` keeps `\r\n` in its
+  value, and `cloneNode` does not copy what is checked or chosen.
+- **Mouse events:** `pageX` and `pageY` are always 0. Use `clientX` and `clientY`.
 
 To run the same view in a real page, give its function to the browser. It must
 not use anything from outside itself; bundle it first if it does:

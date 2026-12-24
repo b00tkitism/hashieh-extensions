@@ -150,10 +150,8 @@ export function look(window) {
   function isClosed(element) {
     const { tagName } = element;
     const { display } = styleOf(element);
-    // `display: flex` in a style sheet wins over the attribute.
-    if (display === "none" || (element.hidden && !/flex|grid/.test(display))) {
-      return true;
-    }
+    // Off the page it has no style. On it, a style sheet can show it.
+    if (display === "none" || (element.hidden && !display)) return true;
     if (/^(DATALIST|HEAD|SCRIPT|STYLE|TEMPLATE)$/.test(tagName)) return true;
     if (tagName === "DIALOG" && !element.open) return true;
     // happy-dom has nothing that opens one.

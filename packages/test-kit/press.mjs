@@ -42,19 +42,28 @@ export function createHands(window, body) {
   // React and Lit draw what a press or a key changed before the next step of it.
   function drawn() {
     globalThis.__AFFINE_EXT__?.modules["react-dom"].flushSync();
+    // Those whose own `scheduleUpdate` waits draw when they want to.
+    const later = new Set();
     // One update can ask for another, but not without end.
     for (let round = 0; round < 9; round++) {
       const waiting = [...inside(document)].filter(
-        (each) => each.isUpdatePending,
+        (each) => each.isUpdatePending && !later.has(each),
       );
       if (!waiting.length) return;
       for (const element of waiting) {
+        later.add(element);
+        element.performUpdate = function () {
+          later.delete(element);
+          delete element.performUpdate;
+          return element.performUpdate();
+        };
         try {
-          element.performUpdate();
+          element.scheduleUpdate();
         } catch (error) {
           // Nobody handles it in a browser either.
           Promise.reject(error);
         }
+        delete element.performUpdate;
       }
     }
   }

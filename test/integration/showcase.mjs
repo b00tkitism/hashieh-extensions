@@ -146,8 +146,11 @@ async function inKit(root) {
         answered.add(panel.element);
       }, 50);
       if (demo === "files.pick") {
+        // The files, and then the folder.
+        const file = new File(["A file of the user."], "chosen.txt");
         void editor.ui
-          .chooseFiles(new File(["A file of the user."], "chosen.txt"))
+          .chooseFiles(file)
+          .then(() => editor.ui.chooseFiles(file))
           .catch((error) => unexpected.push(`${demo}: ${error.message}`));
       }
       const result = await Promise.race([

@@ -257,8 +257,15 @@ export function createUI(window, body) {
      */
     press(key, modifiers = {}) {
       const { document } = window;
-      const has = body.contains(document.activeElement);
-      type(has ? deepActive(document) : top().element, key, modifiers);
+      const active = deepActive(document);
+      const isFree = !active || active === document.body;
+      if (!isFree && !outward(active).includes(body)) {
+        const name = look(window).nameOf(active) || active.localName;
+        throw new Error(
+          `"${name}" has the focus, which is not in this editor. Press or fill something here first`,
+        );
+      }
+      type(isFree ? top().element : active, key, modifiers);
     },
     /** Wait for what the host shows, for example `() => ui.panels()[0]`. */
     async waitFor(check, { timeout = 2000 } = {}) {

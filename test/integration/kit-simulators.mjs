@@ -319,6 +319,10 @@ test("a file the user chooses, and a picture of a canvas", async (t) => {
   const cancelled = ctx.files.pick();
   await a.ui.chooseFiles();
   assert.deepEqual(await cancelled, []);
+  const folder = ctx.files.pickDirectory();
+  await a.ui.chooseFiles([new File(["1"], "1.txt"), new File(["2"], "2.txt")]);
+  const paths = (await folder).map(({ path }) => path);
+  assert.deepEqual(paths, ["1.txt", "2.txt"]);
 
   const canvas = await ctx.canvas.open();
   const doc = await ctx.docs.current();
