@@ -8,7 +8,8 @@ import { bindAI } from "./ai.mjs";
 import { publish, renderer, root, server } from "./catalog.mjs";
 import { guardDatabases } from "./faults.mjs";
 import { bindHTTP } from "./http.mjs";
-import { loadHost } from "./runtime.mjs";
+import { createTimers, loadHost } from "./runtime.mjs";
+import { noWorker, threadWorker } from "./workers.mjs";
 import { createTools } from "./tools.mjs";
 
 function memory() {
@@ -115,9 +116,12 @@ export async function createProfile({ build, platform, peer }) {
     },
     fetch: fetchStub,
   };
+  globals.Worker = peer.worker === "threads" ? threadWorker() : noWorker;
   if (peer.page) {
     globals.document = editorDocument(peer.page.window.document, peer.body);
   }
+  const timers = createTimers();
+  Object.assign(globals, timers.globals);
   const host = loadHost(build, platform, globals);
   const { Host, accountStorage } = host;
 
@@ -269,6 +273,7 @@ export async function createProfile({ build, platform, peer }) {
       version: peer.version,
       storage,
       modules: peer.modules,
+      ...peer.search,
       databases: async () => platform.databaseViews.databaseExtensions,
       ai: bindAI(
         peer.ai,
@@ -602,6 +607,9 @@ export async function createProfile({ build, platform, peer }) {
         peer.device.evict();
         if (catalog.size) await boot({ ids });
       }),
-    close: stop,
+    close() {
+      stop();
+      timers.clear();
+    },
   };
 }

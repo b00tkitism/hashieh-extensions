@@ -70,7 +70,8 @@ export function createEditor({ peer, client, view, server, connectivity }) {
     },
     /**
      * Fail local writes ("write"), local reads ("read"), file uploads
-     * ("upload") or downloads ("download"), until called without a code.
+     * ("upload") or downloads ("download"), until `recover()`. The default
+     * code is "unavailable".
      */
     fail(kind, code = "unavailable") {
       peer.check();
@@ -78,10 +79,7 @@ export function createEditor({ peer, client, view, server, connectivity }) {
         throw new Error("Unknown storage failure");
       }
       checkCode(code);
-      device.faults = {
-        ...device.faults,
-        [kind]: code === null ? undefined : code,
-      };
+      device.faults = { ...device.faults, [kind]: code };
       device.report();
       if (!device.localProblem()) device.resume();
     },
@@ -211,7 +209,7 @@ export function createEditor({ peer, client, view, server, connectivity }) {
         throw new Error(
           "Pass canvas: true to createWorkspace for editor.canvas",
         );
-      return canvasDriver(scene, view);
+      return canvasDriver(scene, view, peer.page.window);
     },
     undo() {
       peer.check();
@@ -258,7 +256,7 @@ export function createEditor({ peer, client, view, server, connectivity }) {
   };
 }
 
-function canvasDriver({ gfx, std }, view) {
+function canvasDriver({ gfx, std }, view, window) {
   const element = (id) => {
     const found = gfx.getElementById(id);
     if (!found) throw new Error(`No element ${id} on the canvas`);
@@ -283,6 +281,57 @@ function canvasDriver({ gfx, std }, view) {
         if (locked) model.lock();
         else model.unlock();
       });
+    },
+    /** The user leaves for a page without an editor. */
+    navigateAway() {
+      view.leave();
+    },
+    /**
+     * A stroke over points in canvas coordinates: down at the first, a move
+     * to each next one, then up. `end: "cancel"` is what a browser sends when
+     * it takes a touch over; `end: "none"` leaves it pressed, for example to
+     * add a second finger with another `pointerId`.
+     */
+    pointer({
+      type = "mouse",
+      points,
+      pressure = type === "mouse" ? 0.5 : 0.7,
+      pointerId = 1,
+      end = "up",
+      shiftKey = false,
+      ctrlKey = false,
+      altKey = false,
+      metaKey = false,
+    }) {
+      if (!points?.length) throw new Error("Give the points of the stroke");
+      if (!["up", "cancel", "none"].includes(end)) {
+        throw new Error(`Unknown end of a stroke: ${end}`);
+      }
+      const send = (name, [x, y], pressed) => {
+        const [clientX, clientY] = gfx.viewport.toViewCoord(x, y);
+        std.host.dispatchEvent(
+          new window.PointerEvent(name, {
+            bubbles: true,
+            cancelable: true,
+            clientX,
+            clientY,
+            pointerId,
+            pointerType: type,
+            isPrimary: pointerId === 1,
+            pressure: pressed ? pressure : 0,
+            button: name === "pointermove" ? -1 : 0,
+            buttons: pressed ? 1 : 0,
+            shiftKey,
+            ctrlKey,
+            altKey,
+            metaKey,
+          }),
+        );
+      };
+      const [first, ...rest] = points;
+      send("pointerdown", first, true);
+      for (const point of rest) send("pointermove", point, true);
+      if (end !== "none") send(`pointer${end}`, points.at(-1), false);
     },
   };
 }

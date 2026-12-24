@@ -8,10 +8,18 @@ export function createCanvasView({ platform, peer, store, canvas, bridge }) {
   if (bridge) extensions.push({ setup: (di) => bridge.setup(di, canvas) });
   if (canvas) {
     const native = platform.canvas;
+    // The app's default tool needs its views. This one takes its place.
+    class DefaultTool extends native.BaseTool {
+      static toolName = "default";
+    }
     extensions.push(
       native.EditPropsStore,
       native.EdgelessCRUDExtension,
       native.EdgelessFrameManager,
+      native.ToolController,
+      // Keeps the paths of connectors on their elements.
+      native.connectorWatcherExtension,
+      DefaultTool,
     );
   }
   const std = new BlockStdScope({ store, extensions });
@@ -21,6 +29,11 @@ export function createCanvasView({ platform, peer, store, canvas, bridge }) {
   let gfx;
   if (canvas) {
     gfx = std.get(platform.editor.GfxControllerIdentifier);
+    // There is no layout: the canvas has the size of a laptop window.
+    const window = peer.page.window;
+    element.getBoundingClientRect = () => new window.DOMRect(0, 0, 1440, 900);
+    Object.defineProperty(element, "offsetWidth", { value: 1440 });
+    gfx.viewport.setShellElement(element);
     const root = { gfx, isConnected: true };
     const query = element.querySelector.bind(element);
     element.querySelector = (selector) =>

@@ -45,7 +45,7 @@ try {
       run(folder, "npm", ["pack", "--json", "--pack-destination", packages]),
     );
     if (name === "test-kit") {
-      for (const path of ["index.mjs", "index.d.ts", "runtime.mjs", "dist/host.cjs", "dist/platform.cjs", "dist/host.json"]) {
+      for (const path of ["index.mjs", "index.d.ts", "browser.mjs", "browser.d.ts", "runtime.mjs", "dist/host.cjs", "dist/platform.cjs", "dist/host.json"]) {
         assert(packed.files.some((file) => file.path === path), path);
       }
     }
@@ -79,7 +79,13 @@ try {
       ...(process.argv.includes("--offline") ? ["--offline"] : []),
     ]),
   );
-  const checks = ["kit-tools.mjs", "kit-http.mjs"];
+  const checks = [
+    "kit-tools.mjs",
+    "kit-http.mjs",
+    "kit-simulators.mjs",
+    "kit-workers.mjs",
+    "kit-assistant.mjs",
+  ];
   for (const name of checks) {
     await copyFile(join(sdk, "test/integration", name), join(author, name));
   }
@@ -130,7 +136,7 @@ export async function author(checkout: string, plan: AIEditPlan, input: Json) {
     const bytes = await readFile(join(installed, "dist", file));
     assert.equal(createHash("sha256").update(bytes).digest("hex"), hash, file);
   }
-  // The README example, and the tool and HTTP cases, without any checkout.
+  // The README example, and the simulators, without any checkout.
   const readme = await readFile(join(installed, "README.md"), "utf8");
   await writeFile(join(author, "example.test.mjs"), /```js\n([\s\S]*?)```/.exec(readme)[1]);
   for (const name of ["example.test.mjs", ...checks]) {

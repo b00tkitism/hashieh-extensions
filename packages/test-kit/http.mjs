@@ -18,6 +18,19 @@ function wait(promise, signal) {
   });
 }
 
+/** An address, a pattern of addresses, or a test of the recorded request. */
+function matching(matcher) {
+  if (typeof matcher === "function") return matcher;
+  if (matcher instanceof RegExp) {
+    return ({ url }) => {
+      matcher.lastIndex = 0;
+      return matcher.test(url);
+    };
+  }
+  const wanted = address(matcher);
+  return ({ url }) => url === wanted;
+}
+
 function encode(body, headers) {
   if (
     body === undefined ||
@@ -36,6 +49,7 @@ function encode(body, headers) {
 
 export function createHTTP() {
   const queue = [];
+  const routes = [];
   const calls = [];
   let handler;
   const fixture = {
@@ -47,6 +61,9 @@ export function createHTTP() {
     },
     handle(callback) {
       handler = callback;
+    },
+    respond(matcher, response) {
+      routes.unshift({ matches: matching(matcher), response });
     },
   };
 
@@ -67,11 +84,24 @@ export function createHTTP() {
         (!item.url || item.url === url) &&
         (!item.method || item.method.toUpperCase() === method),
     );
-    if (index < 0) {
-      if (handler) return wait(handler(request), signal);
-      throw new Error(`No HTTP fixture response queued for ${method} ${url}`);
+    let response;
+    if (index >= 0) {
+      [response] = queue.splice(index, 1);
+    } else {
+      const call = calls.at(-1);
+      const route = routes.find((item) => item.matches(call));
+      if (route) {
+        response = route.response;
+        if (typeof response === "function") {
+          response = await wait(response(request.clone(), call), signal);
+        }
+        if (response instanceof Response) return response;
+      } else if (handler) {
+        return wait(handler(request), signal);
+      } else {
+        throw new Error(`No HTTP fixture response queued for ${method} ${url}`);
+      }
     }
-    const [response] = queue.splice(index, 1);
     if (response.wait) await wait(response.wait, signal);
     if (response.cors === false) throw new TypeError("Failed to fetch");
     const headers = new Headers(response.headers);

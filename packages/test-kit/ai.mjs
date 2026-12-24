@@ -41,7 +41,7 @@ export function createAI() {
     enqueue(response) {
       responses.push({
         ...response,
-        chunks: response.chunks?.slice(),
+        chunks: response.chunks?.map((chunk) => (typeof chunk === "string" ? chunk : { ...chunk })),
         events: response.events && structuredClone(response.events),
         toolCalls: response.toolCalls && structuredClone(response.toolCalls),
       });
@@ -71,7 +71,9 @@ export function createAI() {
   }
   async function* play(response, events, end, signal) {
     if (response.wait) await wait(response.wait, signal);
-    for (const event of events) {
+    for (const { wait: hold, ...event } of events) {
+      // A piece that a test holds back arrives when it lets it.
+      if (hold) await wait(hold, signal);
       if (signal.aborted) throw error("cancelled");
       yield event;
     }
@@ -80,7 +82,12 @@ export function createAI() {
       throw error(response.outcome, response.retryAfterMs);
     yield end;
   }
-  const textEvents = ({ chunks = [] }) => chunks.map((text) => ({ type: "text", text }));
+  const textEvents = ({ chunks = [] }) =>
+    chunks.map((chunk) =>
+      typeof chunk === "string"
+        ? { type: "text", text: chunk }
+        : { type: "text", text: chunk.text, wait: chunk.wait },
+    );
   fixtures.set(fixture, {
     availability: async () => ({ ...availability }),
     async *stream(input, scope, signal) {

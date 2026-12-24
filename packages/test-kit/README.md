@@ -120,14 +120,89 @@ Editors with the same name belong to one account and get each other's
 Yjs updates and releases the current barriers of online editors. A later write
 during an outstanding barrier may require another `sync()`.
 `failDelivery("local", "quota")` or `failDelivery("server", "permission_denied")`
-keeps changes from getting further until you call it without a code. Dispose the
-workspace at the end of a test.
+keeps changes from getting further until you call it without a code.
+`failSync("message")` makes the server refuse sync until called without one.
+Dispose the workspace at the end of a test.
+
+`editor.storage` is the device of one editor. Notes, files and plugin databases
+count against `setQuota(bytes)`, and `used()` tells how many bytes they take.
+`fail("write" | "read" | "upload" | "download", code)` lasts until `recover()`,
+and `evict()` drops everything on the device, as a browser may, and starts the
+plugins again. The files of `ctx.storage.blobs` travel between editors with
+`sync()`.
+
+```js
+editor.storage.fail("upload");
+const key = await blobs.put(new Blob(["draft"]));
+await assert.rejects(blobs.retry(key));
+editor.storage.recover();
+await blobs.retry(key);
+```
+
+## The page: selection, menus, dialogs and the canvas
+
+With `dom: true` the host runs on a page from happy-dom, which you add to your
+`devDependencies`. A test then does what a person does:
+
+```js
+const lab = await createWorkspace({ dom: true, paragraphs: { first: "Hello" } });
+const editor = await lab.editor("A");
+await editor.install(release);
+editor.select({ id: "first", offset: 0, length: 5 });
+const run = editor.runCommand("org.example.notes.shout", "more");
+await editor.ui.waitFor(() => editor.ui.panels().length);
+editor.ui.fill("Suffix", "!");
+editor.ui.click("OK");
+await run;
+assert.equal(editor.ui.notices()[0].text, "HELLO!");
+```
+
+`runCommand` offers a command only where its `contributes` entry and the
+selection allow it, so `"slash"`, `"more"`, `"toolbar"` and `"mobile"` need a
+selected block. Buttons and fields are found by the names that a screen reader
+would read. `ui.body` and `panel.element` are the DOM, for everything else.
+
+`canvas: true` is `dom: true` plus the app's own surface, on a canvas of 1440 by
+900. `ctx.canvas` creates real elements, frames and connectors, with locks and
+Undo, and the canvas tools of plugins receive strokes:
+
+```js
+editor.canvas.pointer({ type: "pen", pressure: 0.7, points: [[0, 0], [40, 20]] });
+editor.canvas.lock(elementId);
+editor.canvas.select(elementId);
+editor.canvas.navigateAway(); // `navigate(docId)` comes back
+```
+
+`lab.search` answers `ctx.search`: `respond(items)` for queries,
+`references(items)` for links, `setIndexing(true)` while the index is built.
+Without an answer those calls fail with `unavailable`. Notes in Trash and
+refused notes are left out by the host, as in the app.
+
+## Workers
+
+`createWorkspace({ worker: "threads" })` runs `ctx.createWorker` in
+`node:worker_threads`, from the files of the release. Messages, transfers,
+errors and `terminate()` behave as in a browser, and the host's limits and
+cleanup apply. A worker there has no DOM and no `importScripts`.
 
 ## What needs a browser
 
-Nothing is drawn or laid out, `dom: true` included. Use browser tests for
-rendering, real storage quotas, touch, module loading and synchronization with a
-server.
+Nothing is drawn or laid out, `dom: true` and `canvas: true` included. Use
+browser tests for rendering, sizes and focus, real storage quotas, module
+loading and synchronization with a server.
+
+`@affine-ext/test-kit/browser` gives Chromium as a desktop, a phone or a tablet,
+with trusted input from a mouse, a finger or a pen, for your own views or a
+running AFFiNE. It needs `playwright-core` and Chromium:
+
+```js
+import { openBrowser } from "@affine-ext/test-kit/browser";
+
+const { page, pointer, close } = await openBrowser({ profile: "tablet" });
+await page.setContent(html);
+await pointer({ points: [[10, 10], [60, 40]], pressure: 0.3 });
+await close();
+```
 
 ## Services
 
@@ -144,9 +219,19 @@ http.enqueue({ url: "https://api.example.org/items", body: [{ id: 1 }] });
 Each response answers one request, the first in line that matches its `url` and
 `method`. `wait: promise` holds it back, `cors: false` fails as a service without
 CORS does, and a `location` header is followed as in a browser. After
-`setOnline(false)` requests fail with `offline`. `handle(callback)` answers the
-rest, for example `http.handle((request) => fetch(request))` for a server of your
-own. `calls` lists every request with its headers, body and signal; keep real
+`setOnline(false)` requests fail with `offline`.
+
+`respond(matcher, response)` answers every matching request that has no queued
+response: an address, a `RegExp` or a test of the recorded call, and a response
+or a function of the request. The newest route wins:
+
+```js
+http.respond(/\/items$/, { status: 429, headers: { "retry-after": "30" } });
+```
+
+`handle(callback)` answers the rest, for example
+`http.handle((request) => fetch(request))` for a server of your own. `calls`
+lists every request with its headers, body and signal; keep real
 tokens out of tests. The kit runs as the web client, so `net.mode` is `browser`.
 `net.connect` uses Node's own WebSocket: start a server on this machine for it.
 
@@ -163,7 +248,7 @@ The message names the kinds, such as `event:docs.change +10`. Open and close the
 view inside the action:
 
 ```js
-await expectNoLeaks(editor.context, async () => {
+await expectNoLeaks(editor, async () => {
   const view = editor.exports.open();
   await view.ready;
   view.dispose();
@@ -237,7 +322,8 @@ profile offline cancels its tool work and prevents new simulated invocations.
 `editor.undo()` / `redo()` are the store's own, with host transaction origins.
 
 The kit does not emulate browser `isTrusted` events, mobile focus, a realtime
-transport or provider calls. Use browser and live-service tests for those.
+transport or provider calls. Use the browser profiles and live-service tests for
+those.
 
 In this repository, `npm run test:kit` runs the integrated suite against a
 checkout. `npm run test:kit:packed` packs the API and the test kit, with the host
@@ -275,7 +361,8 @@ ai.enqueue({ chunks: ["It is on Friday."] });
 Use `outcome: "interrupted"` for unexplained
 EOF, an AI error code for classified failure, `events` for malformed protocol
 events, or `wait: promise` to hold a request while testing Stop or disposal. The
-wait is abortable. `setAvailability({available: false, reason: "quota"})` tests
+wait is abortable. A piece can wait on its own, to act in the middle of a stream:
+`chunks: ["Draft ", { text: "answer", wait: promise }]`. `setAvailability({available: false, reason: "quota"})` tests
 availability failures. `setOnline(false)` makes the host's own session check fail,
 so generation, availability and tool calls report `offline`. It also fires
 `ai.onDidChangeAvailability`, as `setAvailability` does if AI starts or stops to work. A restart while

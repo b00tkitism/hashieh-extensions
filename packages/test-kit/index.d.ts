@@ -13,13 +13,15 @@ import type {
   Json,
   PluginContext,
   PluginModule,
+  Reference,
+  SearchHit,
   SemanticSearchHit,
 } from "@affine-ext/api";
 
 /** Answers one `stream`, `generate` or `chat`. */
 export interface TestAIResponse {
-  /** The text, in pieces. */
-  chunks?: string[];
+  /** The text, in pieces. A piece with `wait` arrives once that settles. */
+  chunks?: (string | { text: string; wait?: Promise<unknown> })[];
   /** For `chat`. Input that does not fit the schema tests `invalid_output`. */
   toolCalls?: { id: string; name: string; input?: unknown }[];
   /** For `chat` with a `responseSchema`. */
@@ -83,6 +85,19 @@ export interface TestHTTP {
   readonly calls: readonly TestHTTPCall[];
   /** Each response answers one request: the first in line that matches. */
   enqueue(response: TestHTTPResponse): void;
+  /**
+   * Answers every matching request that has no queued response, such as a
+   * service that stays limited. The newest matching route wins.
+   */
+  respond(
+    matcher: string | RegExp | ((call: TestHTTPCall) => boolean),
+    response:
+      | TestHTTPResponse
+      | ((
+          request: Request,
+          call: TestHTTPCall,
+        ) => TestHTTPResponse | Response | Promise<TestHTTPResponse | Response>),
+  ): void;
   /** Answers requests without a queued response. For a server of your own on
    * this machine, pass `(request) => fetch(request)`. */
   handle(callback: (request: Request) => Response | Promise<Response>): void;
@@ -295,6 +310,55 @@ export interface TestEditor extends Disposable {
   ): Promise<unknown>;
   /** The panels, dialogs and notices that the host shows. Needs `dom: true`. */
   readonly ui: TestUI;
+  /** With `canvas: true`, what a user does on the canvas of the note. */
+  readonly canvas: TestCanvas;
+  /** The device of this editor, as a full or failing one behaves. */
+  readonly storage: TestDeviceStorage;
+  /** The server refuses sync with this message, until called without one. */
+  failSync(message?: string): void;
+}
+export interface TestCanvas {
+  /** Select elements and blocks of the canvas. */
+  select(ids: string | string[]): void;
+  readonly selected: string[];
+  /** Lock or unlock, as the user does from the toolbar. */
+  lock(id: string, locked?: boolean): void;
+  /** Leave for a page without an editor. `navigate` comes back. */
+  navigateAway(): void;
+  /**
+   * A stroke in canvas coordinates: down at the first point, a move to each
+   * next one, then up. The canvas tool of the plugin gets it as from the app.
+   * `end: "cancel"` is what a browser sends when it takes a touch over.
+   */
+  pointer(stroke: {
+    type?: "mouse" | "touch" | "pen";
+    points: [x: number, y: number][];
+    pressure?: number;
+    pointerId?: number;
+    end?: "up" | "cancel" | "none";
+    shiftKey?: boolean;
+    ctrlKey?: boolean;
+    altKey?: boolean;
+    metaKey?: boolean;
+  }): void;
+}
+export interface TestDeviceStorage {
+  /** The most bytes this device may keep, or `undefined` for no limit. */
+  setQuota(bytes: number | undefined): void;
+  /**
+   * Fail local writes or reads, or file transfers, until `recover()`. The
+   * default code is "unavailable".
+   */
+  fail(
+    kind: "write" | "read" | "upload" | "download",
+    code?: "quota" | "permission_denied" | "limit" | "unavailable",
+  ): void;
+  /** End every `fail`. */
+  recover(): void;
+  /** The browser drops what this device stored; the plugins start again. */
+  evict(): Promise<void>;
+  /** Bytes that this device keeps. */
+  used(): number;
 }
 
 export type TestSelection =
@@ -350,7 +414,27 @@ export interface TestNote {
   writable?: boolean;
 }
 
+/**
+ * Answers for `ctx.search`. Without them it fails with `unavailable`. The host
+ * still leaves out notes in Trash and refused notes.
+ */
+export interface TestSearch {
+  readonly calls: readonly (
+    | { text: string; options: object }
+    | { references: object }
+  )[];
+  respond(
+    items: SearchHit[] | ((text: string, options: object) => SearchHit[] | Promise<SearchHit[]>),
+  ): void;
+  references(
+    items: Reference[] | ((query: object) => Reference[] | Promise<Reference[]>),
+  ): void;
+  /** As while the index is built; `onDidChangeIndex` hears about it. */
+  setIndexing(value: boolean): void;
+}
+
 export interface TestWorkspace extends Disposable {
+  readonly search: TestSearch;
   /** Each editor has its own IndexedDB, localStorage and notes. */
   editor(name: string): Promise<TestEditor>;
   /** Deliver queued writes and resolve the online sync barriers. */
@@ -376,7 +460,7 @@ export interface TestWorkspace extends Disposable {
  * with any plugin context.
  */
 export function expectNoLeaks(
-  context: PluginContext,
+  plugin: PluginContext | TestEditor | TestPlugin,
   action: () => unknown,
   options?: { cycles?: number },
 ): Promise<void>;
@@ -397,4 +481,14 @@ export function createWorkspace(options?: {
    * services, the editor's selection, panels and notices. Nothing is drawn.
    */
   dom?: boolean;
+  /**
+   * As `dom`, and the app's own surface: elements, frames, connectors, locks,
+   * canvas tools and Undo, on a canvas of 1440 by 900. Nothing is drawn.
+   */
+  canvas?: boolean;
+  /**
+   * Run `ctx.createWorker` in node:worker_threads. A worker has messages,
+   * transfers, errors and `terminate()`, and no DOM or `importScripts`.
+   */
+  worker?: "threads";
 }): Promise<TestWorkspace>;

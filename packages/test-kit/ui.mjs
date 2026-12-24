@@ -96,7 +96,7 @@ export function createUI(window, body) {
   const notices = () =>
     [...body.querySelectorAll(".ext-toast")].map((element) => ({
       element,
-      text: text(element),
+      text: text(element.querySelector(".ext-toast-text") ?? element),
       click: (name) => press(element, name),
     }));
 

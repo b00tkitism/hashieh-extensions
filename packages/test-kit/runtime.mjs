@@ -94,6 +94,44 @@ class Channel extends BroadcastChannel {
 const platforms = new WeakMap();
 
 /**
+ * Timers of a script, so that none fires once its editor or page is gone. A
+ * debounced task of the host would then find no `window`.
+ */
+export function createTimers() {
+  const pending = new Set();
+  const start =
+    (begin, once) =>
+    (run, delay, ...args) => {
+      const timer = begin(
+        (...given) => {
+          if (once) pending.delete(timer);
+          run(...given);
+        },
+        delay,
+        ...args,
+      );
+      pending.add(timer);
+      return timer;
+    };
+  const stop = (end) => (timer) => {
+    pending.delete(timer);
+    end(timer);
+  };
+  return {
+    globals: {
+      setTimeout: start(setTimeout, true),
+      clearTimeout: stop(clearTimeout),
+      setInterval: start(setInterval, false),
+      clearInterval: stop(clearInterval),
+    },
+    clear() {
+      for (const timer of pending) clearTimeout(timer);
+      pending.clear();
+    },
+  };
+}
+
+/**
  * What a page loads once. A DOM, if there is one, has to be there first, so
  * each gets its own. Without one, the process is the page. Loading the same
  * script twice would define its elements twice.
@@ -105,14 +143,23 @@ export function loadPlatform(build, page = globalThis) {
     platforms.set(page, loaded);
   }
   const key = build.info.sha256["platform.cjs"];
-  let platform = loaded.get(key);
-  if (!platform) {
-    platform = evaluate(build.platform, external, {
+  let entry = loaded.get(key);
+  if (!entry) {
+    const timers = createTimers();
+    const platform = evaluate(build.platform, external, {
       BroadcastChannel: Channel,
+      ...timers.globals,
     });
-    loaded.set(key, platform);
+    entry = { platform, timers };
+    loaded.set(key, entry);
   }
-  return platform;
+  return entry.platform;
+}
+
+/** End the timers of the scripts of a page that closes. */
+export function closePlatform(page) {
+  for (const { timers } of platforms.get(page)?.values() ?? []) timers.clear();
+  platforms.delete(page);
 }
 
 /** The host for one editor, with that editor's storage and network. */

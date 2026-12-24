@@ -21,15 +21,18 @@ function growth(before, after) {
     .filter(([, count]) => count > 0);
 }
 
-export async function expectNoLeaks(context, action, { cycles = 10 } = {}) {
+export async function expectNoLeaks(plugin, action, { cycles = 10 } = {}) {
+  // An editor or `editor.plugin(id)` stands for the context of its plugin,
+  // which a restart replaces.
+  const context = () => plugin.context ?? plugin;
   // The first time can set up things that later ones reuse.
   await action();
-  const before = kept(context);
+  const before = kept(context());
   for (let i = 0; i < cycles; i++) {
     await action();
   }
   // Tasks may need a moment to finish or to stop. Go on while some do.
-  let left = growth(before, kept(context));
+  let left = growth(before, kept(context()));
   let least = Infinity;
   let deadline = 0;
   while (left.length) {
@@ -41,7 +44,7 @@ export async function expectNoLeaks(context, action, { cycles = 10 } = {}) {
       break;
     }
     await new Promise((resolve) => setTimeout(resolve, 20));
-    left = growth(before, kept(context));
+    left = growth(before, kept(context()));
   }
   if (left.length) {
     const list = left.map(([kind, count]) => `${kind} +${count}`).join(", ");

@@ -213,9 +213,16 @@ export function createView({ platform, peer, specs, canvas, join }) {
       apply();
       runtime.binding.viewChanged.emit();
     },
+    /** The user goes to a page without an editor, such as All docs. */
+    leave() {
+      if (!shown) return;
+      close();
+      runtime.binding.set(bound);
+      runtime.binding.viewChanged.emit();
+    },
     navigate(id) {
       docOf(id);
-      if (id === current) return;
+      if (id === current && shown) return;
       close();
       current = id;
       show();

@@ -6,6 +6,7 @@ import { openPage } from "./dom.mjs";
 import { createDevice } from "./device.mjs";
 import { createEditor } from "./editor.mjs";
 import { createHTTP } from "./http.mjs";
+import { createSearch } from "./search.mjs";
 import { createProfile } from "./plugins.mjs";
 import { loadBuild, loadPlatform } from "./runtime.mjs";
 import { createView } from "./view.mjs";
@@ -142,12 +143,16 @@ function shareModules(modules) {
 
 export async function createWorkspace(options = {}) {
   const { checkout, ai, dom = false, canvas = false, worker } = options;
+  if (worker !== undefined && worker !== "threads") {
+    throw new Error(`Unknown worker option: ${worker}. Use "threads"`);
+  }
   const specs = describe(options);
   const build = await loadBuild(checkout);
   const page = dom || canvas ? await openPage(checkout) : undefined;
   let platform;
   let releaseModules;
   const http = options.http ?? createHTTP();
+  const search = createSearch();
   const server = {
     root: new Y.Doc(),
     docs: new Map(),
@@ -302,6 +307,7 @@ export async function createWorkspace(options = {}) {
       version: build.info.affine,
       ai: options.ai,
       http,
+      search: search.host,
       worker,
       account: ai ? "test-account" : "local",
       onlineListeners: new Set(),
@@ -387,6 +393,8 @@ export async function createWorkspace(options = {}) {
     modules,
     /** What `ctx.net.fetch` reaches, from `options.http` or a new one. */
     http,
+    /** The answers of `ctx.search`. */
+    search: search.fixture,
     /** The AFFiNE version and script hashes of the host under test. */
     host: Object.freeze(structuredClone(build.info)),
     /** As `options.ai`, if given. */

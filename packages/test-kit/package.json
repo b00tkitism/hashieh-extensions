@@ -7,6 +7,10 @@
       "types": "./index.d.ts",
       "node": "./index.mjs"
     },
+    "./browser": {
+      "types": "./browser.d.ts",
+      "node": "./browser.mjs"
+    },
     "./package.json": "./package.json"
   },
   "dependencies": {
@@ -20,13 +24,18 @@
   "files": [
     "*.mjs",
     "index.d.ts",
+    "browser.d.ts",
     "dist"
   ],
   "peerDependencies": {
-    "happy-dom": "^21.0.0"
+    "happy-dom": "^21.0.0",
+    "playwright-core": "^1.58.0"
   },
   "peerDependenciesMeta": {
     "happy-dom": {
+      "optional": true
+    },
+    "playwright-core": {
       "optional": true
     }
   }

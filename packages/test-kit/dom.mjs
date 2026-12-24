@@ -3,6 +3,8 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { closePlatform } from "./runtime.mjs";
+
 // Node has its own of these, and the page accepts only its own events.
 const replaced = [
   "customElements",
@@ -89,6 +91,7 @@ async function create(checkout) {
         else delete globalThis[key];
       }
       delete globalThis.DOMQuad;
+      closePlatform(window);
       await window.happyDOM.abort();
       window.close();
     },
