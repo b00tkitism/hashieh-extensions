@@ -106,6 +106,23 @@ export function createUI(window, body) {
     /** Open panels and dialogs, the newest last. */
     panels,
     notices,
+    /**
+     * Answer the file chooser of `ctx.files.pick` or `pickDirectory`, as the
+     * user does. No files stands for Cancel.
+     */
+    async chooseFiles(files = []) {
+      const input = await this.waitFor(() =>
+        [...body.querySelectorAll("input[type=file]")].at(-1),
+      );
+      const chosen = [files].flat();
+      Object.defineProperty(input, "files", {
+        configurable: true,
+        value: chosen,
+      });
+      input.dispatchEvent(
+        new window.Event(chosen.length ? "change" : "cancel"),
+      );
+    },
     /** Press a button, option or checkbox of the newest dialog, else anywhere. */
     click(name) {
       press(panels().at(-1)?.element ?? body, name);

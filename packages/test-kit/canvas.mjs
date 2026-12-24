@@ -34,19 +34,26 @@ export function createCanvasView({ platform, peer, store, canvas, bridge }) {
     element.getBoundingClientRect = () => new window.DOMRect(0, 0, 1440, 900);
     Object.defineProperty(element, "offsetWidth", { value: 1440 });
     gfx.viewport.setShellElement(element);
-    const root = { gfx, isConnected: true };
+    // Stands in for the view of the canvas, which the host listens on.
+    const root = window.document.createElement("div");
+    root.gfx = gfx;
+    element.append(root);
     const query = element.querySelector.bind(element);
     element.querySelector = (selector) =>
       selector === "affine-edgeless-root" ? root : query(selector);
   }
-  peer.body.append(element);
+  // What the host mounts overlays into.
+  const frame = peer.page.window.document.createElement("div");
+  if (canvas) frame.className = "affine-edgeless-viewport";
+  frame.append(element);
+  peer.body.append(frame);
   return {
     element,
     std,
     gfx,
     canvas: (host) => (canvas ? { canvas: host.canvasTools, gfx } : {}),
     dispose() {
-      element.remove();
+      frame.remove();
       std.unmount();
     },
   };

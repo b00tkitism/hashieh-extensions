@@ -160,7 +160,9 @@ assert.equal(editor.ui.notices()[0].text, "HELLO!");
 `runCommand` offers a command only where its `contributes` entry and the
 selection allow it, so `"slash"`, `"more"`, `"toolbar"` and `"mobile"` need a
 selected block. Buttons and fields are found by the names that a screen reader
-would read. `ui.body` and `panel.element` are the DOM, for everything else.
+would read. `await editor.ui.chooseFiles(new File(["a"], "a.txt"))` answers the
+file chooser of `ctx.files.pick`. `ui.body` and `panel.element` are the DOM, for
+everything else.
 
 `canvas: true` is `dom: true` plus the app's own surface, on a canvas of 1440 by
 900. `ctx.canvas` creates real elements, frames and connectors, with locks and

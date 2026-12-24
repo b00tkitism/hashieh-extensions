@@ -309,7 +309,7 @@ function canvasDriver({ gfx, std }, view, window) {
       }
       const send = (name, [x, y], pressed) => {
         const [clientX, clientY] = gfx.viewport.toViewCoord(x, y);
-        std.host.dispatchEvent(
+        std.host.querySelector("affine-edgeless-root").dispatchEvent(
           new window.PointerEvent(name, {
             bubbles: true,
             cancelable: true,

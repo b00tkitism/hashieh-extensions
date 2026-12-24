@@ -16,6 +16,14 @@ const replaced = [
 
 let current;
 
+// One transparent pixel. A canvas draws nothing, so this is every picture of it.
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  "base64",
+);
+// Node's Blob, as everywhere else in a test.
+const picture = (type = "image/png") => new Blob([png], { type });
+
 async function happyDOM(checkout) {
   try {
     return await import("happy-dom");
@@ -52,6 +60,13 @@ function measure(window) {
       return { width: (text.length * size) / 2 };
     },
   });
+  window.HTMLCanvasElement.prototype.toBlob = function (callback, type) {
+    queueMicrotask(() => callback(picture(type)));
+  };
+  if (window.OffscreenCanvas) {
+    window.OffscreenCanvas.prototype.convertToBlob = async (options) =>
+      picture(options?.type);
+  }
 }
 
 async function create(checkout) {

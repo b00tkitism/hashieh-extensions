@@ -381,6 +381,11 @@ export interface TestUI {
   panels(): TestPanel[];
   notices(): { element: HTMLElement; text: string; click(name: string): void }[];
   /** In the newest dialog, else anywhere in the editor. */
+  /**
+   * Answer the file chooser of `ctx.files.pick` or `pickDirectory`; it waits
+   * for one. No files stands for Cancel.
+   */
+  chooseFiles(files?: File | File[]): Promise<void>;
   click(name: string): void;
   fill(name: string, value: string | number | boolean): void;
   press(key: string, modifiers?: { ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; metaKey?: boolean }): void;

@@ -307,6 +307,29 @@ test("a canvas tool gets strokes of a pen and a finger, locks and navigation", a
   assert.ok(await ctx.canvas.open());
 });
 
+test("a file the user chooses, and a picture of a canvas", async (t) => {
+  const { a } = await setup(t, (ctx) => ({ ctx }), {
+    options: { canvas: true },
+  });
+  const { ctx } = a.exports;
+  const picked = ctx.files.pick();
+  await a.ui.chooseFiles(new File(["mine"], "a.txt"));
+  const [file] = await picked;
+  assert.equal(await file.text(), "mine");
+  const cancelled = ctx.files.pick();
+  await a.ui.chooseFiles();
+  assert.deepEqual(await cancelled, []);
+
+  const canvas = await ctx.canvas.open();
+  const doc = await ctx.docs.current();
+  const picture = await new OffscreenCanvas(8, 8).convertToBlob();
+  const source = await canvas.storeImage(doc, picture);
+  assert.equal((await ctx.storage.blobs.get(source)).type, "image/png");
+  const overlay = document.createElement("div");
+  canvas.mount(overlay);
+  assert.ok(overlay.isConnected);
+});
+
 test("a leak fails and names its kind", async (t) => {
   const { a } = await setup(t, (ctx) => ({
     open: () => {
