@@ -11,8 +11,6 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { build } from "esbuild";
-
 import { buildCatalog, packagePlugin } from "../../packages/cli/build.mjs";
 
 const checkout = resolve(
@@ -36,35 +34,22 @@ const site = "http://localhost:33147";
 const feed = "https://showcase.example.test";
 const id = "org.affine.showcase";
 
-// What the test kit cannot do: it has one note of plain paragraphs, no other
-// app service and no screen. Each entry names the message it may stop with.
-const noStore = /reading 'idGenerator'/;
-const noEditor = /reading 'set'/;
-const kitLimits = {
-  "blocks.database": noStore,
-  "databases.read": noStore,
-  "databases.write": noStore,
-  "databases.custom": noStore,
-  // Only the manifest and the code are served, so no schema, asset or worker.
-  "storage.settings": /Undeclared setting/,
-  "storage.assets": /Missing offline asset/,
-  "background.worker": /Missing offline asset/,
-  "developer.plugins": /Undeclared dependency/,
-  "storage.files": noEditor,
-  "developer.embed": noEditor,
-  // Nobody is there to choose a file or answer a question.
-  "files.pick": /Timed out/,
-  "panels.dialogs": /Timed out/,
-};
-
 /** Run every demo in the test kit, as installed from its packed archive. */
 async function inKit(root) {
   const run = (cwd, ...args) =>
     execFileSync("npm", args, { cwd, encoding: "utf8", timeout: 120000 });
-  const archives = ["api", "test-kit"].map((name) => {
+  // The dependencies too, so that no registry is needed.
+  const folders = [
+    "packages/api",
+    "packages/test-kit",
+    "node_modules/yjs",
+    "node_modules/lib0",
+    "node_modules/isomorphic.js",
+  ];
+  const archives = folders.map((folder) => {
     const [archive] = JSON.parse(
       run(
-        join(sdk, "packages", name),
+        join(sdk, folder),
         "pack",
         "--offline",
         "--ignore-scripts",
@@ -86,98 +71,38 @@ async function inKit(root) {
     ...archives,
   );
   const packed = createRequire(join(root, "package.json"));
-  const { createWorkspace, createAI } = await import(
+  const { createWorkspace, createAI, releaseFromDirectory } = await import(
     pathToFileURL(join(root, "node_modules/@affine-ext/test-kit/index.mjs"))
   );
   assert(packed.resolve("@affine-ext/api"));
-  const source = join(sdk, "examples/showcase");
-  const outfile = join(root, "showcase.mjs");
-  await build({
-    entryPoints: [join(source, "renderer.ts")],
-    outfile,
-    bundle: true,
-    format: "esm",
-    platform: "browser",
-    define: { "process.env.NODE_ENV": '"production"' },
-    alias: { "@affine-ext/api": join(sdk, "packages/api/index.js") },
-  });
-  const manifest = JSON.parse(
-    await readFile(join(source, "affine-plugin.json"), "utf8"),
-  );
-  delete manifest.optionalDependencies;
-  // The kit serves the manifest and the code only.
-  delete manifest.contributes.settings;
-  delete manifest.locales;
+  // The plugins as they ship, with their schemas, texts, assets and workers.
+  // The live counter is the other plugin that a demo works with.
+  const built = join(root, "catalog");
+  await packagePlugin(join(sdk, "examples/showcase"), built);
+  const counter = await packagePlugin(join(sdk, "examples/live-counter"), built);
+  const release = await releaseFromDirectory(join(built, id));
   const ai = createAI();
   ai.setAvailability({ available: true, chat: true });
   const lab = await createWorkspace({
     checkout,
     ai,
+    canvas: true,
+    worker: "threads",
     paragraphs: { first: "A note to try things in." },
   });
   try {
     const editor = await lab.editor("Ada");
-    // The plugin draws, so it needs a DOM. It comes after the host has loaded:
-    // with a `window` already there, the kit stops at "BUILD_CONFIG is not
-    // defined".
-    const { Window } = await import(
-      pathToFileURL(
-        createRequire(join(checkout, "package.json")).resolve("happy-dom"),
-      )
-    );
-    const window = new Window({ url: "https://kit.example.test" });
-    for (const name of [
-      "window",
-      "document",
-      "HTMLElement",
-      "customElements",
-      "Element",
-      "Node",
-      "MutationObserver",
-      "ResizeObserver",
-      "Event",
-      "KeyboardEvent",
-      "DOMRect",
-      "getComputedStyle",
-      "requestAnimationFrame",
-      "cancelAnimationFrame",
-      "matchMedia",
-    ]) {
-      const value = name === "window" ? window : window[name];
-      // Functions of the window need it as `this`; classes keep their names.
-      globalThis[name] =
-        typeof value === "function" && /^[a-z]/.test(name)
-          ? value.bind(window)
-          : value;
-    }
-    const module = await import(pathToFileURL(outfile));
-    // The kit lacks the app's Lit and Yjs views, so some block and viewer
-    // registrations cannot work in it. Leave those out, and say which.
-    const skipped = new Set();
-    const tolerant = (host) =>
-      Object.fromEntries(
-        Object.keys(host).map((name) => [
-          name,
-          (spec) => {
-            try {
-              host[name](spec);
-            } catch (error) {
-              skipped.add(`${name} (${error.message})`);
-            }
-          },
-        ]),
-      );
-    await editor.install({
-      manifest,
-      create: () => ({
-        ...module,
-        configure: (host) => module.configure(tolerant(host)),
-      }),
-    });
-    console.log("kit registrations left out:", [...skipped].join("; ") || "none");
+    await editor.install([
+      release,
+      await releaseFromDirectory(join(built, counter.id)),
+    ]);
+    lab.search.respond([{ docId: "doc", title: "Playground", score: 1 }]);
+    lab.search.references([]);
+    ai.setSearchHits([]);
+    const { document, window } = globalThis;
     editor.permissions.answer(true);
     const unexpected = [];
-    const counts = { worked: 0, cannot: 0, limited: 0 };
+    const counts = { worked: 0, cannot: 0 };
     const demos = editor.exports.demos();
     for (const { id: demo } of demos) {
       if (only && !only.includes(demo.split(".")[0])) {
@@ -186,8 +111,8 @@ async function inKit(root) {
       for (let i = 0; i < 6; i++) {
         ai.enqueue({ chunks: ["Hello from the test AI."] });
       }
-      const out = window.document.createElement("div");
-      window.document.body.append(out);
+      const out = document.createElement("div");
+      document.body.append(out);
       // A demo that waits for an answer leaves nothing else to wake Node, so
       // the timer must, until the demo ends.
       let timer;
@@ -199,6 +124,31 @@ async function inKit(root) {
           }
         }
       }, 50);
+      // Answer the questions of a demo, as the user would.
+      const answered = new WeakSet();
+      const answers = setInterval(() => {
+        const panel = demo === "panels.dialogs" && editor.ui.panels().at(-1);
+        if (!panel || answered.has(panel.element)) return;
+        const buttons = [...panel.element.querySelectorAll("button")];
+        const named = (name) => buttons.find((button) => button.textContent === name);
+        const field = panel.element.querySelector("input");
+        const choice = buttons.find(
+          (button) => !["", "×", "Close", "Cancel"].includes(button.textContent),
+        );
+        if (named("Yes please")) panel.click("Yes please");
+        else if (field && named("OK")) {
+          field.value = "kit";
+          field.dispatchEvent(new window.Event("input", { bubbles: true }));
+          panel.click("OK");
+        } else if (choice) choice.click();
+        else return;
+        answered.add(panel.element);
+      }, 50);
+      if (demo === "files.pick") {
+        void editor.ui
+          .chooseFiles(new File(["A file of the user."], "chosen.txt"))
+          .catch((error) => unexpected.push(`${demo}: ${error.message}`));
+      }
       const result = await Promise.race([
         editor.exports.run(demo, out),
         new Promise((done) => {
@@ -210,12 +160,11 @@ async function inKit(root) {
       ]);
       clearTimeout(timer);
       clearInterval(approval);
+      clearInterval(answers);
       const text = result.text.replace(/\n+/g, " | ");
       console.log(`kit ${result.status.padEnd(7)} ${demo}: ${text.slice(0, 200)}`);
       if (result.status !== "failed") {
         counts[result.status]++;
-      } else if (kitLimits[demo]?.test(text)) {
-        counts.limited++;
       } else {
         unexpected.push(`${demo}: ${text}`);
       }
@@ -224,7 +173,6 @@ async function inKit(root) {
     console.log("kit AI actions:", tools.map((tool) => tool.id).join(", "));
     const count = tools.find((tool) => tool.id.endsWith("count-blocks"));
     if (count) {
-      // The kit has no search, which this action also uses.
       console.log(
         "kit count-blocks:",
         await editor.tools.invoke(count, {}).then(
@@ -235,7 +183,7 @@ async function inKit(root) {
     }
     console.log("kit clean up:", await editor.exports.cleanUp());
     console.log(
-      `Test kit: ${demos.length} demos, ${counts.worked} worked, ${counts.cannot} cannot run there, ${counts.limited} stopped by a limit of the kit.`,
+      `Test kit: ${demos.length} demos, ${counts.worked} worked, ${counts.cannot} cannot run there.`,
     );
     assert.deepEqual(unexpected, [], "Demos failed in the test kit");
   } finally {
