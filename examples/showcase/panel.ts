@@ -74,10 +74,8 @@ export function mountPanel(ctx: PluginContext): Mount<ViewProps> {
     const { view } = (current = props);
     view.setTitle("SDK showcase");
     const root = element("div", "ba-show");
-    const search = ctx.ui.controls.field("Search features", {
-      type: "search",
-      placeholder: "Search features",
-    });
+    const search = ctx.ui.controls.field("Search features", { type: "search" });
+    search.placeholder = "Search features";
     const result = element("p", "ba-show-summary");
     result.setAttribute("role", "status");
     const clean = ctx.ui.controls.button("Clean up everything", {
