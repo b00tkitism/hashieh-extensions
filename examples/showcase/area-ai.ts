@@ -85,7 +85,7 @@ export const ai: Area = {
       title: "Give AFFiNE chat new actions",
       sentence:
         "A plugin can offer actions to AFFiNE chat: one that reads, one that proposes a change of your note and one that does something itself. You approve the last two.",
-      needs: ["ai.tools", "storage", "net"],
+      needs: ["ai.tools", "workspace.write", "storage", "net"],
       covers: [
         "AI.registerTool",
         "function defineAITool",
@@ -142,7 +142,8 @@ export const ai: Area = {
       ],
       run() {
         // The plugin registered them when it started. Chat has them from the
-        // moment you allow "ai.tools", which this demo asked for.
+        // moment you allow "ai.tools", and the one that proposes a change of
+        // your note once you allow "workspace.write" too.
         void registerTools;
         return `You allowed it, so AFFiNE chat can use "${countTool.id}", "${notesTool.id}", "${renameTool.id}" and "${remindTool.id}" whenever the showcase is on, after a reload too. With a provider connected, ask chat to count the blocks of your note, or on the page of the chat to count your notes.`;
       },
