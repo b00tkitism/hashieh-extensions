@@ -97,11 +97,21 @@ try {
   for (const name of [...Object.keys(dependencies), "typescript"]) {
     await symlink(join(sdk, "node_modules", name), join(modules, name));
   }
+  // A new plugin asks for these itself; here nothing is installed.
+  await mkdir(join(modules, "@types"));
+  await symlink(
+    join(sdk, "node_modules/@types/node"),
+    join(modules, "@types/node"),
+  );
   await symlink(
     join(sdk, "node_modules/typescript/bin/tsc"),
     join(modules, ".bin/tsc"),
   );
   await symlink(join(sdk, "packages/api"), join(modules, "@affine-ext/api"));
+  await symlink(
+    join(sdk, "packages/test-kit"),
+    join(modules, "@affine-ext/test-kit"),
+  );
 
   const scripts =
     (dir) =>
