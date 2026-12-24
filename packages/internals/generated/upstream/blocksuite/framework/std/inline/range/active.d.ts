@@ -1,8 +1,14 @@
 export declare function isRangeSyncExcludedTarget(target: EventTarget | null): boolean;
 export declare function shouldDeactivateEditorOnFocusOut(editorHost: HTMLElement, relatedTarget: EventTarget | null): boolean;
 /**
+ * An embedder sets this key in `transaction.meta` when it edits text by itself,
+ * and not for the user. It then counts like an edit from another device.
+ */
+export declare const externalEdit = "blocksuite:external-edit";
+/**
  * Whether a control outside of the editor around `root` has the focus, such as
- * a button in a popover. The toolbars of the editor are not outside.
+ * a button in a popover. The toolbars of the editor are not outside. If nothing
+ * has the focus, one editor can still have the keys.
  */
 export declare function isFocusOutside(root: HTMLElement): boolean;
 /**

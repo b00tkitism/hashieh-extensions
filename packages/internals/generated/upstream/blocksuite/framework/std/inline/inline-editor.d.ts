@@ -17,11 +17,9 @@ export type InlineRootElement<T extends BaseTextAttributes = BaseTextAttributes>
 };
 export interface InlineRangeProvider {
     inlineRange$: Signal<InlineRange | null>;
-    /**
-     * @param leaveCaret - Only remember the range, because the user types in
-     * another field.
-     */
-    setInlineRange(inlineRange: InlineRange | null, leaveCaret?: boolean): void;
+    setInlineRange(inlineRange: InlineRange | null): void;
+    /** Called when this text was drawn. The selection can go beyond it. */
+    showSelection?(): void;
 }
 export declare class InlineEditor<TextAttributes extends BaseTextAttributes = BaseTextAttributes> {
     static getTextNodesFromElement: typeof getTextNodesFromElement;
@@ -98,7 +96,7 @@ export declare class InlineEditor<TextAttributes extends BaseTextAttributes = Ba
     get inlineRangeProviderOverride(): boolean;
     readonly inlineRangeProvider: InlineRangeProvider;
     get inlineRange$(): Signal<InlineRange | null>;
-    setInlineRange: (inlineRange: InlineRange | null, leaveCaret?: boolean) => void;
+    setInlineRange: (inlineRange: InlineRange | null) => void;
     getInlineRange: () => InlineRange | null;
     readonly slots: {
         mounted: Subject<void>;

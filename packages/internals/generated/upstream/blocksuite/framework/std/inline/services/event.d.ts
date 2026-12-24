@@ -30,6 +30,10 @@ export declare class EventService<TextAttributes extends BaseTextAttributes> {
     private readonly _onCompositionUpdate;
     private readonly _onKeyDown;
     private readonly _onSelectionChange;
+    /** Whether the focus has left the editor or title with this text. */
+    private _isAway;
+    /** See the rule in `RangeBinding`, which does this for the text of blocks. */
+    private readonly _onFocusIn;
     mount: () => void;
     get isComposing(): boolean;
     constructor(editor: InlineEditor<TextAttributes>);
