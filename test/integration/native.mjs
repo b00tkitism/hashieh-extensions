@@ -95,16 +95,30 @@ try {
   );
   let kit = await readFile(join(sdk, "test/integration/kit.mjs"), "utf8");
   for (const [line, file] of kit.matchAll(/import "\.\/(kit-.+\.mjs)";\n/g)) {
-    const checks = await readFile(join(sdk, "test/integration", file), "utf8");
+    // With the files that they import from beside them.
+    const checks = new Map();
+    const read = async (name) => {
+      if (checks.has(name)) return;
+      const text = await readFile(join(sdk, "test/integration", name), "utf8");
+      checks.set(name, text);
+      for (const [, next] of text.matchAll(/from "\.\/([\w-]+\.mjs)";/g)) {
+        await read(next);
+      }
+    };
+    await read(file);
     if (
-      ['from "esbuild"', '"../.."', 'from "../../'].some((use) =>
-        checks.includes(use),
+      [...checks.values()].some((text) =>
+        ['from "esbuild"', '"../.."', 'from "../../'].some((use) =>
+          text.includes(use),
+        ),
       )
     ) {
       // These checks use files of this repository, so they stay there.
       kit = kit.replace(line, "");
     } else {
-      await writeFile(join(root, file), checks);
+      for (const [name, text] of checks) {
+        await writeFile(join(root, name), text);
+      }
     }
   }
   await writeFile(join(root, "kit.mjs"), kit);
