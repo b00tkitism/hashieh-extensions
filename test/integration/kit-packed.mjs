@@ -156,11 +156,133 @@ export async function author(checkout: string, plan: AIEditPlan, input: Json) {
   for (const config of ["tsconfig.json", "tsconfig.test.json"]) {
     run(scaffold, process.execPath, [require.resolve("typescript/bin/tsc"), "-p", config]);
   }
+  // Two authors who share nothing but a package: one publishes a plugin with
+  // services, the other depends on it.
+  const provider = "org.example.greeter";
+  const consumer = "org.example.visitor";
+  const bins = join(author, "node_modules/.bin");
+  const tsc = (folder, config = "tsconfig.json") =>
+    run(folder, process.execPath, [require.resolve("typescript/bin/tsc"), "-p", config]);
+  async function plugin(id, renderer, manifest = {}) {
+    const folder = join(author, id.split(".").at(-1));
+    run(author, join(bins, "create-affine-plugin"), [id, folder]);
+    const file = join(folder, "affine-plugin.json");
+    const own = JSON.parse(await readFile(file, "utf8"));
+    const write = (changes) =>
+      writeFile(file, JSON.stringify({ ...own, activation: ["onStartup"], contributes: {}, ...manifest, ...changes }));
+    await write();
+    await writeFile(join(folder, "renderer.ts"), renderer);
+    return { folder, write };
+  }
+  const greeter = await plugin(
+    provider,
+    `import type { PluginContext } from "@affine-ext/api";
+import type { Greeter } from "./exports";
+export function activate(ctx: PluginContext): Greeter {
+  let greeted = 0;
+  const greet = (name: string) => {
+    ctx.plugins.emit("greeted", { name, count: ++greeted });
+    return ctx.plugin.version + " greets " + name;
+  };
+  ctx.plugins.provide({ greet: ([name]) => greet(String(name)) });
+  return { greet };
+}
+`,
+  );
+  await writeFile(
+    join(greeter.folder, "exports.d.ts"),
+    "export type Greeter = { greet(name: string): string };\n",
+  );
+  tsc(greeter.folder);
+  const releases = join(author, "releases");
+  for (const version of ["1.0.0", "1.1.0", "2.0.0"]) {
+    await greeter.write({ version });
+    run(greeter.folder, join(bins, "affine-plugin"), ["pack"]);
+    await mkdir(join(releases, version), { recursive: true });
+    await copyFile(
+      join(greeter.folder, "catalog", provider + ".zip"),
+      join(releases, version, provider + ".zip"),
+    );
+  }
+  await rm(greeter.folder, { recursive: true });
+  const visitor = await plugin(
+    consumer,
+    `import type { PluginContext } from "@affine-ext/api";
+import type { Greeter } from "./types/${provider}";
+export function activate(ctx: PluginContext) {
+  const id = "${provider}";
+  const greeted: string[] = [];
+  ctx.plugins.on(id, "greeted", (event) => greeted.push(JSON.stringify(event)));
+  return {
+    greeted,
+    direct: () => ctx.plugins.exports<Greeter>(id).greet("a visitor"),
+    called: () => ctx.plugins.invoke(id, "greet", ["a caller"]),
+  };
+}
+`,
+    { dependencies: { [provider]: "^1.0.0" } },
+  );
+  const first = join(releases, "1.0.0", provider + ".zip");
+  run(visitor.folder, join(bins, "affine-plugin"), ["types", first]);
+  tsc(visitor.folder);
+  run(visitor.folder, join(bins, "affine-plugin"), ["doctor", "--with", first]);
+  // One catalog of both, as a server offers them, for each provider.
+  for (const version of ["1.0.0", "1.1.0", "2.0.0"]) {
+    run(visitor.folder, join(bins, "affine-plugin"), [
+      "catalog",
+      ".",
+      join(releases, version, provider + ".zip"),
+      "--out",
+      join(releases, version, "catalog"),
+    ]);
+  }
+  await writeFile(
+    join(visitor.folder, "together.test.mjs"),
+    `import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createWorkspace, expectNoLeaks, releaseFromDirectory } from "@affine-ext/test-kit";
+
+const read = (version, id) => releaseFromDirectory(${JSON.stringify(releases)} + "/" + version + "/catalog/" + id);
+const provider = "${provider}";
+const consumer = "${consumer}";
+test("two independent packages work together, through updates and failures", async (t) => {
+  const lab = await createWorkspace();
+  t.after(() => lab.dispose());
+  const editor = await lab.editor("A");
+  await assert.rejects(editor.install(await read("1.0.0", consumer)), /greeter/);
+  await editor.install([await read("1.0.0", consumer), await read("1.0.0", provider)]);
+  const used = () => editor.plugin(consumer).exports;
+  assert.equal(used().direct(), "1.0.0 greets a visitor");
+  assert.equal(await used().called(), "1.0.0 greets a caller");
+  assert.deepEqual(used().greeted.map(JSON.parse), [
+    { name: "a visitor", count: 1 },
+    { name: "a caller", count: 2 },
+  ]);
+  await editor.install(await read("1.1.0", provider));
+  assert.equal(used().direct(), "1.1.0 greets a visitor");
+  await editor.install(await read("2.0.0", provider)).catch(() => {});
+  assert.notEqual(editor.plugin(consumer).status, "active");
+  assert.match(editor.plugin(consumer).reason, /greeter.*2\\.0\\.0/);
+  await editor.plugin(provider).rollback();
+  assert.equal(used().direct(), "1.1.0 greets a visitor");
+  await expectNoLeaks(editor.plugin(consumer), () => used().called());
+  await editor.plugin(provider).disable();
+  assert.equal(editor.plugin(consumer).status, "disabled");
+  await editor.plugin(provider).enable();
+  await editor.plugin(consumer).enable();
+  assert.equal(used().direct(), "1.1.0 greets a visitor");
+});
+`,
+  );
+  process.stdout.write(
+    run(visitor.folder, process.execPath, ["--test", "together.test.mjs"]),
+  );
   console.log(
     JSON.stringify({
       packedPackages: [...tarballs.keys()],
       host,
       independentAuthor: true,
+      independentProvider: true,
       types: true,
       pluginOnlyFixtureUpdates: true,
     }),
