@@ -87,6 +87,7 @@ try {
     "kit-workers.mjs",
     "kit-assistant.mjs",
     "kit-mount.mjs",
+    "kit-activation.mjs",
     "kit-undo.mjs",
   ];
   for (const name of checks) {

@@ -266,13 +266,15 @@ export async function createProfile({ build, platform, peer }) {
     };
   }
 
-  async function discover() {
+  /** `saved`: as when the app starts without a connection. */
+  async function discover(saved) {
     const errors = [];
     const found = await host.discoverSources("web", storage, errors, {
       version: peer.version,
     });
     peer.check();
-    if (errors.length || !found.sources.length) {
+    // Offline, the app says that the catalog is the saved one and goes on.
+    if ((errors.length && !saved) || !found.sources.length) {
       throw new Error(errors.join("; ") || "No cached release");
     }
     for (const source of found.sources) {
@@ -407,7 +409,9 @@ export async function createProfile({ build, platform, peer }) {
   async function start({ action = "restart", ids } = {}) {
     peer.check();
     const expected = ids ?? [...running.keys()];
-    const { sources, server: selected } = await discover();
+    const { sources, server: selected } = await discover(
+      action === "restart" && !peer.online,
+    );
     // Keep an active editor usable if Settings has no earlier revision.
     // Discover again because an install can change the cached alternate.
     if (action === "rollback") {

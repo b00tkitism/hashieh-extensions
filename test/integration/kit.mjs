@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAI, createWorkspace, expectNoLeaks } from "@affine-ext/test-kit";
+import "./kit-activation.mjs";
 import "./kit-assistant.mjs";
 import "./kit-built.mjs";
 import "./kit-canvas.mjs";

@@ -50,7 +50,8 @@ checks them, then the kit calls the matching factory. `install(release,
 { corrupt: true })` exercises integrity rejection. The fixture withdraws rejected
 downloads. After an approved release fails activation, call `rollback()` to
 restore the previous cached revision. `restart()` keeps the profile, notes and
-approvals. Reacquire `editor.doc`, `editor.context` and `editor.exports` after
+approvals. After `setOnline(false)` it starts from the saved plugins, as the app
+does. Reacquire `editor.doc`, `editor.context` and `editor.exports` after
 any revision change or restart.
 
 ## Built plugins
