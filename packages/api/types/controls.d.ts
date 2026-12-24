@@ -240,6 +240,9 @@ export type VirtualList = HTMLDivElement & {
    * number or email field, where a new element would lose the caret, the row
    * of that field is drawn when the focus leaves the field, or on Enter. While
    * an input method composes a word, its row is drawn once the word is done.
+   * The same holds for editable text in a shadow root whose caret the browser
+   * does not tell, until the focus leaves it. A call without `count` keeps the
+   * count that was asked for last.
    */
   update(count?: number): void;
   /** Bring a row to the top. */
