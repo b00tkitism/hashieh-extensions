@@ -120,8 +120,9 @@ export type TagColor =
 
 /**
  * The tags of a workspace, as in AFFiNE's sidebar. `docs.updateMeta` puts them
- * on notes. Writing needs `workspace.write` and the right to edit workspace
- * properties. Available with `env.supports("doc-metadata")`.
+ * on notes. Writing needs `workspace.write`. Everyone who may edit the
+ * workspace can do it, not only its admins. Available with
+ * `env.supports("doc-metadata")`.
  */
 export interface Tags {
   /** Waits until this device has read what it stores about the workspace. */
@@ -163,8 +164,8 @@ export interface PropertyDefinition {
 /**
  * The definitions of the workspace's properties. Values are in
  * `docs.meta(ws)`, and `docs.updateMeta` changes them. Writing needs
- * `workspace.write` and the right to edit workspace properties. Available with
- * `env.supports("doc-metadata")`.
+ * `workspace.write`, and as in the app only an owner or admin may do it: others
+ * get "permission_denied". Available with `env.supports("doc-metadata")`.
  */
 export interface Properties {
   /** Waits until this device has read what it stores about the workspace. */
@@ -174,7 +175,8 @@ export interface Properties {
    * the same key always means the same property of this plugin, even if two
    * devices create it while they are apart. If the user has removed that
    * property, this brings it back with its values, so call it when the user asks
-   * for something that needs it, and not at every start.
+   * for something that needs it, and not at every start. If it is there, every
+   * member gets its ID.
    *
    * A key has up to 64 letters, digits, "-" and "_". Rejects with "conflict" if
    * the property exists with another type, even if the user has removed it. Use

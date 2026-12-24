@@ -26,7 +26,7 @@ export interface ObservableStorage extends StorageMap {
   /**
    * Whether `set` works now. False without the capability, while a member can
    * only read the workspace, and while there is no such storage, for example
-   * before a workspace opens.
+   * before a workspace opens. It is not only for owners and admins.
    */
   readonly canWrite: boolean;
   /**

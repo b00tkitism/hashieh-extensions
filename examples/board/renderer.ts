@@ -60,14 +60,19 @@ function board(ctx: PluginContext, el: HTMLElement, props: ViewProps) {
   const setUp = ctx.ui.controls.button("Add a Status property", {
     async onClick() {
       if (!(await mayChange())) return;
-      // The key makes it the same property on every device and every click.
-      const id = await ctx.properties.create(ws, {
-        name: "Status",
-        type: "text",
-        key: "status",
-      });
-      storage.workspace.set("property", id);
-      await draw();
+      try {
+        // The key makes it the same property on every device and every click.
+        const id = await ctx.properties.create(ws, {
+          name: "Status",
+          type: "text",
+          key: "status",
+        });
+        storage.workspace.set("property", id);
+        await draw();
+      } catch (error) {
+        // Only an admin can add the first one. The message says so.
+        report(error as Error);
+      }
     },
   });
   el.append(save, setUp);
