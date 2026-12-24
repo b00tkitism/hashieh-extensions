@@ -424,6 +424,15 @@ export function diagnose(manifests, { affine, platform, published } = {}) {
     report.push(
       `${m.id}@${m.version} · ${m.tier} · SDK ${m.sdkVersion} · ${m.platforms.join(", ")} · capabilities: ${m.capabilities?.join(", ") || "none"}`,
     );
+    const net = [
+      ...(m.capabilities ?? []),
+      ...(m.optionalCapabilities ?? []),
+    ].includes("net");
+    if (net) {
+      report.push(
+        `${m.id}: activate() must not wait for the network. It is stopped after 10 seconds, and three failed starts in a row turn the plugin off. Register first, then start the work without awaiting it.`,
+      );
+    }
     if (m.capabilities?.includes("ai.generate")) {
       report.push(
         `${m.id}: AI generation sends explicit text to AFFiNE AI and may consume quota; handle unavailable/offline states.`,

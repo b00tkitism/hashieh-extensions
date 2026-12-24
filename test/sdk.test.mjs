@@ -86,6 +86,17 @@ for (const { name, set, issue } of table.cases) {
   });
 }
 
+test("doctor tells a plugin that uses the network not to wait for it at start", () => {
+  const rule = /activate\(\) must not wait for the network.*10 seconds/;
+  const lines = (changes) =>
+    diagnose([{ ...table.base, ...changes }]).report.filter((line) =>
+      rule.test(line),
+    );
+  assert.equal(lines({ capabilities: ["net"] }).length, 1);
+  assert.equal(lines({ optionalCapabilities: ["net"] }).length, 1);
+  assert.equal(lines({ capabilities: ["storage"] }).length, 0);
+});
+
 test("a rejected editor placement says which surfaces exclude each other", () => {
   const issues = manifestIssues({
     ...table.base,

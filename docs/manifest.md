@@ -127,6 +127,29 @@ Plugins that a reader has installed also run on published notes, read-only. `ctx
 
 Running a declared command, showing a declared view or calling a [declared AI tool](../AI.md#declare-tools-in-the-manifest) always activates its plugin. Other events are `onStartup`, `onWorkspace`, `onDoc`, `onSlot:<slot name or own slot ID>`, `onBlock:<flavour>`, `onCommand:<command ID>` and `onAITool:<own tool ID>`. To follow a command or block of another plugin, declare that plugin as a dependency. AFFiNE's own names, such as `affine:paragraph`, need no declaration.
 
+**`activate` has 10 seconds.** A start that takes longer or throws counts as failed, and after three failed starts in a row the plugin stays off until the user enables it. It works on your desk, then fails on a phone with a slow or lost connection, if `activate` waits for a server:
+
+```ts
+export async function activate(ctx: PluginContext) {
+  await login(ctx); // Wrong: offline, the plugin never starts.
+  await firstSync(ctx);
+  ctx.commands.register("words.sync", () => firstSync(ctx));
+}
+```
+
+Register first, and start the network work without waiting for it:
+
+```ts
+export function activate(ctx: PluginContext) {
+  ctx.commands.register("words.sync", () => firstSync(ctx));
+  void login(ctx)
+    .then(() => firstSync(ctx))
+    .catch((error) => ctx.log.warn("First sync failed", error));
+}
+```
+
+Keep what `activate` does await, such as opening `storage.local`, short. `ctx.signal` aborts when the plugin stops, so pass it to what runs on.
+
 ## Startup
 
 A start waits for as little of your plugin as it can. It imports the code before the app opens only if the plugin declares `blockFlavours` or `inlineAttributes`, exports `configure` or `migrateSettings`, or has nothing that would activate it. Any other plugin is imported at its first activation, once it has run on the device and shown what it exports. A start that is still waiting for files or an import after a few seconds opens without the plugin, which then runs after a reload. If the code of a plugin that was left for later cannot be read, the user is told, and AFFiNE tries again after a while, when the connection comes back, and when the plugin is next used.

@@ -28,7 +28,23 @@ export interface PluginInfo {
 export interface PluginModule {
   /** Runs before the editor exists, and must not be async. */
   configure?(host: ConfigureHost): void;
-  /** The result is what other plugins get from `plugins.getExtension`. */
+  /**
+   * The result is what other plugins get from `plugins.getExtension`.
+   *
+   * It has 10 seconds. A start that takes longer or throws is a failed start,
+   * and after three in a row the plugin stays off until the user enables it.
+   * So register commands, views and providers first, and do not wait for a
+   * server: a phone on a slow or lost connection would fail here although the
+   * plugin works. Start that work without awaiting it, pass it `ctx.signal`,
+   * and report its errors to the user.
+   *
+   * ```ts
+   * export function activate(ctx: PluginContext) {
+   *   ctx.commands.register("org.example.sync.now", () => sync(ctx));
+   *   sync(ctx).catch((error) => ctx.log.warn("First sync failed", error));
+   * }
+   * ```
+   */
   activate?(context: PluginContext): unknown;
   /**
    * Convert settings that a version with a lower `settingsVersion` in its
