@@ -8,6 +8,11 @@
   "main": "dist/renderer.js",
   "platforms": ["web", "desktop", "mobile"],
   "activation": ["onStartup"],
+  "locales": {
+    "en": "locales/en.json",
+    "de": "locales/de.json",
+    "fa": "locales/fa.json"
+  },
   "optionalCapabilities": [
     "workspace.write",
     "storage",

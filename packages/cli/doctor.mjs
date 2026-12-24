@@ -142,6 +142,92 @@ function inspectManifest(m, packages) {
   return { errors, warnings };
 }
 
+/** The "%key%" texts of a manifest and its settings schema. */
+function textKeys(m, schema) {
+  const { commands = [], slots = [], views = [] } = m.contributes ?? {};
+  const texts = [
+    m.name,
+    m.description,
+    ...(Array.isArray(m.changelog)
+      ? m.changelog.map((change) => change.notes)
+      : [m.changelog]),
+    ...commands.flatMap(({ title, editor }) => [
+      title,
+      editor?.title,
+      editor?.description,
+      ...(editor?.aliases ?? []),
+    ]),
+    ...slots.map((slot) => slot.title),
+    ...views.map((view) => view.title),
+  ];
+  const visit = (value, depth) => {
+    if (!value || typeof value !== "object" || depth > 32) {
+      return;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "title" || key === "description") {
+        texts.push(child);
+      }
+      if (key === "enumNames" && Array.isArray(child)) {
+        texts.push(...child);
+      }
+      if (key !== "default" && key !== "enum" && key !== "const") {
+        visit(child, depth + 1);
+      }
+    }
+  };
+  visit(schema, 0);
+  return new Set(
+    texts.flatMap((text) => {
+      const key = typeof text === "string" && /^%([\w.-]+)%$/.exec(text)?.[1];
+      return key ? [key] : [];
+    }),
+  );
+}
+
+/** Every "%key%" needs a text, at least in the first language listed. */
+function inspectTexts(dir, m, errors, warnings) {
+  // Files that cannot be read are reported already.
+  const read = (path) => {
+    try {
+      return JSON.parse(readBounded(join(dir, path), limits.asset));
+    } catch {
+      return undefined;
+    }
+  };
+  const settings = m.contributes?.settings?.$ref;
+  const keys = textKeys(m, settings && read(settings));
+  const files = Object.entries(m.locales ?? {});
+  if (keys.size && !files.length) {
+    errors.push(
+      `${m.id}: %${[...keys][0]}% names a translation, but the manifest has no "locales"`,
+    );
+  }
+  files.forEach(([tag, path], index) => {
+    const texts = read(path);
+    if (!texts || typeof texts !== "object") {
+      return;
+    }
+    const missing = [...keys].filter(
+      (key) => typeof texts[key] !== "string" || !texts[key].trim(),
+    );
+    if (missing.length) {
+      // The first language is what every other one falls back to.
+      (index ? warnings : errors).push(
+        `${m.id}: ${path} has no text for ${missing.map((key) => `%${key}%`).join(", ")}`,
+      );
+    }
+    const other = Object.keys(texts).filter(
+      (key) => typeof texts[key] !== "string",
+    );
+    if (other.length) {
+      warnings.push(
+        `${m.id}: ${path}: only strings are used, not ${other.join(", ")} (${tag})`,
+      );
+    }
+  });
+}
+
 function sourceText(dir) {
   const parts = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -205,6 +291,7 @@ export function inspectFiles(dir, m) {
       );
     }
   }
+  inspectTexts(dir, m, errors, warnings);
   const source = sourceText(dir);
   for (const [kind, items] of [
     ["command", m.contributes?.commands],

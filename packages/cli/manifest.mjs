@@ -679,9 +679,7 @@ export function changelogText({ changelog }) {
 
 // Accepted now so that adding the feature later cannot make a manifest
 // invalid. Delete an entry in the change that makes the host act on it.
-const pending = [
-  ["locales", (m) => m.locales],
-];
+const pending = [];
 
 /** Fields in use that this SDK release accepts but no host reads yet. */
 export function pendingFields(manifest) {

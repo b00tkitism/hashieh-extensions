@@ -209,6 +209,12 @@ Older hosts show every string as plain text and save a secret like other setting
 
 For records, use the `migrate` function of [local storage](../README.md#stable-patterns-in-the-seven-plugins). Check `ctx.env.supports("update-lifecycle")` if older hosts matter to you.
 
-## Accepted, but without effect yet
+## Translations
 
-These fields are part of the 1.0.0 contract so that using them later does not make a manifest invalid. Doctor warns about each one a manifest uses: `locales`, and `multiple`, `group`, `order` and `description` on its `editor`.
+`locales` lists one JSON file of strings for each language, the fallback first:
+
+```json
+"locales": { "en": "locales/en.json", "fa": "locales/fa.json" }
+```
+
+A whole string such as `"%title%"` then stands for the key `title` in the user's language: the plugin's name, description and changelog, the titles, aliases and descriptions of commands, the titles of slots and views, and `title`, `description` and `enumNames` in the settings schema. Read other texts with `ctx.i18n.t("key", { name })` and draw your views again in `ctx.i18n.onDidChange`. Doctor reports a key that the first language lacks, and warns about one that another lacks. Hosts without `ctx.env.supports("i18n")` show `%title%` as written.

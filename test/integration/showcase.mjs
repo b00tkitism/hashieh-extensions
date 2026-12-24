@@ -107,6 +107,7 @@ async function inKit(root) {
   delete manifest.optionalDependencies;
   // The kit serves the manifest and the code only.
   delete manifest.contributes.settings;
+  delete manifest.locales;
   const ai = createAI();
   ai.setAvailability({ available: true, chat: true });
   const lab = await createWorkspace({

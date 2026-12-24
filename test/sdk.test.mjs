@@ -383,6 +383,7 @@ test("doctor compares the manifest with the plugin's files and covers every fold
   assert.match(inspect().warnings[0], /template\.lost is declared/);
   await mkdir(join(dir, "locales"));
   await writeFile(join(dir, "locales/fa.json"), "{}");
+  await testTexts(dir, manifest);
   for (const [text, message] of [
     ["{", /JSON/],
     ["[]", /JSON object/],
@@ -1189,3 +1190,37 @@ test(
     await once(child, "close");
   },
 );
+
+/** Doctor reports "%key%" texts that no language file has. */
+async function testTexts(dir, manifest) {
+  const keyed = {
+    ...manifest,
+    name: "%name%",
+    locales: { en: "./locales/en.json", de: "./locales/de.json" },
+    contributes: {
+      commands: [
+        {
+          ...manifest.contributes.commands[0],
+          title: "%open%",
+          editor: { surfaces: ["slash"], aliases: ["%alias%", "plain"] },
+        },
+      ],
+    },
+  };
+  await writeFile(
+    join(dir, "locales/en.json"),
+    JSON.stringify({ name: "Name", open: "Open" }),
+  );
+  await writeFile(
+    join(dir, "locales/de.json"),
+    JSON.stringify({ name: "Name", alias: "auf", n: 1 }),
+  );
+  const { errors, warnings } = inspectFiles(dir, keyed);
+  assert.match(errors.join("\n"), /en\.json has no text for %alias%$/m);
+  assert.match(warnings.join("\n"), /de\.json has no text for %open%$/m);
+  assert.match(warnings.join("\n"), /only strings are used, not n \(de\)/);
+  const { locales: _, ...without } = keyed;
+  assert.match(inspectFiles(dir, without).errors[0], /has no "locales"/);
+  await rm(join(dir, "locales/en.json"));
+  await rm(join(dir, "locales/de.json"));
+}

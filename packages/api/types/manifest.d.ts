@@ -173,7 +173,8 @@ export interface Manifest {
   optionalDependencies?: Record<string, string>;
   /**
    * Translations by language tag, such as { "fa": "locales/fa.json" }. The
-   * first is the fallback. No effect yet.
+   * first is the fallback. A whole string "%key%" in a name, description,
+   * title or alias shows the text of that key; see `ctx.i18n`.
    */
   locales?: Record<string, string>;
   /**

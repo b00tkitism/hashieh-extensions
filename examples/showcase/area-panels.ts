@@ -501,6 +501,24 @@ export const panels: Area = {
       },
     },
     {
+      id: "panels.languages",
+      title: "Speak your language",
+      sentence:
+        "A plugin brings its texts in several languages and follows the one you chose.",
+      needs: [],
+      covers: [
+        "PluginContext.i18n",
+        "I18n.locale",
+        "I18n.t",
+        "I18n.onDidChange",
+      ],
+      run({ ctx, keep }) {
+        const greet = () => ctx.i18n.t("greeting", { name: "Ada" });
+        keep(ctx.i18n.onDidChange(() => ctx.log.info(greet())));
+        return `${greet()} The language is ${ctx.i18n.locale}; change it in Settings, under Appearance.`;
+      },
+    },
+    {
       id: "panels.components",
       title: "Use React or web components",
       sentence:

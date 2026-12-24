@@ -23,6 +23,7 @@ import type { PluginInfo } from "./plugin.js";
 import type { PluginServices } from "./plugins.js";
 import type { Search } from "./search.js";
 import type { Secrets } from "./secrets.js";
+import type { I18n } from "./i18n.js";
 import type { PluginStorage, Settings } from "./storage.js";
 import type { Diagnostics, Tasks, Workers } from "./tasks.js";
 import type { Slots, Views } from "./views.js";
@@ -47,6 +48,8 @@ export interface PluginUI extends AppearanceUI, PanelUI, EditorUI, ExternalUI {
 /** Passed to activate(). */
 export interface PluginContext extends Assets, Workers {
   plugin: PluginInfo;
+  /** Your translated texts. Absent on a host without `supports("i18n")`. */
+  readonly i18n: I18n;
   readonly ai: AI;
   readonly signal: AbortSignal;
   readonly env: Readonly<{
