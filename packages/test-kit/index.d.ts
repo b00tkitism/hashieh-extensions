@@ -109,8 +109,11 @@ export function createHTTP(): TestHTTP;
 export interface TestPermissions {
   /** The questions so far, such as "storage" or "net:api.example.org". */
   readonly asked: readonly string[];
-  /** The answer to later questions. Default: false. */
-  answer(allow: boolean): void;
+  /**
+   * The answer to later questions. Default: false. With a promise, a question
+   * stays open until it settles, as while the user has not decided.
+   */
+  answer(allow: boolean | Promise<boolean>): void;
   /**
    * Change a permission of the plugin `id` as the user can in Settings. Without
    * an ID, of the first plugin that runs.

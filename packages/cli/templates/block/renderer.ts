@@ -27,16 +27,17 @@ export function configure(host: ConfigureHost) {
         box.disabled = next.readonly;
       };
       draw(block);
-      box.onchange = () =>
+      box.onchange = () => {
+        // Read it now: a change to the block draws the old state again.
+        const done = box.checked;
         void context.then(async (ctx) => {
           const doc = await ctx.docs.current();
           if (doc?.id !== current.docId || !doc.canWrite) return;
           doc.transact(() =>
-            doc.updateCustomBlock(current.id, {
-              props: { done: box.checked },
-            }),
+            doc.updateCustomBlock(current.id, { props: { done } }),
           );
         });
+      };
       // The update keeps the caret in the text.
       return {
         update: draw,

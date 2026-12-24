@@ -48,6 +48,35 @@ test("notes move between columns, views are saved and follow rights", async (t) 
   editor.setWritable(true);
   await editor.ui.waitFor(() => !button("Save view").disabled);
 
+  // Another member picks a status and is asked first. A change that arrives
+  // meanwhile draws their board again and must not undo what they picked.
+  const member = await lab.editor("B");
+  await member.install(await releaseFromDirectory(import.meta.dirname));
+  await lab.sync();
+  const theirs = (await member.mount(`${id}.board`)).element;
+  const select = (root: HTMLElement, title: string) =>
+    root.querySelector<HTMLSelectElement>(
+      `select[aria-label="Status of ${title}"]:not([disabled])`,
+    );
+  const pick = (element: HTMLSelectElement, value: string) => {
+    element.value = value;
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  let allow!: (answer: boolean) => void;
+  member.permissions.answer(new Promise((resolve) => (allow = resolve)));
+  const plan = await member.ui.waitFor(() => select(theirs, "Plan"));
+  pick(plan, "Done");
+  await member.ui.waitFor(() => member.permissions.asked.length);
+  pick(select(element, "Recipes")!, "To do");
+  await editor.ui.waitFor(() => column("To do").includes("Recipes"));
+  await lab.sync();
+  await member.ui.waitFor(() => select(theirs, "Recipes")?.value === "To do");
+  assert.equal(plan.value, "Doing");
+  allow(true);
+  await member.ui.waitFor(() => select(theirs, "Plan")?.value === "Done");
+  await lab.sync();
+  await editor.ui.waitFor(() => column("Done").includes("Plan"));
+
   await editor.runCommand(`${id}.reset`);
   await editor.ui.waitFor(() => !button("rec"));
   page.dispose();

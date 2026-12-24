@@ -51,8 +51,9 @@ function board(ctx: PluginContext, el: HTMLElement, props: ViewProps) {
   views.setAttribute("aria-label", "Saved views");
   const save = ctx.ui.controls.button("Save view", {
     async onClick() {
+      const query = filter;
       if ((await mayChange()) && storage.workspace.canWrite) {
-        storage.workspace.set(`view:${filter || "All"}`, filter);
+        storage.workspace.set(`view:${query || "All"}`, query);
       }
     },
   });
@@ -93,9 +94,13 @@ function board(ctx: PluginContext, el: HTMLElement, props: ViewProps) {
       add(status, "option", value || "No status").value = value;
     }
     status.onchange = async () => {
+      // Read what the user picked before asking: while the question is open, a
+      // change from anywhere draws the board again, with the old value.
+      const key = property;
+      const value = status.value;
       try {
-        if (property && (await mayChange())) {
-          const properties = { [property]: status.value };
+        if (key && (await mayChange())) {
+          const properties = { [key]: value };
           await ctx.docs.updateMeta(ws, id, { properties });
         }
       } catch (error) {

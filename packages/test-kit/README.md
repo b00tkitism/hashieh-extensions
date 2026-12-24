@@ -393,7 +393,8 @@ tokens out of tests. The kit runs as the web client, so `net.mode` is `browser`.
 `net.connect` uses Node's own WebSocket: start a server on this machine for it.
 
 When a plugin asks for a permission, the answer is no until
-`editor.permissions.answer(true)`. `asked` lists the questions, and
+`editor.permissions.answer(true)`. A promise instead keeps the question open
+until it settles. `asked` lists the questions, and
 `set("storage", false)` changes one as the user can in Settings. With several
 plugins, name the one that you mean: `set("storage", false, id)`; without an ID
 it changes the first that runs. After a no,

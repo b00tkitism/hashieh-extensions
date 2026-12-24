@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 
 import { compile } from "../packages/cli/build.mjs";
 import { diagnose, inspectSource } from "../packages/cli/doctor.mjs";
@@ -67,6 +68,69 @@ for (const name of names) {
     assert((await readdir(join(dir, "dist"))).includes("renderer.js"));
   });
 }
+
+// The kit draws no blocks, so the block's view gets the little that it uses.
+test("the block template writes the tick that the user made", async (t) => {
+  const tmp = await mkdtemp(join(tmpdir(), "affine-template-"));
+  t.after(() => rm(tmp, { force: true, recursive: true }));
+  const dir = join(tmp, "block");
+  create(dir, "org.example.sample", "--template", "block");
+  await mkdir(join(tmp, "node_modules/@affine-ext"), { recursive: true });
+  await symlink(
+    resolve("packages/api"),
+    join(tmp, "node_modules/@affine-ext/api"),
+  );
+  await compile(dir);
+  const plugin = await import(
+    pathToFileURL(join(dir, "dist/renderer.js")).href
+  );
+  const elements = [];
+  const element = () => {
+    const made = {
+      appendChild: (child) => child,
+      setAttribute() {},
+      remove() {},
+    };
+    elements.push(made);
+    return made;
+  };
+  globalThis.document = { createElement: element };
+  t.after(() => delete globalThis.document);
+
+  let block;
+  plugin.configure({ registerBlock: (value) => (block = value) });
+  let written;
+  let finished;
+  const done = new Promise((resolve) => (finished = resolve));
+  const current = {
+    id: "note",
+    canWrite: true,
+    transact: (change) => change(),
+    updateCustomBlock(_id, { props }) {
+      written = props.done;
+      finished();
+    },
+  };
+  plugin.activate({
+    commands: { register() {} },
+    docs: { current: async () => current },
+  });
+  const line = {
+    id: "line",
+    docId: "note",
+    readonly: false,
+    props: { done: false },
+    renderText: () => ({ dispose() {} }),
+  };
+  const view = block.mount(element(), line);
+  const box = elements[1];
+  box.checked = true;
+  box.onchange();
+  // A change to the line arrives before the tick is written.
+  view.update(line);
+  await done;
+  assert.equal(written, true);
+});
 
 test("an unknown template creates nothing", async (t) => {
   const tmp = await mkdtemp(join(tmpdir(), "affine-template-"));
