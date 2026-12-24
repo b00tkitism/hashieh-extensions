@@ -19,6 +19,7 @@ import { registerAIDrafts } from "./ai";
 import {
   createCard,
   openDeck,
+  readOnly,
   removeCard,
   saveReview,
   scheduleChanged,
@@ -205,6 +206,10 @@ export function activate(ctx: PluginContext) {
     if (edit) {
       return ctx.ui.notify("This block has no flashcard");
     }
+    const problem = readOnly(ctx, doc);
+    if (problem) {
+      return ctx.ui.notify(problem);
+    }
     const ext = doc.records(block.id);
     const original = metadata(doc, block.id);
     const selected =
@@ -232,23 +237,25 @@ export function activate(ctx: PluginContext) {
       ) {
         throw Error("Source changed. Reopen this block to make the card.");
       }
-      doc.transact(() => {
-        if (answer) {
-          doc.setText(block.id, answer);
-        }
-        ext.set("question", question);
-        if (gap) {
-          ext.set("cloze", gap);
-        }
-        if (children) {
-          ext.set("children", true);
-        }
-      });
-      createCard(ctx, key, {
-        doc: doc.id,
-        block: block.id,
-        state: createEmptyCard(),
-      });
+      const write = () =>
+        doc.transact(() => {
+          if (answer) {
+            doc.setText(block.id, answer);
+          }
+          ext.set("question", question);
+          if (gap) {
+            ext.set("cloze", gap);
+          }
+          if (children) {
+            ext.set("children", true);
+          }
+        });
+      createCard(
+        ctx,
+        key,
+        { doc: doc.id, block: block.id, state: createEmptyCard() },
+        write,
+      );
       const current = ctx.selection.get();
       if (
         gap &&
@@ -414,6 +421,9 @@ export function activate(ctx: PluginContext) {
         );
         controls.append(
           action("Edit question", async () => {
+            if (!doc.canWrite) {
+              return ctx.ui.notify(readOnly(ctx, doc)!);
+            }
             const value = (await ctx.ui.input("Question", question))?.trim();
             if (!value || !guard()) {
               return;
@@ -464,6 +474,10 @@ export function activate(ctx: PluginContext) {
       const remove = action(
         "Remove card",
         async () => {
+          const problem = readOnly(ctx, card?.doc ?? { canWrite: true });
+          if (problem) {
+            return ctx.ui.notify(problem);
+          }
           if (
             !(await ctx.ui.confirm(
               "Remove this card? The source block is kept.",
@@ -479,8 +493,8 @@ export function activate(ctx: PluginContext) {
           if (!cards) {
             return;
           }
-          if (card) {
-            card.doc.transact(() => {
+          removeCard(ctx, key, () =>
+            card?.doc.transact(() => {
               const ext = card.doc.records(entry.block);
               for (const field of [
                 "question",
@@ -492,9 +506,8 @@ export function activate(ctx: PluginContext) {
               ]) {
                 ext.delete(field);
               }
-            });
-          }
-          removeCard(ctx, key);
+            }),
+          );
           close();
           ctx.ui.notify("Card removed");
         },

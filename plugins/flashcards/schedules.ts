@@ -1,4 +1,4 @@
-import type { Json, ObservableStorage } from "@affine-ext/api";
+import type { DocHandle, Json, ObservableStorage } from "@affine-ext/api";
 import type { CardInput } from "ts-fsrs";
 
 export type Card = {
@@ -46,13 +46,49 @@ export function openDeck(ctx: Context): Deck {
   return deck;
 }
 
+/** What to tell someone who may not change the cards of this note. */
+export function readOnly(ctx: Context, doc: Pick<DocHandle, "canWrite">) {
+  if (!doc.canWrite) {
+    return "You can only read this note, so you cannot change its flashcards.";
+  }
+  // Undefined on older hosts.
+  if (ctx.storage.workspace.canWrite === false) {
+    return "You can only read this workspace right now, so you cannot change its flashcards.";
+  }
+}
+
+// The question is in the note and the card in the workspace, which can have
+// different rights. Change the card first and take that back if the note
+// cannot follow, so that neither is there without the other.
+function together(
+  ctx: Context,
+  key: string,
+  card: Card | null,
+  note: () => void,
+) {
+  const storage = ctx.storage.workspace;
+  const before = storage.get(prefix + key);
+  writeSchedule(storage, key, card);
+  try {
+    note();
+  } catch (error) {
+    if (before === undefined) {
+      storage.delete(prefix + key);
+    } else {
+      storage.set(prefix + key, before);
+    }
+    throw error;
+  }
+}
+
 export function createCard(
   ctx: Context,
   key: string,
   card: Pick<Card, "doc" | "block" | "state">,
+  note: () => void = () => {},
 ) {
   const created = new Date().toISOString();
-  writeSchedule(ctx.storage.workspace, key, { ...card, created });
+  together(ctx, key, { ...card, created }, note);
 }
 
 export function saveReview(
@@ -70,8 +106,12 @@ export function saveReview(
   }
 }
 
-export function removeCard(ctx: Context, key: string) {
-  writeSchedule(ctx.storage.workspace, key, null);
+export function removeCard(
+  ctx: Context,
+  key: string,
+  note: () => void = () => {},
+) {
+  together(ctx, key, null, note);
   personal(ctx)?.delete(reviews + key);
 }
 

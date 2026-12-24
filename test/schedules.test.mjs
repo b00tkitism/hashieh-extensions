@@ -6,6 +6,7 @@ import {
   createCard,
   openDeck,
   readDeck,
+  readOnly,
   removeCard,
   saveReview,
   writeSchedule,
@@ -16,6 +17,7 @@ const storage = (doc) => {
   const entries = doc.getMap("plugin:ir.abnoos.flashcards");
   return {
     canWrite: true,
+    get: (k) => entries.get(k),
     set: (k, v) => entries.set(k, v),
     delete: (k) => entries.delete(k),
     entries: () => structuredClone(entries.toJSON()),
@@ -113,4 +115,37 @@ test("a card that is made again starts new for every member", async () => {
   createCard(nora, "d:a", card("a"));
   assert.equal(openDeck(nora)["d:a"].state.reps, 0);
   assert.equal(openDeck(omid)["d:a"].state.reps, 0);
+});
+
+test("a card and its question are saved together or not at all", () => {
+  const ctx = { storage: { workspace: storage(new Y.Doc()) } };
+  const refuse = () => {
+    throw new Error("Read-only document");
+  };
+  const { workspace } = ctx.storage;
+  assert.throws(() => createCard(ctx, "d:a", card("a"), refuse), /Read-only/);
+  assert.deepEqual(workspace.entries(), {});
+  createCard(ctx, "d:a", card("a"), () => {});
+  const saved = workspace.entries();
+  assert.throws(() => removeCard(ctx, "d:a", refuse), /Read-only/);
+  assert.deepEqual(workspace.entries(), saved);
+
+  // Without the right to the workspace, the note is never touched.
+  workspace.set = () => {
+    throw new Error("Read-only workspace");
+  };
+  const note = () => assert.fail("changed the note");
+  assert.throws(() => createCard(ctx, "d:b", card("b"), note), /workspace/);
+  assert.throws(() => removeCard(ctx, "d:a", note), /workspace/);
+});
+
+test("who may only read is told what it is that cannot be changed", () => {
+  const ctx = { storage: { workspace: { canWrite: true } } };
+  assert.equal(readOnly(ctx, { canWrite: true }), undefined);
+  assert.match(readOnly(ctx, { canWrite: false }), /this note/);
+  ctx.storage.workspace.canWrite = false;
+  assert.match(readOnly(ctx, { canWrite: true }), /this workspace/);
+  // Hosts before "storage-writable" do not say.
+  delete ctx.storage.workspace.canWrite;
+  assert.equal(readOnly(ctx, { canWrite: true }), undefined);
 });

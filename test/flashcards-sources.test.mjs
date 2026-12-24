@@ -80,7 +80,9 @@ function fixture(t) {
   const listeners = new Set();
   const panels = [];
   const errors = [];
-  const note = { ready: false, block: undefined, records: {} };
+  const notices = [];
+  const note = { ready: false, block: undefined, records: {}, canWrite: true };
+  const shared = { canWrite: true };
   const ws = { id: "w", activeDocId: "note" };
   const deck = {
     "schedule:note:one": {
@@ -110,7 +112,21 @@ function fixture(t) {
       onDidClose: () => disposable,
     },
     storage: {
-      workspace: { entries: () => deck, onDidChange: () => disposable },
+      workspace: {
+        get canWrite() {
+          return shared.canWrite;
+        },
+        get: (key) => deck[key],
+        set(key, value) {
+          if (!shared.canWrite) {
+            throw new Error("Read-only workspace");
+          }
+          deck[key] = value;
+        },
+        delete: (key) => delete deck[key],
+        entries: () => deck,
+        onDidChange: () => disposable,
+      },
     },
     docs: {
       list: () => ["note"],
@@ -122,22 +138,48 @@ function fixture(t) {
       get: async () => ({
         id: "note",
         ready: note.ready,
+        get canWrite() {
+          return note.canWrite;
+        },
+        transact(change) {
+          if (note.refuses) {
+            throw new Error("Read-only document");
+          }
+          change();
+        },
         block: () => note.block,
         parent: () => undefined,
         textRuns: () => [],
         records: () => ({
           get: (key) => note.records[key],
+          set: (key, value) => (note.records[key] = value),
           entries: () => note.records,
         }),
       }),
     },
+    selection: {
+      get: () => ({
+        workspace: "w",
+        doc: "note",
+        id: "two",
+        offset: -1,
+        selected: "",
+      }),
+    },
     ui: {
+      notify: (text) => notices.push(text),
       injectStyle() {},
       registerBlockMarkers: () => ({ set() {} }),
       slots: { register() {} },
-      controls: {
-        field: () => Object.assign(new Element("input"), { value: "" }),
-      },
+      controls: Object.fromEntries(
+        ["field", "textarea"].map((kind) => [
+          kind,
+          () =>
+            Object.assign(new Element(kind === "field" ? "input" : kind), {
+              value: "",
+            }),
+        ]),
+      ),
       dismiss: (el) => dispose(panels.find((panel) => panel.el === el)),
       openPanel(title, mount) {
         const panel = { title, el: new Element("div") };
@@ -154,6 +196,9 @@ function fixture(t) {
     panels,
     errors,
     note,
+    deck,
+    shared,
+    notices,
     run: (id) => commands.get(id)(),
     emit: () =>
       [...listeners].forEach((fn) =>
@@ -201,4 +246,51 @@ test("a card whose block is gone can be removed", async (t) => {
   await settle();
   assert.match(panels[0].el.textContent, /Source block removed/);
   assert(panels[0].el.button("Remove card"));
+});
+
+test("a new card is refused before the note changes, or saved with its question", async (t) => {
+  const { panels, errors, note, deck, shared, notices, run } = fixture(t);
+  note.block = {
+    id: "two",
+    text: "Paris",
+    flavour: "affine:paragraph",
+    children: [],
+    props: {},
+  };
+  const saved = Object.keys(deck);
+  const untouched = () => {
+    assert.deepEqual(note.records, {});
+    assert.deepEqual(Object.keys(deck), saved);
+  };
+  shared.canWrite = false;
+  await run("flashcards.add");
+  assert.match(notices.pop(), /only read this workspace/);
+  shared.canWrite = true;
+  note.canWrite = false;
+  await run("flashcards.add");
+  assert.match(notices.pop(), /only read this note/);
+  assert.equal(panels.length, 0);
+  untouched();
+
+  // The right can go while the question is being written.
+  note.canWrite = true;
+  const save = async () => {
+    await run("flashcards.add");
+    const { el } = panels.at(-1);
+    el.find(({ tag }) => tag === "input").value = "Capital of France?";
+    el.button("Save card").onclick();
+    await settle();
+  };
+  const alerts = [];
+  globalThis.alert = (text) => alerts.push(text);
+  t.after(() => delete globalThis.alert);
+  note.refuses = true;
+  await save();
+  assert.deepEqual(alerts, ["Read-only document"]);
+  untouched();
+  note.refuses = false;
+  await save();
+  assert.equal(note.records.question, "Capital of France?");
+  assert.deepEqual(Object.keys(deck), [...saved, "schedule:note:two"]);
+  assert.deepEqual(errors, []);
 });

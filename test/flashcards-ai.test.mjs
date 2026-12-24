@@ -49,6 +49,7 @@ async function fixture(context, options = {}) {
   const storage = (entries) => ({
     get: (name) => structuredClone(entries.get(name)),
     set: (name, value) => entries.set(name, structuredClone(value)),
+    delete: (name) => entries.delete(name),
     entries: () => structuredClone(Object.fromEntries(entries)),
   });
   const block = { id: "source", text: "Paris is the capital of France." };
@@ -109,7 +110,9 @@ async function fixture(context, options = {}) {
       get: async () => doc,
       onDidChangeActive: (callback) => subscribe("active", callback),
     },
-    storage: { workspace: storage(schedules) },
+    storage: {
+      workspace: { ...storage(schedules), canWrite: !options.readOnly },
+    },
     ui: {
       notify: (message) => notices.push(message),
       controls: Object.fromEntries(
@@ -414,4 +417,23 @@ test("a change of the source stops a request to a newer server", async (context)
   assert.match(state.status, /Source or permissions changed/);
   assert.equal(state.controls.get("Question").value, "");
   assert.equal(state.controls.get("Save card").disabled, true);
+});
+
+test("a draft for a workspace that cannot be changed never starts", async (context) => {
+  const state = await fixture(context, { readOnly: true });
+  assert.match(state.notices[0], /only read this workspace/);
+  assert.equal(state.controls.size, 0);
+  assert.equal(state.calls.length, 0);
+});
+
+test("a draft that cannot be saved leaves nothing in the note or the workspace", async (context) => {
+  const state = await fixture(context);
+  await state.click("Generate draft");
+  state.doc.transact = () => {
+    throw new Error("Read-only document");
+  };
+  await state.click("Save card");
+  assert.equal(state.metadata.size, 0);
+  assert.equal(state.schedules.size, 0);
+  assert.match(state.status, /could not be saved/);
 });

@@ -2,7 +2,7 @@ import type { Json, PluginContext } from "@affine-ext/api";
 import { createEmptyCard } from "ts-fsrs";
 import { source, target } from "../../shared/blocks";
 import { active } from "../../shared/ui";
-import { createCard, openDeck } from "./schedules";
+import { createCard, openDeck, readOnly } from "./schedules";
 
 const sourceLimit = 8192;
 const questionLimit = 2000;
@@ -160,6 +160,10 @@ export function registerAIDrafts(ctx: PluginContext) {
       !openDeck(ctx)[key] &&
       !records.get("question") &&
       selectionMatches();
+    const problem = readOnly(ctx, doc);
+    if (problem) {
+      return ctx.ui.notify(problem);
+    }
     if (!unchanged()) {
       return ctx.ui.notify(
         "Source changed or already has a card. Reopen it to continue.",
@@ -351,22 +355,24 @@ export function registerAIDrafts(ctx: PluginContext) {
           saved = true;
           refresh();
           try {
-            doc.transact(() => {
-              records.set("question", question.value.trim());
-              records.set("answer", answer.value.trim());
-              records.set("answerSource", block.text);
-            });
-            createCard(ctx, key, {
-              doc: doc.id,
-              block: block.id,
-              state: createEmptyCard(),
-            });
+            createCard(
+              ctx,
+              key,
+              { doc: doc.id, block: block.id, state: createEmptyCard() },
+              () =>
+                doc.transact(() => {
+                  records.set("question", question.value.trim());
+                  records.set("answer", answer.value.trim());
+                  records.set("answerSource", block.text);
+                }),
+            );
             ctx.ui.notify("Card saved. Source text unchanged.");
             panel.close();
           } catch {
             invalidate();
             status.textContent =
-              "The card could not be saved completely. Reopen the block to check its state before retrying.";
+              readOnly(ctx, doc) ??
+              "The card could not be saved. Reopen the block to try again.";
           }
         };
         refresh();
