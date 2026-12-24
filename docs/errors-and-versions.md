@@ -109,7 +109,7 @@ if (ctx.env.supports("errors")) {
 | `transactions`     | Rollback when a `transact` callback throws, its `undo` and `mergeKey` options, `inherit` in `replaceText` and `applyTextEdits`, and `setText` that edits only what differs |
 | `change-events`    | `kind`, `source`, `self` and `transfers` on changes, `source` and `self` in `watchRecords`, and events for closed notes, titles and tags                   |
 | `local-collections` | In `storage.local`: `collections`, `drop`, `persist`, `persisted` and options for `writer`. In a collection: `entries` and `onDidChange`. On a writer: `close` and revisions from `commit`. Rollback of a migration, and commits that never reject after saving |
-| `update-lifecycle` | `plugin.activationReason`, `plugin.previousVersion`, the `migrateSettings` export, and defaults for saved settings that the schema rejects |
+| `update-lifecycle` | `plugin.activationReason`, `plugin.previousVersion`, `settingsVersion` in the manifest with the `migrateSettings` export, and defaults for saved settings that the schema rejects |
 | `user-storage` | `ctx.storage.user` |
 | `storage-transactions` | `transact`, `clear` and `canWrite` in `storage.device`, `storage.user` and `storage.workspace`, and `{local}` on their events |
 | `shared-text` | `doc.sharedText`, and `texts` on blocks that were read with their records |

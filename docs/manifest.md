@@ -184,12 +184,23 @@ export function activate(ctx: PluginContext) {
 }
 ```
 
-**Settings from older versions.** A saved value that the new schema rejects reads as its default and stays saved until that setting changes. To convert values, export `migrateSettings`. It must not be async:
+**Settings from older versions.** A saved value that the schema rejects reads as its default and stays saved until that setting changes. Versions of your plugin share their settings, also with other members of a workspace, so you can add settings freely.
+
+Raise `settingsVersion` in the manifest, which is 1 by default, only when an older version could not read the new settings any more, for example because one gets another type or name. Then export `migrateSettings`, which gets the older number. It must not be async:
+
+```json
+"settingsVersion": 2
+```
 
 ```ts
-export const migrateSettings: PluginModule["migrateSettings"] = (values, previousVersion) =>
+export const migrateSettings: PluginModule["migrateSettings"] = (values, previousSettingsVersion) =>
   typeof values.size === "string" ? { ...values, size: Number(values.size) } : values;
 ```
+
+- `values` has only what users changed. A setting that still has its default is missing.
+- The result is not saved. It counts for each setting until somebody changes that one in the new format. Until then, changes by members with the older version still arrive.
+- An older version keeps its own settings and never sees those of the new format. The same holds after a rollback. The form for the workspace then tells the user that others have a newer version.
+- One setting is the unit of a change. If two members change the same one, the last change counts, so make things that people change separately settings of their own.
 
 **The settings form.** The host draws a form from the schema, checks what people enter and shows a message at each field that is wrong. Besides JSON Schema's own keywords it understands:
 

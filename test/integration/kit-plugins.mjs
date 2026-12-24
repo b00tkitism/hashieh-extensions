@@ -146,3 +146,49 @@ test("rollback of one plugin leaves the others", async (t) => {
   assert.equal(await a.plugin(consumer).exports.greet(), "1.0.0 greets you");
   assert.equal(a.plugin(provider).manifest.version, "1.0.0");
 });
+
+test("two formats of the workspace settings live side by side", async (t) => {
+  const lab = await createWorkspace({ checkout });
+  t.after(() => lab.dispose());
+  const id = "org.example.sizes";
+  const release = (settingsVersion) => ({
+    manifest: manifest(id, {
+      version: `${settingsVersion}.0.0`,
+      settingsVersion,
+      capabilities: ["workspace.write"],
+      contributes: { settings: { $ref: "settings.json" } },
+    }),
+    files: {
+      "settings.json": JSON.stringify({
+        type: "object",
+        properties: {
+          size: { type: settingsVersion === 1 ? "string" : "number" },
+          color: { type: "string", default: "red" },
+        },
+      }),
+    },
+    create: () => ({
+      migrateSettings: (values, from) => ({
+        ...values,
+        size: Number(values.size) + from,
+      }),
+      activate: () => ({}),
+    }),
+  });
+  const a = await lab.editor("A");
+  const b = await lab.editor("B");
+  await a.install(release(1));
+  await b.install(release(2));
+  const old = a.context.settings;
+  const current = b.context.settings;
+  old.set("size", "5", "workspace");
+  await lab.sync();
+  assert.equal(current.get("size", "workspace"), 6);
+  current.set("color", "blue", "workspace");
+  old.set("size", "7", "workspace");
+  await lab.sync();
+  assert.equal(current.get("size", "workspace"), 8);
+  assert.equal(current.get("color", "workspace"), "blue");
+  assert.equal(old.get("size", "workspace"), "7");
+  assert.equal(old.get("color", "workspace"), "red");
+});

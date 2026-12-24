@@ -13,13 +13,13 @@ import {
   type Area,
 } from "./common";
 
-/** Settings saved by an older version of the showcase are converted here. */
+/** Settings of an older `settingsVersion` of the showcase are converted here. */
 export const migrateSettings: NonNullable<PluginModule["migrateSettings"]> = (
   values,
-  previousVersion,
+  previousSettingsVersion,
 ) =>
   typeof values.greeting === "number"
-    ? { ...values, greeting: `${values.greeting} (from ${previousVersion})` }
+    ? { ...values, greeting: `${values.greeting} (from format ${previousSettingsVersion})` }
     : values;
 
 const options: LocalCollectionOptions = {
@@ -105,7 +105,7 @@ export const storage: Area = {
         ctx.settings.set("greeting", "Hello", "user");
         await wait(100);
         const value = ctx.settings.get("greeting", "user");
-        const old = migrateSettings({ greeting: 5 }, "0.9.0");
+        const old = migrateSettings({ greeting: 5 }, 1);
         return `The greeting is "${show(value)}" (change it in Settings > Plugins). An old number would become "${show(old.greeting)}".`;
       },
     },

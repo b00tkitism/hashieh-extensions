@@ -222,6 +222,13 @@
       "const": "1.0.0",
       "description": "The exact SDK version the plugin was built for."
     },
+    "settingsVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "default": 1,
+      "description": "The format of the saved settings. Raise it only when an older version could not read the new ones."
+    },
     "engines": {
       "type": "object",
       "additionalProperties": false,

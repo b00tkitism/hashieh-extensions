@@ -31,27 +31,26 @@ export interface PluginModule {
   /** The result is what other plugins get from `plugins.getExtension`. */
   activate?(context: PluginContext): unknown;
   /**
-   * Convert settings that an older version of this plugin saved. Without it,
-   * a saved value that the new `settings` schema rejects reads as its default.
+   * Convert settings that a version with a lower `settingsVersion` in its
+   * manifest saved. Without it they are used as they are. Either way, a value
+   * that the `settings` schema rejects reads as its default.
    *
-   * Runs before the first read of the settings, for those of the user and those
-   * of the workspace separately, and must not be async. `values` is a copy of
-   * what is saved, without defaults. `previousVersion` is the version that saved
-   * it, or `0.0.0` if an older AFFiNE did not record that.
+   * Runs before the first read of the settings and after older ones change, for
+   * those of the user and those of the workspace separately, and must not be
+   * async. `values` is a copy of what users changed in the newest older format,
+   * so a setting that has its default is missing: handle that.
+   * `previousSettingsVersion` is that format.
    *
-   * The result is checked against the schema. It is saved with the next change
-   * of a setting; until then an older version, after a rollback or on another
-   * device, finds its own values. So this can run again with the same values.
+   * The result is never saved. It counts for every setting that nobody has
+   * changed in the new format yet, so a change by a member with an older version
+   * still arrives here. An older version keeps its own settings, also after a
+   * rollback, and never sees those of a newer format.
+   *
    * If it throws, the saved values are used as they are and the error is shown
    * in the plugin's settings.
-   *
-   * While members have different versions, each version goes on with its own
-   * workspace settings. When an older one changes some, this runs with all its
-   * settings, and again with earlier values of the changed ones. What comes out
-   * differently is changed here too. An error for earlier values is not reported.
    */
   migrateSettings?(
     values: Record<string, Json>,
-    previousVersion: string,
+    previousSettingsVersion: number,
   ): Record<string, Json>;
 }

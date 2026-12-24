@@ -375,6 +375,7 @@ const schema = object({
     .optional(),
   version: z.string().refine(isVersion, "Invalid version"),
   sdkVersion: z.literal(sdkVersion),
+  settingsVersion: z.number().int().positive().optional(),
   engines: object({ affine: range }).optional(),
   tier: oneOf("tier", ["stable", "internals"]),
   main: z.literal("dist/renderer.js"),

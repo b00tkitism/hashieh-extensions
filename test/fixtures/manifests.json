@@ -35,6 +35,7 @@
         "repository": "https://example.org/words.git",
         "license": "MIT",
         "publisherKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "settingsVersion": 2,
         "engines": {
           "affine": "~0.27.5"
         },
@@ -142,6 +143,21 @@
           "inlineAttributes": ["wordsRef", "org.example.words.ref"]
         }
       }
+    },
+    {
+      "name": "a format of the settings that is no whole number",
+      "set": { "settingsVersion": 1.5 },
+      "issue": "settingsVersion"
+    },
+    {
+      "name": "a format of the settings below the first",
+      "set": { "settingsVersion": 0 },
+      "issue": "settingsVersion"
+    },
+    {
+      "name": "a format of the settings as text",
+      "set": { "settingsVersion": "2" },
+      "issue": "settingsVersion"
     },
     {
       "name": "a changelog in one string",

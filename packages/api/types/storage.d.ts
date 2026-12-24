@@ -156,11 +156,14 @@ export interface DocTexts {
  * and belong to one account, like PluginStorage.device. They do not follow the
  * user to other devices; keep what should in PluginStorage.user. "workspace"
  * settings sync to everyone in the workspace. Members who change different
- * settings at the same time both keep their change.
+ * settings at the same time both keep their change. For the same setting the
+ * last change counts, as a whole.
  *
  * What you read always fits the `settings` schema of the manifest: a saved value
  * that it rejects reads as its default, and stays saved until that setting
- * changes. `PluginModule.migrateSettings` can convert values of older versions.
+ * changes. Defaults are never saved. Versions of the plugin with the same
+ * `settingsVersion` in the manifest share their settings, and
+ * `PluginModule.migrateSettings` can convert those of a lower one.
  *
  * `set` rejects with `invalid` if the schema does not allow the value. A setting
  * with `format: "secret"` is not here but in PluginContext.secrets, under its

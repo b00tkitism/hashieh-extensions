@@ -136,6 +136,14 @@ export interface Manifest {
   publisherKey?: string;
   version: string;
   sdkVersion: "1.0.0";
+  /**
+   * The format of the saved settings, 1 by default. Versions of the plugin with
+   * the same number share their settings. Raise it only when an older version
+   * could not read the new ones any more, for example because a setting has
+   * another type or name. A new setting is no reason. See
+   * PluginModule.migrateSettings.
+   */
+  settingsVersion?: number;
   engines?: { affine: string };
   tier: "stable" | "internals";
   main: "dist/renderer.js";

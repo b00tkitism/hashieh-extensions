@@ -150,7 +150,7 @@ export const developer: Area = {
           new PluginError("limit", "Too much"),
           new AIError("rate_limited", "Slow down", { retryAfterMs: 50 }),
         ];
-        const converted = migrateSettings({ greeting: 1 }, "0.1.0");
+        const converted = migrateSettings({ greeting: 1 }, 1);
         const slow = errors[1] as AIError;
         const why = `${slow.code}, ${slow.detail ?? "no detail"}`;
         return `${errors.map((e) => `${e.name}: ${e.code}`).join(", ")} (${why}); converted: ${show(converted)}.`;
