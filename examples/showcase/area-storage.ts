@@ -56,6 +56,7 @@ export const storage: Area = {
         "PluginStorage.workspace",
         "ObservableStorage.entries",
         "ObservableStorage.canWrite",
+        "ObservableStorage.onDidChangeWritable",
         "ObservableStorage.transact",
         "ObservableStorage.onDidChange",
         "ObservableStorage.clear",
@@ -80,6 +81,19 @@ export const storage: Area = {
         device.clear();
         for (const [key, value] of Object.entries(spareStore)) {
           device.set(key, value);
+        }
+        // Told when writing stops or starts working, so that a button can follow.
+        if (ctx.env.supports("storage-writable")) {
+          keep(
+            shared.onDidChangeWritable((writable) =>
+              ctx.ui.notify(
+                writable
+                  ? "The workspace notes can be written again."
+                  : "The workspace notes are read only now.",
+              ),
+            ),
+          );
+          say("To hear about it, turn off its permission to change notes in Settings.");
         }
         await wait(100);
         return `Heard about ${events.length} change(s). Also emptied and refilled this device's notes.`;

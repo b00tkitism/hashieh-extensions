@@ -30,6 +30,14 @@ export interface ObservableStorage extends StorageMap {
    */
   readonly canWrite: boolean;
   /**
+   * Fires with the new value when `canWrite` changes: the user's role changes,
+   * a permission is allowed or taken away, or a workspace closes or opens.
+   * Read `canWrite` once first, it is not called with the current value. Use it
+   * to enable and disable what saves, such as a "Save view" button. Check
+   * `ctx.env.supports("storage-writable")` on older hosts.
+   */
+  onDidChangeWritable(fn: (writable: boolean) => void): Disposable;
+  /**
    * Make several changes as one: with one check, one event and one update, so
    * nobody sees half of them. Reads inside see what was just written. `fn` must
    * be synchronous, and calls cannot be nested. If it throws, nothing changes.

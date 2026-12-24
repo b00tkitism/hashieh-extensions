@@ -112,6 +112,7 @@ if (ctx.env.supports("errors")) {
 | `update-lifecycle` | `plugin.activationReason`, `plugin.previousVersion`, `settingsVersion` in the manifest with the `migrateSettings` export, and defaults for saved settings that the schema rejects |
 | `user-storage` | `ctx.storage.user` |
 | `storage-transactions` | `transact`, `clear` and `canWrite` in `storage.device`, `storage.user` and `storage.workspace`, and `{local}` on their events |
+| `storage-writable` | `onDidChangeWritable` of `storage.device`, `storage.user` and `storage.workspace` |
 | `shared-text` | `doc.sharedText`, and `texts` on blocks that were read with their records |
 | `settings-formats` | The formats, `enumNames` and messages of the settings form, and secrets from it |
 | `unsaved-work`     | `ctx.ui.unsavedWork`                                                                                                                                       |
