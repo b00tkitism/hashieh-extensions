@@ -394,6 +394,7 @@ test(
     const dist = join(checkout, "packages/frontend/apps/web/dist");
     /** What the server offers. */
     const served = new Map();
+    let isOffline = false;
     const offer = (id, { manifest, files }) => {
       const all = { ...files, "affine-plugin.json": JSON.stringify(manifest) };
       served.set(id, { all, entry: catalogEntry(id, all) });
@@ -442,6 +443,7 @@ test(
       const { origin, pathname } = new URL(route.request().url());
       const headers = { "Access-Control-Allow-Origin": "*" };
       if (origin === feed) {
+        if (isOffline) return route.abort();
         const [id, ...file] = pathname.slice("/plugins/".length).split("/");
         if (id === "index.json") {
           const entries = [...served.values()].map(({ entry }) => entry);
@@ -812,6 +814,41 @@ test(
       );
       await close();
       await drawn();
+      assert.equal(await content(), before);
+
+      // All seven at once: each waits for its own approval, and then the new
+      // bytes start without a server.
+      const newer = new Map();
+      for (const [id, { manifest, files }] of releases) {
+        const [major, minor] = manifest.version.split(".");
+        const number = `${major}.${Number(minor) + 1}.0`;
+        newer.set(id, number);
+        const code = Buffer.from(files["dist/renderer.js"]).toString();
+        offer(id, {
+          manifest: { ...manifest, version: number },
+          files: { ...files, "dist/renderer.js": `${code}\n// ${number}` },
+        });
+      }
+      await start();
+      await settings();
+      for (const id of [index, linked, workbench, ...others()]) {
+        await settings();
+        await row(id)
+          .getByRole("button", { name: "Update", exact: true })
+          .click();
+        await reloaded(accept);
+      }
+      await drawn();
+      isOffline = true;
+      await start();
+      await drawn();
+      await settings();
+      assert.equal(await on().count(), 7);
+      for (const [id, number] of newer) {
+        await row(id).getByText(number, { exact: true }).first().waitFor();
+        console.log(id, "updated and started offline:", number);
+      }
+      await close();
       assert.equal(await content(), before);
     }
   },
