@@ -150,3 +150,56 @@ test("Undo restores a line that two people had deleted", async (context) => {
     assert(editor.doc.block(note).children.includes(id));
   }
 });
+
+test("Undo brings back what was taken out of a frame, and leaves what others did", async (context) => {
+  const lab = await createWorkspace({ checkout, canvas: true });
+  context.after(() => lab.dispose());
+  const [a, b] = await Promise.all(["Nora", "Omid"].map((name) => lab.editor(name)));
+  const withContext = { ...release, create: () => ({ activate: (ctx) => ({ ctx }) }) };
+  const canvases = new Map();
+  for (const editor of [a, b]) {
+    await editor.install(withContext);
+    canvases.set(editor, await editor.exports.ctx.canvas.open());
+  }
+  const canvasOf = (editor) => canvases.get(editor);
+  const canvas = canvasOf(a);
+  const step = (fn, editor = a) => editor.doc.transact(() => fn(canvasOf(editor), editor.doc));
+  let one, two, frame;
+  a.doc.transact(
+    () => {
+      const add = (element) => canvas.insertElement(a.doc, element);
+      one = add({ kind: "shape", shape: "rect", bounds: [0, 0, 50, 50] });
+      two = add({ kind: "shape", shape: "rect", bounds: [90, 0, 50, 50] });
+      frame = add({ kind: "frame", bounds: [0, 0, 300, 300], children: [one, two] });
+    },
+    { undo: "none" },
+  );
+  await lab.sync();
+  const put = (children, editor) =>
+    step((canvas, doc) => canvas.updateElement(doc, frame, { kind: "frame", children }), editor);
+  const both = async (expected) => {
+    await lab.sync();
+    for (const editor of [a, b]) {
+      assert.deepEqual([...canvasOf(editor).element(frame).children].sort(), expected.sort());
+    }
+  };
+  put([two]);
+  put([one, two]);
+  a.undo();
+  step((canvas, doc) =>
+    canvas.updateElement(doc, two, { kind: "shape", bounds: [95, 0, 50, 50] }),
+  );
+  a.undo();
+  await both([two]);
+  a.undo();
+  await both([one, two]);
+
+  // Someone else puts it back and takes it out again.
+  put([two]);
+  await lab.sync();
+  put([one, two], b);
+  put([two], b);
+  await lab.sync();
+  a.undo();
+  await both([two]);
+});
