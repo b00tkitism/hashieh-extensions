@@ -433,6 +433,11 @@ try {
       } while (Date.now() - started < 30000);
       await openPanel();
       await demos();
+      if (status === "gone") {
+        // The chat, for one, takes the place of the panel until it is opened again.
+        await badge.waitFor({ timeout: 5000 }).catch(() => {});
+        status = (await badge.count()) ? await badge.getAttribute("data-status") : "gone";
+      }
       const text = (await item.locator(".ba-show-log").count())
         ? (await item.locator(".ba-show-log").innerText()).replace(/\n+/g, " | ")
         : "";
