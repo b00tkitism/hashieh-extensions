@@ -234,6 +234,12 @@ export type VirtualList = HTMLDivElement & {
    * itself where that control is gone. Give a control that can move within its
    * row an `id` or a `name`.
    *
+   * When items are added or removed above the row with the focus, it goes with
+   * its item if the row, or an element in it, has an `id` that stays with that
+   * item and that no other row has: the focus follows the item, and stays on
+   * the row at that place when the item is gone. Do not make such an `id` from
+   * what the user changes. Without one, the list only knows a row's index.
+   *
    * The rows are not always drawn before this returns. Called while the focus
    * moves from a control of a row, as from its `change` or `blur` listener,
    * they are drawn once it has arrived. While the user types in a date, time,
