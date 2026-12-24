@@ -38,7 +38,8 @@ export interface PluginUI extends AppearanceUI, PanelUI, EditorUI, ExternalUI {
    * panels, settings and custom blocks, right to left too.
    * `supports("sortable")`.
    *
-   * Dispose it before you remove the container. Dragging a note or document
+   * Call it once for each container, not after each change: it sees what you
+   * draw. Dispose it before you remove the container. Dragging a note or document
    * from the app into your view is `ctx.editor.onTransfer`.
    */
   sortable(container: HTMLElement, options: SortableOptions): Disposable;

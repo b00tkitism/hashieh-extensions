@@ -323,7 +323,8 @@ export type VirtualList = HTMLDivElement & {
 export interface SortableOptions {
   /**
    * A selector for the items inside the container, such as `"li"`. Each item
-   * needs a `data-sort-id` or `id` that stays with it.
+   * needs a `data-sort-id` or `id` that stays with it: with another ID it is
+   * another item, and the focus leaves it.
    */
   items: string;
   /** Names this list in `onMove`. Default: the container's `data-sort-id` or
@@ -349,14 +350,24 @@ export interface SortableOptions {
    * has moved nothing. The item may be gone or elsewhere by now, so look both
    * up by ID. Keep the containers themselves and draw inside them.
    *
-   * The focus belongs to an item, not to its element: when you draw the item in
-   * a new element, that gets the focus. You may draw a moved item later. If you
-   * save or ask first, return a promise that settles when you have drawn: the
-   * host waits for the item until two seconds after that, or after the return if
-   * it is no promise. The wait ends when the user presses something else or Tab.
-   * Ask with `ctx.ui.confirm` or in another dialog that you open: a press in it
-   * does not end the wait. After a button of your own in the page, set the focus
-   * yourself.
+   * The focus belongs to an item, not to its element. When you draw the item in
+   * a new element, that gets the focus. When its element shows another item, the
+   * focus goes to the right one, or away if there is none: no key may delete an
+   * item that the user did not choose. So draw with keys, such as `key={id}` in
+   * React or `repeat` in Lit. Without them, a field or button in an item loses
+   * the focus whenever the items around it change, and after a deletion nothing
+   * has the focus.
+   *
+   * A moved item may be drawn later. If you save or ask first, return a promise
+   * that settles when you have drawn: the focus waits for the item until two
+   * seconds after that, and for a minute at most. It stops waiting when the user
+   * goes on with something else. Ask with `ctx.ui.confirm` or in another dialog
+   * that you open, and close that before the promise settles.
+   *
+   * To put the focus somewhere yourself, draw first, then call `focus()`. The
+   * item needs its own `tabindex="0"` for that, as the host adds one only a
+   * moment after you have drawn. The host does not follow items in a closed
+   * shadow root while they wait to be drawn.
    */
   onMove(id: string, to: { container: string; before?: string }): unknown;
 }
