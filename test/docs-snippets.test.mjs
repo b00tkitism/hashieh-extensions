@@ -4,7 +4,15 @@
 // text around it, such as `ctx` or `docId`, are declared in `ambient` below. A
 // snippet that needs another meaning of a name declares it itself.
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
@@ -201,4 +209,37 @@ test("every code snippet in the guides compiles", () => {
     }
   }
   assert.deepEqual(problems, []);
+});
+
+// The folder that a guide goes into has to be the one its command creates.
+test("the scaffold commands of the guides work as written", (t) => {
+  const create = /^(?:create-affine-plugin|npm create affine-plugin) (.+)$/;
+  let checked = 0;
+  for (const name of guides) {
+    const text = readFileSync(join(sdk, name), "utf8");
+    for (const [, block] of text.matchAll(/^```sh\n(.*?)^```$/gms)) {
+      const lines = block.trim().split("\n");
+      const at = lines.findIndex((line) => create.test(line));
+      if (at < 0) continue;
+      const root = mkdtempSync(join(tmpdir(), "affine-docs-"));
+      t.after(() => rmSync(root, { recursive: true, force: true }));
+      execFileSync(
+        process.execPath,
+        [
+          join(sdk, "packages/cli/create.mjs"),
+          ...create.exec(lines[at])[1].split(" "),
+        ],
+        { cwd: root, stdio: "pipe" },
+      );
+      for (const line of lines.slice(at + 1)) {
+        if (!line.startsWith("cd ")) continue;
+        assert(
+          existsSync(join(root, line.slice(3))),
+          `${name}: "${line}" after "${lines[at]}"`,
+        );
+      }
+      checked++;
+    }
+  }
+  assert(checked >= 3, `Only ${checked} scaffold commands were found`);
 });

@@ -4,7 +4,7 @@ A plugin is a folder with a manifest, `affine-plugin.json`, and TypeScript that
 runs inside the app on web, desktop, Android and iOS.
 
 ```sh
-create-affine-plugin org.example.words --template command
+create-affine-plugin org.example.words words --template command
 cd words
 npm install
 npm test
