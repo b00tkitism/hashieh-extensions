@@ -141,9 +141,10 @@ export const ai: Area = {
         "AIToolStorage.local.open",
       ],
       run() {
-        // The plugin registered them when it started.
+        // The plugin registered them when it started. Chat has them from the
+        // moment you allow "ai.tools", which this demo asked for.
         void registerTools;
-        return `AFFiNE chat can use "${countTool.id}", "${notesTool.id}", "${renameTool.id}" and "${remindTool.id}" whenever the showcase is on. With a provider connected, ask chat to count the blocks of your note, or on the page of the chat to count your notes.`;
+        return `You allowed it, so AFFiNE chat can use "${countTool.id}", "${notesTool.id}", "${renameTool.id}" and "${remindTool.id}" whenever the showcase is on, after a reload too. With a provider connected, ask chat to count the blocks of your note, or on the page of the chat to count your notes.`;
       },
     },
     {
