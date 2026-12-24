@@ -457,36 +457,76 @@ export const panels: Area = {
         const items = Array.from({ length: 10_000 }, (_, id) => ({
           id,
           text: `Row ${id + 1}`,
+          done: false,
         }));
-        const count = (row: HTMLElement, index: number) => {
-          row.querySelector("output")!.value =
-            `${items[index].text.length} letters`;
+        /** The id of the row whose text is open. */
+        let editing: number | undefined;
+        /** Show an item in its row, in place. Only write what differs. */
+        const refresh = (row: HTMLElement, index: number) => {
+          const { id, text, done } = items[index];
+          row.querySelector<HTMLInputElement>("[type=checkbox]")!.checked =
+            done;
+          const field = row.querySelector<HTMLInputElement>("[type=text]")!;
+          field.hidden = editing !== id;
+          if (field.value !== text) field.value = text;
+          const edit = row.querySelector("button")!;
+          edit.hidden = editing === id;
+          if (edit.textContent !== text) edit.textContent = text;
+          const count = `${text.length} letters`;
+          const output = row.querySelector("output")!;
+          if (output.value !== count) output.value = count;
         };
         const rows = t.ctx.ui.controls.virtualList({
           label: "Rows",
           count: items.length,
-          estimateSize: 40,
-          // The row that you type in goes where its item goes.
+          estimateSize: 44,
+          // The row that you are in goes where its item goes.
           key: (index) => items[index].id,
           render(index) {
-            const { id, text } = items[index];
+            const { id } = items[index];
+            // Its index can be another one by now.
+            const change = (next: { text?: string; done?: boolean }) => {
+              const item = items.find((other) => other.id === id);
+              if (item) Object.assign(item, next);
+              rows.update();
+            };
+            const open = (next?: number) => {
+              editing = next;
+              rows.update();
+            };
             const row = document.createElement("div");
             row.style.cssText = "display:flex; gap:12px; align-items:center";
-            const field = t.ctx.ui.controls.field("Text of the row", {
-              value: text,
+            const check = t.ctx.ui.controls.checkbox("Done", {
+              onChange: (done) => change({ done }),
             });
-            field.addEventListener("input", () => {
-              // Its index can be another one by now.
-              const item = items.find((other) => other.id === id);
-              if (item) item.text = field.value;
-              rows.update();
+            const field = t.ctx.ui.controls.field("Text of the row");
+            field.addEventListener("input", () =>
+              change({ text: field.value }),
+            );
+            field.addEventListener("keydown", (event) => {
+              if (event.key === "Enter" || event.key === "Escape") {
+                // Escape would close the panel, and Enter press the button.
+                event.stopPropagation();
+                event.preventDefault();
+                open();
+                edit.focus();
+              }
             });
-            row.append(field, document.createElement("output"));
-            count(row, index);
+            const edit = t.ctx.ui.controls.button("", {
+              onClick: () => {
+                open(id);
+                // `refresh` has shown the field already.
+                field.focus();
+              },
+            });
+            const count = document.createElement("output");
+            check.style.flex = count.style.flex = "none";
+            row.append(check, edit, field, count);
+            refresh(row, index);
             return row;
           },
-          // The count beside the field follows while you type.
-          refresh: count,
+          // Rows with controls need this: it changes the one that you are in.
+          refresh,
           // The row left the screen: give back what render took for it.
           release: (row) => row.replaceChildren(),
         });
@@ -498,13 +538,17 @@ export const panels: Area = {
           }),
           t.ctx.ui.controls.button("Add a row above", {
             onClick: () => {
-              items.unshift({ id: items.length, text: "New row" });
+              items.unshift({
+                id: items.length,
+                text: "New row",
+                done: false,
+              });
               rows.update(items.length);
             },
           }),
         );
         t.keep({ dispose: () => rows.dispose() });
-        return "Drag a card, or focus it and press Space, then the arrows. Type in a row: the count beside it follows.";
+        return "Drag a card, or focus it and press Space, then the arrows. Press the text of a row to change it, and Enter to close it: the count beside it follows.";
       },
     },
     {

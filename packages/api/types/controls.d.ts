@@ -78,8 +78,43 @@ export interface Controls {
    * returns the content of one. `supports("virtual-list")`.
    *
    * It scrolls by itself and is at most 60% of the window high until your style
-   * sheet says otherwise. A row that has focus keeps its element while the
-   * user scrolls away. Screen readers hear each row's number and the count.
+   * sheet says otherwise. Screen readers hear each row's number and the count.
+   *
+   * A row that the user is in is never replaced: one that has the focus, or
+   * that is pressed, until `click`, `dblclick`, `submit` and `change` have
+   * come. So typing, undo and forms work as in a plain page. Give `refresh` to
+   * change such a row, and `key` if items can move.
+   *
+   * ```ts
+   * const list = ctx.ui.controls.virtualList({
+   *   count: tasks.length,
+   *   estimateSize: 44,
+   *   key: (index) => tasks[index].id,
+   *   render(index) {
+   *     const { id } = tasks[index];
+   *     const box = document.createElement("input");
+   *     box.type = "checkbox";
+   *     box.addEventListener("change", () => {
+   *       // Its index can be another one by now.
+   *       const task = tasks.find((other) => other.id === id);
+   *       if (task) task.done = box.checked;
+   *       list.update();
+   *     });
+   *     const row = document.createElement("label");
+   *     row.append(box, document.createElement("span"));
+   *     show(row, index);
+   *     return row;
+   *   },
+   *   refresh: show,
+   * });
+   * function show(row: HTMLElement, index: number) {
+   *   const { title, done } = tasks[index];
+   *   row.querySelector("input")!.checked = done;
+   *   const name = row.querySelector("span")!;
+   *   const text = done ? `${title} (done)` : title;
+   *   if (name.textContent !== text) name.textContent = text;
+   * }
+   * ```
    */
   virtualList(options: VirtualListOptions): VirtualList;
   /** Auto-fit columns collapse to the width of the containing pane. */
@@ -223,10 +258,10 @@ export interface VirtualListOptions {
    */
   estimateSize: number | ((index: number) => number);
   /**
-   * What tells an item from all others, such as its id: with it, the row that
-   * the user is busy in follows its item. Give one as soon as items can be
+   * What tells an item from all others, such as its id. With it, a drawn row
+   * and the focus go where their item goes. Give one as soon as items can be
    * added, removed or sorted anywhere but at the end. Without it, an item is
-   * its index, and what is typed goes to the item that has the index now.
+   * its index.
    */
   key?(index: number): string | number;
   /**
@@ -238,11 +273,20 @@ export interface VirtualListOptions {
    */
   render(index: number): HTMLElement;
   /**
-   * Change a drawn row to show its item as it is now. With it, `update()` calls
-   * this for the rows whose item is still at its index, and for the one with
-   * the focus, in place of drawing them anew. Use it where something in a row
-   * must change while the user types in it, such as a total or an error. Do not
-   * write to a field whose text is already right: that can move the caret.
+   * Change a drawn row in place, so that it shows its item as it is now.
+   * `element` is what `render` returned. **Give it whenever rows have controls**
+   * such as a checkbox, a field, or a button that opens a field.
+   *
+   * With it, `update()` calls this for every drawn row whose item is still
+   * there, before it returns, and also for the row that the user is in. So the
+   * row can open a field on a click and give it the focus, or close it on Enter
+   * or Escape. If the control with the focus goes away, the row has the focus.
+   *
+   * Write only what differs: writing to a field moves its caret, and a button
+   * whose content is replaced while it is pressed may get no `click`. Save what
+   * the user did before you call `update()`, as this writes what you have
+   * stored. For a checkbox or a radio button that is from `change`: its `click`
+   * comes before, and a refresh in between takes the choice back.
    */
   refresh?(element: HTMLElement, index: number): void;
   /** A drawn row left the list. Release what `render` took for it. */
@@ -250,41 +294,22 @@ export interface VirtualListOptions {
 }
 export type VirtualList = HTMLDivElement & {
   /**
-   * Draw the rows again from your data, which may have another length.
+   * Show your data as it is now. It may have another length; without `count`
+   * the list keeps the one it has.
    *
-   * A row that the user is busy in is not replaced: one with the focus in a
-   * field, in editable text or on an open picker, or that is being pressed,
-   * until the `click`. It keeps its element, so the caret, undo and an input
-   * method go on, moves with its item (see `key`), and is drawn anew once the
-   * user is done. To change it before that, give `refresh`.
+   * With `refresh`, the drawn rows have changed when this returns. Without it,
+   * they are drawn anew through `render` some time later, and never while this
+   * runs. A row that the user is in, with the focus or a press, is only drawn
+   * anew after the user has left it.
    *
-   * So a field stays until the focus leaves it, also when `render` would no
-   * longer draw it. To close it from its `keydown` listener, as on Enter or
-   * Escape, first give the focus to its row:
+   * So without `refresh`, a field in a row does not open or close by this while
+   * the user is in the row. In developer mode the console says so once.
    *
-   * ```ts
-   * field.closest<HTMLElement>("[role=listitem]")?.focus();
-   * list.update();
-   * ```
-   *
-   * A button, a link or a box that has the focus is replaced at once, and the
-   * focus goes to the one with the same `id` or `name`, or else the one at the
-   * same place if the row has the same kinds of controls. Give a `name` to a
-   * control that can move or whose neighbours can come and go. Where the
-   * control or the item is gone, the row at that place has the focus, and no
-   * key acts on another control.
-   *
-   * Called from the `click` of a button or a link, or from the `change` of a
-   * checkbox or radio button, the rows are drawn before this returns, so you can
-   * focus a field that the press has opened. That is not always so elsewhere.
-   * Called while the focus moves, as from the `change` or `blur` listener of a
-   * field, they are drawn once it has arrived. The pressed row is drawn after
-   * the press when called from its `pointerdown`, `pointerup` or `keyup`, or
-   * from the `click` or `input` of a checkbox, a radio button or their label. A
-   * call without `count` keeps the count.
+   * New rows are drawn soon after this returns, and rows whose item is gone are
+   * removed then. If the user was in one, the row at its place has the focus.
    */
   update(count?: number): void;
-  /** Bring a row to the top. */
+  /** Bring a row to the top. It is drawn soon after this returns. */
   scrollToIndex(index: number): void;
   /**
    * Release the rows. The host also does this when the plugin stops; call it
