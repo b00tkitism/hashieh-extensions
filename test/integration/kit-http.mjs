@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHTTP, createWorkspace } from "@affine-ext/test-kit";
 
-const checkout = process.argv[2] ?? "../affine";
+// "-" tests the host that the installed package brings.
+const checkout =
+  process.argv[2] === "-" ? undefined : (process.argv[2] ?? "../affine");
 const service = "https://api.example.org/items";
 
 const release = (fields = {}) => ({

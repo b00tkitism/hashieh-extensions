@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAI, createWorkspace, expectNoLeaks } from "@affine-ext/test-kit";
+import "./kit-built.mjs";
+import "./kit-first-party.mjs";
 import "./kit-http.mjs";
+import "./kit-plugins.mjs";
 import "./kit-presence.mjs";
 import "./kit-reads.mjs";
 import "./kit-storage.mjs";
@@ -9,7 +12,8 @@ import "./kit-session.mjs";
 import "./kit-tasks.mjs";
 import "./kit-tools.mjs";
 
-const checkout = process.argv[2] ?? "../affine";
+// "-" tests the host that the installed package brings.
+const checkout = process.argv[2] === "-" ? undefined : (process.argv[2] ?? "../affine");
 const id = "org.example.counter";
 const flavour = id + ":counter";
 const aiRequest = () => ({

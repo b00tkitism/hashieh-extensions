@@ -176,20 +176,94 @@ export interface TestTools {
 
 export interface TestRelease {
   manifest: Manifest;
-  /** Supply a new instance for each editor or restart. */
-  create(): PluginModule;
+  /**
+   * Supply a new instance for each editor or restart, instead of running built
+   * code. Without it, `files["dist/renderer.js"]` runs, with the shared modules
+   * of the host.
+   */
+  create?(): PluginModule;
+  /**
+   * The other files of the package by their path, as a server lists them:
+   * settings schema, texts, assets and workers. See `releaseFromDirectory`.
+   */
+  files?: Record<string, string | Uint8Array>;
 }
+/**
+ * The built plugin in a folder, after `affine-plugin build`, or in a packed
+ * one: its manifest and every file of the package.
+ */
+export function releaseFromDirectory(directory: string): Promise<
+  Required<Pick<TestRelease, "manifest">> & { files: Record<string, Uint8Array> }
+>;
+
+/** One installed plugin of an editor, as Settings shows it. */
+export interface TestPlugin {
+  readonly id: string;
+  readonly manifest: Manifest;
+  readonly status:
+    | "active"
+    | "enabled"
+    | "disabled"
+    | "blocked"
+    | "failed"
+    | "activating"
+    | "pending reload"
+    | "crashed";
+  /** Why it does not run. */
+  readonly reason: string | undefined;
+  /** Throws if it does not run. */
+  readonly context: PluginContext;
+  readonly exports: unknown;
+  /** Turn it on. Rejects with the reason if it cannot run. */
+  enable(): Promise<void>;
+  /** Turn it off, with every plugin that requires it. */
+  disable(): Promise<void>;
+  /** Uninstall it, and delete its data on this device. */
+  remove(): Promise<void>;
+  /** Go back to the release before the last install. */
+  rollback(): Promise<void>;
+}
+
+/** What happens to the notes of one editor, by note ID. */
+export interface TestDocs {
+  /** Move to the Trash, as the user does. */
+  trash(id: string): void;
+  restore(id: string): void;
+  /** The content of a "missing" or "partial" note arrives from the server. */
+  deliver(id: string): void;
+  /** As `setReadable`, for one note. */
+  setReadable(id: string, value: boolean): void;
+  setWritable(id: string, value: boolean): void;
+}
+
 export interface TestEditor extends Disposable {
   readonly name: string;
+  /** Of the first installed plugin. See `plugin(id)`. */
   readonly context: PluginContext;
+  /** The note that the editor shows, as that plugin sees it. */
   readonly doc: DocHandle;
   readonly exports: unknown;
+  plugin(id: string): TestPlugin;
   readonly tools: TestTools;
   readonly permissions: TestPermissions;
-  /** Explicit approval of the fixture revision. Requires a reachable catalog. */
-  install(release: TestRelease, options?: { corrupt?: boolean }): Promise<void>;
-  /** Recreate the host while retaining this profile's storage and document. */
+  readonly docs: TestDocs;
+  /** The ID of the note that the editor shows. */
+  readonly docId: string;
+  /** Show another note, as a click on its link does. */
+  navigate(docId: string): Promise<void>;
+  /**
+   * Explicit approval of these fixture revisions. A plugin and the ones it
+   * requires can come in one call, in any order. Requires a reachable catalog.
+   * With `enable: false` the server only lists them, and `plugin(id).enable()`
+   * approves one later.
+   */
+  install(
+    release: TestRelease | TestRelease[],
+    options?: { corrupt?: boolean; enable?: boolean },
+  ): Promise<void>;
+  /** Recreate the host while retaining this profile's storage and notes. */
   restart(): Promise<void>;
+  /** `plugin(id).rollback()` of the plugin that has an earlier release. */
   rollback(): Promise<void>;
   undo(): void;
   redo(): void;
@@ -205,12 +279,93 @@ export interface TestEditor extends Disposable {
   ): void;
   setReadable(value: boolean): void;
   setWritable(value: boolean): void;
+  /**
+   * Select blocks, or text in them: a block ID, `{ id, offset, length }`, or
+   * several. An empty list clears the selection. Needs `dom: true`.
+   */
+  select(targets: TestSelection | TestSelection[]): void;
+  /**
+   * Run a command as the user does from this surface, on the current
+   * selection. Rejects if it is not offered there. Surfaces other than
+   * "palette" need `dom: true`.
+   */
+  runCommand(
+    id: string,
+    surface?: "palette" | "slash" | "more" | "toolbar" | "mobile" | "shortcut",
+  ): Promise<unknown>;
+  /** The panels, dialogs and notices that the host shows. Needs `dom: true`. */
+  readonly ui: TestUI;
 }
+
+export type TestSelection =
+  | string
+  | { id: string; offset?: number; length?: number; kind?: "block" | "text" };
+
+/** One dialog or panel. Controls are found by their accessible name. */
+export interface TestPanel {
+  readonly element: HTMLElement;
+  readonly title: string;
+  readonly text: string;
+  readonly open: boolean;
+  click(name: string): void;
+  fill(name: string, value: string | number | boolean): void;
+  close(): void;
+}
+export interface TestUI {
+  readonly body: HTMLElement;
+  /** Open ones, the newest last. */
+  panels(): TestPanel[];
+  notices(): { element: HTMLElement; text: string; click(name: string): void }[];
+  /** In the newest dialog, else anywhere in the editor. */
+  click(name: string): void;
+  fill(name: string, value: string | number | boolean): void;
+  press(key: string, modifiers?: { ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; metaKey?: boolean }): void;
+  /** Resolves with the first truthy result, or nonempty list, of `check`. */
+  waitFor<T>(check: () => T, options?: { timeout?: number }): Promise<NonNullable<T>>;
+}
+
+/** A block of a test note. */
+export interface TestBlock {
+  flavour: string;
+  id?: string;
+  /** A string `text` becomes rich text. */
+  props?: Record<string, Json>;
+  children?: TestBlock[];
+}
+export interface TestNote {
+  title?: string;
+  /** Paragraphs by block ID, in this order. */
+  paragraphs?: Record<string, string>;
+  /** More blocks, after the paragraphs, in the note of the page. */
+  blocks?: TestBlock[];
+  /**
+   * "open" (the default): loaded. "closed": on the device, not loaded.
+   * "missing": listed, but its content is not on the device yet. "partial":
+   * only part of it is. `docs.deliver(id)` brings the rest.
+   */
+  state?: "open" | "closed" | "missing" | "partial";
+  trashed?: boolean;
+  /** Default: true. */
+  readable?: boolean;
+  writable?: boolean;
+}
+
 export interface TestWorkspace extends Disposable {
-  /** Each editor has its own IndexedDB, localStorage and Yjs document. */
+  /** Each editor has its own IndexedDB, localStorage and notes. */
   editor(name: string): Promise<TestEditor>;
   /** Deliver queued writes and resolve the online sync barriers. */
   sync(): Promise<void>;
+  /** The shared modules of plugins: `yjs`, `lit`, `react` and the others. */
+  readonly modules: Readonly<Record<string, any>>;
+  /** What `ctx.net.fetch` reaches. `options.http`, or a new fixture. */
+  readonly http: TestHTTP;
+  readonly ai: TestAI | undefined;
+  /** The AFFiNE version and script hashes of the host under test. */
+  readonly host: {
+    readonly affine: string;
+    readonly yjs: string;
+    readonly sha256: Readonly<Record<string, string>>;
+  };
 }
 /**
  * Fails if a plugin holds more each time `action` runs, for example opening
@@ -225,10 +380,21 @@ export function expectNoLeaks(
   action: () => unknown,
   options?: { cycles?: number },
 ): Promise<void>;
-/** Development only. Requires an installed checkout of the matching AFFiNE fork. */
-export function createWorkspace(options: {
-  checkout: string;
+/**
+ * A server and its editors, run by the host of this package.
+ */
+export function createWorkspace(options?: {
+  /** Run the host of a BetterAFFiNE checkout instead, to develop the host. */
+  checkout?: string;
+  /** The paragraphs of the note `doc`, by block ID. */
   paragraphs?: Record<string, string>;
+  /** Notes by ID. `doc` is shown first, if it is open. */
+  docs?: Record<string, TestNote>;
   ai?: TestAI;
   http?: TestHTTP;
+  /**
+   * A page from happy-dom (add it to your devDependencies): the app's note
+   * services, the editor's selection, panels and notices. Nothing is drawn.
+   */
+  dom?: boolean;
 }): Promise<TestWorkspace>;

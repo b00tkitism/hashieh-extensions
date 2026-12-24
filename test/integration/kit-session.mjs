@@ -9,30 +9,26 @@ import { createWorkspace } from "@affine-ext/test-kit";
 const checkout = resolve(process.argv[2] ?? "../affine");
 
 // The kit's own offline guards answer before the host asks for its session, so
-// a plugin cannot see this. A checkout that forwards to the real one can.
+// a plugin cannot see this. A checkout whose host script tells of its globals
+// can.
 async function observedCheckout(t) {
   const root = await mkdtemp(join(tmpdir(), "kit-session-"));
   t.after(() => rm(root, { recursive: true }));
-  const directory = "packages/frontend/plugin-host/test";
-  const real = (file) => JSON.stringify(pathToFileURL(resolve(checkout, directory, file)));
-  await mkdir(join(root, directory), { recursive: true });
-  await writeFile(join(root, "package.json"), '{"version":"0.27.5"}');
+  const bundler = "tools/extensions/bundle-test-host.mjs";
+  await mkdir(join(root, "tools/extensions"), { recursive: true });
   await writeFile(
-    join(root, directory, "catalog-fixture.mjs"),
-    `export * from ${real("catalog-fixture.mjs")};`,
+    join(root, bundler),
+    `import { bundleTestHost as build } from ${JSON.stringify(pathToFileURL(resolve(checkout, bundler)))};
+    export async function bundleTestHost() {
+      const built = await build(${JSON.stringify(checkout)});
+      const observe = "globalThis.__kitSession.push({ fetch });";
+      built.scripts["host.cjs"] = Buffer.concat([Buffer.from(observe), built.scripts["host.cjs"]]);
+      return built;
+    }`,
   );
-  await writeFile(
-    join(root, directory, "load-module.mjs"),
-    `import { Y, loadModule as load } from ${real("load-module.mjs")};
-    export { Y };
-    export const seen = [];
-    export const loadModule = (path, globals, ...rest) => {
-      seen.push(globals);
-      return load(path, globals, ...rest);
-    };`,
-  );
-  const { seen } = await import(pathToFileURL(join(root, directory, "load-module.mjs")));
-  return { root, session: () => seen.find((globals) => globals?.fetch).fetch("/api/auth/session") };
+  const seen = (globalThis.__kitSession = []);
+  t.after(() => delete globalThis.__kitSession);
+  return { root, session: () => seen[0].fetch("/api/auth/session") };
 }
 
 test("the session check of a running plugin fails offline, and a restart still answers it", async (t) => {

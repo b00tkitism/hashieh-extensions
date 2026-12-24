@@ -6,11 +6,28 @@
     ".": {
       "types": "./index.d.ts",
       "node": "./index.mjs"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "dependencies": {
     "@affine-ext/api": "1.0.0",
-    "fake-indexeddb": "6.2.4"
+    "fake-indexeddb": "6.2.4",
+    "yjs": "13.6.21"
   },
-  "engines": { "node": ">=22.18" }
+  "engines": {
+    "node": ">=22.18"
+  },
+  "files": [
+    "*.mjs",
+    "index.d.ts",
+    "dist"
+  ],
+  "peerDependencies": {
+    "happy-dom": "^21.0.0"
+  },
+  "peerDependenciesMeta": {
+    "happy-dom": {
+      "optional": true
+    }
+  }
 }

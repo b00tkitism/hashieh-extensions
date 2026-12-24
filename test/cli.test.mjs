@@ -196,7 +196,9 @@ test("a new plugin can run dev, pack and release in any order", async (t) => {
   ]);
   const ignored = (await readFile(join(dir, ".gitignore"), "utf8")).split("\n");
   for (const name of await readdir(dir)) {
-    const source = /^(?:renderer\.ts|\.gitignore|.*\.json)$/.test(name);
+    const source = /^(?:renderer(?:\.test)?\.ts|\.gitignore|.*\.json)$/.test(
+      name,
+    );
     assert.equal(ignored.includes(name + "/"), !source, name);
   }
   // The message names a way out that works.

@@ -9,3 +9,4 @@ marketplace/.env
 plugins/*/THIRD-PARTY.txt
 catalog/
 *.tsbuildinfo
+packages/test-kit/dist/

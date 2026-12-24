@@ -1,0 +1,126 @@
+// The real extension host and the parts of AFFiNE that it works on. A released
+// package has them in dist/. `checkout` builds them from a host developer's
+// sources instead.
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { builtinModules, createRequire } from "node:module";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import * as Y from "yjs";
+
+const require = createRequire(import.meta.url);
+const published = resolve(import.meta.dirname, "dist");
+const builds = new Map();
+
+const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+async function readPublished() {
+  let info;
+  try {
+    info = JSON.parse(await readFile(join(published, "host.json"), "utf8"));
+  } catch (cause) {
+    throw new Error(
+      "This copy of @affine-ext/test-kit has no host. Install a released package, or pass checkout to createWorkspace.",
+      { cause },
+    );
+  }
+  const scripts = {};
+  for (const [name, hash] of Object.entries(info.sha256)) {
+    scripts[name] = await readFile(join(published, name));
+    if (digest(scripts[name]) !== hash) {
+      throw new Error(
+        `@affine-ext/test-kit: dist/${name} is damaged. Install the package again.`,
+      );
+    }
+  }
+  return { scripts, info };
+}
+
+async function fromCheckout(checkout) {
+  const bundler = join(checkout, "tools/extensions/bundle-test-host.mjs");
+  const { bundleTestHost } = await import(pathToFileURL(bundler));
+  return bundleTestHost(checkout);
+}
+
+/** The host of a release, or of a checkout. Built once for each process. */
+export function loadBuild(checkout) {
+  const key = checkout === undefined ? "" : resolve(checkout);
+  let build = builds.get(key);
+  if (!build) {
+    build = (key ? fromCheckout(key) : readPublished()).then(
+      ({ scripts, info }) => ({
+        info,
+        platform: Buffer.from(scripts["platform.cjs"]).toString(),
+        host: Buffer.from(scripts["host.cjs"]).toString(),
+      }),
+    );
+    builds.set(key, build);
+    build.catch(() => builds.delete(key));
+  }
+  return build;
+}
+
+const builtins = new Set(builtinModules);
+
+function external(id) {
+  // One Yjs for the host, the store, plugins and the tests that import it.
+  if (id === "yjs") return Y;
+  if (id === "lottie-web") return {};
+  if (id.startsWith("node:") || builtins.has(id.split("/")[0]))
+    return require(id);
+  throw new Error(`The test host needs ${id}`);
+}
+
+function evaluate(text, resolveModule, globals) {
+  const module = { exports: {} };
+  const names = Object.keys(globals);
+  new Function("module", "exports", "require", ...names, text)(
+    module,
+    module.exports,
+    resolveModule,
+    ...Object.values(globals),
+  );
+  return module.exports;
+}
+
+// Channels between tabs of the app must not keep a finished test running.
+class Channel extends BroadcastChannel {
+  constructor(name) {
+    super(name);
+    this.unref();
+  }
+}
+
+const platforms = new WeakMap();
+
+/**
+ * What a page loads once. A DOM, if there is one, has to be there first, so
+ * each gets its own. Without one, the process is the page. Loading the same
+ * script twice would define its elements twice.
+ */
+export function loadPlatform(build, page = globalThis) {
+  let loaded = platforms.get(page);
+  if (!loaded) {
+    loaded = new Map();
+    platforms.set(page, loaded);
+  }
+  const key = build.info.sha256["platform.cjs"];
+  let platform = loaded.get(key);
+  if (!platform) {
+    platform = evaluate(build.platform, external, {
+      BroadcastChannel: Channel,
+    });
+    loaded.set(key, platform);
+  }
+  return platform;
+}
+
+/** The host for one editor, with that editor's storage and network. */
+export function loadHost(build, platform, globals) {
+  const resolveModule = (id) =>
+    Object.hasOwn(platform.deps, id) ? platform.deps[id]() : external(id);
+  return evaluate(build.host, resolveModule, {
+    BroadcastChannel: Channel,
+    ...globals,
+  });
+}

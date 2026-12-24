@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAI, createWorkspace } from "@affine-ext/test-kit";
 
-const checkout = process.argv[2] ?? "../affine";
+// "-" tests the host that the installed package brings.
+const checkout = process.argv[2] === "-" ? undefined : (process.argv[2] ?? "../affine");
 const pluginId = "org.example.tools";
 const text = (maxLength) => ({ type: "string", maxLength });
 const object = (properties) => ({

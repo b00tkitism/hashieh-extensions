@@ -163,5 +163,17 @@ export function createTools(peer, prepareAIEdit) {
       };
     },
     detach,
+    cancel,
+    /** The editor shows another note, which tools are now about. */
+    navigate() {
+      if (!runtime || !identity) return;
+      const { document, selection, editor } = changes;
+      changes = { document: document + 1, selection: selection + 1, editor: editor + 1 };
+      identity = {
+        ...identity,
+        docId: runtime.binding.activeDocId,
+        editorStateId: crypto.randomUUID(),
+      };
+    },
   };
 }

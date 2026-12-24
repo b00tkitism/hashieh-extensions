@@ -37,10 +37,30 @@ const run = (cwd, command, ...args) =>
   execFileSync(command, args, { cwd, encoding: "utf8", timeout: 90000 });
 let browser;
 try {
-  const packages = ["api", "cli", "test-kit"].map((name) => {
+  // The kit is packed with the host of the checkout, as for a release.
+  const kitFolder = join(root, "kit-source");
+  await cp(join(sdk, "packages/test-kit"), kitFolder, {
+    recursive: true,
+    filter: (path) => !path.endsWith("dist"),
+  });
+  run(
+    checkout,
+    process.execPath,
+    join(checkout, "tools/extensions/bundle-test-host.mjs"),
+    join(kitFolder, "dist"),
+  );
+  // Dependencies of the kit too, so that no registry is needed.
+  const packages = [
+    join(sdk, "packages/api"),
+    join(sdk, "packages/cli"),
+    kitFolder,
+    ...["yjs", "lib0", "isomorphic.js"].map((name) =>
+      join(sdk, "node_modules", name),
+    ),
+  ].map((folder) => {
     const [archive] = JSON.parse(
       run(
-        join(sdk, "packages", name),
+        folder,
         "npm",
         "pack",
         "--offline",
@@ -50,8 +70,10 @@ try {
         root,
       ),
     );
-    assert.equal(archive.version, "1.0.0");
-    console.log("Packed", archive.id, archive.integrity);
+    if (folder.startsWith(join(sdk, "packages")) || folder === kitFolder) {
+      assert.equal(archive.version, "1.0.0");
+      console.log("Packed", archive.id, archive.integrity);
+    }
     return "./" + archive.filename;
   });
   await writeFile(
@@ -67,12 +89,14 @@ try {
     "--ignore-scripts",
     ...(process.env.CI ? [] : ["--offline"]),
     ...packages,
+    join(checkout, "node_modules/happy-dom"),
+    join(checkout, "node_modules/@types/node"),
     "typescript@5.9.3",
   );
   let kit = await readFile(join(sdk, "test/integration/kit.mjs"), "utf8");
   for (const [line, file] of kit.matchAll(/import "\.\/(kit-.+\.mjs)";\n/g)) {
     const checks = await readFile(join(sdk, "test/integration", file), "utf8");
-    if (checks.includes('from "esbuild"')) {
+    if (checks.includes('from "esbuild"') || checks.includes('"../.."')) {
       // These checks build examples of this repository, so they stay there.
       kit = kit.replace(line, "");
     } else {
@@ -86,11 +110,8 @@ try {
     "utf8",
   );
   const example = guide.match(/```js\n([\s\S]*?)\n```/)?.[1];
-  assert(example?.includes('checkout: "../affine"'));
-  await writeFile(
-    join(root, "example.mjs"),
-    example.replace('"../affine"', () => JSON.stringify(checkout)),
-  );
+  assert(example && !example.includes("checkout:"));
+  await writeFile(join(root, "example.mjs"), example);
   console.log(run(root, process.execPath, "--test", "example.mjs"));
   await mkdir(join(root, "plugins"));
   await cp(join(sdk, "examples/diagram"), join(root, "plugins/diagram"), {
@@ -98,6 +119,8 @@ try {
   });
   run(root, join(bin, "create-affine-plugin"), id, "plugins/counter");
   const dir = join(root, "plugins/counter");
+  // What the scaffold generates passes, without a checkout.
+  console.log(run(dir, "npm", "test"));
   const file = join(dir, "affine-plugin.json");
   const manifest = JSON.parse(await readFile(file));
   manifest.capabilities = ["workspace.write"];

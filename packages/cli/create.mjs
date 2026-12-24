@@ -36,13 +36,17 @@ async function create(id, folder) {
       build: "affine-plugin build",
       dev: "affine-plugin dev",
       doctor: "affine-plugin doctor",
-      typecheck: "tsc",
+      typecheck: "tsc && tsc -p tsconfig.test.json",
+      test: "affine-plugin build && node --test",
       pack: "affine-plugin pack",
       release: "affine-plugin catalog --out release",
     },
     devDependencies: {
       "@affine-ext/api": "1.0.0",
+      "@affine-ext/test-kit": "1.0.0",
+      "@types/node": "^22.18.0",
       "create-affine-plugin": "1.0.0",
+      "happy-dom": "^21.0.0",
       typescript: "^5.9.3",
     },
   });
@@ -67,8 +71,17 @@ async function create(id, folder) {
       strict: true,
       noEmit: true,
       jsx: "react-jsx",
+      // The plugin runs in the app, not in Node.
+      types: [],
     },
     include: ["*.ts", "*.tsx"],
+    exclude: ["*.test.ts"],
+  });
+  await write("tsconfig.test.json", {
+    extends: "./tsconfig.json",
+    compilerOptions: { types: ["node"] },
+    include: ["*.test.ts"],
+    exclude: [],
   });
   await write("affine-plugin.json", {
     $schema: "./node_modules/@affine-ext/api/affine-plugin.schema.json",
@@ -124,6 +137,29 @@ export function activate(ctx: PluginContext) {
     });
   });
 }
+`,
+  );
+  await write(
+    "renderer.test.ts",
+    `// Runs the built plugin against the real extension host, without the app.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createWorkspace, releaseFromDirectory } from "@affine-ext/test-kit";
+
+test("Hello shows the selected text", async (t) => {
+  const lab = await createWorkspace({
+    dom: true,
+    paragraphs: { first: "Copy me" },
+  });
+  t.after(() => lab.dispose());
+  const editor = await lab.editor("A");
+  await editor.install(await releaseFromDirectory(import.meta.dirname));
+  editor.select({ id: "first", offset: 0, length: 4 });
+  await editor.runCommand("${id}.hello", "more");
+  const [panel] = editor.ui.panels();
+  assert.equal(panel.title, "Selected text");
+  assert.equal(panel.element.querySelector("textarea")?.value, "Copy");
+});
 `,
   );
   console.log(`Created ${dir}`);

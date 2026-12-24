@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -22,13 +23,30 @@ try {
   await mkdir(packages);
   await mkdir(author);
   const tarballs = new Map();
-  for (const name of ["api", "test-kit"]) {
+  // As a release packs it: with the host of the checkout inside.
+  const kit = join(root, "test-kit");
+  await cp(join(sdk, "packages/test-kit"), kit, {
+    recursive: true,
+    filter: (path) => !path.endsWith("dist"),
+  });
+  const host = JSON.parse(
+    run(checkout, process.execPath, [
+      join(checkout, "tools/extensions/bundle-test-host.mjs"),
+      join(kit, "dist"),
+    ]),
+  );
+  const folders = [
+    ["api", join(sdk, "packages/api")],
+    ["cli", join(sdk, "packages/cli")],
+    ["test-kit", kit],
+  ];
+  for (const [name, folder] of folders) {
     const [packed] = JSON.parse(
-      run(join(sdk, "packages", name), "npm", ["pack", "--json", "--pack-destination", packages]),
+      run(folder, "npm", ["pack", "--json", "--pack-destination", packages]),
     );
     if (name === "test-kit") {
-      for (const path of ["index.mjs", "index.d.ts", "ai.mjs", "http.mjs", "tools.mjs"]) {
-        assert(packed.files.some((file) => file.path === path));
+      for (const path of ["index.mjs", "index.d.ts", "runtime.mjs", "dist/host.cjs", "dist/platform.cjs", "dist/host.json"]) {
+        assert(packed.files.some((file) => file.path === path), path);
       }
     }
     tarballs.set(name, join(packages, packed.filename));
@@ -39,9 +57,17 @@ try {
       name: "standalone-tool-author",
       private: true,
       type: "module",
-      dependencies: Object.fromEntries(
-        [...tarballs].map(([name, path]) => ["@affine-ext/" + name, "file:" + path]),
-      ),
+      dependencies: {
+        ...Object.fromEntries(
+          [...tarballs].map(([name, path]) => [
+            name === "cli" ? "create-affine-plugin" : "@affine-ext/" + name,
+            "file:" + path,
+          ]),
+        ),
+        // For dom: true. The checkout's copy, so that no registry is needed.
+        "happy-dom": "file:" + join(checkout, "node_modules/happy-dom"),
+        "@types/node": "file:" + join(checkout, "node_modules/@types/node"),
+      },
     }),
   );
   process.stdout.write(
@@ -98,12 +124,32 @@ export async function author(checkout: string, plan: AIEditPlan, input: Json) {
     "ES2023,DOM",
     "types.ts",
   ]);
-  for (const name of checks) {
-    process.stdout.write(run(author, process.execPath, [join(author, name), checkout]));
+  // The host in the package is the one of the release.
+  const installed = join(author, "node_modules/@affine-ext/test-kit");
+  for (const [file, hash] of Object.entries(host.sha256)) {
+    const bytes = await readFile(join(installed, "dist", file));
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), hash, file);
+  }
+  // The README example, and the tool and HTTP cases, without any checkout.
+  const readme = await readFile(join(installed, "README.md"), "utf8");
+  await writeFile(join(author, "example.test.mjs"), /```js\n([\s\S]*?)```/.exec(readme)[1]);
+  for (const name of ["example.test.mjs", ...checks]) {
+    process.stdout.write(run(author, process.execPath, [join(author, name), "-"]));
+  }
+  // What create-affine-plugin makes passes its own tests, without a checkout.
+  run(author, join(author, "node_modules/.bin/create-affine-plugin"), [
+    "org.example.hello",
+    "hello",
+  ]);
+  const scaffold = join(author, "hello");
+  process.stdout.write(run(scaffold, "npm", ["test"]));
+  for (const config of ["tsconfig.json", "tsconfig.test.json"]) {
+    run(scaffold, process.execPath, [require.resolve("typescript/bin/tsc"), "-p", config]);
   }
   console.log(
     JSON.stringify({
       packedPackages: [...tarballs.keys()],
+      host,
       independentAuthor: true,
       types: true,
       pluginOnlyFixtureUpdates: true,

@@ -1,0 +1,288 @@
+// What a test does with one editor.
+import * as Y from "yjs";
+
+import { errorName } from "./faults.mjs";
+import { createUI } from "./ui.mjs";
+
+const checkCode = (code) => {
+  if (code !== undefined && !errorName(code)) {
+    throw new Error("Unknown delivery failure");
+  }
+};
+
+export function createEditor({ peer, client, view, server, connectivity }) {
+  const { device } = peer;
+  const ui = peer.page ? createUI(peer.page.window, peer.body) : undefined;
+  const needPage = (what) => {
+    peer.check();
+    if (!peer.page)
+      throw new Error(`Pass dom: true to createWorkspace for ${what}`);
+  };
+  peer.navigated = () => {
+    client.navigated().catch(console.warn);
+  };
+
+  const sharedDoc = (id) => {
+    peer.check();
+    const doc = server.docs.get(id);
+    if (!doc) throw new Error(`No test note ${id}`);
+    return doc;
+  };
+  const meta = (id, changes) => {
+    peer.check();
+    const { meta } = view.collection;
+    if (!meta.getDocMeta(id)) throw new Error(`No test note ${id}`);
+    meta.setDocMeta(id, changes);
+  };
+
+  const docs = {
+    /** Move a note to the Trash, as the user does. */
+    trash: (id) => meta(id, { trash: true, trashDate: Date.now() }),
+    restore: (id) => meta(id, { trash: false, trashDate: undefined }),
+    /** The content of a missing or partial note arrives from the server. */
+    deliver(id) {
+      const shared = sharedDoc(id);
+      if (!device.online) throw new Error("The test editor is offline");
+      device.held.delete(id);
+      const { doc } = device.entry(id);
+      Y.applyUpdate(
+        doc,
+        Y.encodeStateAsUpdate(shared, Y.encodeStateVector(doc)),
+        server,
+      );
+    },
+    setReadable: (id, value) => (
+      peer.check(),
+      view.access(id, { read: value })
+    ),
+    setWritable: (id, value) => (
+      peer.check(),
+      view.access(id, { write: value })
+    ),
+  };
+
+  const storage = {
+    /** The most bytes this device may keep, or `undefined` for no limit. */
+    setQuota(bytes) {
+      peer.check();
+      device.setQuota(bytes);
+      if (!device.localProblem()) device.resume();
+    },
+    /**
+     * Fail local writes ("write"), local reads ("read"), file uploads
+     * ("upload") or downloads ("download"), until called without a code.
+     */
+    fail(kind, code = "unavailable") {
+      peer.check();
+      if (!["write", "read", "upload", "download"].includes(kind)) {
+        throw new Error("Unknown storage failure");
+      }
+      checkCode(code);
+      device.faults = {
+        ...device.faults,
+        [kind]: code === null ? undefined : code,
+      };
+      device.report();
+      if (!device.localProblem()) device.resume();
+    },
+    /** End every failure that `fail` started. */
+    recover() {
+      peer.check();
+      device.faults = {};
+      device.report();
+      if (!device.localProblem()) device.resume();
+    },
+    /**
+     * The browser deleted the site's data while the app was closed: notes,
+     * files and the databases of plugins on this device. The host starts anew,
+     * and the next `sync()` brings the notes back.
+     */
+    async evict() {
+      peer.check();
+      view.reset();
+      await client.evict();
+    },
+    /** Bytes that notes, files and plugin databases take on this device. */
+    used() {
+      peer.check();
+      return device.used();
+    },
+  };
+
+  const places = (targets) => {
+    const workspace = "workspace";
+    return [targets].flat().map((target) => {
+      const place = typeof target === "string" ? { id: target } : target;
+      return { workspace, doc: view.active, offset: 0, length: 0, ...place };
+    });
+  };
+
+  return {
+    name: peer.name,
+    dispose: () => peer.dispose(),
+    get context() {
+      return client.context;
+    },
+    get doc() {
+      return client.doc;
+    },
+    get exports() {
+      return client.exports;
+    },
+    plugin: (id) => client.plugin(id),
+    install: client.install,
+    restart: client.restart,
+    rollback: client.rollback,
+    tools: client.tools,
+    permissions: client.permissions,
+    docs,
+    storage,
+    get ui() {
+      needPage("editor.ui");
+      return ui;
+    },
+    /** The note that the editor shows. */
+    get docId() {
+      return view.active;
+    },
+    /** Show another note, as a click on its link does. */
+    async navigate(id) {
+      peer.check();
+      view.navigate(id);
+      await client.navigated();
+    },
+    /**
+     * Select blocks, or text in them: a block ID, `{ id, offset, length }`, or
+     * several. An empty list clears the selection.
+     */
+    select(targets) {
+      needPage("select()");
+      const list = places(targets);
+      if (!list.length) {
+        view.element.std.selection.clear();
+        return;
+      }
+      client.runtime.actions.select(
+        list.map((place) => ({
+          ...place,
+          kind: place.kind ?? (place.length ? "text" : "block"),
+        })),
+      );
+    },
+    /**
+     * Run a command as the user does from this surface, on the current
+     * selection. It rejects if the command is not offered there.
+     */
+    async runCommand(id, surface) {
+      peer.check();
+      const { runtime, bridge } = client;
+      if (!runtime) throw new Error("No active test release");
+      const source = surface ?? "palette";
+      if (!bridge) {
+        if (surface !== undefined && surface !== "palette") {
+          needPage("commands of a menu or toolbar");
+        }
+        return runtime.execute(id);
+      }
+      if (!runtime.actions.has(id)) {
+        return runtime.execute(id);
+      }
+      const offered = runtime.actions.resolve(
+        id,
+        runtime.actions.read(),
+        source,
+      );
+      if (!offered || offered.item?.disabled) {
+        throw new Error(`${id} is not offered here: ${source}`);
+      }
+      let result;
+      await bridge.launch(
+        id,
+        source,
+        (...args) => (result = runtime.execute(id, ...args)),
+      );
+      return result;
+    },
+    /** With `canvas: true`, what a user does on the canvas. */
+    get canvas() {
+      needPage("editor.canvas");
+      const { scene } = view;
+      if (!scene?.gfx)
+        throw new Error(
+          "Pass canvas: true to createWorkspace for editor.canvas",
+        );
+      return canvasDriver(scene, view);
+    },
+    undo() {
+      peer.check();
+      if (!view.writable(view.active)) {
+        throw new Error("Read-only test editor");
+      }
+      view.store?.undo();
+    },
+    redo() {
+      peer.check();
+      if (!view.writable(view.active)) {
+        throw new Error("Read-only test editor");
+      }
+      view.store?.redo();
+    },
+    setOnline(value) {
+      peer.check();
+      if (!value) {
+        client.cancelTools();
+      }
+      device.online = value;
+      for (const listener of peer.onlineListeners) listener();
+      connectivity(peer);
+      device.report();
+    },
+    failDelivery(stage, code) {
+      peer.check();
+      checkCode(code);
+      device.refused = { ...device.refused, [stage]: code };
+      if (!device.localProblem()) device.resume();
+      device.report();
+    },
+    /** The server refuses sync with this message, until called without one. */
+    failSync(message) {
+      peer.check();
+      device.syncFailure = message;
+      device.report();
+    },
+    setReadable: (value) => (
+      peer.check(),
+      view.access(view.active, { read: value })
+    ),
+    setWritable: (value) => (peer.check(), view.setWritable(value)),
+  };
+}
+
+function canvasDriver({ gfx, std }, view) {
+  const element = (id) => {
+    const found = gfx.getElementById(id);
+    if (!found) throw new Error(`No element ${id} on the canvas`);
+    return found;
+  };
+  return {
+    gfx,
+    std,
+    /** Select elements and blocks of the canvas. */
+    select(ids) {
+      const elements = [ids].flat();
+      elements.forEach(element);
+      gfx.selection.set({ elements, editing: false });
+    },
+    get selected() {
+      return [...gfx.selection.selectedIds];
+    },
+    /** Lock or unlock, as the user does from the toolbar. */
+    lock(id, locked = true) {
+      const model = element(id);
+      view.store.transact(() => {
+        if (locked) model.lock();
+        else model.unlock();
+      });
+    },
+  };
+}

@@ -1,6 +1,10 @@
 # @affine-ext/test-kit
 
-Use the kit in Node 22.24+ tests with a trusted BetterAFFiNE V12 checkout and its installed dependencies. Keep it in `devDependencies`. Its package export is Node-only. The checkout supplies the actual extension host, catalog reader, revision checks, plugin context, document methods and Yjs instance.
+Test an AFFiNE plugin in Node 22.18+ against the real extension host. The
+package brings that host, the app's note store and the shared modules of
+plugins, so you need no AFFiNE checkout. Keep it in `devDependencies`; its
+export is Node-only. A new plugin from `create-affine-plugin` has a
+`renderer.test.ts` that uses it: `npm test` builds the plugin and runs it.
 
 ```js
 import assert from "node:assert/strict";
@@ -9,7 +13,6 @@ import { createWorkspace } from "@affine-ext/test-kit";
 
 test("offline changes arrive after reconnect", async (t) => {
   const lab = await createWorkspace({
-    checkout: "../affine",
     paragraphs: { first: "Draft" },
   });
   t.after(() => lab.dispose());
@@ -39,13 +42,92 @@ test("offline changes arrive after reconnect", async (t) => {
 });
 ```
 
-`install` represents explicit approval. Supply `create()` to return a fresh plugin instance on every load. The fixture server uses unique renderer bytes per install. The host checks those bytes, then the kit calls the matching factory instead of executing a downloaded module. `install(release, { corrupt: true })` exercises integrity rejection. The fixture withdraws rejected downloads. After an approved release fails activation, call `rollback()` to explicitly restore the previous cached revision. `restart()` retains the profile, document and approvals. Reacquire `editor.doc`, `editor.context` and `editor.exports` after any revision change or restart.
+`install` represents explicit approval. Supply `create()` to return a fresh
+plugin instance on every load, or leave it out and give the built files. The
+fixture server uses unique renderer bytes for each `create` release; the host
+checks them, then the kit calls the matching factory. `install(release,
+{ corrupt: true })` exercises integrity rejection. The fixture withdraws rejected
+downloads. After an approved release fails activation, call `rollback()` to
+restore the previous cached revision. `restart()` keeps the profile, notes and
+approvals. Reacquire `editor.doc`, `editor.context` and `editor.exports` after
+any revision change or restart.
 
-Each editor models one plugin and one document with a separate in-memory IndexedDB and localStorage. Editors with the same name belong to one account and get each other's `storage.user` with `sync()`. `setWritable(false)` revokes writes. `setOnline(false)` disconnects awareness, the catalog and sync. `sync()` exchanges Yjs deltas and releases the current barriers of online editors. A later write during an outstanding barrier may require another `sync()`. `failDelivery("local", "quota")` or `failDelivery("server", "permission_denied")` keeps changes from getting further until you call it without a code. Dispose editors and the workspace at test teardown.
+## Built plugins
 
-The fixture uses a minimal paragraph and custom block store. It simulates awareness and transport. Use browser tests for actual rendering, browser storage quotas, Edgeless, module loading and synchronization with a server.
+`releaseFromDirectory(folder)` reads a plugin after `affine-plugin build`, or a
+packed one, with its settings schema, texts, assets and workers. Its own
+`dist/renderer.js` runs, with the same Yjs, Lit, React and Signals as the host:
 
-There is one note, `doc`, and it is always open. `docs.scan`, `docs.versions` and `docs.readBlocks` work on it. What needs the app's own services rejects with `unavailable`: `docs.create`, `duplicate`, `trash`, `restore`, `meta`, `updateMeta`, `link` and `parseLink`, `ctx.tags` and `ctx.properties`. Test these in the app, or pass your code a stand-in.
+```js
+import { createWorkspace, releaseFromDirectory } from "@affine-ext/test-kit";
+
+const lab = await createWorkspace();
+const editor = await lab.editor("A");
+await editor.install(await releaseFromDirectory("."));
+```
+
+`lab.modules` is that shared table. Import `yjs` in your tests normally: it is the
+same instance. `TestRelease.files` takes files by path, to add an asset to a
+`create` release. `lab.host` names the AFFiNE version and the hashes of the host
+scripts under test. Developing the host? Pass `checkout: "../affine"`.
+
+## Several plugins
+
+`install` takes several releases, in any order; required plugins start first.
+`plugin(id)` gives each one's `context`, `exports`, `status`, `reason`,
+`enable()`, `disable()`, `remove()` and `rollback()`, as Settings does.
+`editor.context` and `editor.exports` are those of the first installed plugin.
+
+```js
+await editor.install([consumer, provider]);
+await editor.plugin("org.example.provider").disable(); // stops the consumer too
+await editor.install(optionalProvider, { enable: false }); // listed only
+await editor.plugin("org.example.optional").enable(); // appears while running
+```
+
+## Notes
+
+Without options there is one note, `doc`, with the `paragraphs` you give. `docs`
+adds more, each `"open"` (the default), `"closed"`, `"missing"` or `"partial"`,
+also `trashed`, and `readable: false` or `writable: false`:
+
+```js
+const lab = await createWorkspace({
+  docs: {
+    doc: { paragraphs: { first: "Draft" } },
+    plan: { title: "Plan", paragraphs: { a: "Friday" }, state: "closed" },
+    late: { title: "Late", paragraphs: { b: "Soon" }, state: "missing" },
+  },
+});
+const editor = await lab.editor("A");
+editor.docs.deliver("late"); // its content arrives
+editor.docs.trash("plan");
+editor.docs.setReadable("plan", false);
+await editor.navigate("plan"); // the editor shows another note
+```
+
+`docs.scan`, `docs.versions`, `docs.get`, `docs.readBlocks` and change events
+work on all of them, over the same scanner and storage as in the app. Creating,
+listing and organising notes (`docs.create`, `docs.meta`, `ctx.tags`,
+`ctx.properties`, collections, folders, journals) use the app's services, which
+need a page: pass `dom: true`. Without it those reject with `unavailable`.
+
+## Two editors, offline and failures
+
+Editors with the same name belong to one account and get each other's
+`storage.user` with `sync()`. `setWritable(false)` revokes writes.
+`setOnline(false)` disconnects presence, the catalog and sync. `sync()` exchanges
+Yjs updates and releases the current barriers of online editors. A later write
+during an outstanding barrier may require another `sync()`.
+`failDelivery("local", "quota")` or `failDelivery("server", "permission_denied")`
+keeps changes from getting further until you call it without a code. Dispose the
+workspace at the end of a test.
+
+## What needs a browser
+
+Nothing is drawn or laid out, `dom: true` included. Use browser tests for
+rendering, real storage quotas, touch, module loading and synchronization with a
+server.
 
 ## Services
 
@@ -54,7 +136,7 @@ fails, so a test never reaches a real service. The host still checks `hosts`.
 
 ```js
 const http = createHTTP();
-const lab = await createWorkspace({ checkout: "../affine", http });
+const lab = await createWorkspace({ http });
 http.enqueue({ status: 429, headers: { "retry-after": "2" } });
 http.enqueue({ url: "https://api.example.org/items", body: [{ id: 1 }] });
 ```
@@ -152,20 +234,17 @@ also void the read tools whose `dependsOn` names it, or all of them. Actual docu
 `setWritable(false)`, `setReadable(false)`, peer sync, disposal, installs, rollback
 and restarts also invalidate work through their real host boundaries. Setting a
 profile offline cancels its tool work and prevents new simulated invocations.
-`editor.undo()` / `redo()` use a real Yjs UndoManager with host transaction origins.
+`editor.undo()` / `redo()` are the store's own, with host transaction origins.
 
-The fixture has a lightweight page-editor shell and supports real text proposal
-preparation; it does not emulate native canvas models, browser `isTrusted` events,
-mobile focus, a realtime transport or provider calls. Use browser/native-model and
-live-service tests for those gates. Fixture installs verify catalog bytes and
-approval, but substitute module factories for browser import.
+The kit does not emulate browser `isTrusted` events, mobile focus, a realtime
+transport or provider calls. Use browser and live-service tests for those.
 
-Run `npm run test:kit` for the integrated suite. `npm run test:kit:packed` packs
-the API/test kit, installs them into an independent author directory, checks the
-published TypeScript interface and repeats the tool/proposal cases, including
-plugin-only updates and rollback without rebuilding the host. Pass a matching
-AFFiNE checkout as its first argument. `--offline` additionally requires cached
-third-party type/test dependencies; it is not the default clean-install mode.
+In this repository, `npm run test:kit` runs the integrated suite against a
+checkout. `npm run test:kit:packed` packs the API and the test kit, with the host
+of the checkout bundled in, installs them into an independent author folder and
+runs the README example and the tool and HTTP cases without a checkout. A release
+packs the kit the same way: `node tools/extensions/bundle-test-host.mjs
+<kit>/dist` in the fork, then `npm pack`.
 
 Create an isolated `createAI()` fixture and pass it as `ai` to `createWorkspace`.
 Declare `ai.generate` in the test plugin and install it normally. The real host
@@ -175,7 +254,7 @@ provider is substituted. AI-enabled labs use a synthetic signed-in account.
 ```js
 import { createAI, createWorkspace } from "@affine-ext/test-kit";
 const ai = createAI();
-const lab = await createWorkspace({ checkout: "../affine", ai });
+const lab = await createWorkspace({ ai });
 ai.enqueue({ chunks: ["Draft ", "answer"] });
 ```
 
