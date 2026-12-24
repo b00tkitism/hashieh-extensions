@@ -18,7 +18,11 @@ async function activate(runtime, id) {
 
 // Where views are shown. A page of a main view keeps its parameters in an
 // address of its own, a sidebar view keeps them in its pane of a split view.
+// A mount whose plugin stopped is still there, but empty: the next mount of the
+// view takes its place, as the app mounts the view there again.
 const workbenches = new WeakMap();
+const running = ({ lifetime }) => !lifetime.disposed;
+const stopped = ({ lifetime }) => lifetime.disposed;
 
 function workbench(runtime) {
   let found = workbenches.get(runtime);
@@ -37,25 +41,24 @@ function workbench(runtime) {
 export function openPage(runtime, tab, params, at) {
   const { mounted, opened } = workbench(runtime);
   const page =
-    at === "active" &&
-    [...(mounted.get(tab) ?? [])].findLast(
-      ({ lifetime }) => !lifetime.disposed,
-    );
+    at === "active" && [...(mounted.get(tab) ?? [])].findLast(running);
   if (page) page.change(params);
-  else opened.set(tab, params);
+  else opened.set(tab, { params, at });
 }
 
 /** What one mount of a view starts with, and where its `setParams` goes. */
-function viewPlace(runtime, { tab, lifetime, declaration }, change) {
+function viewPlace(runtime, { tab, lifetime, declaration }, change, read) {
   const { panes, mounted, opened } = workbench(runtime);
   const here = mounted.get(tab) ?? new Set();
   mounted.set(tab, here);
 
   if (declaration.location === "sidebar") {
     // While the view is shown, another mount of it is in another pane.
-    let pane = panes.find((item) => !here.has(item));
+    const taken = new Set([...here].filter(running).map(({ pane }) => pane));
+    let pane = panes.find((item) => !taken.has(item));
     if (!pane) panes.push((pane = {}));
-    here.add(pane);
+    const panel = { lifetime, pane };
+    here.add(panel);
     const kept = () => runtime.views.panel(tab, pane)?.params;
     let seen = kept();
     const stop = runtime.updates.subscribe(() => {
@@ -70,20 +73,24 @@ function viewPlace(runtime, { tab, lifetime, declaration }, change) {
       shown() {},
       leave() {
         stop();
-        here.delete(pane);
+        here.delete(panel);
       },
     };
   }
 
-  const page = { lifetime, change };
-  const params = opened.get(tab);
+  const page = { lifetime, change, read };
+  const sent = opened.get(tab);
+  // A page opened beside an empty one leaves that one its address.
+  const empty =
+    !sent || sent.at === "active" ? [...here].find(stopped) : undefined;
   here.add(page);
   return {
-    params: params ?? {},
+    params: sent?.params ?? empty?.read() ?? {},
     set: change,
     shown() {
       // This page has them now. The next one is opened afresh.
-      if (opened.get(tab) === params) opened.delete(tab);
+      here.delete(empty);
+      if (opened.get(tab) === sent) opened.delete(tab);
     },
     leave: () => here.delete(page),
   };
@@ -135,8 +142,11 @@ export async function mountContribution({
   // The app draws again after the call, not inside it.
   const place =
     view &&
-    viewPlace(runtime, { ...view, lifetime }, (params) =>
-      queueMicrotask(() => api.update({ params })),
+    viewPlace(
+      runtime,
+      { ...view, lifetime },
+      (params) => queueMicrotask(() => api.update({ params })),
+      () => current.params,
     );
   let current = view
     ? { params: place.params, workspaceId, ...(sidebar && { docId }), ...props }

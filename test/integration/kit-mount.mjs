@@ -310,3 +310,82 @@ test("a page of a plugin that stopped stays closed", async (t) => {
   const page = await editor.mount(`${id}.page`);
   assert.deepEqual(page.params, { item: "kept" });
 });
+
+const restart = async (editor) => {
+  await editor.plugin(id).disable();
+  await editor.plugin(id).enable();
+};
+
+test("a restarted sidebar view is mounted again in its pane", async (t) => {
+  let views;
+  const asides = [];
+  const editor = await open(t, (ctx) => {
+    views = ctx.ui.views;
+    handles(ctx, "aside", asides);
+  });
+  const left = await editor.mount(`${id}.aside`);
+  const right = await editor.mount(`${id}.aside`);
+  asides[0].setParams({ item: "left" });
+  asides[1].setParams({ item: "right" });
+  await editor.ui.waitFor(() => right.params.item === "right");
+
+  // The old mounts stay empty, and their panes are free for the new ones.
+  await restart(editor);
+  const again = await editor.mount(`${id}.aside`);
+  assert.deepEqual(again.params, { item: "left" });
+  views.open(`${id}.aside`, { params: { item: "opened" } });
+  await editor.ui.waitFor(() => again.params.item === "opened");
+  assert.deepEqual((await editor.mount(`${id}.aside`)).params, {
+    item: "right",
+  });
+
+  // Closing an old mount does not free the pane of its successor.
+  left.dispose();
+  right.dispose();
+  assert.deepEqual((await editor.mount(`${id}.aside`)).params, {});
+});
+
+test("a restarted page of a main view keeps its address", async (t) => {
+  let views;
+  const pages = [];
+  const editor = await open(t, (ctx) => {
+    views = ctx.ui.views;
+    handles(ctx, "page", pages);
+  });
+  const first = await editor.mount(`${id}.page`, { params: { item: "a" } });
+  pages[0].setParams({ item: "kept" });
+  await editor.ui.waitFor(() => first.params.item === "kept");
+
+  await restart(editor);
+  const second = await editor.mount(`${id}.page`);
+  assert.deepEqual(second.params, { item: "kept" });
+  // The place was taken over, so another mount is another page.
+  const other = await editor.mount(`${id}.page`);
+  assert.deepEqual(other.params, {});
+  other.dispose();
+
+  // A page opened beside it does not take its address.
+  await restart(editor);
+  views.open(`${id}.page`, { params: { item: "beside" }, at: "beside" });
+  const beside = await editor.mount(`${id}.page`);
+  assert.deepEqual(beside.params, { item: "beside" });
+  const third = await editor.mount(`${id}.page`);
+  assert.deepEqual(third.params, { item: "kept" });
+  beside.dispose();
+
+  // In this place, views.open changes the address of the empty page.
+  await restart(editor);
+  views.open(`${id}.page`, { params: { item: "here" } });
+  const fourth = await editor.mount(`${id}.page`);
+  assert.deepEqual(fourth.params, { item: "here" });
+  assert.deepEqual((await editor.mount(`${id}.page`)).params, {});
+});
+
+test("a restarted page that was closed leaves no address", async (t) => {
+  const pages = [];
+  const editor = await open(t, (ctx) => handles(ctx, "page", pages));
+  const page = await editor.mount(`${id}.page`, { params: { item: "a" } });
+  await restart(editor);
+  page.dispose();
+  assert.deepEqual((await editor.mount(`${id}.page`)).params, {});
+});
