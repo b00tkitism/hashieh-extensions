@@ -1,6 +1,7 @@
 // Each domain documents its own types. Add new public types there.
 export * from "./types/access.js";
 export * from "./types/ai.js";
+export * from "./types/ai-limits.js";
 export * from "./types/ai-review.js";
 export * from "./types/ai-tools.js";
 export * from "./types/assets.js";

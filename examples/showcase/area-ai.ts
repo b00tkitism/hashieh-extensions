@@ -1,4 +1,4 @@
-import type { PluginContext } from "@affine-ext/api";
+import { aiLimits, type PluginContext } from "@affine-ext/api";
 
 import { countTool, notesTool, remindTool, renameTool } from "./ai-tools";
 import { cannot, playground, type Area } from "./common";
@@ -44,7 +44,9 @@ export const ai: Area = {
           return `AI cannot be used right now: ${state.reason}.`;
         }
         const quota = await ctx.ai.quota();
-        return `AI is ready. Used ${quota?.used ?? "?"} of ${quota?.limit ?? "no limit"}.`;
+        // What one request can carry: the server's answer, or the SDK's limit.
+        const room = state.maxInputChars ?? aiLimits.request.inputChars;
+        return `AI is ready. One request takes ${room} characters. Used ${quota?.used ?? "?"} of ${quota?.limit ?? "no limit"}.`;
       },
     },
     {
