@@ -589,6 +589,15 @@ export declare class Store {
      */
     hasBlock(id: string): boolean;
     /**
+     * Whether a block can be changed: it has a model, or the running transaction
+     * added it, so that it gets one at the end. A block without either cannot be
+     * read, for example since another device left out a part of it.
+     * @param id - The block's ID
+     *
+     * @category Block CRUD
+     */
+    isEditable(id: string): boolean;
+    /**
      * Move blocks to a new parent block. A block that the running transaction has
      * added has no model yet, so it needs the ID.
      * @param blocksToMove - Array of block models or block IDs to move
