@@ -28,7 +28,7 @@ test("the types in a package check what other plugins ask of it", async (t) => {
     resolve("packages/api"),
     join(dir, "node_modules/@affine-ext/api"),
   );
-  const source = `import type { DocsTarget, Json, PluginContext, ServiceMethods, ServiceValue } from "@affine-ext/api";
+  const source = `import type { Commands, DocsTarget, Json, PluginContext, ServiceMethods, ServiceValue } from "@affine-ext/api";
 import "./types/org.example.live-counter";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -105,6 +105,36 @@ export async function activate(ctx: PluginContext) {
   ctx.commands.register("a.wrong", (value: () => void) => value());
   ctx.commands.add({ id: "a.b", title: "B", run: (file: Blob) => file.size });
   ctx.commands.add({ id: "a.c", title: "C", run: (value) => same<typeof value, Json>(true) });
+  // Beside a type of their own, handlers can leave others open.
+  ctx.commands.register("a.open", (note: Json, options?: unknown) => [note, options]);
+  ctx.commands.register("a.import", (file: Blob, ...rest: unknown[]) => [file, rest]);
+  ctx.commands.add({ id: "a.d", title: "D", run: (note: Json, options?: unknown) => [note, options] });
+  // @ts-expect-error No caller can pass a function.
+  ctx.commands.register("a.wrong", (note: Json, done: () => void) => done());
+  // @ts-expect-error No caller can pass a function.
+  ctx.commands.add({ id: "a.e", title: "E", run: (done: () => void) => done() });
+
+  // Tables, wrappers and stand-ins can take their types from the API.
+  const json = (value: Json) => value;
+  type Handler = Parameters<Commands["register"]>[1];
+  const handlers: Record<string, Handler> = {
+    "a.one": (note: Json) => note,
+    "a.two": (note) => json(note),
+    "a.three": (file: Blob) => file.size,
+  };
+  for (const [id, handler] of Object.entries(handlers)) ctx.commands.register(id, handler);
+  const added: Parameters<Commands["add"]>[0][] = [
+    { id: "a.f", title: "F", run: (note: Json) => note },
+    { id: "a.g", title: "G", run: (note) => json(note) },
+  ];
+  for (const command of added) ctx.commands.add(command);
+  const register: Commands["register"] = (id, handler) => ctx.commands.register(id, handler);
+  register("a.four", (note: Json) => note);
+  const fake: Pick<Commands, "add" | "register"> = {
+    add: (command) => ({ dispose: () => void command.run("note") }),
+    register: (id: string, handler: (...args: Json[]) => unknown) => ({ dispose: () => void handler(id) }),
+  };
+  fake.register("a.five", (note: Json) => note);
 }
 `;
   const file = join(dir, "renderer.ts");

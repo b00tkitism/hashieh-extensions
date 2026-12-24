@@ -211,6 +211,18 @@ export type CommandPresenter = (
 export interface ListedCommand extends Command {
   app?: true;
 }
+// Refuses argument types that no caller can pass. `Args` itself is open, so that
+// `Parameters<Commands["register"]>[1]` takes any handler, and `unknown` is fine.
+type CommandHandler<Args extends any[]> = Args extends {
+  [Key in keyof Args]: Passable<Args[Key]>;
+}
+  ? (...args: Args) => unknown
+  : (...args: ServiceValue[]) => unknown;
+type Passable<T> = unknown extends T
+  ? T
+  : T extends ServiceValue
+    ? T
+    : ServiceValue;
 export interface Commands {
   /**
    * Whether a plugin that is on has this command. With `includeApp`, also
@@ -260,10 +272,8 @@ export interface Commands {
    * it. Fails with `conflict` if the ID is taken. Available with
    * `env.supports("editor-commands")`.
    */
-  add<Args extends ServiceValue[] = Json[]>(
-    command: Omit<Command, "menus" | "docs"> & {
-      run(...args: Args): unknown;
-    },
+  add<Args extends any[] = Json[]>(
+    command: Omit<Command, "menus" | "docs"> & { run: CommandHandler<Args> },
   ): Disposable;
   /**
    * Refine a command in `menus`: return its label, `false` to leave it out, or
@@ -279,9 +289,9 @@ export interface Commands {
    * its arguments, but nothing checks them at run time: another plugin can pass
    * anything that {@link ServiceValue} allows.
    */
-  register<Args extends ServiceValue[] = Json[]>(
+  register<Args extends any[] = Json[]>(
     id: string,
-    fn: (...args: Args) => unknown,
+    fn: CommandHandler<Args>,
   ): Disposable;
   /**
    * Run a command of your own, of another plugin or of AFFiNE, and wait for it.
