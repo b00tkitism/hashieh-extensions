@@ -157,6 +157,22 @@ export async function activate(ctx: PluginContext) {
   const either = {} as ((note: Json) => void) | ((note: Json, more: Json) => void);
   ctx.commands.register("a.o", either);
   ctx.commands.add({ id: "a.p", title: "P", run: either });
+  // Or between handlers of different types, as in a list of commands.
+  const list = [
+    { id: "a.s", title: "S", run: (at: Selection) => at.id },
+    { id: "a.t", title: "T", run: (at: Selection[]) => at.length },
+    { id: "a.u", title: "U", run: (file: Blob, name?: string) => [file.size, name] },
+  ];
+  for (const command of list) {
+    ctx.commands.add(command);
+    ctx.commands.add({ id: "a.v", title: "V", run: command.run });
+    ctx.commands.register(command.id, command.run);
+  }
+  const wrong = {} as ((at: Selection) => void) | ((done: () => void) => void);
+  // @ts-expect-error No caller can pass a function, also to one of several handlers.
+  ctx.commands.register("a.wrong", wrong);
+  // @ts-expect-error No caller can pass a function, also to one of several handlers.
+  ctx.commands.add({ id: "a.w", title: "W", run: wrong });
   ctx.commands.register<[string]>("a.q", (name) => same<typeof name, string>(true));
   // @ts-expect-error No caller can pass a function, also beside something open.
   ctx.commands.register("a.wrong", (value: any, done: () => void) => done());

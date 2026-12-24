@@ -227,13 +227,15 @@ type Passable<Args extends any[]> = [Args] extends [
 // for the API. Those take, and call, a handler of any arguments.
 type OpenHandler<Args extends any[], Limit> = Limit extends symbol[]
   ? (...args: any[]) => unknown
-  : ((...args: Args) => unknown) | JsonHandler;
-// For a union of handlers, which has no single `Args`. The second signature
-// keeps TypeScript from taking the types of untyped arguments from here.
-type JsonHandler = {
-  (...args: Json[]): unknown;
-  <T>(...args: Json[]): unknown;
-};
+  : ((...args: Args) => unknown) | AnyHandler;
+// For a union of handlers, which has no single `Args`. TypeScript compares the
+// arguments of methods both ways, so it takes `Selection` and `Selection[]`, but
+// no function. The second signature keeps TypeScript from taking the types of
+// untyped arguments from here.
+type AnyHandler = {
+  run(...args: ServiceValue[]): unknown;
+  run<T>(...args: ServiceValue[]): unknown;
+}["run"];
 export interface Commands {
   /**
    * Whether a plugin that is on has this command. With `includeApp`, also
