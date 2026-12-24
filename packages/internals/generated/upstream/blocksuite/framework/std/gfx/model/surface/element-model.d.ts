@@ -91,6 +91,8 @@ export declare abstract class GfxPrimitiveElementModel<Props extends BaseElement
     /** @param write Whether to keep the value, instead of the one in the note. */
     pop(prop: keyof Props | string, write?: boolean): void;
     serialize(): SerializedElement;
+    /** Whether changes of `prop` stay on this device until `pop`. */
+    isStashed(prop: keyof Props | string): boolean;
     stash(prop: keyof Props | string): void;
     unlock(): void;
     accessor display: boolean;
