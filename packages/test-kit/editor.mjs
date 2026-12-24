@@ -148,7 +148,7 @@ export function createEditor({ peer, client, view, server, connectivity }) {
       needPage("editor.mount");
       return mountContribution({
         runtime: client.runtime,
-        MountPoint: client.MountPoint,
+        host: client.host,
         body: peer.body,
         docId: view.active,
         workspaceId: "workspace",

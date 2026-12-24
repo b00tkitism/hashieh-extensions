@@ -18,7 +18,7 @@ async function activate(runtime, id) {
 
 export async function mountContribution({
   runtime,
-  MountPoint,
+  host: { MountPoint, Signal, withHandle },
   body,
   id,
   props = {},
@@ -52,12 +52,10 @@ export async function mountContribution({
 
   const document = body.ownerDocument;
   const element = body.appendChild(document.createElement("div"));
-  const visibility = new Set();
+  const changed = new Signal();
   let visible = true;
   let title = view?.declaration.title ?? "";
   let failure;
-  let handle;
-  let controller;
   const sidebar = view?.declaration.location === "sidebar";
   let current = view
     ? { params: {}, workspaceId, ...(sidebar && { docId }), ...props }
@@ -66,47 +64,29 @@ export async function mountContribution({
         ...props,
       };
 
-  const viewMount = (container, next) => {
-    controller = new AbortController();
-    const { signal } = controller;
-    handle = {
-      signal,
-      get visible() {
-        return visible;
-      },
-      onDidChangeVisibility(fn) {
-        visibility.add(fn);
-        const dispose = () => visibility.delete(fn);
-        signal.addEventListener("abort", dispose, { once: true });
-        return { dispose };
-      },
-      setTitle(value) {
-        if (!signal.aborted) {
-          title = String(value).slice(0, 200) || view.declaration.title;
-        }
-      },
-      setParams(params) {
-        if (Object.values(params).some((value) => typeof value !== "string")) {
-          throw new TypeError("View parameters must be strings");
-        }
-        if (!signal.aborted) {
-          queueMicrotask(() => api.update({ params: { ...params } }));
-        }
-      },
-    };
-    const own = controller;
-    const mounted = view.fn(container, { ...next, view: handle });
-    if (typeof mounted?.dispose !== "function") return mounted;
-    return {
-      ...(typeof mounted.update === "function" && {
-        update: (value) => mounted.update({ ...value, view: handle }),
-      }),
-      dispose() {
-        own.abort();
-        mounted.dispose();
-      },
-    };
-  };
+  // The handle of a view is the host's, with its checks of what a view asks.
+  const mount = view
+    ? withHandle(
+        view.fn,
+        {
+          current: {
+            onTitle(value) {
+              title = value || view.declaration.title;
+            },
+            // The app draws again after the call, not inside it.
+            onParams(params) {
+              queueMicrotask(() => api.update({ params }));
+            },
+          },
+        },
+        {
+          get visible() {
+            return visible;
+          },
+          changed,
+        },
+      )
+    : slot.fn;
 
   const point = new MountPoint({
     name: view ? "View mount" : "Slot mount",
@@ -117,7 +97,6 @@ export async function mountContribution({
       failure = reason;
     },
   });
-  const mount = view ? viewMount : slot.fn;
   const show = () => {
     failure = undefined;
     point.show({ lifetime: owner.lifetime, mount, props: current });
@@ -138,7 +117,7 @@ export async function mountContribution({
     setVisible(value) {
       if (value === visible) return;
       visible = value;
-      for (const fn of [...visibility]) fn(value);
+      changed.emit(value);
     },
     dispose() {
       point.dispose();

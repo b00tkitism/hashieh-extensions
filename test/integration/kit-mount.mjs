@@ -102,3 +102,52 @@ test("a mount that fails or was never registered says so", async (t) => {
   await editor.mount("doc.sidebar").catch(() => {});
   await assert.rejects(editor.mount("settings"), /broken/);
 });
+
+test("a view meets the host's rules in the kit as in the app", async (t) => {
+  let handle;
+  let kept = "";
+  const seen = [];
+  const editor = await open(t, (ctx) => {
+    ctx.ui.views.register(`${id}.page`, (el, { params, view }) => {
+      handle = view;
+      kept = params.item ?? "";
+      return {
+        update: (next) => {
+          kept = next.params.item ?? "";
+        },
+        dispose() {},
+      };
+    });
+  });
+  const page = await editor.mount(`${id}.page`);
+  assert.throws(() => handle.setParams({ item: 1 }), {
+    name: "PluginError",
+    code: "invalid",
+  });
+  assert.throws(() => handle.setParams(["a"]), { code: "invalid" });
+  assert.throws(() => handle.setParams({ item: "a".repeat(5000) }), {
+    name: "PluginError",
+    code: "limit",
+  });
+  handle.setParams({ item: "a".repeat(3000) });
+  await editor.ui.waitFor(() => kept.length === 3000);
+  const old = handle;
+  page.dispose();
+  // A mount that has ended hears nothing more.
+  assert.equal(old.signal.aborted, true);
+  old.onDidChangeVisibility((visible) => seen.push(visible));
+  page.setVisible(false);
+  assert.deepEqual(seen, []);
+});
+
+test("a view that fails to mount has an ended handle", async (t) => {
+  let handle;
+  const editor = await open(t, (ctx) => {
+    ctx.ui.views.register(`${id}.page`, (_el, { view }) => {
+      handle = view;
+      throw new Error("broken");
+    });
+  });
+  await assert.rejects(editor.mount(`${id}.page`), /broken/);
+  assert.equal(handle.signal.aborted, true);
+});

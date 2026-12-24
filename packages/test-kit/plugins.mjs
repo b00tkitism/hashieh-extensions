@@ -614,7 +614,7 @@ export async function createProfile({ build, platform, peer }) {
     cancelTools: () => tools.cancel(),
     permissions,
     plugin,
-    MountPoint: host.MountPoint,
+    host,
     get runtime() {
       return runtime;
     },
