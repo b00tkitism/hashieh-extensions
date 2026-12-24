@@ -41,8 +41,8 @@ test(
     const tool = (key) => member(tools, "aiToolLimits", key);
     const fallback = (key) =>
       number(ai, new RegExp(`request\\.${key},\\s*([\\d_]+)`));
-    const planned = (key) =>
-      number(plan, new RegExp(`plugin: \\{[^}]*\\b${key}: ([\\d_]+)`));
+    const planned = (who, key) =>
+      number(plan, new RegExp(`${who}: \\{[^}]*\\b${key}: ([\\d_]+)`));
 
     assert.deepEqual(aiLimits.request, {
       contextItems: request("contextItems"),
@@ -81,12 +81,17 @@ test(
       stringChars: number(schema, /count\(maxLength, ([\d_]+)\)/),
       arrayItems: number(schema, /count\(maxItems, ([\d_]+)\)/),
     });
-    assert.deepEqual(aiLimits.review, {
-      summaryChars: number(plan, /summary = z[^;]*\.max\(([\d_]+)\)/),
-      documents: planned("documents"),
-      operations: planned("operations"),
-      planBytes: planned("planBytes"),
-      waitMs: number(proposals, /const lifeMs = ([\d_]+)/),
-    });
+    for (const [name, who] of [
+      ["proposal", "chat"],
+      ["review", "plugin"],
+    ]) {
+      assert.deepEqual(aiLimits[name], {
+        summaryChars: number(plan, /summary = z[^;]*\.max\(([\d_]+)\)/),
+        documents: planned(who, "documents"),
+        operations: planned(who, "operations"),
+        planBytes: planned(who, "planBytes"),
+        waitMs: number(proposals, /const lifeMs = ([\d_]+)/),
+      });
+    }
   },
 );

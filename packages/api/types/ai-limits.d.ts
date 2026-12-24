@@ -53,16 +53,20 @@ export declare const aiLimits: {
     /** The largest `maxItems` of an array. */
     readonly arrayItems: number;
   };
-  /** The plan of a `propose-edit` tool and of `ctx.ai.review`. */
-  readonly review: {
-    readonly summaryChars: number;
-    readonly documents: number;
-    /** In all documents together. */
-    readonly operations: number;
-    /** The plan as JSON. */
-    readonly planBytes: number;
-    /** A review that nobody answers ends with "stale". */
-    readonly waitMs: number;
-  };
+  /** The `AIEditPlan` of a chat tool of the kind `propose-edit`. */
+  readonly proposal: AIPlanLimits;
+  /** A request of `ctx.ai.review`, which can be much larger. */
+  readonly review: AIPlanLimits;
 };
 type AIRange = { readonly default: number; readonly max: number };
+type AIPlanLimits = {
+  readonly summaryChars: number;
+  /** Notes. */
+  readonly documents: number;
+  /** In all notes together. */
+  readonly operations: number;
+  /** The plan as JSON. */
+  readonly planBytes: number;
+  /** A review that nobody answers ends with "stale". */
+  readonly waitMs: number;
+};

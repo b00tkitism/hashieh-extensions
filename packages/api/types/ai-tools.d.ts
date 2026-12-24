@@ -165,7 +165,11 @@ interface AIToolBase<Input extends AIToolSchema, Output extends AIToolSchema> {
   /** Lower case. If the manifest declares any `aiTools`, it must declare this
    * one with the same description, kind, scope, editor, network and inputSchema. */
   id: string;
-  /** For the model, up to 400 characters. */
+  /**
+   * For the model, up to 400 characters. A plugin registers up to 16 tools, and
+   * one call takes up to 16 KiB of arguments, returns up to 64 KiB and has ten
+   * seconds (`aiLimits.tool`).
+   */
   description: string;
   /** Offer it only in this view. */
   editor?: "page" | "edgeless";

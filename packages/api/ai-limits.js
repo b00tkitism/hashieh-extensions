@@ -36,6 +36,13 @@ export const aiLimits = all({
     stringChars: 16_384,
     arrayItems: 100,
   },
+  proposal: {
+    summaryChars: 400,
+    documents: 8,
+    operations: 32,
+    planBytes: 65_536,
+    waitMs: 300_000,
+  },
   review: {
     summaryChars: 400,
     documents: 50,

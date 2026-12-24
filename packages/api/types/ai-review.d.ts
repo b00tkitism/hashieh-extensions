@@ -5,6 +5,10 @@ import type { DocMeta, DocMetaPatch } from "./doc-metadata.js";
 /**
  * Changes for the user to review. Hosts without `supports("ai-review")` only
  * take `operations`, with `text.replace`, `canvas.shape` and `canvas.connector`.
+ *
+ * A plan that a chat tool returns is small: up to 8 notes, 32 operations and
+ * 64 KiB as JSON (`aiLimits.proposal`). `ctx.ai.review` takes much more
+ * (`aiLimits.review`). The summary has up to 400 characters.
  */
 export type AIEditPlan =
   /** Changes of the note beside the chat. */
