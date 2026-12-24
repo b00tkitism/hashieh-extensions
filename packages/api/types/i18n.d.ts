@@ -11,8 +11,9 @@ import type { Disposable } from "./common.js";
  * ```
  *
  * The first is the fallback: a key that the user's language lacks reads from
- * it, and a key that it lacks too reads as the key. `zh-CN` uses `zh-Hans`,
- * and `pt` uses `pt-BR`.
+ * it, and a key that it lacks too reads as the key. A language without a file
+ * of its own takes a near one: `pt` uses `pt-BR`. Chinese regions stand for
+ * their script, both ways: `zh-CN` is `zh-Hans`, and `zh-TW` is `zh-Hant`.
  *
  * In the manifest and the settings schema, a whole string such as "%title%"
  * stands for that key: the plugin's name, description and changelog, the

@@ -228,7 +228,11 @@ export interface VirtualListOptions {
   release?(element: HTMLElement, index: number): void;
 }
 export type VirtualList = HTMLDivElement & {
-  /** Draw the rows again from your data, which may have another length. */
+  /**
+   * Draw the rows again from your data, which may have another length. The
+   * focus and the caret stay in the same control of the row, or on the row
+   * itself where that control is gone.
+   */
   update(count?: number): void;
   /** Bring a row to the top. */
   scrollToIndex(index: number): void;
