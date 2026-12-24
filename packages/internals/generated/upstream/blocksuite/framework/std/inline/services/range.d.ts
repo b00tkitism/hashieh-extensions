@@ -7,6 +7,8 @@ export declare class RangeService<TextAttributes extends BaseTextAttributes> {
     readonly editor: InlineEditor<TextAttributes>;
     private _lastEndRelativePosition;
     private _lastStartRelativePosition;
+    /** Whether the user selected the range from its end to its start. */
+    isReversed: boolean;
     focusEnd: () => void;
     focusIndex: (index: number) => void;
     focusStart: () => void;

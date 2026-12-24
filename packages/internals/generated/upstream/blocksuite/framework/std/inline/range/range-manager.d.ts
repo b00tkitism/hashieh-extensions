@@ -9,6 +9,8 @@ export declare class RangeManager extends LifeCycleWatcher {
     static readonly key = "rangeManager";
     binding: RangeBinding | null;
     get value(): Range | null | undefined;
+    /** Whether the user selected `value` from its end to its start. */
+    get isReversed(): boolean;
     private _isRangeSyncExcluded;
     clear(): void;
     getClosestBlock(node: Node): BlockComponent<import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>, import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | null;
@@ -48,7 +50,7 @@ export declare class RangeManager extends LifeCycleWatcher {
         link?: string | null | undefined;
     }> | null;
     rangeToTextSelection(range: Range, reverse?: boolean): TextSelection | null;
-    set(range: Range): void;
+    set(range: Range, reverse?: boolean): void;
     syncRangeToTextSelection(range: Range, isRangeReversed: boolean): void;
     syncTextSelectionToRange(selection: TextSelection): void;
     textSelectionToRange(selection: TextSelection): Range | null;
