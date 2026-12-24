@@ -142,7 +142,10 @@ export type AIActionPlan = { summary: string; details: AIActionDetail[] };
 export type AIReviewStatus = "applied" | "rejected" | "stale" | "failed";
 export type AIReviewRequest = {
   summary: string;
-  /** Up to 50 notes and 500 operations. Needs `workspace.write`. */
+  /**
+   * Up to 50 notes and 500 operations. The plan has at most 512 KiB as JSON, and
+   * what the user is shown 1 MiB. Needs `workspace.write`.
+   */
   documents?: AIDocumentEdits[];
   /** Runs once, after the user has agreed and all documents are written. */
   action?: {

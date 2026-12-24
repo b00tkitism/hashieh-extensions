@@ -569,7 +569,14 @@ the same element. Then the whole plan fails and changes nothing.
 | --- | --- | --- |
 | Operations | 32 | 500 |
 | Notes | 8 | 50 |
+| Plan | 64 KiB | 512 KiB |
 | Preview | 60,000 bytes | 1 MiB |
+
+A plan above a limit is refused with `limit_exceeded`, or with `invalid_request` if a
+tool's plan has too many operations or notes. The plan and the preview count as JSON,
+in UTF-8. The preview has each changed text or canvas element twice, before and after,
+and all that a removed one holds. Split the work into several plans if it is more. A
+removed block can hold blocks up to twelve levels deep.
 
 ### Actions of your own
 
