@@ -72,11 +72,14 @@ async function profile({ loadModule, catalogEntry, savedApproval }, peer) {
       return new Response(catalog.files[key]);
     },
   };
-  const [{ Host }, startup, { prepareAIEdit }] = await Promise.all([
-    loadModule("../src/host.ts", globals),
+  const [host, startup, { prepareAIEdit }] = await Promise.all([
+    loadModule("./kit-host.ts", globals),
     loadModule("../src/startup.ts", globals),
     loadModule("../src/ai-edits.ts", globals),
   ]);
+  const { Host, convertBlockData, transferHooks } = host;
+  // The app sets this up at startup, for the records of a replaced block.
+  transferHooks.beforeReplace.add(convertBlockData);
   const tools = createTools(peer, prepareAIEdit);
   const storage = startup.accountStorage();
   storage.setAccount(peer.account);
@@ -333,6 +336,10 @@ function createStore(Y, spaceDoc, awareness, getSchema) {
   return {
     spaceDoc,
     readonly: false,
+    // The page around the note is left out.
+    root: { id: "note" },
+    isEditable: (id) => blocks.has(id),
+    transact: (fn) => spaceDoc.transact(fn),
     awarenessStore: { awareness },
     schema: {
       get: getSchema,

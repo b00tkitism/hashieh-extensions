@@ -644,6 +644,33 @@ test("approved block upgrade, concurrent legacy edit, stale write rejection and 
     a.doc.deleteBlock(line);
   });
   assert(!texts().includes("New"));
+  // It takes the place of a blank line, as in the app.
+  a.doc.transact(() => {
+    const blank = { flavour: "affine:paragraph", text: "" };
+    const note = a.doc.parent("first");
+    const line = a.doc.insertBlock(note, blank, "first");
+    a.doc.records(line).set("mark", "moves along");
+    a.doc.moveBlock("first", { after: line, replaceEmpty: true });
+    assert.equal(a.doc.block(line), undefined);
+    assert.equal(a.doc.records("first").get("mark"), "moves along");
+    const next = a.doc.insertBlock(note, blank, "first");
+    const card = a.doc.insertCustomBlock(
+      { flavour, text: "Card", props: { amount: "1" } },
+      { after: next, replaceEmpty: true },
+    );
+    assert.equal(a.doc.block(next), undefined);
+    assert.equal(order()[order().indexOf("first") - 1], a.doc.parent(card));
+    // One with a block in it stays.
+    const full = a.doc.insertBlock(note, blank, "first");
+    const below = a.doc.insertBlock(full, { ...blank, text: "Below" });
+    a.doc.moveBlock(below, { after: full, replaceEmpty: true });
+    assert.equal(order()[order().indexOf(full) + 1], below);
+    [card, full, below].forEach((id) => a.doc.deleteBlock(id));
+    assert.throws(() => a.doc.moveBlock("first", { after: below }), {
+      code: "not_found",
+    });
+  });
+  assert(!texts().includes("Card"));
   const old = a.doc;
   a.setOnline(false);
   await a.rollback();

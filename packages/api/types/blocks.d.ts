@@ -189,6 +189,10 @@ export interface DocBlocks {
    * You can go on with a new block at once: every method of this handle takes
    * its ID in the same transaction, also as a parent or as the place for
    * another block. Older hosts throw "unavailable" or "not_found" for some.
+   *
+   * What another device deletes or moves at the same time can leave blocks
+   * outside of the page. blocks() still lists them, but nobody sees them, so
+   * nothing can go beside or into one: that throws "not_found".
    */
   insertBlock(parent: string, block: NewBlock, before?: string): string;
   /** Changes the given props. The others stay as they are. */
