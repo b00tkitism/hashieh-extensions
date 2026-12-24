@@ -1,6 +1,11 @@
 export declare function isRangeSyncExcludedTarget(target: EventTarget | null): boolean;
 export declare function shouldDeactivateEditorOnFocusOut(editorHost: HTMLElement, relatedTarget: EventTarget | null): boolean;
 /**
+ * Whether a control outside of the editor around `root` has the focus, such as
+ * a button in a popover. The toolbars of the editor are not outside.
+ */
+export declare function isFocusOutside(root: HTMLElement): boolean;
+/**
  * Whether the user types in a field that is not a part of `root`, which is a
  * line or an editor host, and does not contain it either.
  */
