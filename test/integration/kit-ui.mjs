@@ -51,6 +51,8 @@ async function setup(t, dom = true) {
   };
   return { lab, ctx, ui, open, editor };
 }
+// A question that nobody answers must not hold up the others.
+const limit = { timeout: 20_000 };
 const settled = () => new Promise((done) => setTimeout(done, 20));
 
 test("a React form takes what fill and click do", async (t) => {
@@ -242,7 +244,7 @@ test("ui helpers refuse what a person cannot do", async (t) => {
   assert.throws(() => panel.click("Send"), /is not shown/);
 });
 
-test("Enter gives the answer that has the focus", async (t) => {
+test("Enter gives the answer that has the focus", limit, async (t) => {
   const { ctx, ui, open } = await setup(t);
   const answer = async (asked, key = "Enter") => {
     await settled();
@@ -298,7 +300,7 @@ test("a dialog keeps people away only if it is modal", async (t) => {
   assert.throws(() => panel.click("Behind"), /behind a dialog/);
 });
 
-test("press says that the focus is in another editor", async (t) => {
+test("press says that the focus is in another editor", limit, async (t) => {
   const { lab, ctx, ui } = await setup(t);
   const other = await lab.editor("B");
   const answer = ctx.ui.confirm("Sure?");
