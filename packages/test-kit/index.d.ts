@@ -254,6 +254,23 @@ export interface TestDocs {
   setWritable(id: string, value: boolean): void;
 }
 
+/** One slot or view of a plugin on the test page. */
+export interface TestMount extends Disposable {
+  /** Holds what the plugin drew. */
+  readonly element: HTMLElement;
+  /** A view's title: the one in the manifest, or what it set. */
+  readonly title: string;
+  /** A view's parameters, also after its `setParams`. */
+  readonly params: Record<string, string>;
+  /**
+   * Change some props, such as `docId` when the user goes to another note. The
+   * view's `update` gets them all; without one it is mounted again. Throws
+   * what the mount threw.
+   */
+  update(props: Record<string, unknown>): void;
+  /** What `view.visible` says, and what `onDidChangeVisibility` reports. */
+  setVisible(visible: boolean): void;
+}
 export interface TestEditor extends Disposable {
   readonly name: string;
   /** Of the first installed plugin. See `plugin(id)`. */
@@ -312,6 +329,15 @@ export interface TestEditor extends Disposable {
     surface?: "palette" | "slash" | "more" | "toolbar" | "mobile" | "shortcut",
   ): Promise<unknown>;
   /** The panels, dialogs and notices that the host shows. Needs `dom: true`. */
+  /**
+   * Show a slot or view that an installed plugin registered, by the ID of its
+   * manifest entry or a slot's name, as the app does when the user opens it:
+   * it activates the plugin first. Needs `dom: true`. The host's own rules apply: `update` keeps the elements,
+   * and disabling the plugin disposes the view. A slot beside a note gets
+   * `docId` and `workspaceId`, a view its `params`, `workspaceId` and `view`;
+   * `props` adds or replaces them.
+   */
+  mount(id: string, props?: Record<string, unknown>): Promise<TestMount>;
   readonly ui: TestUI;
   /** With `canvas: true`, what a user does on the canvas of the note. */
   readonly canvas: TestCanvas;

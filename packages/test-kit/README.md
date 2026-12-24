@@ -221,6 +221,25 @@ editor.canvas.navigateAway(); // `navigate(docId)` comes back
 Without an answer those calls fail with `unavailable`. Notes in Trash and
 refused notes are left out by the host, as in the app.
 
+## Slots and views
+
+`editor.mount(id, props)` shows a slot or view that a plugin registered, by the
+ID of its manifest entry, as the app does when the user opens it. The plugin is
+activated as in the app, so a slot without an activation event stays empty, and
+the host's rules for `update` and disposal apply.
+
+```js
+const panel = await editor.mount("words.panel");
+await editor.ui.waitFor(() => panel.element.textContent.includes("words"));
+panel.update({ docId: "other" });
+panel.dispose();
+```
+
+A view gets `params`, `workspaceId`, `view` and, in the sidebar, `docId`.
+`panel.title` and `panel.params` follow `view.setTitle` and `view.setParams`,
+and `panel.setVisible(false)` hides it. Nothing is laid out, so check sizes,
+scrolling and focus order in a browser.
+
 ## The internals tier
 
 With `dom: true` or `canvas: true` a plugin of the internals tier gets

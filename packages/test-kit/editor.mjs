@@ -2,6 +2,7 @@
 import * as Y from "yjs";
 
 import { errorName } from "./faults.mjs";
+import { mountContribution } from "./mount.mjs";
 import { createUI } from "./ui.mjs";
 
 const checkCode = (code) => {
@@ -142,6 +143,18 @@ export function createEditor({ peer, client, view, server, connectivity }) {
     get ui() {
       needPage("editor.ui");
       return ui;
+    },
+    mount(id, props) {
+      needPage("editor.mount");
+      return mountContribution({
+        runtime: client.runtime,
+        MountPoint: client.MountPoint,
+        body: peer.body,
+        docId: view.active,
+        workspaceId: "workspace",
+        id,
+        props,
+      });
     },
     /** The note that the editor shows. */
     get docId() {
