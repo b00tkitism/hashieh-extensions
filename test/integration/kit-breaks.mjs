@@ -1,7 +1,7 @@
 // Breaks a copy of the kit in one place at a time, and tells which of these
 // breaks neither kit-ui.mjs nor kit-browser.mjs notices.
 //
-//   node test/integration/kit-breaks.mjs ../affine [part of a title]
+//   node test/integration/kit-breaks.mjs ../affine [part of a file and title]
 import { execFile } from "node:child_process";
 import { registerHooks } from "node:module";
 import { join, resolve } from "node:path";
@@ -431,9 +431,9 @@ const breaks = {
       "    [0].forEach(() => {",
     ],
     [
-      "a dialog closes twice",
-      "    if (!this.open) return;\n    const hasFocus",
-      "    const hasFocus",
+      "a closed dialog closes again",
+      "if (!this.open) return;",
+      "if (!this.open && value === undefined) return;",
     ],
     [
       "a dialog that cannot open",
@@ -546,11 +546,19 @@ if (index === "none") {
     new Promise((done) =>
       execFile(
         process.execPath,
-        ["--import", import.meta.url, join(import.meta.dirname, name), ...args],
+        [
+          // A break can cause a loop that would take all memory.
+          "--max-old-space-size=4096",
+          "--import",
+          import.meta.url,
+          join(import.meta.dirname, name),
+          ...args,
+        ],
         { env: { ...process.env, ...env }, maxBuffer: 1e9, timeout: 600_000 },
         (error, output, errors) => {
           // One that never ends says nothing about the break.
-          if (error?.killed) done("NO ANSWER");
+          const isLost = error?.killed || errors.includes("heap out of memory");
+          if (isLost) done("NO ANSWER");
           else done(error ? `${output}${errors}` : undefined);
         },
       ),
@@ -560,8 +568,8 @@ if (index === "none") {
     if (said) throw new Error(`${test[0]} fails without a break:\n${said}`);
   }
   const missed = [];
-  const queue = [...all.entries()].filter(([, { title }]) =>
-    title.includes(wanted),
+  const queue = [...all.entries()].filter(([, { file, title }]) =>
+    `${file}, ${title}`.includes(wanted),
   );
   console.log(`${queue.length} breaks`);
   async function work() {

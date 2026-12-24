@@ -123,8 +123,7 @@ const places = {
   "hidden but flex": '<div hidden class="flex">*</div>',
   "display: none": '<div class="off">*</div>',
   "display: none inline": '<div style="display:none">*</div>',
-  "display: none by a variable":
-    '<div style="--d:none;display:var(--d)">*</div>',
+  "display: none by a variable": '<div class="vary">*</div>',
   "visibility: hidden": '<div class="unseen">*</div>',
   "visible in hidden": '<div class="unseen"><div class="seen">*</div></div>',
   inert: "<div inert>*</div>",
@@ -187,7 +186,7 @@ const controls = {
   submit: '<form><input type="submit" value="X" data-n="X"></form>',
 };
 const css =
-  ".off{display:none} .unseen{visibility:hidden} .seen{visibility:visible} .flex{display:flex} .through{pointer-events:none}";
+  ".off{display:none} .vary{--d:none;display:var(--d)} .unseen{visibility:hidden} .seen{visibility:visible} .flex{display:flex} .through{pointer-events:none}";
 export const reach = Object.entries(places).flatMap(([place, around]) =>
   Object.entries(controls).map(([control, html]) => ({
     title: `${control}, ${place}`,

@@ -57,7 +57,7 @@ const tree = `<section id="root"><dialog id="closed"><button id="c1">x</button><
   <details id="det" open><summary id="sum">s</summary></details>
   <fieldset id="set" disabled><legend id="leg"><input id="l1"></legend><input id="f1"><select id="f2"><option id="f3"></select></fieldset>
   <form id="form"><input id="t" value="v" required><input id="ro" readonly><input id="ph" placeholder="x">
-    <input type="checkbox" id="cb" checked><textarea id="ta"></textarea>
+    <input type="checkbox" id="cb" checked><textarea id="ta" placeholder="x"></textarea>
     <select id="sel"><option id="o1">a<option id="o2" selected>b<optgroup id="og" disabled label="g"><option id="o3">c</optgroup></select>
     <button id="b1" type="button">s</button><button id="b2" disabled>t</button><input id="em" type="email" value="zz"></form>
   <a id="a1" href="#x">l</a><a id="a2">n</a>
@@ -123,16 +123,22 @@ export const facts = {
     root.querySelector("#t").value = "";
     root.querySelector("#cb").checked = true;
     root.querySelector("#t").focus();
-    return [first, answers()];
+    const second = answers();
+    // Nothing else changes with these.
+    root.querySelector("#sel").value = "b";
+    root.querySelector("#ta").value = "";
+    return [first, second, answers()];
   },
   "selectors with escaped names"() {
     const root = page("<i></i>");
     const [element] = root.children;
-    return ["1a-b", 'a"b', "x\\y", "q'z", "a b", "é.:#x"].map((id) => {
+    return ["1a-b", '1a"b', 'a"b', "x\\y", "q'z", "a b", "é.:#x"].map((id) => {
       element.id = element.className = element.dataset.id = id;
       const name = CSS.escape(id);
       return [`[data-id="${name}"]`, `div > [data-id='${name}']:not(.zz), p .a`]
-        .concat(/["'\\ ]/.test(id) ? [] : [`#${name}`, `.${name}:first-child`])
+        .concat(
+          /^[a-z]["'\\ ]/.test(id) ? [] : [`#${name}`, `.${name}:first-child`],
+        )
         .map((each) => root.querySelector(each) === element);
     });
   },

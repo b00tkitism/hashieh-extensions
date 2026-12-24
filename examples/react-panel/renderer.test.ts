@@ -29,7 +29,7 @@ test("the outline follows the note and keeps what was typed", async (t) => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
   panel.update({ docId: "other" });
   await shows([]);
-  assert.equal(panel.element.querySelector("input"), input);
+  assert.ok(panel.element.querySelector("input") === input);
   assert.equal(input.value, "hea");
   panel.update({ docId: "doc" });
   await shows(["Heat"]);

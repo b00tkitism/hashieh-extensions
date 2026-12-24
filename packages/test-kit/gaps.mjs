@@ -92,14 +92,10 @@ function reflect({
   define(HTMLInputElement.prototype, {
     webkitdirectory: boolean("webkitdirectory"),
   });
-  const { get: ownLabel } = Object.getOwnPropertyDescriptor(
-    HTMLOptionElement.prototype,
-    "label",
-  ) ?? { get: undefined };
   define(HTMLOptionElement.prototype, {
     label: [
       function () {
-        return this.getAttribute("label") ?? ownLabel?.call(this) ?? this.text;
+        return this.getAttribute("label") || this.text;
       },
       text("label")[1],
     ],
@@ -195,25 +191,22 @@ const states = (modals, disabled, customElements) => ({
  * What an escape sequence stands for is known to happy-dom only in quotes, and a
  * quote not even there. `CSS.escape` makes them, for each id with a digit first.
  */
-const readable = (selector) =>
-  selector
-    .replace(
-      /(["'])((?:(?!\1)[^\\]|\\.)*)\1/gs,
-      (_, quote, inner) =>
-        quote +
-        inner.replace(
-          /\\([\\"'])/g,
-          (_, each) => `\\${each.charCodeAt(0).toString(16)} `,
-        ) +
-        quote,
-    )
-    .replace(
-      /([#.])((?:[\w\u00a0-\uffff-]|\\[\da-f]{1,6}\s?|\\.)+)(?=[^"'\]]*(?:$|[\s[:>+~,.#()]))/gi,
-      (all, kind, name) =>
-        /\\[\da-f]/i.test(name)
-          ? `[${kind === "#" ? "id" : "class~"}="${name}"]`
-          : all,
+function readable(selector) {
+  const hex = (name) =>
+    name.replace(
+      /\\([\\"'])/g,
+      (_, each) => `\\${each.charCodeAt(0).toString(16)} `,
     );
+  return selector.replace(
+    /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[#.](?:[\w\u00a0-\uffff-]|\\[\da-f]{1,6}\s?|\\.)+/gis,
+    (part) => {
+      const [first] = part;
+      if (/["']/.test(first)) return first + hex(part.slice(1, -1)) + first;
+      if (!/\\[\da-f]/i.test(part)) return part;
+      return `[${first === "#" ? "id" : "class~"}="${hex(part.slice(1))}"]`;
+    },
+  );
+}
 
 function selectors({ customElements }, dom, modals, disabled) {
   const { PropertySymbol, QuerySelector, SelectorItem, SelectorParser } = dom;

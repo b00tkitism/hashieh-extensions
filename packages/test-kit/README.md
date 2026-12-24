@@ -324,6 +324,9 @@ computed styles, `DragEvent` and `CompositionEvent`.
   `for (const place of [window, globalThis]) t.mock.method(place, "matchMedia", fake)`.
   `alert`, `confirm` and `prompt` do not exist until you set both, and you delete
   the one on `globalThis` after the test.
+- **Comparing elements and events:** write `assert.ok(element === other)`. If
+  `assert.equal(element, other)` fails, Node describes the whole page for its
+  message, which takes gigabytes of memory, and the test seems to hang.
 - **Links and forms:** one that no handler prevents changes `location` and loads
   nothing. Check `event.defaultPrevented`, not the address.
 - **Pictures:** an `Image` with a `blob:` address never loads, and a broken one

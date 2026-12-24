@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { createWorkspace } from "@affine-ext/test-kit";
 import { openBrowser } from "@affine-ext/test-kit/browser";
 import { build } from "esbuild";
@@ -234,13 +235,11 @@ export async function compare(t) {
   const [kit, chromium] = await Promise.all([openKit(t), openChromium(t)]);
   const different = [];
   const check = (title, own, real) => {
-    try {
-      assert.deepEqual(own, real);
-    } catch {
-      different.push(
-        `${title}\n  kit      ${JSON.stringify(own)}\n  Chromium ${JSON.stringify(real)}`,
-      );
-    }
+    // Not by `assert`, which needs gigabytes to describe a long difference.
+    if (isDeepStrictEqual(own, real)) return;
+    different.push(
+      `${title}\n  kit      ${JSON.stringify(own)}\n  Chromium ${JSON.stringify(real)}`,
+    );
   };
   for (const kind of ["lists", "fields", "flows"]) {
     for (const [index, page] of pages[kind].entries()) {

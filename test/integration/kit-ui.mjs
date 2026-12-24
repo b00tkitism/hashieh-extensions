@@ -330,7 +330,7 @@ test("a press is that of a mouse, and window.event ends with it", async (t) => {
     ["pointerup", "mouse", true],
     ["click", "mouse", true],
   ]);
-  assert.equal(window.event, undefined);
+  assert.ok(window.event === undefined);
   assert.throws(() => ui.fill("Kind", "b"), /"b" of "Kind" is disabled/);
 });
 
@@ -340,11 +340,13 @@ test("an element that draws later is not hurried", async (t) => {
   let go;
   const wait = new Promise((done) => (go = done));
   const drawn = [];
+  let asked = 0;
   customElements.define(
     "x-later",
     class extends LitElement {
       count = 0;
       async scheduleUpdate() {
+        asked++;
         if (this.count) await wait;
         super.scheduleUpdate();
       }
@@ -359,7 +361,9 @@ test("an element that draws later is not hurried", async (t) => {
     },
   );
   await open("<x-later></x-later>");
+  asked = 0;
   ui.click("More");
+  assert.equal(asked, 1);
   await settled();
   assert.deepEqual(drawn, [0]);
   go();
