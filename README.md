@@ -163,7 +163,7 @@ The class names that the host gives its own elements are private and can change 
 
 ### Rehearse an AFFiNE upgrade
 
-From this directory, run `python3 -B ../affine/packages/frontend/plugin-host/upgrade.py` with Python 3.10+ and a clean, full checkout of the fork's release branch. It resolves upstream `canary` to a commit and replays every commit of the fork, in order, in a temporary clone: the first three (host, seams, distribution) and each later fix. History is never rewritten to keep that number. Review every overlapping upstream path and the final JSON report. The default run leaves the checkout and branches unchanged. `tools/extensions/README.md` of the fork is the runbook: release tags, keeping a candidate branch, what is resolved automatically, and the checks that run on a pushed candidate.
+From this directory, run `python3 -B ../affine/packages/frontend/plugin-host/upgrade.py` with Python 3.10+ and a clean, full checkout of the fork's release branch. It resolves upstream `canary` to a commit and moves the fork there in a temporary clone, as three commits: host, seams and distribution. The published history stays as it is. With `--look` it only lists the files that conflict. When a person has to decide, it keeps the clone, and the decision is saved for the next time. Review every overlapping upstream path and the final JSON report. The default run leaves the checkout and branches unchanged. `tools/extensions/README.md` of the fork is the runbook: release tags, keeping a candidate branch, how to resolve a conflict, and the checks that run on a pushed candidate.
 
 The SDK builds independently. For a release, use a trusted, typechecked fork with dependencies installed and declarations emitted:
 
