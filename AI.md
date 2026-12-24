@@ -142,20 +142,22 @@ answer schema. It needs a server that supports it: check `availability().chat`.
 ```ts
 import type { AIMessage, AIToolCall } from "@affine-ext/api";
 
-const messages: AIMessage[] = [{ role: "user", content: question }];
-for (let step = 0; step < 8; step++) {
-  const toolCalls: AIToolCall[] = [];
-  let content = "";
-  for await (const event of ctx.ai.chat({ messages, instructions, tools })) {
-    if (event.type === "text") content += event.text;
-    if (event.type === "tool-call") {
-      toolCalls.push({ id: event.id, name: event.name, input: event.input });
+async function answer(question: string) {
+  const messages: AIMessage[] = [{ role: "user", content: question }];
+  for (let step = 0; step < 8; step++) {
+    const toolCalls: AIToolCall[] = [];
+    let content = "";
+    for await (const event of ctx.ai.chat({ messages, instructions, tools })) {
+      if (event.type === "text") content += event.text;
+      if (event.type === "tool-call") {
+        toolCalls.push({ id: event.id, name: event.name, input: event.input });
+      }
     }
-  }
-  if (!toolCalls.length) return content;
-  messages.push({ role: "assistant", content, toolCalls });
-  for (const { id, name, input } of toolCalls) {
-    messages.push({ role: "tool", toolCallId: id, content: await run(name, input) });
+    if (!toolCalls.length) return content;
+    messages.push({ role: "assistant", content, toolCalls });
+    for (const { id, name, input } of toolCalls) {
+      messages.push({ role: "tool", toolCallId: id, content: await run(name, input) });
+    }
   }
 }
 ```
@@ -229,7 +231,7 @@ So write the `description` of your plugin and the titles of its commands for
 people. You need no tool of your own for that.
 
 ```ts
-import { defineAITool, PluginError } from "@affine-ext/api";
+import { defineAITool, PluginError, type PluginContext } from "@affine-ext/api";
 
 export const findCards = defineAITool({
   id: "flashcards.find",
@@ -251,14 +253,14 @@ export const findCards = defineAITool({
       throw new PluginError("invalid", `Decks: ${Object.keys(decks).join(", ")}`);
     }
     const blocks = await docs.readBlocks(workspace, docId);
-    return blocks
+    return (blocks ?? [])
       .filter((block) => block.text?.includes(word))
       .slice(0, 20)
       .map((block) => block.text!.slice(0, 500));
   },
 });
 
-export function activate(ctx) {
+export function activate(ctx: PluginContext) {
   ctx.ai.registerTool(findCards);
 }
 ```
@@ -518,13 +520,13 @@ const { status, results, undo } = await ctx.ai.review({
     {
       docId: today,
       operations: [
-        { type: "block.delete", blockId: task.id, expected: { text: task.text } },
+        { type: "block.delete", blockId: finished.id, expected: { text: finished.text } },
       ],
     },
     {
       docId: archive,
       operations: [
-        { type: "block.insert", blocks: [{ flavour: "affine:paragraph", text: task.text }] },
+        { type: "block.insert", blocks: [{ flavour: "affine:paragraph", text: finished.text }] },
         { type: "doc.meta", expected: { favorite: false }, patch: { favorite: true } },
       ],
     },
@@ -556,6 +558,8 @@ change depends on: with `{ text }` alone, a person can still tick the checkbox o
 block meanwhile. `text.replace` always needs the exact old text.
 
 ```ts
+import type { AIEditPlan } from "@affine-ext/api";
+
 const plan: AIEditPlan = {
   summary: "Replace one word in the current document.",
   operations: [
@@ -603,6 +607,16 @@ removed block can hold blocks up to twelve levels deep.
 ### Actions of your own
 
 ```ts
+const inputSchema = {
+  type: "object",
+  properties: {
+    text: { type: "string", maxLength: 200 },
+    day: { type: "string", maxLength: 10 },
+  },
+  required: ["text", "day"],
+  additionalProperties: false,
+} as const;
+
 ctx.ai.registerTool({
   id: "reminders.add",
   description: "Suggest a reminder for the user.",
@@ -658,6 +672,8 @@ not known.
 `editor: "edgeless"` on a tool that only makes sense beside a canvas:
 
 ```ts
+import type { AIEditPlan } from "@affine-ext/api";
+
 const diagram: AIEditPlan = {
   summary: "Connect the two proposed steps.",
   operations: [

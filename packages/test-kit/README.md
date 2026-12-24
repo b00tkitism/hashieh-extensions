@@ -18,6 +18,7 @@ test("offline changes arrive after reconnect", async (t) => {
   t.after(() => lab.dispose());
   const a = await lab.editor("A");
   const b = await lab.editor("B");
+  /** @type {import("@affine-ext/test-kit").TestRelease} */
   const release = {
     manifest: {
       id: "org.example.notes",
@@ -35,10 +36,10 @@ test("offline changes arrive after reconnect", async (t) => {
   a.setOnline(false);
   a.doc.transact(() => a.doc.setText("first", "Review"));
   await lab.sync();
-  assert.equal(b.doc.block("first").text, "Draft");
+  assert.equal(b.doc.block("first")?.text, "Draft");
   a.setOnline(true);
   await lab.sync();
-  assert.equal(b.doc.block("first").text, "Review");
+  assert.equal(b.doc.block("first")?.text, "Review");
 });
 ```
 
@@ -320,7 +321,8 @@ view inside the action:
 
 ```js
 await expectNoLeaks(editor, async () => {
-  const view = editor.exports.open();
+  const { open } = /** @type {{ open(): { ready: Promise<void>, dispose(): void } }} */ (editor.exports);
+  const view = open();
   await view.ready;
   view.dispose();
 });
@@ -355,10 +357,12 @@ for proposed edits. Its normal `activate` callback registers tools through
 
 ```js
 const tool = editor.tools.list().find(item => item.kind === "propose-edit");
+assert(tool);
 const result = await editor.tools.invoke(tool, { replacement: "Updated" });
-const review = editor.tools.review(result.proposalId);
-assert.equal(review.state().status, "reviewing");
-assert.equal((await review.approve()).status, "applied");
+const { proposalId } = /** @type {{ proposalId: string }} */ (result);
+const review = editor.tools.review(proposalId);
+assert.equal(review?.state()?.status, "reviewing");
+assert.equal((await review?.approve())?.status, "applied");
 editor.undo();
 editor.redo();
 ```

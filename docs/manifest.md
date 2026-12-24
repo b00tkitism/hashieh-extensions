@@ -89,6 +89,8 @@ A command is offered for one block at a time, unless it sets `multiple`. Its han
 `commands.present` shows the state of a command, or a menu of choices. The handler gets the ID of the choice as its second argument. Presenters only work in an active plugin, so add `onDoc` to `activation`:
 
 ```ts
+import type { Selection } from "@affine-ext/api";
+
 ctx.commands.present("words.color", (targets) => ({
   active: targets.some((at) => colorOf(at)),
   items: colors.map(({ id, title }) => ({ id, title })),
@@ -109,6 +111,8 @@ ctx.commands.register("words.color", (targets, choice) => {
 ```
 
 ```ts
+import type { DocsTarget } from "@affine-ext/api";
+
 ctx.commands.register("words.report", async (arg) => {
   const target = arg as DocsTarget | undefined;
   for (const id of target?.docIds ?? []) {
@@ -130,6 +134,8 @@ Running a declared command, showing a declared view or calling a [declared AI to
 **`activate` has 10 seconds.** A start that takes longer or throws counts as failed, and after three failed starts in a row the plugin stays off until the user enables it. It works on your desk, then fails on a phone with a slow or lost connection, if `activate` waits for a server:
 
 ```ts
+import type { PluginContext } from "@affine-ext/api";
+
 export async function activate(ctx: PluginContext) {
   await login(ctx); // Wrong: offline, the plugin never starts.
   await firstSync(ctx);
@@ -140,6 +146,8 @@ export async function activate(ctx: PluginContext) {
 Register first, and start the network work without waiting for it:
 
 ```ts
+import type { PluginContext } from "@affine-ext/api";
+
 export function activate(ctx: PluginContext) {
   ctx.commands.register("words.sync", () => firstSync(ctx));
   void login(ctx)
@@ -202,6 +210,8 @@ A new version never replaces the approved one by itself. In **Settings → Plugi
 `ctx.plugin.activationReason` tells you why the plugin starts: `install`, `update`, `rollback` or `startup`. After an update or a rollback, `ctx.plugin.previousVersion` is the version that ran before:
 
 ```ts
+import type { PluginContext } from "@affine-ext/api";
+
 export function activate(ctx: PluginContext) {
   if (ctx.plugin.activationReason === "update") showNews(ctx);
 }
@@ -216,6 +226,8 @@ Raise `settingsVersion` in the manifest, which is 1 by default, only when an old
 ```
 
 ```ts
+import type { PluginModule } from "@affine-ext/api";
+
 export const migrateSettings: PluginModule["migrateSettings"] = (values, previousSettingsVersion) =>
   typeof values.size === "string" ? { ...values, size: Number(values.size) } : values;
 ```

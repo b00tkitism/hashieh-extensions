@@ -85,6 +85,12 @@ For development, stay in `hello-example/` and run `node ../packages/cli/bin.mjs 
 
 Review the source URL, ID, permissions and fingerprint. Web and mobile web check `/api/auth/session` before applying account preferences. Changing the source URL or any listed file requires fresh approval, including updates that keep the same version. Network plugins run as trusted renderer code on all clients.
 
+## Guides
+
+Start at [docs/index.md](docs/index.md). It leads to the guides for the manifest,
+[the editor](docs/editor.md), [AI](AI.md), [debugging](docs/debugging.md) and
+[publishing](docs/publishing.md). `npm test` compiles every code snippet in them.
+
 ## Examples
 
 Small plugins to read and copy. None of them is in the marketplace. Each has a
@@ -107,7 +113,7 @@ an author would, from the packed SDK.
 **Files.** Hold every file you store, or AFFiNE will delete it as unused:
 
 ```ts
-const key = await ctx.storage.blobs.put(file, { ref: { doc, block } });
+const key = await ctx.storage.blobs.put(file, { ref: { doc: docId, block: blockId } });
 ```
 
 `put` resolves when the file is safe on this device, before it is uploaded. Use `watch` for the upload, or `waitForUpload` when another device needs the file at once. Use `retain` and `release` when the file moves to another block, in the same `transact` as the change to your records, and `list` to see what your plugin holds. After a while the server deletes a file that nothing holds. If you hold one again later, call `retry` to make sure that the server has it. [`blobs.d.ts`](packages/api/types/blobs.d.ts) has the exact rules. Plugins from before `retain` keep a file by writing its key as a whole string in a record, in workspace storage or in a property of their block.
@@ -236,6 +242,8 @@ The editor supplies a plain snapshot. A palette or keyboard invocation has no ar
 Request `workspace.write` and set `editor.write` for editing commands. Recheck the target with `selection.isValid` after any asynchronous prompt. It notices edits by others and works for hovered blocks, images, canvas blocks and markers. `isCurrent` also asks whether the user still has the same thing selected. For example, to bold the current selection:
 
 ```ts
+import type { PluginContext, Selection } from "@affine-ext/api";
+
 async function emphasize(ctx: PluginContext, at: Selection) {
   const doc = await ctx.docs.current();
   if (!doc?.canWrite || doc.id !== at.doc || at.offset < 0 ||

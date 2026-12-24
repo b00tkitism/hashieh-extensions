@@ -152,13 +152,19 @@ affine-plugin dev --with block-index.zip
 To publish types for your own exports, write `exports.d.ts` next to the manifest. It is published alone: import types from `@affine-ext/api`, but not from your other files. Use it in `activate` so that TypeScript compares the two:
 
 ```ts
+import type { PluginContext } from "@affine-ext/api";
 import type { Greeter } from "./exports";
+
 export function activate(ctx: PluginContext): Greeter {
+  return { greet: (name) => `Hello, ${name}` };
+}
 ```
 
 To have calls of `plugins.invoke`, `plugins.call`, `plugins.exports` and `plugins.on` checked without naming a type each time, also describe your plugin in `PluginContracts`:
 
 ```ts
+import type { Greeter } from "./exports";
+
 declare module "@affine-ext/api" {
   interface PluginContracts {
     "org.example.provider": {

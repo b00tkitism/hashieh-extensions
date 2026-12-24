@@ -43,6 +43,8 @@ The run's signal aborts when the workspace closes. Pass it to every request, and
 If a service answers 429 or 503, pass its `Retry-After` on. The schedule does not run again earlier:
 
 ```ts
+import { PluginError } from "@affine-ext/api";
+
 const seconds = Number(response.headers.get("retry-after")) || 60;
 throw new PluginError("busy", "The service is busy", {
   retryAfterMs: seconds * 1000,
@@ -56,9 +58,14 @@ throw new PluginError("busy", "The service is busy", {
 A request can succeed while its answer is lost, for example on a train. Save a change before you send it, with a random key, and send the same key on every attempt:
 
 ```ts
-ctx.storage.device.set(`change:${id}`, { key: crypto.randomUUID(), done, base: task.version });
-// later, and again after each failure
-headers: { "idempotency-key": change.key, "if-match": String(change.base) }
+const change = { key: crypto.randomUUID(), done, base: task.version };
+ctx.storage.device.set(`change:${id}`, change);
+// Send this, and after a failure send the same again.
+await ctx.net.fetch(url, {
+  method: "PATCH",
+  headers: { "idempotency-key": change.key, "if-match": String(change.base) },
+  body: JSON.stringify({ done: change.done }),
+});
 ```
 
 If the user changes the same thing again before you have the answer, keep the edit that was sent and its key. Send it once more, and then the newer one. An edit with a new key in its place looks like a conflict with someone else, because the service may have saved the first.
@@ -74,6 +81,8 @@ Entering or removing a token needs the same lock. Abort the sync that is running
 ## Sockets
 
 ```ts
+import { PluginError, type PluginContext } from "@affine-ext/api";
+
 async function listen(ctx: PluginContext, url: string) {
   for (let failures = 0; !ctx.signal.aborted; failures++) {
     try {
