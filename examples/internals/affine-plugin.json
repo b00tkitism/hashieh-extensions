@@ -1,0 +1,26 @@
+{
+  "id": "org.example.meter",
+  "name": "Meter block",
+  "description": "An example of the internals tier: a block with its own schema and Lit view.",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "tier": "internals",
+  "engines": { "affine": "~0.27.5" },
+  "platforms": ["web", "desktop", "mobile"],
+  "main": "dist/renderer.js",
+  "activation": [
+    "onBlock:org.example.meter:meter",
+    "onCommand:org.example.meter.insert"
+  ],
+  "capabilities": ["workspace.write"],
+  "contributes": {
+    "blockFlavours": ["org.example.meter:meter"],
+    "commands": [
+      {
+        "id": "org.example.meter.insert",
+        "title": "Add a meter",
+        "editor": { "surfaces": ["slash", "mobile"], "write": true }
+      }
+    ]
+  }
+}

@@ -85,6 +85,21 @@ For development, stay in `hello-example/` and run `node ../packages/cli/bin.mjs 
 
 Review the source URL, ID, permissions and fingerprint. Web and mobile web check `/api/auth/session` before applying account preferences. Changing the source URL or any listed file requires fresh approval, including updates that keep the same version. Network plugins run as trusted renderer code on all clients.
 
+## Examples
+
+Small plugins to read and copy. None of them is in the marketplace. Each has a
+test against the real host, and `npm run test:examples -- ../affine` runs them as
+an author would, from the packed SDK.
+
+| Example | What it shows |
+| --- | --- |
+| [board](examples/board/renderer.ts) | Note metadata and properties, saved views for everyone, live updates, read-only members |
+| [assistant](examples/assistant/renderer.ts) | A streamed answer with Stop, a message for every AI error, a read tool and a proposed edit |
+| [editor](examples/editor/renderer.ts) | Text replacement, a completion list, highlighting, a key, a block that holds lines |
+| [react-panel](examples/react-panel/renderer.tsx) | A React panel beside a note that keeps its state between notes |
+| [lit-panel](examples/lit-panel/renderer.ts) | A Lit page with its own elements, safe to turn off and on |
+| [internals](examples/internals/renderer.ts) | A block with its own schema and view, for one AFFiNE version |
+
 ## Contracts
 
 [`packages/api/index.d.ts`](packages/api/index.d.ts) is the stable contract. The SDK provides React and Lit slot mounts. Declare every command, slot, platform, dependency and requested capability. [The manifest guide](docs/manifest.md) lists the slots with their props, the rules for IDs, activation events and shortcuts. Return a disposable from every mount. Give it an `update`, or use `mountReact` or `mountLit`, and the view keeps its focus, scroll position and typed text when its props change. [`mount.d.ts`](packages/api/types/mount.d.ts) has the contract. Pass `mountLit` a class, not a global tag name, or the plugin fails when someone turns it off and on. Use `DocHandle.transact` for writes. Uninstall clears plugin device preferences, secrets and SDK local collections. Synced block, workspace, user and blob data remain, because other members and devices may use them. **Workspace data…** in the details of a plugin that is off shows what it keeps in the workspace, and deletes that after a confirmation. It needs write access and leaves the text of notes, custom blocks and the files themselves. To offer a reset of your own, use `storage.workspace.clear()` and `storage.user.clear()`.

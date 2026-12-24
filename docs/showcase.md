@@ -8,7 +8,9 @@ second person, a phone or a desktop only). It changes only a note called
 what it made. The SDK cannot delete notes for good, so those end up in the
 trash.
 
-It is an example. It is never installed by default.
+It is an example. It is never installed by default. It is a plugin of the stable
+tier, so it shows `@affine-ext/api` only. The internals tier has its own example,
+[`examples/internals`](../examples/internals/renderer.ts).
 
 ## Offer it in a catalog
 

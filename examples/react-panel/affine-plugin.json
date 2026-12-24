@@ -1,0 +1,20 @@
+{
+  "id": "org.example.outline",
+  "name": "Outline panel",
+  "description": "An example: a React panel beside a note that lists its headings.",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "tier": "stable",
+  "platforms": ["web", "desktop", "mobile"],
+  "main": "dist/renderer.js",
+  "activation": ["onSlot:doc.sidebar"],
+  "contributes": {
+    "slots": [
+      {
+        "id": "org.example.outline.panel",
+        "slot": "doc.sidebar",
+        "title": "Outline"
+      }
+    ]
+  }
+}

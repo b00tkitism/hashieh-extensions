@@ -1,0 +1,23 @@
+{
+  "id": "org.example.board",
+  "name": "Status board",
+  "description": "An example: the notes in columns by a Status property, with saved views.",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "tier": "stable",
+  "platforms": ["web", "desktop", "mobile"],
+  "main": "dist/renderer.js",
+  "activation": ["onCommand:org.example.board.open"],
+  "capabilities": ["storage"],
+  "optionalCapabilities": ["workspace.write"],
+  "contributes": {
+    "views": [{ "id": "org.example.board.board", "title": "Status board" }],
+    "commands": [
+      { "id": "org.example.board.open", "title": "Open the status board" },
+      {
+        "id": "org.example.board.reset",
+        "title": "Delete the saved board views"
+      }
+    ]
+  }
+}

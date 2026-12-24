@@ -1,0 +1,17 @@
+{
+  "id": "org.example.tags",
+  "name": "Tag overview",
+  "description": "An example: a Lit page that counts the notes of each tag.",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "tier": "stable",
+  "platforms": ["web", "desktop", "mobile"],
+  "main": "dist/renderer.js",
+  "activation": ["onCommand:org.example.tags.open"],
+  "contributes": {
+    "views": [{ "id": "org.example.tags.overview", "title": "Tag overview" }],
+    "commands": [
+      { "id": "org.example.tags.open", "title": "Show the tag overview" }
+    ]
+  }
+}

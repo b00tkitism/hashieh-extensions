@@ -1,0 +1,51 @@
+{
+  "id": "org.example.assistant",
+  "name": "Note assistant",
+  "description": "An example: questions about a note with a streamed answer and Stop, and two tools for AFFiNE chat.",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "tier": "stable",
+  "platforms": ["web", "desktop", "mobile"],
+  "main": "dist/renderer.js",
+  "activation": [
+    "onCommand:org.example.assistant.open",
+    "onAITool:org.example.assistant.outline",
+    "onAITool:org.example.assistant.retitle"
+  ],
+  "capabilities": ["ai.generate", "ai.tools", "workspace.write"],
+  "contributes": {
+    "views": [
+      {
+        "id": "org.example.assistant.panel",
+        "title": "Note assistant",
+        "location": "sidebar",
+        "keepMounted": true
+      }
+    ],
+    "commands": [
+      {
+        "id": "org.example.assistant.open",
+        "title": "Ask about this note",
+        "editor": { "surfaces": ["more", "slash", "mobile"] }
+      }
+    ],
+    "aiTools": [
+      {
+        "id": "org.example.assistant.outline",
+        "description": "List the headings of the open note.",
+        "kind": "read"
+      },
+      {
+        "id": "org.example.assistant.retitle",
+        "description": "Propose a new first heading for the open note.",
+        "kind": "propose-edit",
+        "inputSchema": {
+          "type": "object",
+          "properties": { "title": { "type": "string", "maxLength": 200 } },
+          "required": ["title"],
+          "additionalProperties": false
+        }
+      }
+    ]
+  }
+}

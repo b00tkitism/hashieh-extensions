@@ -1,0 +1,30 @@
+{
+  "id": "org.example.editor",
+  "name": "Writing helpers",
+  "description": "An example: a text replacement, a completion list, highlighting, a key and a box that holds lines.",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "tier": "stable",
+  "platforms": ["web", "desktop", "mobile"],
+  "main": "dist/renderer.js",
+  "activation": [
+    "onDoc",
+    "onCommand:org.example.editor.box",
+    "onBlock:org.example.editor:box"
+  ],
+  "capabilities": ["workspace.write"],
+  "contributes": {
+    "blockFlavours": ["org.example.editor:box"],
+    "commands": [
+      {
+        "id": "org.example.editor.box",
+        "title": "Add a callout box",
+        "editor": {
+          "surfaces": ["slash", "mobile"],
+          "aliases": ["callout"],
+          "write": true
+        }
+      }
+    ]
+  }
+}
