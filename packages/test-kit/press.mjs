@@ -197,6 +197,13 @@ export function createHands(window, body) {
     return element.form.requestSubmit();
   }
 
+  /** The key of a keyboard that gives this one, but for signs. */
+  const codeOf = (key) => {
+    if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
+    if (/^\d$/.test(key)) return `Digit${key}`;
+    if (key === " ") return "Space";
+    return key.length > 1 ? key : "";
+  };
   /** Press a key on it and let go. */
   function type(target, key, modifiers) {
     const hadFocus = target === deepActive(document);
@@ -210,6 +217,7 @@ export function createHands(window, body) {
         to,
         new window.KeyboardEvent(type, {
           key,
+          code: codeOf(key),
           bubbles: true,
           cancelable: true,
           composed: true,

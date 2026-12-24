@@ -334,7 +334,7 @@ computed styles, `DragEvent` and `CompositionEvent`.
 - **Not there at all:** these throw, so ask first whether they exist:
   `Option`, `Highlight`, `Worker`, `indexedDB`, `requestIdleCallback`,
   `visualViewport`, `document.fonts`, `document.execCommand`,
-  `document.caretRangeFromPoint` and `navigator.storage`.
+  `document.caretRangeFromPoint`, `navigator.storage` and `Notification`.
 - **Observers and scrolling:** `ResizeObserver` and `IntersectionObserver` never
   report. A changed `scrollTop` is kept but sends no `scroll`: dispatch one.
 - **Chosen files:** `input.files` that a test set itself has no `item()`. Use
@@ -362,9 +362,11 @@ computed styles, `DragEvent` and `CompositionEvent`.
   between two elements of one shadow root also reach that listener. There is no
   `assignedSlot`, and no `slotchange` is sent.
 - **Selectors:** `:hover`, `:active`, `:default`, `:in-range`, `:out-of-range` and
-  `:popover-open` fit nothing.
+  `:popover-open` fit nothing, and neither does `[data-x="two words" i]`. With
+  `li ~ li.a`, `querySelectorAll` can give an element twice.
 - **Selection:** `selectionchange` is sent at once for each change, not later for
-  all. A selection or range in text that is removed stays in that text.
+  all. A selection or range in text that is removed stays in that text, and does
+  not move with text that is inserted before it.
 - **Styles:** `:host { display: none }` can lose against the styles of AFFiNE. Use
   the `hidden` attribute. Rules in `@layer` and nested ones, such as
   `.menu { &.closed { … } }`, do not apply, so what they hide counts as shown.
@@ -373,9 +375,13 @@ computed styles, `DragEvent` and `CompositionEvent`.
   attribute always counts as closed.
 - **Elements:** what `connectedCallback` and the other callbacks throw reaches the
   caller of `append`, `remove` or `setAttribute`. Do not catch it there.
-- **Text fields:** `setRangeText(text, start, end, "end")` puts the caret at the end
-  of all text. Check the caret in a browser. A `<textarea>` keeps `\r\n` in its
-  value, and `cloneNode` does not copy what is checked or chosen.
+- **Text:** `innerText` has other line breaks than in a browser, and none for
+  `<br>`. Compare `textContent`.
+- **Text fields:** a `type="number"` field keeps `1,5`, which a browser refuses,
+  and in a field that nobody used yet the caret is at the end, not at the start.
+  `setRangeText(text, start, end, "end")` puts the caret at the end of all text.
+  Check the caret in a browser. A `<textarea>` keeps `\r\n` in its value, and
+  `cloneNode` does not copy what is checked or chosen.
 - **Mouse events:** `pageX` and `pageY` are always 0. Use `clientX` and `clientY`.
 
 To run the same view in a real page, give its function to the browser. It must

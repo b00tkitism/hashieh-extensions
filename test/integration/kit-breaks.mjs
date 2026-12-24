@@ -239,21 +239,6 @@ const breaks = {
       "",
     ],
     [
-      "brackets in a selector",
-      'rest = rest.replace(/\\([^()]*\\)|\\[[^[\\]]*\\]/g, "");',
-      "",
-    ],
-    [
-      "brackets in brackets",
-      "for (let before; before !== rest; )",
-      "for (let before; !before; )",
-    ],
-    [
-      "quotes in a selector",
-      `selector.replace(/"[^"]*"|'[^']*'/g, "")`,
-      "selector",
-    ],
-    [
       "one selector of a list",
       ".some((each) =>\n      (each.match",
       ".every((each) =>\n      (each.match",
@@ -365,12 +350,7 @@ const breaks = {
       ' || option.closest("optgroup[disabled]")',
       "",
     ],
-    [
-      "a chooser that stays open",
-      "openOf(window).choosers.delete(input);",
-      "",
-      "only a second answer without a press would tell",
-    ],
+    ["a chooser that stays open", "openOf(window).choosers.delete(input);", ""],
     [
       "the focus in another editor",
       "if (!isFree && !outward(active).includes(body))",
@@ -468,6 +448,21 @@ const breaks = {
     ],
   ],
   "gaps.mjs": [
+    [
+      "brackets in a selector",
+      'rest = rest.replace(/\\([^()]*\\)|\\[[^[\\]]*\\]/g, "");',
+      "",
+    ],
+    [
+      "brackets in brackets",
+      "for (let before; before !== rest; )",
+      "for (let before; !before; )",
+    ],
+    [
+      "quotes in a selector",
+      `selector.replace(/"[^"]*"|'[^']*'/g, "")`,
+      "selector",
+    ],
     ["autofocus as a property", 'autofocus: boolean("autofocus"),', ""],
     ["aria properties", "nullable(`aria-${name.toLowerCase()}`)", "[]"],
     ["draggable", 'this.setAttribute("draggable", !!value);', ""],
@@ -477,7 +472,7 @@ const breaks = {
       "modals.has(element) && element.open && element.isConnected",
       "false",
     ],
-    [":enabled", '!element.matches(":disabled"),\n  "focus', 'true,\n  "focus'],
+    [":enabled", '!element.matches(":disabled"),\n  focus', "true,\n  focus"],
     [
       ":dir",
       "(element, wanted) => direction(element) === wanted.trim()",
@@ -486,7 +481,7 @@ const breaks = {
     ["a form in a selector", "node[PropertySymbol.proxy] ?? node", "node"],
     [
       "an answer that is remembered",
-      "if (changes.test(selector))",
+      "if (changing.test(selector))",
       "if (false)",
     ],
     [
@@ -502,6 +497,20 @@ const breaks = {
       "undefined",
     ],
     ["overflow", 'return name === "overflow-x" ? x : y;', 'return "visible";'],
+    [
+      "a style that others change",
+      "if (ask(element, selector, ...rest) === was) continue;",
+      "continue;",
+    ],
+    ["a change by a script", "        changes++;", ""],
+    ["a style that forgets too much", "classList?.contains(name)", "false"],
+    [":defined in another window", "ownerDocument.defaultView?", "globalThis"],
+    [
+      "contenteditable without a value",
+      '("contenteditable") === ""',
+      '("contenteditable") === "none"',
+    ],
+    ["one kind of data", "type === kindOf(format)", "true"],
     ["the files of a drop", "init?.dataTransfer ?? null", "null"],
     ["the kinds of a drop", '.concat(files ? "Files" : [])', ""],
     ["the way of a selection", '? "forward"', '? "backward"'],

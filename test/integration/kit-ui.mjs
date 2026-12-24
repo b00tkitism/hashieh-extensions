@@ -55,6 +55,27 @@ async function setup(t, dom = true) {
 const limit = { timeout: 20_000 };
 const settled = () => new Promise((done) => setTimeout(done, 20));
 
+test("a chooser is answered once", limit, async (t) => {
+  const { ui, open } = await setup(t);
+  const content = await open("<button>Upload</button><input type=file hidden>");
+  const [button, input] = content.children;
+  button.onclick = () => input.click();
+  ui.click("Upload");
+  await ui.chooseFiles(new File(["a"], "a.txt"));
+  assert.equal(input.files[0].name, "a.txt");
+  await assert.rejects(ui.chooseFiles(new File(["b"], "b.txt")), /Timed out/);
+});
+
+test("another window defines its own elements", limit, async (t) => {
+  await setup(t);
+  customElements.define("x-known", class extends HTMLElement {});
+  const other = new window.constructor();
+  t.after(() => other.happyDOM.close());
+  const isDefined = ({ document }) =>
+    document.createElement("x-known").matches(":defined");
+  assert.deepEqual([window, other].map(isDefined), [true, false]);
+});
+
 test("a React form takes what fill and click do", async (t) => {
   const { lab, ui, open } = await setup(t);
   const { createElement: h, useState } = lab.modules.react;

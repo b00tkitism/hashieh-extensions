@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createWorkspace } from "@affine-ext/test-kit";
 
+const checkout =
+  process.argv[2] === "-" ? undefined : (process.argv[2] ?? "../affine");
 const id = "org.example.mount";
 const manifest = {
   id,
@@ -29,7 +31,7 @@ const open = async (t, activate, options) => {
   const lab = await createWorkspace({
     dom: true,
     ...options,
-    checkout: process.env.AFFINE_CHECKOUT,
+    checkout,
   });
   t.after(() => lab.dispose());
   const editor = await lab.editor("A");

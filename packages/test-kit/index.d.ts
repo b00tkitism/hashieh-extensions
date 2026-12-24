@@ -437,9 +437,10 @@ export interface TestUI {
    * prevents it, Enter submits the form of a field or presses the button that has
    * the focus, Space presses a button or checkbox, and Escape closes a modal
    * dialog. Text is not typed. Throws if the focus is in another editor: press or
-   * fill something in this one first.
+   * fill something in this one first. A letter, a digit and a named key such as
+   * `Enter` send their `code` too. Pass that of another key yourself.
    */
-  press(key: string, modifiers?: { ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; metaKey?: boolean }): void;
+  press(key: string, modifiers?: { code?: string; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; metaKey?: boolean }): void;
   /** Resolves with the first truthy result, or nonempty list, of `check`. */
   waitFor<T>(check: () => T, options?: { timeout?: number }): Promise<NonNullable<T>>;
 }

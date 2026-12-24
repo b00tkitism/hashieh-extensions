@@ -217,6 +217,22 @@ export const facts = {
     });
   },
   events() {
+    const written = () => {
+      const data = new DataTransfer();
+      data.setDragImage(document.body, 0, 0);
+      const of = "text text/plain Text/HTML url".split(" ");
+      const all = () => [...data.types].concat(of.map((x) => data.getData(x)));
+      data.setData("text", "a");
+      data.setData("text/html", "<b>a</b>");
+      const first = all();
+      data.setData("text/plain", "b");
+      data.setData("URL", "https://example.test/");
+      const second = all();
+      data.clearData("text/html");
+      const third = all();
+      data.clearData();
+      return [first, second, third, all()];
+    };
     const data = new DataTransfer();
     data.setData("text/plain", "a");
     const before = [...data.types];
@@ -227,12 +243,22 @@ export const facts = {
     });
     return [
       [before, [...data.types], data.files.length],
+      written(),
       [drop.dataTransfer === data, drop.clientX, drop instanceof MouseEvent],
       [mouse.x, mouse.y, mouse.isTrusted],
       ["Shift", "Control"].map((key) => mouse.getModifierState(key)),
       new CompositionEvent("compositionend", { data: "d" }).data,
       new InputEvent("beforeinput").getTargetRanges(),
     ];
+  },
+  "what can be edited"() {
+    const root = page(
+      '<div contenteditable><i>a</i><b contenteditable="false">a</b></div><div contenteditable="true"></div><div contenteditable="no"></div>',
+    );
+    return [...root.querySelectorAll("*")].map((each) => [
+      each.contentEditable,
+      each.isContentEditable,
+    ]);
   },
   "the direction of a selection"() {
     const [text] = page("abcd").childNodes;
@@ -258,6 +284,101 @@ export const facts = {
     );
   },
 };
+
+const box = '<input id="c" type="checkbox">';
+const button = '<button id="c">A</button>';
+const field = '<input id="c" placeholder="x">';
+const select = '<select id="c"><option value="a">A<option value="b">B</select>';
+const chosen = "#c:has([value=b]:checked) ~ .m";
+/** What `.m` looks like depends on `#c`: a selector, HTML and a script. */
+const states = {
+  checked: ["#c:checked ~ .m", box, (c) => (c.checked = true)],
+  "checked in it": [":has(> :checked) .m", box, (c) => (c.checked = true)],
+  indeterminate: [
+    "#c:indeterminate ~ .m",
+    box,
+    (c) => (c.indeterminate = true),
+  ],
+  "an option": [chosen, select, (c) => (c.options[1].selected = true)],
+  "a value of a select": [chosen, select, (c) => (c.value = "b")],
+  "an index of a select": [chosen, select, (c) => (c.selectedIndex = 1)],
+  value: ["#c:not(:placeholder-shown) ~ .m", field, (c) => (c.value = "b")],
+  "a text": [
+    "#c:valid ~ .m",
+    '<textarea id="c" required></textarea>',
+    (c) => (c.value = "b"),
+  ],
+  "an own message": [
+    "#c:invalid ~ .m",
+    field,
+    (c) => c.setCustomValidity("wrong"),
+  ],
+  reset: [
+    "#c:has(:not(:checked)) ~ .m",
+    '<form id="c"><input type="checkbox"></form>',
+    (c) => c.reset(),
+    (c) => (c.firstChild.checked = true),
+  ],
+  disabled: ["#c:disabled ~ .m", button, (c) => (c.disabled = true)],
+  "a group": [
+    "#c:has(:disabled) ~ .m",
+    `<fieldset id="c"><button>A</button></fieldset>`,
+    (c) => (c.disabled = true),
+  ],
+  open: [
+    "#c[open] ~ .m",
+    '<details id="c"><summary>A</summary></details>',
+    (c) => (c.open = true),
+  ],
+  modal: ["#c:modal ~ .m", '<dialog id="c">A</dialog>', (c) => c.showModal()],
+  focus: ["#c:focus + .m", button, (c) => c.focus()],
+  "focus in it": [":focus-within > .m", button, (c) => c.focus()],
+  blur: ["#c:not(:focus) + .m", button, (c) => c.blur(), (c) => c.focus()],
+  "a class": [".on + .m", button, (c) => (c.className = "on")],
+  "an attribute": [
+    "[aria-expanded=true] ~ .m",
+    button,
+    (c) => c.setAttribute("aria-expanded", "true"),
+  ],
+  "a class further in": [
+    "#c:has(.on) + .m",
+    '<p id="c"><i><b>A</b></i></p>',
+    (c) => (c.querySelector("b").className = "on"),
+  ],
+  "one that comes": [
+    "#c:has(u) + .m",
+    '<p id="c"><i><b>A</b></i></p>',
+    (c) => (c.querySelector("b").innerHTML = "<u>A</u>"),
+  ],
+  "one that goes": [".m:first-child", button, (c) => c.remove()],
+  "nothing in it": ["#c:empty + .m", button, (c) => (c.textContent = "")],
+  "an element that is defined": [
+    ":defined + .m",
+    "<zz-NAME id=c></zz-NAME>",
+    ({ localName }) =>
+      customElements.define(localName, class extends HTMLElement {}),
+  ],
+};
+for (const [title, [selector, html, run, first]] of Object.entries(states)) {
+  facts[`styles by ${title}`] = () =>
+    [false, true].flatMap((shows) =>
+      [false, true].map((inShadow) => {
+        const host = page("");
+        const root = inShadow ? host.attachShadow({ mode: "open" }) : host;
+        const [before, after] = shows ? ["none", "block"] : ["block", "none"];
+        root.innerHTML = `<style>.m{display:${before}} ${selector}{display:${after}}</style><section>${html.replaceAll("NAME", `${shows}-${inShadow}`)}<div class="m"><i>A</i></div></section>`;
+        const c = root.querySelector("#c");
+        first?.(c);
+        const shown = root.querySelector(".m");
+        const seen = () => [getComputedStyle(shown).display];
+        const answer = seen();
+        run(c);
+        answer.push(...seen(), shown.firstChild.checkVisibility());
+        host.remove();
+        return answer;
+      }),
+    );
+}
 
 /** All answers, as text that both sides can compare. */
 export async function askAll() {

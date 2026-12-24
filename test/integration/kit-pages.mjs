@@ -501,6 +501,78 @@ export const flows = [
       ["click", "B"],
     ],
   },
+  ...[
+    [
+      "a checkbox that hides",
+      "#c:checked ~ .m{display:none}",
+      '<input type="checkbox" id="c" data-n="A" aria-label="A">',
+      ["click", "A"],
+      ["click", "A"],
+    ],
+    [
+      "tabs of radio buttons",
+      ".m{display:none} #c:checked ~ .m{display:block}",
+      '<input type="radio" name="r" data-n="A" aria-label="A" checked><input type="radio" name="r" id="c" data-n="B" aria-label="B">',
+      ["click", "B"],
+      ["click", "A"],
+    ],
+    [
+      "a menu by the focus",
+      ".m{display:none} div:focus-within > .m{display:block}",
+      '<button data-n="A">A</button>',
+      ["click", "A"],
+      ["click", "Out"],
+    ],
+    [
+      "a message by the validity",
+      ".m{display:none} input:invalid ~ .m{display:block}",
+      '<input type="email" data-n="A" aria-label="A" value="a@example.test">',
+      ["fill", "A", "zz"],
+      ["fill", "A", "b@example.test"],
+    ],
+    [
+      "a control by the placeholder",
+      "input:placeholder-shown ~ .m{display:none}",
+      '<input placeholder="x" data-n="A" aria-label="A">',
+      ["fill", "A", "zz"],
+      ["fill", "A", ""],
+    ],
+    [
+      "a control by :has(:checked)",
+      ".m{display:none} div:has(:checked) > .m{display:block}",
+      '<input type="checkbox" data-n="A" aria-label="A">',
+      ["click", "A"],
+      ["click", "A"],
+    ],
+    [
+      "a control by the chosen option",
+      ".m{display:none} select:has([value=b]:checked) ~ .m{display:block}",
+      '<select data-n="A" aria-label="A"><option value="a">a<option value="b">b</select>',
+      ["fill", "A", "b"],
+      ["fill", "A", "a"],
+    ],
+  ].map(([title, css, html, there, back]) => ({
+    title: `styles: ${title}`,
+    ignore: /enter/,
+    html: `<style>${css}</style><button data-n="Out">Out</button><div>${html}<p class="m"><button data-n="M">M</button></p></div>`,
+    steps: [["click", "M"], there, ["click", "M"], back, ["click", "M"]],
+  })),
+  {
+    title: "the code of a key",
+    // Playwright also types it, and chooses the text before it fills a field.
+    ignore: /^input|^(Control|A) is/,
+    html: '<input data-n="Text" aria-label="Text">',
+    init(root, log) {
+      root.onkeydown = ({ code, key }) => log(`${key} is ${code}`);
+    },
+    steps: [
+      ["fill", "Text", "a"],
+      ...["a", "Z", "7", " ", "Enter", "ArrowDown", "F2"].map((key) => [
+        "press",
+        key,
+      ]),
+    ],
+  },
   {
     title: "what the events of a mouse say",
     html: '<button data-n="One">One</button><button data-n="Two">Two</button>',

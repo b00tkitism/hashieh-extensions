@@ -89,6 +89,21 @@ function reflect({
     spellcheck: inherited("spellcheck", "true", "false"),
     translate: inherited("translate", "yes", "no"),
   });
+  const { get, set } = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    "contentEditable",
+  );
+  define(HTMLElement.prototype, {
+    // `<div contenteditable>` says yes, and `isContentEditable` asks this.
+    contentEditable: [
+      function () {
+        return this.getAttribute("contenteditable") === ""
+          ? "true"
+          : get.call(this);
+      },
+      set,
+    ],
+  });
   define(HTMLInputElement.prototype, {
     webkitdirectory: boolean("webkitdirectory"),
   });
@@ -130,13 +145,24 @@ const listed = "button,input,select,textarea";
 const isChecked = (element) =>
   !!element.willValidate && !element.matches(":disabled");
 
+/** What has the focus, with the hosts of the shadow roots that it is in. */
+function focused({ ownerDocument: { activeElement, body } }) {
+  const found = [];
+  for (let each = activeElement; each && each !== body; ) {
+    found.push(each);
+    each = each.shadowRoot?.activeElement;
+  }
+  return found;
+}
 /** By name: whether an element is so. happy-dom takes these for never true. */
-const states = (modals, disabled, customElements) => ({
+const states = (modals, disabled) => ({
   "any-link": (element) => element.matches("a[href],area[href]"),
   checked: (element) =>
     element.tagName === "OPTION" ? element.selected : !!element.checked,
-  defined: ({ localName }) =>
-    !localName.includes("-") || !!customElements.get(localName),
+  // Another window has its own.
+  defined: ({ localName, ownerDocument }) =>
+    !localName.includes("-") ||
+    !!ownerDocument.defaultView?.customElements.get(localName),
   dir: (element, wanted) => direction(element) === wanted.trim(),
   disabled: (element) =>
     element.tagName === "OPTION"
@@ -149,15 +175,10 @@ const states = (modals, disabled, customElements) => ({
   enabled: (element) =>
     element.matches(`${listed},fieldset,option,optgroup`) &&
     !element.matches(":disabled"),
-  "focus-within": (element) => {
-    let active = element.ownerDocument.activeElement;
-    // Its own focus counts, and that in a shadow root which is in it.
-    while (active && active !== element.ownerDocument.body) {
-      if (element.contains(active)) return true;
-      active = active.shadowRoot?.activeElement;
-    }
-    return false;
-  },
+  focus: (element) => focused(element).includes(element),
+  "focus-visible": (element) => focused(element).includes(element),
+  "focus-within": (element) =>
+    focused(element).some((each) => element.contains(each)),
   indeterminate: (element) => !!element.indeterminate,
   invalid: (element) =>
     element.tagName === "FORM"
@@ -208,11 +229,14 @@ function readable(selector) {
   );
 }
 
-function selectors({ customElements }, dom, modals, disabled) {
+// happy-dom remembers an answer until an element near to it changes, and these
+// also change with one further away, or with what is typed, chosen or defined.
+const changing =
+  /:(checked|defined|disabled|empty|enabled|first|focus|has|indeterminate|invalid|last|modal|nth|only|placeholder-shown|valid)/;
+
+function selectors(dom, modals, disabled) {
   const { PropertySymbol, QuerySelector, SelectorItem, SelectorParser } = dom;
-  const known = new Map(
-    Object.entries(states(modals, disabled, customElements)),
-  );
+  const known = new Map(Object.entries(states(modals, disabled)));
   const { matchPseudoItem } = SelectorItem.prototype;
   SelectorItem.prototype.matchPseudoItem = function (scope, node, ...rest) {
     // A form or a `<select>` has two objects, and only this one is in the page.
@@ -226,15 +250,11 @@ function selectors({ customElements }, dom, modals, disabled) {
   SelectorParser.prototype.getSelectorGroupsUncached = function (selector) {
     return parse.call(this, readable(selector));
   };
-  // happy-dom remembers an answer until the tree or an attribute changes, and
-  // these also change with what is typed, chosen or defined.
-  const changes =
-    /:(checked|defined|disabled|enabled|focus-within|indeterminate|invalid|modal|placeholder-shown|valid)/;
   for (const method of ["matches", "querySelector", "querySelectorAll"]) {
     const run = QuerySelector[method];
     QuerySelector[method] = function (node, selector, ...rest) {
       const found = run.call(this, node, selector, ...rest);
-      if (changes.test(selector))
+      if (changing.test(selector))
         node[PropertySymbol.cache][method].delete(selector);
       return found;
     };
@@ -296,6 +316,135 @@ function styles(window, { CSSComputedStyle }) {
   };
 }
 
+/** What is left of a selector without all that is in brackets or quotes. */
+export function outside(selector) {
+  let rest = selector.replace(/"[^"]*"|'[^']*'/g, "");
+  for (let before; before !== rest; ) {
+    before = rest;
+    rest = rest.replace(/\([^()]*\)|\[[^[\]]*\]/g, "");
+  }
+  return rest;
+}
+
+/** Whether its answer can change with more than an element and those it is in. */
+const isByOthers = (selector) =>
+  /[+~]/.test(selector) || changing.test(selector);
+/** By selector: what an element must have itself, for each of its parts. */
+const subjects = new Map();
+function subjectsOf(selector) {
+  if (!subjects.has(selector)) {
+    const parts = () =>
+      outside(selector)
+        .split(",")
+        .map((each) => {
+          const own = each.trim().match(/[^\s>+~]*$/)[0];
+          return {
+            tag: own.match(/^[a-z][\w-]*/i)?.[0].toLowerCase(),
+            classes: [...own.matchAll(/\.([^.#:]+)/g)].map(([, name]) => name),
+          };
+        });
+    const all = selector.includes("\\") ? [{ classes: [] }] : parts();
+    subjects.set(selector, isByOthers(selector) ? all : []);
+  }
+  return subjects.get(selector);
+}
+/** Whether it can fit this element at all, as long as that has these classes. */
+const isAbout = (selector, { classList, localName }) =>
+  subjectsOf(selector).some(
+    ({ tag, classes }) =>
+      (!tag || tag === localName?.toLowerCase()) &&
+      classes.every((name) => classList?.contains(name)),
+  );
+
+/**
+ * happy-dom keeps a computed style until the element changes, or one it is in.
+ * With `:checked ~ .more`, `.on + .menu` or `:has()` it depends on others too. So
+ * for each element the answers to such selectors are kept with its style, and
+ * after any change they are asked again: another answer, and the style goes.
+ */
+function followOthers(window, dom) {
+  const { CSSComputedStyle, PropertySymbol, QuerySelector } = dom;
+  const { cache, clearCache, proxy } = PropertySymbol;
+  let changes = 0;
+  /** Has a method, or the setter of a property, count as a change. */
+  const count = (type, ...names) => {
+    for (const name of names) {
+      let owner = type.prototype;
+      while (!Object.hasOwn(owner, name)) owner = Object.getPrototypeOf(owner);
+      const was = Object.getOwnPropertyDescriptor(owner, name);
+      const kind = was.set ? "set" : "value";
+      const run = was[kind];
+      const counted = function (...values) {
+        changes++;
+        return run.apply(this, values);
+      };
+      Object.defineProperty(owner, name, { ...was, [kind]: counted });
+    }
+  };
+  const clear = window.Node.prototype[clearCache];
+  // All that is in the tree or an attribute, the focus, and `checked`.
+  count(window.Node, clearCache);
+  count(window.HTMLInputElement, "value", "indeterminate", "files");
+  count(window.HTMLTextAreaElement, "value");
+  count(window.HTMLSelectElement, "value", "selectedIndex");
+  count(window.HTMLOptionElement, "selected");
+  count(window.HTMLFormElement, "reset");
+  count(window.CustomElementRegistry, "define");
+  for (const type of ["Button", "Input", "Select", "TextArea"]) {
+    count(window[`HTML${type}Element`], "setCustomValidity");
+  }
+
+  const { matches } = QuerySelector;
+  const { getComputedStyle } = CSSComputedStyle.prototype;
+  const ask = (...args) =>
+    matches.apply(QuerySelector, args)?.priorityWeight ?? null;
+  const answers = new WeakMap();
+  const checked = new WeakMap();
+  let isComputing = false;
+  QuerySelector.matches = function (node, selector, ...rest) {
+    if (!isComputing || !isAbout(selector, node)) {
+      return matches.call(this, node, selector, ...rest);
+    }
+    // To answer, others can be asked, and those are not about a style.
+    isComputing = false;
+    try {
+      const found = matches.call(this, node, selector, ...rest);
+      const element = node[proxy] ?? node;
+      if (!answers.has(element)) answers.set(element, new Map());
+      const answer = [found?.priorityWeight ?? null, ...rest];
+      answers.get(element).set(selector, answer);
+      return found;
+    } finally {
+      isComputing = true;
+    }
+  };
+  function check(node) {
+    const element = node[proxy] ?? node;
+    if (checked.get(element) === changes) return;
+    checked.set(element, changes);
+    // From the outside in, as these forget what is in them.
+    const parent = element.parentNode ?? element.host;
+    if (parent) check(parent);
+    if (!element[cache].computedStyle?.result) answers.delete(element);
+    for (const [selector, [was, ...rest]] of answers.get(element) ?? []) {
+      if (ask(element, selector, ...rest) === was) continue;
+      answers.delete(element);
+      clear.call(element);
+      return;
+    }
+  }
+  CSSComputedStyle.prototype.getComputedStyle = function () {
+    check(this.element);
+    const before = isComputing;
+    isComputing = true;
+    try {
+      return getComputedStyle.call(this);
+    } finally {
+      isComputing = before;
+    }
+  };
+}
+
 function events(window) {
   const { DataTransfer, Event, InputEvent, MouseEvent, UIEvent } = window;
   // No event of a script is trusted, and the kit is one.
@@ -330,6 +479,24 @@ function events(window) {
       this.dataTransfer = init?.dataTransfer ?? null;
     }
   };
+  const kindOf = (format) => {
+    const name = String(format).toLowerCase();
+    return { text: "text/plain", url: "text/uri-list" }[name] ?? name;
+  };
+  Object.assign(DataTransfer.prototype, {
+    clearData(format) {
+      for (let index = this.items.length; index--; ) {
+        const { kind, type } = this.items[index];
+        const isAsked = format === undefined || type === kindOf(format);
+        if (kind !== "file" && isAsked) this.items.remove(index);
+      }
+    },
+    setData(format, data) {
+      this.clearData(format);
+      this.items.add(String(data), kindOf(format));
+    },
+    setDragImage() {},
+  });
   define(DataTransfer.prototype, {
     types: [
       function () {
@@ -346,8 +513,9 @@ function events(window) {
 
 export function fillGaps(window, dom, modals, disabled) {
   reflect(window);
-  selectors(window, dom, modals, disabled);
+  selectors(dom, modals, disabled);
   styles(window, dom);
+  followOthers(window, dom);
   events(window);
   define(window.Selection.prototype, {
     direction: [

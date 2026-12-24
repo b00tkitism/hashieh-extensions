@@ -4,6 +4,7 @@
 import { computeAccessibleName, getRole } from "dom-accessibility-api";
 
 import { openOf } from "./dom.mjs";
+import { outside } from "./gaps.mjs";
 
 const squeezed = (value) => value.replace(/\s+/g, " ").trim();
 
@@ -69,12 +70,7 @@ const hiding = ({ cssRules }) =>
 function canFit(selector, classes) {
   if (selector.includes("\\")) return true;
   // What is in brackets can also be one of several, or what must not be there.
-  let rest = selector.replace(/"[^"]*"|'[^']*'/g, "");
-  for (let before; before !== rest; ) {
-    before = rest;
-    rest = rest.replace(/\([^()]*\)|\[[^[\]]*\]/g, "");
-  }
-  return rest
+  return outside(selector)
     .split(",")
     .some((each) =>
       (each.match(/\.[^\s.#:>+~*]+/g) ?? []).every((name) =>
