@@ -142,9 +142,7 @@ The class names that the host gives its own elements are private and can change 
 
 ### Rehearse an AFFiNE upgrade
 
-From this directory, run `python3 -B ../affine/packages/frontend/plugin-host/upgrade.py` with Python 3.10+ and a clean, full checkout of the three-commit fork. It resolves canary once and replays the host, seams and distribution in a temporary clone. Review every overlapping upstream path and the final JSON report. Use `refs/tags/<name>` for a release tag. The default run leaves the checkout and branches unchanged.
-
-To keep a candidate, append `canary --branch ext-upgrade-review` and check its reported target and tree. The tool refuses an existing branch. Only disjoint numeric upstream version fields and fork branding in the Xcode project are reconciled automatically. Review other conflicts at the reported commit. Pushing a reviewed `ext-upgrade-*` branch to the personal fork runs the full extension workflow. It never deploys. Scheduled and manual runs require the workflow to be on the repository's default branch.
+From this directory, run `python3 -B ../affine/packages/frontend/plugin-host/upgrade.py` with Python 3.10+ and a clean, full checkout of the fork's release branch. It resolves upstream `canary` to a commit and replays every commit of the fork, in order, in a temporary clone: the first three (host, seams, distribution) and each later fix. History is never rewritten to keep that number. Review every overlapping upstream path and the final JSON report. The default run leaves the checkout and branches unchanged. `tools/extensions/README.md` of the fork is the runbook: release tags, keeping a candidate branch, what is resolved automatically, and the checks that run on a pushed candidate.
 
 The SDK builds independently. For a release, use a trusted, typechecked fork with dependencies installed and declarations emitted:
 
