@@ -214,6 +214,8 @@ export const migrateSettings: PluginModule["migrateSettings"] = (values, previou
 | `"format": "color"` | A color picker. The value is `#rrggbb` |
 | `"format": "secret"` | A masked field, for example for an API key |
 
+A `required` yes/no setting or text without a `default` starts as `false` or an empty text, in the form and in `ctx.settings`, and is saved only when somebody changes it. If the schema rejects an empty text, for example with `minLength`, the setting is missing until the user enters one.
+
 A secret needs the `storage` capability, `"type": "string"` and no `default`. The form never shows the saved value. Read it with `await ctx.secrets.get("apiKey")`, where `apiKey` is the name of the property, and use `ctx.secrets.onDidChange` to hear about a new one. It is never synced, not offered in the workspace settings, and `ctx.settings` does not have it. Of the other keywords only `required` applies to it. If a string of an older version becomes a secret, ask for it again: the old text is hidden and removed with the next save.
 
 Older hosts show every string as plain text and save a secret like other settings. Check `ctx.env.supports("settings-formats")` before you ask for one there.
