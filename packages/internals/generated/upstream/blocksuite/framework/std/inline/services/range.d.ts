@@ -40,7 +40,7 @@ export declare class RangeService<TextAttributes extends BaseTextAttributes> {
     lockSyncInlineRange: () => void;
     unlockSyncInlineRange: () => void;
     /** Set the range, but not the caret, because the user is elsewhere. */
-    keepInlineRange: (inlineRange: InlineRange) => void;
+    keepInlineRange: (inlineRange: InlineRange | null) => void;
     /**
      * sync the dom selection from inline range for **this Editor**
      */

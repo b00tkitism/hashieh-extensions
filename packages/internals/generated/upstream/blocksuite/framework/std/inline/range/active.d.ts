@@ -16,6 +16,10 @@ export declare function isFocusOutside(root: HTMLElement): boolean;
  * line or an editor host, and does not contain it either.
  */
 export declare function isTypingOutside(root: HTMLElement | null): boolean;
+/** Whether the user is neither in the text `root` nor in what contains it. */
+export declare function isAwayFrom(root: HTMLElement): boolean;
+/** The document in whose text the user is. A control is not in the text. */
+export declare function getFocusedDoc(): import("yjs").Doc | null;
 /**
  * Check if the active element is in the editor host.
  * TODO(@mirone): this is a trade-off, we need to use separate awareness store for every store to make sure the selection is isolated.
