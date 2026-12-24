@@ -176,12 +176,16 @@ function board(ctx: PluginContext, el: HTMLElement, props: ViewProps) {
       drawViews();
       redraw();
     }),
-    // A role change or a permission taken away in Settings.
-    storage.workspace.onDidChangeWritable(() => {
-      drawViews();
-      redraw();
-    }),
   ];
+  // A role change or a permission taken away in Settings. Older hosts lack it.
+  if (ctx.env.supports("storage-writable")) {
+    watches.push(
+      storage.workspace.onDidChangeWritable(() => {
+        drawViews();
+        redraw();
+      }),
+    );
+  }
   drawViews();
   redraw();
   return {
