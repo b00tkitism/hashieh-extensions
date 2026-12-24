@@ -2,7 +2,7 @@
 
 The first supported plugin contract is `"sdkVersion": "1.0.0"`. Use the same exact version of `@affine-ext/api`, `create-affine-plugin` and `@affine-ext/test-kit`. The host checks this field before loading code. The plugin's own `version` changes with each release. Version ranges apply to dependencies and `engines.affine` only. See [errors and versions](docs/errors-and-versions.md) for later SDK releases, feature checks and error codes, and [shared modules](docs/shared-modules.md) for the versions of React, Lit, Yjs and Zod that the app supplies.
 
-The unpublished [AI generation candidate](AI.md) adds explicit generation consent and a bounded, cancellable streaming contract. Live Copilot integration and chat tools remain release gates.
+[AI generation and tools](AI.md) has explicit consent, bounded and cancellable streams, tools for AFFiNE chat and edits that the user reviews.
 
 BetterAFFiNE V12 loads renderer plugins and browser workers. Rebuild the client when changing the host. A plugin update needs a catalog publication and fresh approval on each device. Prototype packages must be rebuilt from source. Save open work and export local drafts before changing clients.
 
@@ -184,6 +184,9 @@ The contract check compares SDK methods with actual runtime objects. The [consum
 | What the plugin does | Manifest `capabilities` |
 |---|---|
 | Read local block snapshots, inspect selections or present commands | None |
+| Ask AFFiNE AI (`ctx.ai.stream`, `generate`, `chat`, `ctx.search.semantic`) | `ai.generate` |
+| Add a tool to AFFiNE chat (`ctx.ai.registerTool`) | `ai.tools`, and `workspace.write` for a `propose-edit` tool |
+| Show changes for the user to review (`ctx.ai.review`) | `workspace.write` if it changes notes |
 | Edit a note or `doc.records(blockId)` inside `doc.transact` | `workspace.write` |
 | Read or write `storage.device`, `storage.user` or `storage.local`, read workspace values or fetch a stored blob | `storage` |
 | Write a synced workspace value or store a blob | `storage` and `workspace.write` |

@@ -1,13 +1,31 @@
-# AI generation and tools (SDK 1.0 candidate)
+# AI generation and tools
 
-This candidate adds generation, a lazy AFFiNE provider adapter, a bounded tool
-registry, delegated chat transport and deterministic test support. Real provider
-qualification, mobile chat, consumers and native-canvas reviewed writes remain
-release gates. Text-edit proposals have a trusted review flow, but the complete
-combined integration is not release-qualified.
-Availability returns `unavailable` for
-servers without the generation protocol or contexts without configured AI.
-Do not advertise this candidate as a qualified end-to-end Copilot integration.
+Plugins can ask AFFiNE AI for text, hold a conversation with tools and files, add
+actions to AFFiNE chat and propose edits that the user reviews. This is part of SDK
+1.0, which is not published yet. It is tested against the extension host with a
+simulated provider: what a real model answers, and which of your tools it picks, is
+not something those tests can tell.
+
+Start from [`examples/assistant`](examples/assistant/renderer.ts): a panel with a
+streamed answer, Stop and a message for every error, a tool that reads and one that
+proposes an edit. `create-affine-plugin --template ai` makes a smaller start.
+
+## Where it works
+
+Web, desktop, Android and iOS run the same code and use the account of the
+workspace's server. What a plugin can use depends on that server:
+
+| What | The server needs |
+|---|---|
+| `availability`, `stream`, `generate`, `quota` | AFFiNE AI configured, and a signed-in account |
+| `chat`: conversations, files, a schema for the answer | to report `availability().chat` |
+| Tools of `registerTool` in AFFiNE chat | to offer plugin tools to the chat; older servers offer only the editor's own reads |
+| `ctx.search.semantic` | the workspace indexed for AI |
+| `ctx.ai.review` | no AI. A cloud workspace must be reachable when the user applies |
+
+Without a signed-in account on a server with AI, `availability()` says
+`unavailable`; a local workspace uses the app's default server. Keep the features of
+your plugin that need no AI working then.
 
 Declare `ai.generate` to send text to AFFiNE AI. It is separate from `net`,
 `workspace.write` and `ai.tools`. Installation and updates show the permission and
@@ -87,7 +105,8 @@ works there, and `availability()` returns
 look complete, so have the user check the whole draft. Empty answers reject on
 every server.
 
-Failures have `name: "AIError"` and a stable `code`: `cancelled`, `offline`,
+Failures have `name: "AIError"` and a stable `code`, see
+[Troubleshooting](#troubleshooting-by-error-code): `cancelled`, `offline`,
 `unavailable`, `permission_denied`, `quota`, `rate_limited`, `timeout`, `transport`,
 `provider`, `filtered`, `invalid_output`, `invalid_request`, `limit_exceeded`,
 `stale_context` or `busy`. `quota` means that the allowance is used up.
@@ -455,7 +474,10 @@ input root must still be a closed object. References, arbitrary keywords, execut
 objects are rejected. Limits are 16 actions per plugin, 64 per host, 64 KiB of
 combined descriptors, 16 KiB arguments, 64 KiB results, ten seconds per invocation,
 two concurrent actions per plugin and four per host. Schemas are limited to eight
-levels, 128 nodes and 16 KiB. Arrays require `maxItems` no greater than 100.
+levels, 128 nodes and 16 KiB. Arrays require `maxItems` no greater than 100. A
+description has up to 400 characters. A plan that a tool proposes holds up to 8
+notes, 32 operations and 64 KiB; `ctx.ai.review` takes 50 notes, 500 operations and
+512 KiB. `aiLimits` of `@affine-ext/api` has all of these numbers.
 
 For content that will leave the device, call
 `await ctx.docs.canRead(workspace, docId, { signal })` before reading and again
@@ -670,13 +692,35 @@ at most eight pending per host. Unchanged text retains its formatting, while
 replacement text is inserted without inherited links or formatting. No plugin
 handler runs while the host writes.
 
-Actual complete AFFiNE-editor/browser qualification, mobile chat, the diagram
-consumer and live provider round trips are still required before release. Native
-model/browser fixtures do not substitute for those release requirements.
+Never retry a failed tool call by yourself as if a write had succeeded.
 
-Additional error codes are `tool_unavailable`, `invalid_schema`,
-`duplicate_request`, `stale_proposal`, `conflict` and `tool_failed`. Tool failures
-must not be retried automatically as if a write had succeeded.
+## Troubleshooting by error code
+
+`AIErrorCode` is a closed list, so a `Record<AIErrorCode, string>` of messages, as in
+[the example](examples/assistant/messages.ts), lets the compiler name a missing one.
+
+| Code | Usual cause | What to do |
+|---|---|---|
+| `cancelled` | Your `signal`, Stop or closing the stream | Nothing. Keep what the user typed |
+| `offline`, `transport` | No network, or the server cannot be reached | Offer to try again |
+| `timeout` | No sign of life for `timeoutMs`, or `maxDurationMs` passed | Try again; raise the times for large input |
+| `unavailable` | No AI on the server, signed out, or a server too old for what you called | Hide the AI part; watch `onDidChangeAvailability` |
+| `permission_denied` | The capability was not granted or was taken away, or the account may not use AI | Ask with `ctx.permissions.request` when the user wants the feature |
+| `quota` | The allowance is used up | Say so; `quota()` tells the numbers |
+| `rate_limited` | Too many requests just now | Wait `retryAfterMs` if given |
+| `provider` | The provider failed, stopped early or sent nothing | Offer to try again |
+| `filtered` | The provider or its content filter refused | Let the user change the text |
+| `invalid_output` | The answer does not fit your `responseSchema` or a tool's schema | Try again; simplify the schema |
+| `invalid_request` | Empty prompt, more than 16 context items, a label missing or too long | Fix the request; `aiLimits` has the numbers |
+| `limit_exceeded` | Too much input, or the answer was cut off by a token limit | Send less, or raise `maxOutputChars` |
+| `stale_context` | The note, workspace, account, permission or tool changed meanwhile | Read again and start over |
+| `busy` | Two of your requests run already, or four of all plugins | Disable the button while one runs |
+| `tool_unavailable` | The tool's plugin is off or its tool changed | Ask again in chat |
+| `invalid_schema` | A schema uses something that is not supported, or is too large | Fix the schema; see [Limits](#limits) |
+| `duplicate_request` | The same call arrived twice | Nothing to do |
+| `stale_proposal` | The proposal waited too long or its note changed | Make a new one |
+| `conflict` | What an operation `expected` is no longer there | Read again and make a new plan |
+| `tool_failed` | Your handler threw, or its result does not fit `outputSchema` | See Settings → Plugins for the error |
 
 ## Flashcard draft consumer
 
@@ -728,6 +772,5 @@ trusted preview/Apply flow. Resulting shapes remain native editable AFFiNE shape
 not an Excalidraw raster preview. Normal drawing/recovery/export remains independent
 of AI and requires no generation capability.
 
-The consumer unit/real-host tests and native-model browser fixtures do not certify
-live model discovery, server ACL propagation, complete AFFiNE rendering, Android
-or plugin-only marketplace updates; those release gates remain required.
+The tests of these plugins use a simulated provider and the extension host. They do
+not cover what a live model does with them.
