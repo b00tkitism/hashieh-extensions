@@ -153,8 +153,9 @@ Its globals, such as `document`, are there while a workspace that uses it is.
 When the last such workspace is disposed, the page is put back as a new one.
 That removes what was added to it, such as listeners, observers, elements,
 styles and stubs on `window` and `document`, and resets what was replaced there,
-the title, the address, the selection, scroll positions, cookies, stored values,
-the screen size and media settings. What was changed on a prototype stays.
+the title, the address and history, the selection, scroll positions, cookies,
+stored values, the clipboard and permissions, and the screen, media and
+`navigator` settings. What was changed on a prototype stays.
 Workspaces that are open at the same time, and the editors of one workspace,
 share the page.
 
@@ -174,10 +175,11 @@ its handlers, and render and effect errors without an error boundary. A rejected
 `connectedCallback` is an unhandled rejection. A canvas has a 2D context that
 takes all calls and draws nothing.
 
-`navigator`, `FormData` and `FileReader` are the page's. `Blob`, `File`, `URL`
-and `DOMException` stay those of Node, also as `window.File` and so on, and the
-page takes them: `new FormData(form)` can be sent with `fetch`, and `FileReader`
-reads any `Blob`. `navigator.onLine` is always `true` there.
+`navigator`, `FormData`, `FileReader` and `ClipboardItem` are the page's.
+`Blob`, `File`, `URL` and `DOMException` stay those of Node, also as
+`window.File` and so on, and the page takes them: `new FormData(form)` can be
+sent with `fetch`, `FileReader` reads any `Blob`, and a `ClipboardItem` gives
+`Blob`s of Node. `navigator.onLine` is always `true` there.
 
 A test then does what a person does:
 

@@ -154,23 +154,155 @@ function measure(window) {
   }
 }
 
-/** `FormData` of Node, which `fetch` sends, filled from a form of the page. */
-function formData(window, { PropertySymbol }) {
-  const Fields = window.FormData;
+/** By its own attribute, or by a `<fieldset>` but not in its first `<legend>`. */
+function disabled(field) {
+  if (field.disabled) return true;
+  const around = "fieldset[disabled]";
+  for (let set = field.closest(around); set; ) {
+    const legend = [...set.children].find((each) => each.tagName === "LEGEND");
+    if (!legend?.contains(field)) return true;
+    set = set.parentElement?.closest(around);
+  }
+  return false;
+}
+
+const submits = (field) =>
+  field.tagName === "BUTTON"
+    ? field.type === "submit"
+    : field.type === "submit" || field.type === "image";
+
+/**
+ * The names and values that a form sends, as HTML says. happy-dom's own list
+ * has of a `<select>` one value, and has disabled fields.
+ */
+function formEntries(form, submitter, { PropertySymbol }) {
+  // An event may name the form itself, which `form` of a field does not.
+  const self = form[PropertySymbol.proxy] ?? form;
+  if (submitter) {
+    if (!submits(submitter)) throw new TypeError("Not a submit button");
+    if (submitter.form !== self) {
+      throw new DOMException("The button is of no such form", "NotFoundError");
+    }
+  }
   // Of a field without a file, happy-dom makes a `File` of its own.
-  const ofNode = (value) => {
-    const bytes = value[PropertySymbol.buffer];
-    return bytes ? new File([bytes], value.name, value) : value;
+  const ofNode = (file) => {
+    const bytes = file[PropertySymbol.buffer];
+    return bytes ? new File([bytes], file.name, file) : file;
   };
+  const found = [];
+  // Fields outside the form can name it in their `form` attribute.
+  const root = self.getRootNode();
+  for (const field of root.querySelectorAll("button,input,select,textarea")) {
+    const id = field.getAttribute("form");
+    const owner =
+      id !== null && field.isConnected ? root.getElementById(id) : field.form;
+    if (owner !== self || disabled(field) || field.closest("datalist")) {
+      continue;
+    }
+    const { name, type, tagName } = field;
+    const button =
+      tagName === "BUTTON" ||
+      ["button", "reset"].includes(type) ||
+      submits(field);
+    if (button && field !== submitter) continue;
+    if (type === "image") {
+      const prefix = name ? `${name}.` : "";
+      found.push([`${prefix}x`, "0"], [`${prefix}y`, "0"]);
+    } else if (!name) {
+      continue;
+    } else if (tagName === "SELECT") {
+      for (const option of field.options) {
+        const off = option.disabled || option.closest("optgroup[disabled]");
+        if (option.selected && !off) found.push([name, option.value]);
+      }
+    } else if (type === "checkbox" || type === "radio") {
+      if (field.checked) found.push([name, field.value]);
+    } else if (type === "file") {
+      const files = Array.from(field.files);
+      if (!files.length) {
+        files.push(new File([], "", { type: "application/octet-stream" }));
+      }
+      for (const file of files) found.push([name, ofNode(file)]);
+    } else {
+      found.push([name, field.value]);
+    }
+  }
+  return found;
+}
+
+/** `FormData` of Node, which `fetch` sends, filled from a form of the page. */
+function formData(window, dom) {
   return class FormData extends globalThis.FormData {
     constructor(form, submitter) {
       super();
       if (form === undefined) return;
-      for (const [name, value] of new Fields(form, submitter)) {
-        this.append(name, ofNode(value));
+      if (!(form instanceof window.HTMLFormElement)) {
+        throw new TypeError("Not a form");
+      }
+      for (const [name, value] of formEntries(form, submitter, dom)) {
+        this.append(name, value);
       }
     }
   };
+}
+
+/** For `requestSubmit()` happy-dom names the form as what submitted it. */
+function submitEvents({ HTMLFormElement, SubmitEvent }) {
+  const { prototype } = HTMLFormElement;
+  const { dispatchEvent } = prototype;
+  prototype.dispatchEvent = function (event) {
+    if (event instanceof SubmitEvent && event.submitter?.tagName === "FORM") {
+      event.submitter = null;
+    }
+    return dispatchEvent.call(this, event);
+  };
+}
+
+/**
+ * For what is no `Blob` of its own, happy-dom makes one from inner bytes, which
+ * a `Blob` of Node lacks. This item always gives a `Blob` of Node.
+ */
+function clipboardItem(window, { PropertySymbol }) {
+  return class ClipboardItem extends window.ClipboardItem {
+    #data;
+    constructor(data, options) {
+      super(data, options);
+      this.#data = data;
+    }
+    async getType(type) {
+      if (!this.types.includes(type)) {
+        throw new DOMException(`The item has no ${type}`, "NotFoundError");
+      }
+      const value = await this.#data[type];
+      if (value instanceof Blob) return value;
+      // Text, or a `Blob` of happy-dom, as `writeText` makes.
+      return new Blob([value[PropertySymbol.buffer] ?? value], { type });
+    }
+  };
+}
+
+/**
+ * What was copied and permitted is private to happy-dom. So the clipboard and
+ * the permissions that a module may hold ask new ones.
+ */
+function emptyNavigator(window) {
+  const { clipboard, permissions } = window.navigator;
+  const forward = (object, fresh, names) => {
+    for (const name of names) {
+      Reflect.defineProperty(object, name, {
+        configurable: true,
+        writable: true,
+        value: fresh[name].bind(fresh),
+      });
+    }
+  };
+  forward(clipboard, new window.Clipboard(window), [
+    "read",
+    "readText",
+    "write",
+    "writeText",
+  ]);
+  forward(permissions, new window.Permissions(window), ["query"]);
 }
 
 /** `FileReader` of the page, which reads a `Blob` of Node after its bytes. */
@@ -226,6 +358,8 @@ function fileReader(window) {
 function shareClasses(window, dom) {
   window.FormData = formData(window, dom);
   window.FileReader = fileReader(window);
+  window.ClipboardItem = clipboardItem(window, dom);
+  submitEvents(window);
   for (const name of ["Blob", "File"]) {
     const Ours = globalThis[name];
     Object.defineProperty(window[name], Symbol.hasInstance, {
@@ -342,7 +476,7 @@ function pageState(window, dom) {
     height: window.innerHeight,
     devicePixelRatio: window.devicePixelRatio,
   };
-  const device = structuredClone(happyDOM.settings.device);
+  const { device, navigator } = structuredClone(happyDOM.settings);
   const { documentElement: html, head, body } = document;
   const lasting = [html, head, body];
   const elements = elementRegistry(window, dom);
@@ -477,11 +611,13 @@ function pageState(window, dom) {
       for (const element of lasting) element.scrollTop = element.scrollLeft = 0;
       window.localStorage.clear();
       window.sessionStorage.clear();
-      new WindowBrowserContext(window)
-        .getBrowserContext()
-        .cookieContainer.clearCookies();
+      const context = new WindowBrowserContext(window);
+      context.getBrowserContext().cookieContainer.clearCookies();
+      emptyNavigator(window);
       Object.assign(happyDOM.settings.device, device);
+      Object.assign(happyDOM.settings.navigator, navigator);
       happyDOM.setViewport(viewport);
+      context.getBrowserFrame()[PropertySymbol.history].clear();
       happyDOM.setURL(address);
       window.history.replaceState(null, "");
     },

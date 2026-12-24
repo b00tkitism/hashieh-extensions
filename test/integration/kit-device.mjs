@@ -780,6 +780,157 @@ test("files, forms and the clipboard of a page work together, as in a browser", 
   assert.throws(() => document.body.append(document.body), DOMException);
 });
 
+test("a form of a page sends the fields that a browser would send", async (t) => {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  const form = element("form");
+  form.id = "sent";
+  form.innerHTML = `
+    <select multiple name="many">
+      <option selected>x</option><option selected>y</option><option>z</option>
+      <option selected disabled>off</option>
+      <optgroup disabled><option selected>group</option></optgroup>
+    </select>
+    <select multiple name="none"><option>x</option></select>
+    <select name="one"><option disabled>Pick</option><option>a</option></select>
+    <select name="closed"><option selected disabled>Pick</option></select>
+    <select disabled name="s"><option>x</option></select>
+    <textarea disabled name="t">x</textarea>
+    <input disabled name="i" value="x">
+    <fieldset disabled>
+      <legend><input name="legend" value="kept"></legend>
+      <input name="inside" value="x"><select name="within"><option>x</option></select>
+      <legend><input name="second" value="x"></legend>
+    </fieldset>
+    <datalist><input name="listed" value="x"></datalist>
+    <input type="checkbox" name="box" checked><input type="checkbox" name="off">
+    <input type="radio" name="pick" value="1"><input type="radio" name="pick" value="2" checked>
+    <textarea name="note">text</textarea>
+    <input form="elsewhere" name="other" value="x">
+    <button name="save" value="now">Save</button>
+    <button name="bare">Bare</button>
+    <button type="button" name="plain" value="x">Plain</button>
+    <input type="image" name="map">`;
+  const outside = element("input");
+  outside.setAttribute("form", "sent");
+  outside.name = "outside";
+  outside.value = "too";
+  const fields = [
+    ["many", "x"],
+    ["many", "y"],
+    ["one", "a"],
+    ["legend", "kept"],
+    ["box", "on"],
+    ["pick", "2"],
+    ["note", "text"],
+  ];
+  const last = ["outside", "too"];
+  assert.deepEqual([...new FormData(form)], [...fields, last]);
+
+  const button = (name) => form.querySelector(`[name="${name}"]`);
+  const sent = [];
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const data = new FormData(event.target, event.submitter);
+    sent.push([event.submitter?.getAttribute("name") ?? null, [...data]]);
+  };
+  // As from a key, which names no button.
+  form.requestSubmit();
+  form.requestSubmit(button("save"));
+  button("bare").click();
+  form.requestSubmit(button("map"));
+  assert.deepEqual(sent, [
+    [null, [...fields, last]],
+    ["save", [...fields, ["save", "now"], last]],
+    ["bare", [...fields, ["bare", ""], last]],
+    ["map", [...fields, ["map.x", "0"], ["map.y", "0"], last]],
+  ]);
+  assert.throws(() => new FormData(form, button("plain")), TypeError);
+  const stray = element("button");
+  assert.throws(() => new FormData(form, stray), { name: "NotFoundError" });
+  assert.throws(() => new FormData(document.body), TypeError);
+
+  // A form that is not on the page.
+  const loose = document.createElement("form");
+  loose.innerHTML = '<input name="a" value="1">';
+  assert.deepEqual([...new FormData(loose)], [["a", "1"]]);
+});
+
+test("what a page copies is read as blobs of Node, also when it was a promise", async (t) => {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  const read = async (type = "text/plain") => {
+    const [item] = await navigator.clipboard.read();
+    const blob = await item.getType(type);
+    assert.ok(blob instanceof Blob, "a Blob");
+    return [blob.type, await blob.text()];
+  };
+
+  await navigator.clipboard.writeText("copied");
+  assert.deepEqual(await read(), ["text/plain", "copied"]);
+
+  // As for content that is prepared, which Safari needs.
+  const later = (value) => Promise.resolve(value);
+  await navigator.clipboard.write([
+    new ClipboardItem({
+      "text/plain": later(new Blob(["p"], { type: "text/plain" })),
+      "text/html": later("<b>p</b>"),
+    }),
+  ]);
+  assert.equal(await navigator.clipboard.readText(), "p");
+  assert.deepEqual(await read(), ["text/plain", "p"]);
+  assert.deepEqual(await read("text/html"), ["text/html", "<b>p</b>"]);
+  await assert.rejects(() => read("image/png"), { name: "NotFoundError" });
+
+  const button = element("button");
+  const done = new Promise((resolve, reject) => {
+    button.onclick = () =>
+      navigator.clipboard
+        .write([
+          new ClipboardItem({ "text/plain": later(new Blob(["click"])) }),
+        ])
+        .then(resolve, reject);
+  });
+  button.click();
+  await done;
+  assert.equal(await navigator.clipboard.readText(), "click");
+});
+
+test("the next dom workspace finds nothing copied, permitted or visited", async () => {
+  const agent = () => window.navigator.userAgent;
+  const state = () => ({
+    length: history.length,
+    agent: agent(),
+  });
+  let first;
+  await onPage(release(), async () => {
+    first = state();
+    history.pushState(null, "", "/one");
+    history.pushState(null, "", "/two");
+    window.happyDOM.settings.navigator.userAgent = "Phone";
+    await navigator.clipboard.writeText("mine");
+    const query = { name: "clipboard-read" };
+    (await navigator.permissions.query(query)).state = "denied";
+    await assert.rejects(() => navigator.clipboard.readText());
+  });
+  // A module that the test imports may keep the clipboard.
+  let kept;
+  await onPage(release(), async () => {
+    kept = navigator.clipboard;
+    assert.deepEqual(state(), first);
+    assert.equal(await kept.readText(), "");
+    assert.deepEqual(await kept.read(), []);
+    await kept.writeText("again");
+    navigator.clipboard.writeText = async () => {};
+  });
+  await onPage(release(), async () => {
+    assert.equal(navigator.clipboard, kept);
+    assert.equal(await kept.readText(), "");
+    await kept.writeText("real");
+    assert.equal(await kept.readText(), "real");
+  });
+});
+
 test("timers and observers of the page run in the next dom workspace", async () => {
   const create = () => createWorkspace({ checkout, dom: true });
   const ran = [];
