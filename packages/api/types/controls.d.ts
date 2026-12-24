@@ -348,6 +348,15 @@ export interface SortableOptions {
    * `before`, or to the end without it. Change your data and draw it: the host
    * has moved nothing. The item may be gone or elsewhere by now, so look both
    * up by ID. Keep the containers themselves and draw inside them.
+   *
+   * The focus belongs to an item, not to its element: when you draw the item in
+   * a new element, that gets the focus. You may draw a moved item later. If you
+   * save or ask first, return a promise that settles when you have drawn: the
+   * host waits for the item until two seconds after that, or after the return if
+   * it is no promise. The wait ends when the user presses something else or Tab.
+   * Ask with `ctx.ui.confirm` or in another dialog that you open: a press in it
+   * does not end the wait. After a button of your own in the page, set the focus
+   * yourself.
    */
   onMove(id: string, to: { container: string; before?: string }): unknown;
 }
