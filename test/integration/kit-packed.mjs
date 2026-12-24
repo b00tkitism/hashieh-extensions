@@ -45,7 +45,7 @@ try {
       run(folder, "npm", ["pack", "--json", "--pack-destination", packages]),
     );
     if (name === "test-kit") {
-      for (const path of ["index.mjs", "index.d.ts", "browser.mjs", "browser.d.ts", "runtime.mjs", "dist/host.cjs", "dist/platform.cjs", "dist/host.json"]) {
+      for (const path of ["index.mjs", "index.d.ts", "browser.mjs", "browser.d.ts", "runtime.mjs", "dist/host.cjs", "dist/platform.cjs", "dist/undo.cjs", "dist/host.json"]) {
         assert(packed.files.some((file) => file.path === path), path);
       }
     }
@@ -86,6 +86,7 @@ try {
     "kit-device.mjs",
     "kit-workers.mjs",
     "kit-assistant.mjs",
+    "kit-undo.mjs",
   ];
   for (const name of checks) {
     await copyFile(join(sdk, "test/integration", name), join(author, name));

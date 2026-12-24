@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { builtinModules, createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Y } from "./yjs.mjs";
+import { useUndoOfApp, Y } from "./yjs.mjs";
 
 const require = createRequire(import.meta.url);
 const published = resolve(import.meta.dirname, "dist");
@@ -48,11 +48,11 @@ export function loadBuild(checkout) {
   let build = builds.get(key);
   if (!build) {
     build = (key ? fromCheckout(key) : readPublished()).then(
-      ({ scripts, info }) => ({
-        info,
-        platform: Buffer.from(scripts["platform.cjs"]).toString(),
-        host: Buffer.from(scripts["host.cjs"]).toString(),
-      }),
+      ({ scripts, info }) => {
+        const text = (name) => Buffer.from(scripts[name]).toString();
+        useUndoOfApp(evaluate(text("undo.cjs"), external, {}));
+        return { info, platform: text("platform.cjs"), host: text("host.cjs") };
+      },
     );
     builds.set(key, build);
     build.catch(() => builds.delete(key));
