@@ -320,6 +320,8 @@ export async function createWorkspace(options = {}) {
       name,
       device,
       page,
+      // The page whose elements its plugins define, its own or a shared one.
+      scripts: shared,
       body,
       modules,
       shared: shares.global,

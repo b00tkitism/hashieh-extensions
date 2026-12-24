@@ -150,12 +150,26 @@ await blobs.retry(key);
 With `dom: true` the host runs on a page from happy-dom, which you add to your
 `devDependencies`. A process has one such page, so its scripts load once.
 Its globals, such as `document`, are there while a workspace that uses it is.
-When the last such workspace is disposed, the page is put back as a new one:
-elements that plugins defined, listeners on `window` and `document`, attributes,
-styles, the title, the address, cookies, stored values, the screen size and
-media settings are gone. Workspaces that are open at the same time, and the
-editors of one workspace, share the page, so a plugin that defines an element by
-a fixed name installs in only one of those editors.
+When the last such workspace is disposed, the page is put back as a new one.
+That removes what was added to it, such as listeners, observers, elements,
+styles and stubs on `window` and `document`, and resets what was replaced there,
+the title, the address, the selection, scroll positions, cookies, stored values,
+the screen size and media settings. What was changed on a prototype stays.
+Workspaces that are open at the same time, and the editors of one workspace,
+share the page.
+
+Elements can be defined again on the new page, and also after `restart()`,
+`storage.evict()` and other changes that start the host anew, if no other editor
+runs plugins. A module that a test imports runs only once, so an element it
+defined keeps its class until the same name is defined again, although
+`customElements.get()` does not return it. Editors that run at the same time
+have one element registry, so a plugin that defines an element by a fixed name
+installs in only one of them.
+
+As in a browser, what an event handler or a frame callback throws is uncaught
+and fails the test, unless an `error` listener on `window` calls
+`preventDefault()`. This includes the call of a browser function that happy-dom
+does not have. A canvas has a 2D context that takes all calls and draws nothing.
 
 A test then does what a person does:
 

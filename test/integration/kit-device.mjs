@@ -400,6 +400,7 @@ export function activate(ctx) {
 test("a new dom workspace finds the page as a new one has it", async () => {
   const heard = [];
   const hear = (event) => heard.push(event.type);
+  const seen = [];
   const look = ({ exports: { ctx } }) => {
     const root = document.documentElement;
     return {
@@ -413,7 +414,19 @@ test("a new dom workspace finds the page as a new one has it", async () => {
       size: [innerWidth, innerHeight, devicePixelRatio],
       phone: matchMedia("(max-width: 640px)").matches,
       dark: matchMedia("(prefers-color-scheme: dark)").matches,
-      own: [window.zzOnce, document.zzListening],
+      own: [window.zzOnce, document.zzListening, window.navigator.zzOnce],
+      sheets: document.adoptedStyleSheets.length,
+      color: getComputedStyle(document.body).color,
+      nodes: [document, root, document.body].map(
+        (each) => each.childNodes.length,
+      ),
+      skeleton: [...root.children].map((each) => each.tagName),
+      selection: getSelection().rangeCount,
+      name: window.name,
+      open: window.open,
+      width: screen.width,
+      online: window.navigator.onLine,
+      scroll: [scrollY, root.scrollTop, document.body.scrollTop],
     };
   };
   const first = await onPage(release(), look);
@@ -439,6 +452,34 @@ test("a new dom workspace finds the page as a new one has it", async () => {
     }
     window.onresize = hear;
     document.onkeydown = hear;
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("body { color: red }");
+    document.adoptedStyleSheets = [sheet];
+    const overlay = () => document.createElement("div");
+    document.documentElement.append(overlay());
+    document.append(document.createComment("zz"));
+    const paragraph = document.createElement("p");
+    paragraph.textContent = "Selected";
+    document.body.append(paragraph);
+    getSelection().selectAllChildren(paragraph);
+    window.name = "zz";
+    window.open = () => null;
+    screen.width = 1;
+    Object.defineProperty(window.navigator, "onLine", {
+      configurable: true,
+      get: () => false,
+    });
+    window.navigator.zzOnce = true;
+    window.scrollTo(0, 50);
+    document.documentElement.scrollTop = 50;
+    document.body.scrollTop = 50;
+    new MutationObserver(() => seen.push("changed")).observe(document.body, {
+      childList: true,
+    });
+  });
+  // A test that writes the whole document leaves the next one a head and body.
+  await onPage(release(), () => {
+    document.documentElement.innerHTML = "<head></head><body>zz</body>";
   });
   await onPage(release(), (editor) => {
     assert.deepEqual(look(editor), first);
@@ -451,5 +492,175 @@ test("a new dom workspace finds the page as a new one has it", async () => {
     window.dispatchEvent(new Event("resize"));
     document.dispatchEvent(new KeyboardEvent("keydown"));
     assert.deepEqual(heard, []);
+    seen.length = 0;
+    document.body.append(document.createElement("div"));
+    return new Promise((done) => setImmediate(done)).then(() =>
+      assert.deepEqual(seen, []),
+    );
   });
+});
+
+const element = (name) => {
+  const made = document.createElement(name);
+  document.body.append(made);
+  return made;
+};
+
+test("an element of a module that the test imports works in each dom workspace", async () => {
+  // Node evaluates it once, as it does a component library of a test.
+  const module = `data:text/javascript,${encodeURIComponent(`
+export class Imported extends HTMLElement {
+  connectedCallback() { this.textContent = "imported"; }
+}
+customElements.define("zz-imported", Imported);
+`)}`;
+  for (let run = 0; run < 3; run++) {
+    await onPage(release(), async () => {
+      const { Imported } = await import(module);
+      const made = element("zz-imported");
+      assert.ok(made instanceof Imported);
+      assert.equal(made.textContent, "imported");
+      assert.equal(element("zz-imported").textContent, "imported");
+    });
+  }
+  // And the same class can be defined again.
+  await onPage(release(), async () => {
+    const { Imported } = await import(module);
+    assert.equal(customElements.get("zz-imported"), undefined);
+    customElements.define("zz-imported", Imported);
+    assert.equal(customElements.get("zz-imported"), Imported);
+  });
+});
+
+// Defines its element by a fixed name each time it starts.
+const fixed = (plugin, name) => ({
+  manifest: manifest({ id: plugin }),
+  files: {
+    "dist/renderer.js": `
+export function activate(ctx) {
+  class Fixed extends HTMLElement {
+    connectedCallback() { this.textContent = "${name}"; }
+  }
+  customElements.define("${name}", Fixed);
+  return { ctx, Fixed };
+}
+`,
+  },
+});
+
+test("a plugin with a fixed element name goes through a restart and an eviction", async (t) => {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  const a = await lab.editor("A");
+  // Without plugins it runs none, so it holds no element back.
+  await lab.editor("B");
+  const first = "org.example.first";
+  const current = () => {
+    const { Fixed } = a.plugin(first).exports;
+    assert.equal(customElements.get("zz-fixed"), Fixed);
+    assert.ok(element("zz-fixed") instanceof Fixed);
+    return Fixed;
+  };
+  await a.install(fixed(first, "zz-fixed"));
+  const before = current();
+  await a.restart();
+  assert.notEqual(current(), before);
+  await lab.sync();
+  await a.storage.evict();
+  assert.equal(a.plugin(first).status, "active");
+  current();
+  // Another install starts the host of the kit anew.
+  await a.install(fixed("org.example.second", "zz-second"));
+  assert.equal(a.plugin(first).status, "active");
+  current();
+});
+
+test("an editor cannot take the element of one that runs", async (t) => {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  const a = await lab.editor("A");
+  const b = await lab.editor("B");
+  await a.install(fixed(id, "zz-shared"));
+  const { Fixed } = a.exports;
+  await assert.rejects(b.install(fixed(id, "zz-shared")), /already been used/);
+  assert.equal(customElements.get("zz-shared"), Fixed);
+  // As a closed tab, the first one leaves its names free.
+  a.dispose();
+  await b.restart();
+  assert.equal(customElements.get("zz-shared"), b.exports.Fixed);
+});
+
+// Runs `act` and gives what nothing caught meanwhile.
+async function uncaught(act) {
+  const found = [];
+  process.setUncaughtExceptionCaptureCallback((error) =>
+    found.push(error.message),
+  );
+  try {
+    await act();
+    await new Promise((done) => setTimeout(done, 50));
+  } finally {
+    process.setUncaughtExceptionCaptureCallback(null);
+  }
+  return found;
+}
+
+test("what a handler on the page throws is uncaught, as in a browser", async (t) => {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  const fail = (message) => () => {
+    throw new Error(message);
+  };
+  const button = element("button");
+  const ran = [];
+  button.onclick = fail("property");
+  button.addEventListener("click", fail("listener"));
+  button.addEventListener("click", async () => fail("async")());
+  button.addEventListener("click", () => ran.push("last"));
+  window.addEventListener("zz-fail", fail("window"));
+  const found = await uncaught(() => {
+    button.click();
+    window.dispatchEvent(new Event("zz-fail"));
+    requestAnimationFrame(fail("frame"));
+  });
+  assert.deepEqual(
+    found.sort(),
+    ["async", "frame", "listener", "property", "window"],
+  );
+  // The others ran, as in a browser.
+  assert.deepEqual(ran, ["last"]);
+
+  const told = [];
+  window.addEventListener("error", (event) => {
+    told.push(event.message);
+    event.preventDefault();
+  });
+  assert.deepEqual(await uncaught(() => button.click()), []);
+  assert.deepEqual(told.sort(), ["async", "listener", "property"]);
+});
+
+test("a canvas takes the calls of a browser and draws nothing", async (t) => {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  const canvas = document.createElement("canvas");
+  const found = await uncaught(() => {
+    requestAnimationFrame(() => {
+      const context = canvas.getContext("2d");
+      assert.equal(canvas.getContext("2d"), context);
+      assert.equal(context.canvas, canvas);
+      context.setTransform(2, 0, 0, 2, 0, 0);
+      context.clearRect(0, 0, 10, 10);
+      context.save();
+      context.beginPath();
+      context.arc(1, 1, 1, 0, Math.PI);
+      context.fill(new Path2D("M0 0"));
+      context.restore();
+      context.createLinearGradient(0, 0, 1, 1).addColorStop(0, "red");
+      assert.equal(context.getImageData(0, 0, 2, 3).data.length, 24);
+      canvas.dataset.drawn = "true";
+    });
+  });
+  assert.deepEqual(found, []);
+  assert.equal(canvas.dataset.drawn, "true");
+  assert.equal(canvas.getContext("webgl"), null);
 });

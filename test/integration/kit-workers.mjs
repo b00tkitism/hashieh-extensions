@@ -118,6 +118,30 @@ for (const [where, options] of [
   });
 }
 
+for (const [where, options] of [
+  ["without a page", {}],
+  ["with dom", { dom: true }],
+]) {
+  test(`what a handler of a worker throws is uncaught, ${where}`, async (t) => {
+    const { ctx } = await plugin(t, { worker: "threads", ...options }, mirror);
+    const worker = ctx.createWorker("assets/worker.js");
+    const found = [];
+    // Before the test runner hears of it.
+    process.setUncaughtExceptionCaptureCallback((error) =>
+      found.push(error.message),
+    );
+    t.after(() => process.setUncaughtExceptionCaptureCallback(null));
+    worker.onmessage = () => {
+      throw new Error("bug in plugin");
+    };
+    const answer = next(worker);
+    worker.postMessage(1);
+    await answer;
+    await new Promise((done) => setTimeout(done, 20));
+    assert.deepEqual(found, ["bug in plugin"]);
+  });
+}
+
 test("disposing the plugin or the worker terminates it", async (t) => {
   const { editor, ctx } = await plugin(t);
   const own = ctx.createWorker("assets/worker.js");

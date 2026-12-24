@@ -66,15 +66,80 @@ const quadOf = (window) =>
     }
   };
 
-function measure(window) {
-  // Every character is half as wide as it is high.
-  window.HTMLCanvasElement.prototype.getContext = () => ({
+// What a 2D context can draw, none of which shows here.
+const draws = [
+  "arc arcTo beginPath bezierCurveTo clearRect clip closePath",
+  "drawFocusIfNeeded drawImage ellipse fill fillRect fillText lineTo moveTo",
+  "putImageData quadraticCurveTo rect reset resetTransform restore rotate",
+  "roundRect save scale setLineDash setTransform stroke strokeRect strokeText",
+  "transform translate",
+]
+  .join(" ")
+  .split(" ");
+const nothing = () => {};
+
+/** A context that takes every call of a browser's, and keeps what is set. */
+function context2d(window, canvas) {
+  const gradient = () => ({ addColorStop: nothing });
+  const pixels = (width, height) => ({
+    width,
+    height,
+    data: new Uint8ClampedArray(width * height * 4),
+  });
+  return {
+    ...Object.fromEntries(draws.map((name) => [name, nothing])),
+    canvas,
     font: "",
     measureText(text) {
       const [size] = this.font.match(/\d+(?=px)/) ?? [16];
       return { width: (text.length * size) / 2 };
     },
-  });
+    createLinearGradient: gradient,
+    createRadialGradient: gradient,
+    createConicGradient: gradient,
+    createPattern: () => ({ setTransform: nothing }),
+    createImageData: (width, height) =>
+      pixels(width.width ?? width, width.height ?? height),
+    getImageData: (_x, _y, width, height) => pixels(width, height),
+    getLineDash: () => [],
+    getTransform: () => new window.DOMMatrix(),
+    getContextAttributes: () => ({ alpha: true }),
+    isContextLost: () => false,
+    isPointInPath: () => false,
+    isPointInStroke: () => false,
+  };
+}
+
+class Path2D {}
+for (const name of [
+  "addPath",
+  "arc",
+  "arcTo",
+  "bezierCurveTo",
+  "closePath",
+  "ellipse",
+  "lineTo",
+  "moveTo",
+  "quadraticCurveTo",
+  "rect",
+  "roundRect",
+]) {
+  Path2D.prototype[name] = nothing;
+}
+
+function measure(window) {
+  // One for each canvas, as in a browser. There is no other kind of context.
+  const contexts = new WeakMap();
+  function getContext(type) {
+    if (type !== "2d") return null;
+    let context = contexts.get(this);
+    if (!context) contexts.set(this, (context = context2d(window, this)));
+    return context;
+  }
+  window.HTMLCanvasElement.prototype.getContext = getContext;
+  if (window.OffscreenCanvas) {
+    window.OffscreenCanvas.prototype.getContext = getContext;
+  }
   window.HTMLCanvasElement.prototype.toBlob = function (callback, type) {
     queueMicrotask(() => callback(picture(type)));
   };
@@ -85,11 +150,63 @@ function measure(window) {
 }
 
 /**
- * A page cannot be loaded anew without its scripts, so it is put back instead.
- * `keep` notes what loading scripts adds; `reset` takes away whatever else came.
+ * happy-dom keeps to itself what a handler throws. A browser reports it, so that
+ * a test with such a bug fails, as it does without a page.
  */
-function pageState(window, { PropertySymbol, WindowBrowserContext }) {
-  const { document, customElements, happyDOM, location } = window;
+function reportErrors(window, { PropertySymbol }) {
+  window[PropertySymbol.dispatchError] = (error) => {
+    const event = new window.ErrorEvent("error", {
+      message: String(error?.message ?? error),
+      error,
+      cancelable: true,
+    });
+    const uncaught = (thrown) =>
+      process.nextTick(() => {
+        throw thrown;
+      });
+    try {
+      window.dispatchEvent(event);
+    } catch (thrown) {
+      // Of a handler of the `error` event itself.
+      uncaught(thrown);
+    }
+    if (!event.defaultPrevented) uncaught(error);
+  };
+}
+
+/**
+ * The elements of a page, so that a name can be defined again after a reload.
+ * A module that a test imports runs once, and its elements must still work: an
+ * element of a forgotten name keeps its last class until a new one is defined.
+ */
+function elementRegistry({ customElements }, { PropertySymbol }) {
+  const defined = customElements[PropertySymbol.registry];
+  const classes = customElements[PropertySymbol.classRegistry];
+  const earlier = new Map();
+  // What makes an element asks here, and `get` and `define` do not see these.
+  defined.get = (name) =>
+    Map.prototype.get.call(defined, name) ?? earlier.get(name);
+  customElements.get = (name) =>
+    defined.has(name) ? defined.get(name).elementClass : undefined;
+  return {
+    names: () => defined.keys(),
+    forget(name) {
+      const definition = defined.get(name);
+      earlier.set(name, definition);
+      defined.delete(name);
+      classes.delete(definition.elementClass);
+    },
+  };
+}
+
+/**
+ * A page cannot be loaded anew without its scripts, so it is put back instead.
+ * `keep` notes what loading scripts changes; `reset` takes away whatever else
+ * came. What is changed on prototypes stays.
+ */
+function pageState(window, dom) {
+  const { PropertySymbol, WindowBrowserContext } = dom;
+  const { document, happyDOM, location } = window;
   const address = location.href;
   const viewport = {
     width: window.innerWidth,
@@ -97,32 +214,49 @@ function pageState(window, { PropertySymbol, WindowBrowserContext }) {
     devicePixelRatio: window.devicePixelRatio,
   };
   const device = structuredClone(happyDOM.settings.device);
-  const lasting = [document.documentElement, document.head, document.body];
+  const { documentElement: html, head, body } = document;
+  const lasting = [html, head, body];
+  const elements = elementRegistry(window, dom);
+  // Tests also replace what is there, such as `window.open` or `window.name`.
+  const holders = [
+    window,
+    document,
+    ...lasting,
+    window.navigator,
+    window.history,
+    window.location,
+    window.screen,
+  ];
+  const properties = () =>
+    holders.map(
+      (holder) =>
+        new Map(Object.entries(Object.getOwnPropertyDescriptors(holder))),
+    );
+  const same = (a, b) =>
+    !!a && !!b && a.value === b.value && a.get === b.get && a.set === b.set;
 
   /** What can be added to a page, each with how to take it away. */
   function additions() {
     const found = [];
-    const names = customElements[PropertySymbol.registry];
-    for (const [name, { elementClass }] of names) {
+    for (const name of elements.names()) {
+      found.push([`element ${name}`, () => elements.forget(name)]);
+    }
+    for (const parent of [document, html, head]) {
+      for (const node of parent.childNodes) {
+        found.push([node, () => node.remove()]);
+      }
+    }
+    for (const sheet of document.adoptedStyleSheets) {
       found.push([
-        `element ${name}`,
+        sheet,
         () => {
-          names.delete(name);
-          customElements[PropertySymbol.classRegistry].delete(elementClass);
+          document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+            (other) => other !== sheet,
+          );
         },
       ]);
     }
-    for (const node of document.head.childNodes) {
-      found.push([node, () => node.remove()]);
-    }
-    for (const [index, target] of [window, document, ...lasting].entries()) {
-      // Also the marks that say listeners are there, as React leaves them.
-      for (const key of Object.getOwnPropertyNames(target)) {
-        found.push([
-          `${index} ${key}`,
-          () => Reflect.deleteProperty(target, key),
-        ]);
-      }
+    for (const target of [window, document, ...lasting]) {
       const phases = target[PropertySymbol.listeners];
       for (const [phase, types] of Object.entries(phases)) {
         for (const [type, listeners] of types) {
@@ -139,15 +273,39 @@ function pageState(window, { PropertySymbol, WindowBrowserContext }) {
       for (const [name, handler] of handlers ?? []) {
         found.push([handler, () => handlers.delete(name)]);
       }
+      // Of a `MutationObserver`.
+      for (const observer of target[PropertySymbol.mutationListeners] ?? []) {
+        found.push([
+          observer,
+          () => target[PropertySymbol.unobserveMutations](observer),
+        ]);
+      }
     }
     return found;
   }
 
   const present = () => new Set(additions().map(([item]) => item));
   const kept = present();
+  const original = properties();
+
+  /** Also the marks that say listeners are there, as React leaves them. */
+  function restoreProperties() {
+    holders.forEach((holder, index) => {
+      const known = original[index];
+      for (const key of Object.getOwnPropertyNames(holder)) {
+        if (!known.has(key)) Reflect.deleteProperty(holder, key);
+      }
+      for (const [key, descriptor] of known) {
+        if (!same(Object.getOwnPropertyDescriptor(holder, key), descriptor))
+          Reflect.defineProperty(holder, key, descriptor);
+      }
+    });
+  }
+
   return {
     async keep(load) {
       const before = present();
+      const were = properties();
       load();
       // Scripts that were not loaded yet may import a part of themselves, which
       // arrives a moment later, as AFFiNE does with its animations.
@@ -157,18 +315,37 @@ function pageState(window, { PropertySymbol, WindowBrowserContext }) {
       for (const item of present()) {
         if (!before.has(item)) kept.add(item);
       }
+      properties().forEach((now, index) => {
+        for (const [key, descriptor] of now) {
+          if (!same(were[index].get(key), descriptor))
+            original[index].set(key, descriptor);
+        }
+      });
+    },
+    /** As a reload, for elements: all that scripts did not define. */
+    forgetElements() {
+      for (const name of elements.names()) {
+        if (!kept.has(`element ${name}`)) elements.forget(name);
+      }
     },
     reset() {
       // First, so that the page itself forgets what these elements had.
-      document.body.replaceChildren();
+      body.replaceChildren();
       for (const [item, remove] of additions()) {
         if (!kept.has(item)) remove();
       }
+      if (html.parentNode !== document) document.append(html);
+      if (head.parentNode !== html) html.prepend(head);
+      if (body.parentNode !== html) html.append(body);
       for (const element of lasting) {
         for (const { name } of Array.from(element.attributes)) {
           element.removeAttribute(name);
         }
       }
+      restoreProperties();
+      window.getSelection().removeAllRanges();
+      window.scrollTo(0, 0);
+      for (const element of lasting) element.scrollTop = element.scrollLeft = 0;
       window.localStorage.clear();
       window.sessionStorage.clear();
       new WindowBrowserContext(window)
@@ -201,14 +378,24 @@ async function create(checkout) {
     globals.set(key, window[key].bind(window));
   }
   globals.set("DOMQuad", globalThis.DOMQuad ?? quadOf(window));
+  globals.set("Path2D", globalThis.Path2D ?? Path2D);
   measure(window);
+  reportErrors(window, dom);
   const state = pageState(window, dom);
+  /** The editors whose host runs on this page. */
+  const running = new Set();
 
   /** What the globals were, while the page's are in their place. */
   let before;
   return {
     window,
     keep: state.keep,
+    start: (editor) => running.add(editor),
+    // With another host at work, its elements are in use.
+    stop(editor) {
+      running.delete(editor);
+      if (!running.size) state.forgetElements();
+    },
     install() {
       if (before) return;
       before = new Map();
@@ -260,6 +447,8 @@ export async function openPage(checkout) {
   return {
     window: opened.window,
     keep: opened.keep,
+    start: opened.start,
+    stop: opened.stop,
     release() {
       if (released) return;
       released = true;

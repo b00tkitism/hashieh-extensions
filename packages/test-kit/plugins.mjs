@@ -224,6 +224,8 @@ export async function createProfile({ build, platform, peer }) {
       runtime.binding.set();
       runtime = undefined;
       bridge = undefined;
+      // The next start is as after a reload.
+      peer.scripts?.stop(peer);
     }
     peer.body?.replaceChildren();
     if (peer.closed) {
@@ -418,6 +420,7 @@ export async function createProfile({ build, platform, peer }) {
     }
     stop();
     runtime = createHost(selected);
+    peer.scripts?.start(peer);
     bridge = peer.attach(runtime, host);
     tools.bind(runtime);
     await runtime.load(sources);
