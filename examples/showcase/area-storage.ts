@@ -93,7 +93,9 @@ export const storage: Area = {
               ),
             ),
           );
-          say("To hear about it, turn off its permission to change notes in Settings.");
+          say(
+            "To hear about it, turn off its permission to change notes in Settings.",
+          );
         }
         await wait(100);
         return `Heard about ${events.length} change(s). Also emptied and refilled this device's notes.`;

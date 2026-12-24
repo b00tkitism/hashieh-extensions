@@ -87,7 +87,12 @@ export interface AIToolDeclaration {
   editor?: "page" | "edgeless";
   /** The tool contacts servers. Needs `net`. */
   network?: boolean;
-  /** Leave it out if the tool takes no arguments: an object without any. */
+  /**
+   * Leave it out only if the tool takes no arguments. That means an object
+   * without properties, and `registerTool` then needs exactly
+   * `{ type: "object", properties: {}, required: [], additionalProperties: false }`.
+   * A tool with arguments repeats its schema here, or `registerTool` fails.
+   */
   inputSchema?: AIToolSchema;
 }
 

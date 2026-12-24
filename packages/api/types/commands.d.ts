@@ -134,6 +134,12 @@ export interface Command {
    * `affine:database`.
    */
   editor?: {
+    /**
+     * At least one, each once. "toolbar" is a button of the toolbar over
+     * selected text and "more" an entry in its More menu: take one of them, a
+     * manifest with both is rejected. "slash" is the slash menu and "mobile"
+     * the bar over the keyboard.
+     */
     surfaces: Surface[];
     title?: string;
     aliases?: string[];

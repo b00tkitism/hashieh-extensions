@@ -86,6 +86,25 @@ for (const { name, set, issue } of table.cases) {
   });
 }
 
+test("a rejected editor placement says which surfaces exclude each other", () => {
+  const issues = manifestIssues({
+    ...table.base,
+    contributes: {
+      commands: [
+        {
+          id: table.base.id + ".twice",
+          title: "Twice",
+          editor: { surfaces: ["toolbar", "more"] },
+        },
+      ],
+    },
+  });
+  assert.deepEqual(
+    issues.map(({ message }) => message),
+    ['List each surface once, and "toolbar" or "more", not both'],
+  );
+});
+
 test("one report lists every problem in a manifest and suggests names", () => {
   const input = {
     ...table.base,

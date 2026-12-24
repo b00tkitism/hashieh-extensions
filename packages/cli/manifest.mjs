@@ -125,7 +125,7 @@ const surfaces = z
   .refine(
     (items) =>
       isUnique(items) && !(items.includes("toolbar") && items.includes("more")),
-    "Duplicate editor placement",
+    'List each surface once, and "toolbar" or "more", not both',
   );
 const command = object({
   id: token,
