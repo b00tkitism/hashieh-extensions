@@ -20,7 +20,7 @@ export declare class HistoryExtension extends StoreExtension {
     private _followed;
     /** The empty texts of `placeText` since the last Undo or Redo. */
     private _placed;
-    /** Who made the last change. Without a value it is not in the history. */
+    /** Who made the last change. Without a value it was another person. */
     private _cause;
     /** Whether Undo or Redo changes the note now. */
     get isRestoring(): boolean;
@@ -47,6 +47,8 @@ export declare class HistoryExtension extends StoreExtension {
     placeText(text: Y.Text, write: () => void): void;
     private _writeDerived;
     private readonly _afterTransaction;
+    /** The texts for an editor were there before the user typed, so after `before`. */
+    private _includePlaced;
     private _includeDerived;
     /** Make a change a part of `entry`. */
     private _include;
@@ -54,6 +56,8 @@ export declare class HistoryExtension extends StoreExtension {
     private _keep;
     /** Leave only what the steps know, before one of them is undone or repeated. */
     private _takeBackDerived;
+    /** Undo an entry that is in no stack. Returns the one that repeats it. */
+    private _undoAlone;
     undo(): void;
     redo(): void;
     private readonly _updateCanUndoRedoSignals;
