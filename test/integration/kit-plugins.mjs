@@ -168,10 +168,8 @@ test("two formats of the workspace settings live side by side", async (t) => {
       }),
     },
     create: () => ({
-      migrateSettings: (values, from) => ({
-        ...values,
-        size: Number(values.size) + from,
-      }),
+      migrateSettings: ({ size, ...rest }, from) =>
+        size === undefined ? rest : { ...rest, size: Number(size) + from },
       activate: () => ({}),
     }),
   });

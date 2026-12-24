@@ -160,8 +160,8 @@ export interface DocTexts {
  * last change counts, as a whole.
  *
  * What you read always fits the `settings` schema of the manifest: a saved value
- * that it rejects reads as its default, and stays saved until that setting
- * changes. Defaults are never saved. Versions of the plugin with the same
+ * that it rejects reads as the one from an older `settingsVersion` or as its
+ * default, and stays saved until that setting changes. Defaults are never saved. Versions of the plugin with the same
  * `settingsVersion` in the manifest share their settings, and
  * `PluginModule.migrateSettings` can convert those of a lower one.
  *

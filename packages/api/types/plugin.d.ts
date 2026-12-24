@@ -33,21 +33,26 @@ export interface PluginModule {
   /**
    * Convert settings that a version with a lower `settingsVersion` in its
    * manifest saved. Without it they are used as they are. Either way, a value
-   * that the `settings` schema rejects reads as its default.
+   * that the `settings` schema rejects does not count: the setting has its value
+   * from an older format, or its default.
    *
    * Runs before the first read of the settings and after older ones change, for
    * those of the user and those of the workspace separately, and must not be
-   * async. `values` is a copy of what users changed in the newest older format,
-   * so a setting that has its default is missing: handle that.
-   * `previousSettingsVersion` is that format.
+   * async. It runs once for each older format with saved settings:
+   * `previousSettingsVersion` is that format, and `values` a copy of what users
+   * changed there. Of the results, the one from the newest format counts for
+   * each setting.
+   *
+   * Leave out what is missing in `values`. The schema supplies the default, and a
+   * value from you would hide what users saved in an even older format.
    *
    * The result is never saved. It counts for every setting that nobody has
    * changed in the new format yet, so a change by a member with an older version
    * still arrives here. An older version keeps its own settings, also after a
    * rollback, and never sees those of a newer format.
    *
-   * If it throws, the saved values are used as they are and the error is shown
-   * in the plugin's settings.
+   * If it throws, the saved values of that format are used as they are and the
+   * error is shown in the plugin's settings.
    */
   migrateSettings?(
     values: Record<string, Json>,

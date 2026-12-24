@@ -184,7 +184,7 @@ export function activate(ctx: PluginContext) {
 }
 ```
 
-**Settings from older versions.** A saved value that the schema rejects reads as its default and stays saved until that setting changes. Versions of your plugin share their settings, also with other members of a workspace, so you can add settings freely.
+**Settings from older versions.** A saved value that the schema rejects reads as its default, or as the value from an older `settingsVersion`, and stays saved until that setting changes. Versions of your plugin share their settings, also with other members of a workspace, so you can add settings freely.
 
 Raise `settingsVersion` in the manifest, which is 1 by default, only when an older version could not read the new settings any more, for example because one gets another type or name. Then export `migrateSettings`, which gets the older number. It must not be async:
 
@@ -197,7 +197,8 @@ export const migrateSettings: PluginModule["migrateSettings"] = (values, previou
   typeof values.size === "string" ? { ...values, size: Number(values.size) } : values;
 ```
 
-- `values` has only what users changed. A setting that still has its default is missing.
+- It runs once for each older format with saved settings. `values` has only what users changed in that format. For each setting, the result from the newest format counts.
+- Leave out what is missing in `values`: the schema supplies the default, and a value from you would hide what users saved in an even older format.
 - The result is not saved. It counts for each setting until somebody changes that one in the new format. Until then, changes by members with the older version still arrive.
 - An older version keeps its own settings and never sees those of the new format. The same holds after a rollback. The form for the workspace then tells the user that others have a newer version.
 - One setting is the unit of a change. If two members change the same one, the last change counts, so make things that people change separately settings of their own.
@@ -214,7 +215,7 @@ export const migrateSettings: PluginModule["migrateSettings"] = (values, previou
 | `"format": "color"` | A color picker. The value is `#rrggbb` |
 | `"format": "secret"` | A masked field, for example for an API key |
 
-A `required` yes/no setting or text without a `default` starts as `false` or an empty text, in the form and in `ctx.settings`, and is saved only when somebody changes it. If the schema rejects an empty text, for example with `minLength`, the setting is missing until the user enters one. Clearing a field gives the setting its `default` back, also if a later version has another one.
+A `required` yes/no setting or text without a `default` starts as `false` or an empty text, in the form and in `ctx.settings`, and is saved only when somebody changes it. If the schema rejects an empty text, for example with `minLength`, the setting is missing until the user enters one. Clearing a field gives the setting its `default` back, also if a later version has another one. A text is different: an emptied text field saves an empty text.
 
 A secret needs the `storage` capability, `"type": "string"` and no `default`. The form never shows the saved value. Read it with `await ctx.secrets.get("apiKey")`, where `apiKey` is the name of the property, and use `ctx.secrets.onDidChange` to hear about a new one. It is never synced, not offered in the workspace settings, and `ctx.settings` does not have it. Of the other keywords only `required` applies to it. If a string of an older version becomes a secret, ask for it again: the old text is hidden and removed with the next save.
 
