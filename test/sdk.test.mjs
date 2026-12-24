@@ -1221,6 +1221,22 @@ async function testTexts(dir, manifest) {
   assert.match(warnings.join("\n"), /only strings are used, not n \(de\)/);
   const { locales: _, ...without } = keyed;
   assert.match(inspectFiles(dir, without).errors[0], /has no "locales"/);
+  // Settings may be named like the words of a schema.
+  const title = (key) => ({ type: "string", title: `%${key}%` });
+  const settings = {
+    type: "object",
+    properties: { title: title("first"), default: title("second") },
+    examples: [{ title: "%value%" }],
+  };
+  await writeFile(join(dir, "texts.json"), JSON.stringify(settings));
+  const named = inspectFiles(dir, {
+    ...keyed,
+    contributes: { ...keyed.contributes, settings: { $ref: "./texts.json" } },
+  }).errors.join("\n");
+  assert.match(named, /first/);
+  assert.match(named, /second/);
+  assert.doesNotMatch(named, /value/);
+  await rm(join(dir, "texts.json"));
   await rm(join(dir, "locales/en.json"));
   await rm(join(dir, "locales/de.json"));
 }

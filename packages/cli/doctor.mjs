@@ -142,6 +142,18 @@ function inspectManifest(m, packages) {
   return { errors, warnings };
 }
 
+/** Under these, the keys of a schema are names, not keywords. */
+const schemaNames = new Set([
+  "properties",
+  "patternProperties",
+  "$defs",
+  "definitions",
+  "dependentSchemas",
+  "dependencies",
+]);
+/** These hold values that the plugin stores, not texts. */
+const schemaValues = new Set(["default", "enum", "const", "examples"]);
+
 /** The "%key%" texts of a manifest and its settings schema. */
 function textKeys(m, schema) {
   const { commands = [], slots = [], views = [] } = m.contributes ?? {};
@@ -171,7 +183,11 @@ function textKeys(m, schema) {
       if (key === "enumNames" && Array.isArray(child)) {
         texts.push(...child);
       }
-      if (key !== "default" && key !== "enum" && key !== "const") {
+      if (schemaNames.has(key) && child && typeof child === "object") {
+        for (const schema of Object.values(child)) {
+          visit(schema, depth + 2);
+        }
+      } else if (!schemaValues.has(key)) {
         visit(child, depth + 1);
       }
     }

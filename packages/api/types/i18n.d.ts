@@ -33,8 +33,9 @@ export interface I18n {
    */
   t(key: string, params?: Readonly<Record<string, string | number>>): string;
   /**
-   * The language changed and `t` answers in the new one. Draw your views again
-   * here. Commands, menus and settings follow without you.
+   * `t` answers with other texts: the language changed, or a language file that
+   * was slow at startup has arrived. Draw your views again here. Commands,
+   * menus and settings follow without you.
    */
   onDidChange(callback: () => void): Disposable;
 }
