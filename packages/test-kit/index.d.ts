@@ -125,7 +125,8 @@ export interface TestProposalState {
   document?: { id: string; title: string };
   expiresAt: number;
   /** The server did not answer, so nothing has happened. Approve it again. */
-  notice?: "offline" | "timeout" | "undo-failed";
+  /** "incomplete" has failed, but changed notes first. Undo still works. */
+  notice?: "offline" | "timeout" | "undo-failed" | "incomplete";
 }
 export interface TestDocumentPreview {
   document: { id: string; title: string };

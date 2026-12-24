@@ -512,7 +512,8 @@ const { status, results, undo } = await ctx.ai.review({
 
 The notes need not be open. The host checks all of them before it writes the first
 one. If one has changed or may not be written, nothing is written, and `results`
-names that note. A plan of a tool may have `documents` too, or `operations` for the
+names that note. If one still fails while the host writes, it takes the others back.
+A plan of a tool may have `documents` too, or `operations` for the
 note beside the chat.
 
 ### Operations
@@ -550,8 +551,15 @@ const plan: AIEditPlan = {
 `start` is a UTF-16 offset in the original block text. The expected text must match
 exactly; ranges cannot overlap, split Unicode characters or contain embedded
 objects. Each expected/replacement string is at most 16,384 code units. A plan is
-refused as a whole if one operation cannot work. The code is `invalid_request` with
-the place, such as `At operations.2.`, or `conflict` if something is not as expected.
+refused as a whole if one operation cannot work, before the user sees it. The code is
+`invalid_request` with the place, such as `At operations.2.`, or `conflict` if
+something is not as expected.
+
+The operations may not contradict each other. Two blocks cannot go into each other,
+nothing can go into a block that the plan deletes, and no connector or frame can use
+an element that the plan removes. A few combinations of canvas changes only show when
+they are written, such as two that want the same element. Then the whole plan fails
+and changes nothing.
 
 | | From a tool | From `ctx.ai.review` |
 | --- | --- | --- |
@@ -603,7 +611,8 @@ plugin can have one open at a time; another rejects with `busy`.
 If the server cannot be reached at Apply, nothing is written, the dialog says so and
 the user can press Apply again. After Apply the dialog offers Undo for as long as it
 is open and the changed places are as they were written. It takes back all notes or
-none. In an open note, the changes are also one step for the editor's own Undo,
+none. If the notes are written and then `action.confirm` fails, the status is
+`failed`, but the dialog says that the notes were changed and offers Undo as well. In an open note, the changes are also one step for the editor's own Undo,
 except for `doc.meta`.
 
 The chat keeps on this device how the last proposals ended, without their content,

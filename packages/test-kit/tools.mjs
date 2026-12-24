@@ -143,8 +143,9 @@ export function createTools(peer, prepareAIEdit) {
           if (next.id !== state.id) return;
           review.state = next;
           review.ended = !["pending", "reviewing", "applying"].includes(next.status);
-          // What was applied can still be undone.
-          if (review.ended && next.status !== "applied") forget(next.id);
+          // What was applied can still be undone, also if the action failed then.
+          const isWritten = next.status === "applied" || !!next.notice;
+          if (review.ended && !isWritten) forget(next.id);
         });
         return { dispose: () => forget(state.id) };
       },

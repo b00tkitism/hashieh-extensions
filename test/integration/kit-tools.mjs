@@ -290,6 +290,38 @@ test("a plugin can ask for a review itself, of an edit and of its own action", a
   assert.equal(editor.doc.block("first").text, "Hello world");
 });
 
+test("the dialog can undo the changes of a review whose action failed", async (context) => {
+  const { editor } = await setup(context);
+  const answer = editor.context.ai.review({
+    summary: "Greet and send",
+    documents: [
+      {
+        docId: editor.doc.id,
+        operations: [
+          { type: "text.replace", blockId: "first", start: 0, expected: "Hello", replacement: "Hi" },
+        ],
+      },
+    ],
+    action: {
+      details: [{ label: "Send to", value: "Ann" }],
+      confirm() {
+        throw new Error("No connection");
+      },
+    },
+  });
+  let review;
+  while (!review) {
+    await new Promise((resolve) => setImmediate(resolve));
+    [review] = editor.tools.reviews();
+  }
+  const { status, notice } = await review.approve();
+  assert.deepEqual([status, notice], ["failed", "incomplete"]);
+  assert.equal((await answer).status, "failed");
+  assert.equal(editor.doc.block("first").text, "Hi world");
+  assert.equal((await review.undo()).status, "undone");
+  assert.equal(editor.doc.block("first").text, "Hello world");
+});
+
 for (const change of ["source", "readonly", "permission", "unregister", "peer"]) {
   test(`proposal fixtures reject stale ${change} state`, async (context) => {
     const { workspace, editor, propose } = await setup(context);

@@ -191,6 +191,14 @@ async function inKit(root) {
       // A demo that waits for an answer leaves nothing else to wake Node, so
       // the timer must, until the demo ends.
       let timer;
+      // Agree to what a demo wants to change, as the user would.
+      const approval = setInterval(() => {
+        for (const review of editor.tools.reviews()) {
+          if (review.state()?.status === "reviewing") {
+            void review.approve();
+          }
+        }
+      }, 50);
       const result = await Promise.race([
         editor.exports.run(demo, out),
         new Promise((done) => {
@@ -201,6 +209,7 @@ async function inKit(root) {
         }),
       ]);
       clearTimeout(timer);
+      clearInterval(approval);
       const text = result.text.replace(/\n+/g, " | ");
       console.log(`kit ${result.status.padEnd(7)} ${demo}: ${text.slice(0, 200)}`);
       if (result.status !== "failed") {
@@ -359,7 +368,7 @@ try {
 
   // Permission questions and confirmations that demos open.
   const answer = async (elapsed) => {
-    for (const name of ["Allow", "Yes please", "Choose me"]) {
+    for (const name of ["Allow", "Yes please", "Choose me", "Apply reviewed changes"]) {
       const button = page.getByRole("button", { name, exact: true });
       if (await button.first().isVisible()) {
         await button
