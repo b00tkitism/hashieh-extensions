@@ -187,15 +187,19 @@ async function inKit(root) {
       }
       const out = window.document.createElement("div");
       window.document.body.append(out);
+      // A demo that waits for an answer leaves nothing else to wake Node, so
+      // the timer must, until the demo ends.
+      let timer;
       const result = await Promise.race([
         editor.exports.run(demo, out),
-        new Promise((done) =>
-          setTimeout(
+        new Promise((done) => {
+          timer = setTimeout(
             () => done({ status: "failed", text: "Timed out" }),
             12000,
-          ).unref(),
-        ),
+          );
+        }),
       ]);
+      clearTimeout(timer);
       const text = result.text.replace(/\n+/g, " | ");
       console.log(`kit ${result.status.padEnd(7)} ${demo}: ${text.slice(0, 200)}`);
       if (result.status !== "failed") {
