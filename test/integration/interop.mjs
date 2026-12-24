@@ -161,6 +161,19 @@ async function eventually(read, expected) {
   }
   assert.deepEqual(found, expected);
 }
+/**
+ * Runs in the worker that stores notes. Its databases open later than plugins
+ * start, as on a slow device: what plugins ask for early must wait.
+ */
+const slowDatabases = `{
+  const { addEventListener } = IDBOpenDBRequest.prototype;
+  IDBOpenDBRequest.prototype.addEventListener = function (type, fn, ...rest) {
+    const later = event => setTimeout(() => fn.call(this, event), 300);
+    addEventListener.call(this, type, type === "success" ? later : fn, ...rest);
+  };
+}
+`;
+
 /** Counts the listeners on these targets. Also runs in the browser. */
 function countListeners(...targets) {
   let count = 0;
@@ -407,6 +420,7 @@ test(
       viewport: { width: 1440, height: 920 },
     });
     page.setDefaultTimeout(20000);
+    let slowed = 0;
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.stack ?? error.message));
     if (process.env.BA_LOG) {
@@ -464,6 +478,11 @@ test(
         extname(pathname) ? "." + pathname : "index.html",
       );
       assert(path.startsWith(dist + sep));
+      if (/^\/js\/nbstore.*\.worker\.js$/.test(pathname)) {
+        slowed++;
+        const body = slowDatabases + (await readFile(path, "utf8"));
+        return route.fulfill({ body, contentType: "text/javascript" });
+      }
       return route
         .fulfill({ path })
         .catch(() => route.fulfill({ status: 404 }));
@@ -471,6 +490,7 @@ test(
     try {
       await use(page);
       assert.deepEqual(errors, []);
+      assert(slowed, "The databases were not slow");
     } catch (error) {
       if (process.env.BA_SHOTS) {
         await page.screenshot({
