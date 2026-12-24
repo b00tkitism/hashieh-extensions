@@ -266,9 +266,12 @@ A view gets `params`, `workspaceId`, `view` and, in the sidebar, `docId`.
 and `panel.setVisible(false)` hides it. Nothing is laid out, so check sizes,
 scrolling and focus order in a browser.
 
-`ctx.ui.views.open` opens no tab or page here. `editor.mount` shows the view
-with the parameters that it was opened with or has set, and a view that is
-already mounted is updated with them.
+`ctx.ui.views.open` opens no tab or page here, so `editor.mount` stands for one.
+Every mount of a main view is a page with parameters of its own. It starts with
+those that `views.open` gave, and what it sets ends with it. With `at: "active"`,
+the default, `views.open` changes the page that was mounted last. A sidebar view
+keeps its parameters until a reload. A second mount of it, while the first is
+there, is in another pane of a split view, and `views.open` reaches the first.
 
 ## The internals tier
 

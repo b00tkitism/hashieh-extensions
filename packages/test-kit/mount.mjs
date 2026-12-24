@@ -16,6 +16,79 @@ async function activate(runtime, id) {
   }
 }
 
+// Where views are shown. A page of a main view keeps its parameters in an
+// address of its own, a sidebar view keeps them in its pane of a split view.
+const workbenches = new WeakMap();
+
+function workbench(runtime) {
+  let found = workbenches.get(runtime);
+  if (!found) {
+    // The first pane is the one in use, whose sidebar `views.open` names.
+    found = { panes: [runtime.views], mounted: new Map(), opened: new Map() };
+    workbenches.set(runtime, found);
+  }
+  return found;
+}
+
+/**
+ * `views.open` of a main view. In the active place it changes the page shown
+ * last. A page that is yet to be mounted gets the parameters otherwise.
+ */
+export function openPage(runtime, tab, params, at) {
+  const { mounted, opened } = workbench(runtime);
+  const page =
+    at === "active" &&
+    [...(mounted.get(tab) ?? [])].findLast(
+      ({ lifetime }) => !lifetime.disposed,
+    );
+  if (page) page.change(params);
+  else opened.set(tab, params);
+}
+
+/** What one mount of a view starts with, and where its `setParams` goes. */
+function viewPlace(runtime, { tab, lifetime, declaration }, change) {
+  const { panes, mounted, opened } = workbench(runtime);
+  const here = mounted.get(tab) ?? new Set();
+  mounted.set(tab, here);
+
+  if (declaration.location === "sidebar") {
+    // While the view is shown, another mount of it is in another pane.
+    let pane = panes.find((item) => !here.has(item));
+    if (!pane) panes.push((pane = {}));
+    here.add(pane);
+    const kept = () => runtime.views.panel(tab, pane)?.params;
+    let seen = kept();
+    const stop = runtime.updates.subscribe(() => {
+      const params = kept();
+      if (params === seen) return;
+      seen = params;
+      if (params) change(params);
+    });
+    return {
+      params: seen ?? {},
+      set: (params) => runtime.views.setPanel(tab, { params }, pane),
+      shown() {},
+      leave() {
+        stop();
+        here.delete(pane);
+      },
+    };
+  }
+
+  const page = { lifetime, change };
+  const params = opened.get(tab);
+  here.add(page);
+  return {
+    params: params ?? {},
+    set: change,
+    shown() {
+      // This page has them now. The next one is opened afresh.
+      if (opened.get(tab) === params) opened.delete(tab);
+    },
+    leave: () => here.delete(page),
+  };
+}
+
 export async function mountContribution({
   runtime,
   host: { MountPoint, Signal, viewTab, withHandle },
@@ -50,6 +123,8 @@ export async function mountContribution({
     );
   }
 
+  // What was registered ends with this run of its plugin, and the mount too.
+  const { lifetime } = owner;
   const document = body.ownerDocument;
   const element = body.appendChild(document.createElement("div"));
   const changed = new Signal();
@@ -57,11 +132,14 @@ export async function mountContribution({
   let title = view?.declaration.title ?? "";
   let failure;
   const sidebar = view?.declaration.location === "sidebar";
-  // What `views.open` or the view's own `setParams` left for it.
-  const opened = () => view && runtime.views.panel(view.tab)?.params;
-  let seen = opened();
+  // The app draws again after the call, not inside it.
+  const place =
+    view &&
+    viewPlace(runtime, { ...view, lifetime }, (params) =>
+      queueMicrotask(() => api.update({ params })),
+    );
   let current = view
-    ? { params: seen ?? {}, workspaceId, ...(sidebar && { docId }), ...props }
+    ? { params: place.params, workspaceId, ...(sidebar && { docId }), ...props }
     : {
         ...(slot.slot === "doc.sidebar" && { docId, workspaceId }),
         ...props,
@@ -76,9 +154,7 @@ export async function mountContribution({
             onTitle(value) {
               title = value || view.declaration.title;
             },
-            onParams(params) {
-              runtime.views.setPanel(view.tab, { params });
-            },
+            onParams: place.set,
           },
         },
         {
@@ -106,7 +182,7 @@ export async function mountContribution({
     // A closed page or tab mounts nothing again.
     if (disposed) return;
     failure = undefined;
-    point.show({ lifetime: owner.lifetime, mount, props: current });
+    point.show({ lifetime, mount, props: current });
     if (failure) throw failure;
   };
   const api = {
@@ -128,25 +204,17 @@ export async function mountContribution({
     },
     dispose() {
       disposed = true;
-      stopWatching?.();
+      place?.leave();
       point.dispose();
       element.remove();
     },
   };
-  const stopWatching =
-    view &&
-    runtime.updates.subscribe(() => {
-      const params = opened();
-      if (params === seen) return;
-      seen = params;
-      // The app draws again after the call, not inside it.
-      if (params) queueMicrotask(() => api.update({ params }));
-    });
   try {
     show();
   } catch (error) {
     api.dispose();
     throw error;
   }
+  place?.shown();
   return api;
 }

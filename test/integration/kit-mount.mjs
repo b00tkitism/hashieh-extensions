@@ -103,7 +103,6 @@ test("a mount that fails or was never registered says so", async (t) => {
   });
   await assert.rejects(editor.mount(`${id}.page`), /No plugin has registered/);
   // The settings slot has no activation event of its own.
-  await editor.mount("doc.sidebar").catch(() => {});
   await assert.rejects(editor.mount("settings"), /broken/);
 });
 
@@ -226,4 +225,88 @@ test("a view that the plugin opens has what it was opened with", async (t) => {
     name: "PluginError",
     code: "unavailable",
   });
+});
+
+// Keeps the handle of every mount, so that a test can act in one of them.
+const handles = (ctx, name, list) =>
+  ctx.ui.views.register(`${id}.${name}`, (_el, { view }) => {
+    list.push(view);
+    return { update() {}, dispose() {} };
+  });
+
+test("each page of a main view has parameters of its own", async (t) => {
+  let views;
+  const pages = [];
+  const editor = await open(t, (ctx) => {
+    views = ctx.ui.views;
+    handles(ctx, "page", pages);
+  });
+  const left = await editor.mount(`${id}.page`, { params: { item: "a" } });
+  const right = await editor.mount(`${id}.page`, { params: { item: "b" } });
+  pages[0].setParams({ item: "changed" });
+  await editor.ui.waitFor(() => left.params.item === "changed");
+  assert.deepEqual(right.params, { item: "b" });
+
+  // In another place, the pages that are shown stay as they are.
+  views.open(`${id}.page`, { params: { item: "beside" }, at: "beside" });
+  const third = await editor.mount(`${id}.page`);
+  assert.deepEqual(third.params, { item: "beside" });
+  assert.deepEqual(right.params, { item: "b" });
+  // In this place, only the page that was shown last changes.
+  views.open(`${id}.page`, { params: { item: "here" } });
+  await editor.ui.waitFor(() => third.params.item === "here");
+  assert.deepEqual(left.params, { item: "changed" });
+  assert.deepEqual(right.params, { item: "b" });
+
+  // The parameters were in the addresses of the closed pages.
+  for (const page of [third, right, left]) page.dispose();
+  const afresh = await editor.mount(`${id}.page`);
+  assert.deepEqual(afresh.params, {});
+});
+
+test("a second mount of a sidebar view is in another pane", async (t) => {
+  const asides = [];
+  let views;
+  const editor = await open(t, (ctx) => {
+    views = ctx.ui.views;
+    handles(ctx, "aside", asides);
+  });
+  const left = await editor.mount(`${id}.aside`);
+  const right = await editor.mount(`${id}.aside`);
+  asides[0].setParams({ item: "left" });
+  await editor.ui.waitFor(() => left.params.item === "left");
+  assert.deepEqual(right.params, {});
+  asides[1].setParams({ item: "right" });
+  await editor.ui.waitFor(() => right.params.item === "right");
+  assert.deepEqual(left.params, { item: "left" });
+
+  // Each pane keeps its own while its tab is closed.
+  left.dispose();
+  right.dispose();
+  const again = await editor.mount(`${id}.aside`);
+  assert.deepEqual(again.params, { item: "left" });
+  assert.deepEqual((await editor.mount(`${id}.aside`)).params, {
+    item: "right",
+  });
+  // The plugin opens it in the pane in use, the first one here.
+  views.open(`${id}.aside`, { params: { item: "opened" } });
+  await editor.ui.waitFor(() => again.params.item === "opened");
+});
+
+test("a page of a plugin that stopped stays closed", async (t) => {
+  let views;
+  const mounts = [];
+  const editor = await open(t, (ctx) => {
+    views = ctx.ui.views;
+    handles(ctx, "page", mounts);
+  });
+  const old = await editor.mount(`${id}.page`);
+  await editor.plugin(id).disable();
+  await editor.plugin(id).enable();
+  // What the plugin registered in its earlier run is not called again.
+  old.update({ params: { item: "late" } });
+  assert.equal(mounts.length, 1);
+  views.open(`${id}.page`, { params: { item: "kept" } });
+  const page = await editor.mount(`${id}.page`);
+  assert.deepEqual(page.params, { item: "kept" });
 });
