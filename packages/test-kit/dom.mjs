@@ -1,9 +1,11 @@
-// One page for the workspace, from happy-dom. Nothing is laid out or painted.
+// One page for the process, from happy-dom. Nothing is laid out or painted. The
+// scripts of AFFiNE are loaded into it once, as into a browser tab: the page is
+// kept, and only its globals come and go with the workspaces that use it.
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { closePlatform } from "./runtime.mjs";
+import { stopPlatform } from "./runtime.mjs";
 
 // Node has its own of these, and the page accepts only its own events.
 const replaced = [
@@ -14,7 +16,8 @@ const replaced = [
   "MessageEvent",
 ];
 
-let current;
+let page;
+let users = 0;
 
 // One transparent pixel. A canvas draws nothing, so this is every picture of it.
 const png = Buffer.from(
@@ -40,9 +43,9 @@ async function happyDOM(checkout) {
   }
 }
 
-function measure(window) {
-  // Enough for code that places things. There is no layout.
-  globalThis.DOMQuad ??= class {
+// Enough for code that places things. There is no layout.
+const quadOf = (window) =>
+  class {
     constructor(...points) {
       this.points = points;
     }
@@ -52,6 +55,8 @@ function measure(window) {
       return new window.DOMRect(x, y, Math.max(...xs) - x, Math.max(...ys) - y);
     }
   };
+
+function measure(window) {
   // Every character is half as wide as it is high.
   window.HTMLCanvasElement.prototype.getContext = () => ({
     font: "",
@@ -72,21 +77,12 @@ function measure(window) {
 async function create(checkout) {
   const { Window } = await happyDOM(checkout);
   const window = new Window({ url: "https://kit.example.test" });
-  const before = new Map();
-  const define = (key, value) => {
-    if (!before.has(key))
-      before.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value,
-    });
-  };
+  const globals = new Map();
   for (const key of Object.getOwnPropertyNames(window)) {
     if (!(key in globalThis) || replaced.includes(key))
-      define(key, window[key]);
+      globals.set(key, window[key]);
   }
-  define("window", window);
+  globals.set("window", window);
   // Functions of the window need it as `this`; classes keep their names.
   for (const key of [
     "getComputedStyle",
@@ -94,41 +90,71 @@ async function create(checkout) {
     "cancelAnimationFrame",
     "matchMedia",
   ]) {
-    define(key, window[key].bind(window));
+    globals.set(key, window[key].bind(window));
   }
+  globals.set("DOMQuad", globalThis.DOMQuad ?? quadOf(window));
   measure(window);
+
+  /** What the globals were, while the page's are in their place. */
+  let before;
   return {
     window,
-    users: 0,
-    async close() {
+    install() {
+      if (before) return;
+      before = new Map();
+      for (const [key, value] of globals) {
+        before.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+        Object.defineProperty(globalThis, key, {
+          configurable: true,
+          writable: true,
+          value,
+        });
+      }
+    },
+    uninstall() {
+      if (!before) return;
+      // A timer of a disposed workspace must not run, and finds no `window`.
+      stopPlatform(window);
+      window.happyDOM.abort().catch(console.warn);
+      // The next workspace finds an empty page and no saved values.
+      window.document.body.replaceChildren();
+      window.localStorage.clear();
+      window.sessionStorage.clear();
       for (const [key, descriptor] of before) {
         if (descriptor) Object.defineProperty(globalThis, key, descriptor);
         else delete globalThis[key];
       }
-      delete globalThis.DOMQuad;
-      closePlatform(window);
-      await window.happyDOM.abort();
-      window.close();
+      before = undefined;
     },
   };
 }
 
-/** The page of the process, until every workspace that asked for it is gone. */
+/**
+ * The open page, if there is one. Its globals are those of the process, so a
+ * workspace without a page shares its scripts while it is open: a second copy
+ * would define the page's elements again.
+ */
+export const joinPage = async () => (users ? openPage() : undefined);
+
+/** The page of the process, with its globals until `release()` of all. */
 export async function openPage(checkout) {
-  current ??= create(checkout);
-  const opened = current;
-  const page = await opened;
-  page.users++;
+  users++;
+  let opened;
+  try {
+    opened = await (page ??= create(checkout));
+  } catch (error) {
+    users--;
+    page = undefined;
+    throw error;
+  }
+  opened.install();
   let released = false;
   return {
-    window: page.window,
+    window: opened.window,
     release() {
       if (released) return;
       released = true;
-      if (--page.users === 0 && current === opened) {
-        current = undefined;
-        page.close().catch(console.warn);
-      }
+      if (--users === 0) opened.uninstall();
     },
   };
 }

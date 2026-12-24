@@ -8,7 +8,7 @@ import { bindAI } from "./ai.mjs";
 import { publish, renderer, root, server } from "./catalog.mjs";
 import { guardDatabases } from "./faults.mjs";
 import { bindHTTP } from "./http.mjs";
-import { createTimers, loadHost } from "./runtime.mjs";
+import { createChannels, createTimers, loadHost } from "./runtime.mjs";
 import { noWorker, threadWorker } from "./workers.mjs";
 import { createTools } from "./tools.mjs";
 
@@ -18,8 +18,17 @@ function memory() {
     getItem: (key) => entries.get(key) ?? null,
     setItem: (key, value) => entries.set(key, String(value)),
     removeItem: (key) => entries.delete(key),
+    forget(pattern) {
+      for (const key of entries.keys()) {
+        if (pattern.test(key)) entries.delete(key);
+      }
+    },
   };
 }
+
+// What plugins and their user keep in localStorage. The approvals and the
+// catalog stay, so that the plugins start again.
+const deviceData = /^extensions:[^:]*:(plugin:|keybindings$|ai-outcomes$)/;
 
 /** `document` whose body holds what this editor's host shows. */
 function editorDocument(document, body) {
@@ -121,7 +130,10 @@ export async function createProfile({ build, platform, peer }) {
     globals.document = editorDocument(peer.page.window.document, peer.body);
   }
   const timers = createTimers();
-  Object.assign(globals, timers.globals);
+  const channels = createChannels();
+  Object.assign(globals, timers.globals, {
+    BroadcastChannel: channels.Channel,
+  });
   const host = loadHost(build, platform, globals);
   const { Host, accountStorage } = host;
 
@@ -467,7 +479,9 @@ export async function createProfile({ build, platform, peer }) {
       throw new Error("Catalog offline");
     }
     const previous = new Map(catalog);
-    const next = [releases].flat().map((release) => publish(release));
+    const next = [releases]
+      .flat()
+      .map((release) => publish(release, peer.shared));
     if (!next.length) return;
     const ids = next.map(({ id }) => id);
     if (new Set(ids).size !== ids.length) {
@@ -605,18 +619,23 @@ export async function createProfile({ build, platform, peer }) {
     restart: () => transition(() => boot()),
     rollback: () =>
       transition(() => boot({ action: "rollback", ids: [revised()] })),
-    /** As a browser that deleted the site's data while the app was closed. */
-    evict: () =>
+    /**
+     * As a browser that deleted the site's data while the app was closed.
+     * `lose` deletes what is kept outside the plugin profile.
+     */
+    evict: (lose) =>
       transition(async () => {
         const ids = [...running.keys()];
         stop();
         databases = newDatabases();
-        peer.device.evict();
+        localStorage.forget(deviceData);
+        lose();
         if (catalog.size) await boot({ ids });
       }),
     close() {
       stop();
       timers.clear();
+      channels.close();
     },
   };
 }

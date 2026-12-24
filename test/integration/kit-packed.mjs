@@ -83,6 +83,7 @@ try {
     "kit-tools.mjs",
     "kit-http.mjs",
     "kit-simulators.mjs",
+    "kit-device.mjs",
     "kit-workers.mjs",
     "kit-assistant.mjs",
   ];
@@ -100,6 +101,7 @@ export async function author(checkout: string, plan: AIEditPlan, input: Json) {
   const workspace = await createWorkspace({ checkout, ai: createAI(), http });
   const editor = await workspace.editor('Author');
   editor.permissions.answer(true); editor.permissions.set('net:api.example.org', false);
+  editor.permissions.set('storage', false, 'org.example.consumer');
   const calls: string[] = http.calls.map(({ url }) => url).concat(editor.permissions.asked);
   if (calls.length) return plan;
   const tool: TestTool | undefined = editor.tools.list()[0];

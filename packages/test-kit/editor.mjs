@@ -92,13 +92,17 @@ export function createEditor({ peer, client, view, server, connectivity }) {
     },
     /**
      * The browser deleted the site's data while the app was closed: notes,
-     * files and the databases of plugins on this device. The host starts anew,
-     * and the next `sync()` brings the notes back.
+     * files, `storage.local`, `storage.device`, device settings, and whatever
+     * had not reached the server. The host starts anew, and the next `sync()`
+     * brings the notes back.
      */
     async evict() {
       peer.check();
-      view.reset();
-      await client.evict();
+      await client.evict(() => {
+        // Only what the server has can be loaded again.
+        view.reset(server.root);
+        device.evict(server.users.get(peer.name));
+      });
     },
     /** Bytes that notes, files and plugin databases take on this device. */
     used() {
@@ -157,7 +161,7 @@ export function createEditor({ peer, client, view, server, connectivity }) {
       needPage("select()");
       const list = places(targets);
       if (!list.length) {
-        view.element.std.selection.clear();
+        view.element?.std.selection.clear();
         return;
       }
       client.runtime.actions.select(
@@ -205,6 +209,9 @@ export function createEditor({ peer, client, view, server, connectivity }) {
     get canvas() {
       needPage("editor.canvas");
       const { scene } = view;
+      if (view.loading) {
+        throw new Error("The note is still loading, so it has no canvas yet");
+      }
       if (!scene?.gfx)
         throw new Error(
           "Pass canvas: true to createWorkspace for editor.canvas",

@@ -18,8 +18,11 @@ function toBytes(file, contents) {
   throw new TypeError(`Expected text or bytes for ${file}`);
 }
 
-/** A release as the fixture server lists and serves it. */
-export function publish({ manifest, create, files = {} }) {
+/**
+ * A release as the fixture server lists and serves it. Built code reads the
+ * shared modules of the host from the global named `shared`.
+ */
+export function publish({ manifest, create, files = {} }, shared) {
   const served = {
     [manifestFile]: Buffer.from(JSON.stringify(manifest)),
   };
@@ -48,13 +51,15 @@ export function publish({ manifest, create, files = {} }) {
     entry,
     files: served,
     hash: entry.files[renderer],
-    create: create ?? importer(served[renderer]),
+    create: create ?? importer(served[renderer], shared),
   };
 }
 
 // Every load gets its own instance of the module, as after a restart.
-const importer = (bytes) => async () => {
-  const source = `${bytes}\n// ${crypto.randomUUID()}`;
+const importer = (bytes, shared) => async () => {
+  // Several hosts can be alive in one process, each with modules of its own.
+  const code = String(bytes).replaceAll("globalThis.__AFFINE_EXT__", shared);
+  const source = `${code}\n// ${crypto.randomUUID()}`;
   return import(
     "data:text/javascript;base64," + Buffer.from(source).toString("base64")
   );

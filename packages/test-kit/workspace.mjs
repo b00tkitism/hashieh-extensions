@@ -2,7 +2,7 @@
 // app's own: its note collection, store and block schemas.
 import * as Y from "yjs";
 
-import { openPage } from "./dom.mjs";
+import { joinPage, openPage } from "./dom.mjs";
 import { createDevice } from "./device.mjs";
 import { createEditor } from "./editor.mjs";
 import { createHTTP } from "./http.mjs";
@@ -111,9 +111,15 @@ const copy = (from, to, origin) =>
   );
 
 const pages = new WeakMap();
+let labs = 0;
 
-/** The shared modules of plugins, as global for as long as a lab needs them. */
+/**
+ * The shared modules of plugins, as global for as long as a lab needs them.
+ * `global` names those of this lab alone, `__AFFINE_EXT__` those of the newest.
+ */
 function shareModules(modules) {
+  const own = `__AFFINE_EXT_${++labs}__`;
+  globalThis[own] = { modules };
   let shared = pages.get(globalThis);
   if (!shared) {
     shared = {
@@ -129,16 +135,18 @@ function shareModules(modules) {
     globalThis.__AFFINE_EXT__ = { modules: last.modules };
   };
   set();
-  return () => {
+  function release() {
     const index = shared.users.indexOf(entry);
     if (index < 0) return;
+    delete globalThis[own];
     shared.users.splice(index, 1);
     if (shared.users.length) return set();
     pages.delete(globalThis);
     if (shared.previous)
       Object.defineProperty(globalThis, "__AFFINE_EXT__", shared.previous);
     else delete globalThis.__AFFINE_EXT__;
-  };
+  }
+  return { global: `globalThis.${own}`, release };
 }
 
 export async function createWorkspace(options = {}) {
@@ -149,8 +157,10 @@ export async function createWorkspace(options = {}) {
   const specs = describe(options);
   const build = await loadBuild(checkout);
   const page = dom || canvas ? await openPage(checkout) : undefined;
+  // Without a page of its own, the scripts of one that is open already.
+  const shared = page ?? (await joinPage());
   let platform;
-  let releaseModules;
+  let shares;
   const http = options.http ?? createHTTP();
   const search = createSearch();
   const server = {
@@ -162,7 +172,7 @@ export async function createWorkspace(options = {}) {
   let rest;
   let modules;
   try {
-    platform = loadPlatform(build, page?.window);
+    platform = loadPlatform(build, shared?.window);
     // Loading it keeps the data of plugins with blocks that are copied,
     // converted or deleted, as the app does.
     void platform.hooks;
@@ -174,9 +184,9 @@ export async function createWorkspace(options = {}) {
     }
     modules = Object.freeze({ ...platform.shared.modules });
     rest = writeNotes(platform, specs, server);
-    releaseModules = shareModules(modules);
+    shares = shareModules(modules);
   } catch (error) {
-    page?.release();
+    shared?.release();
     throw error;
   }
   const peers = new Set();
@@ -304,6 +314,7 @@ export async function createWorkspace(options = {}) {
       page,
       body,
       modules,
+      shared: shares.global,
       version: build.info.affine,
       ai: options.ai,
       http,
@@ -382,8 +393,8 @@ export async function createWorkspace(options = {}) {
     server.root.destroy();
     server.docs.forEach((doc) => doc.destroy());
     server.users.forEach((doc) => doc.destroy());
-    releaseModules();
-    page?.release();
+    shares.release();
+    shared?.release();
   }
 
   return {

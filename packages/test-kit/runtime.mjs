@@ -83,12 +83,48 @@ function evaluate(text, resolveModule, globals) {
   return module.exports;
 }
 
-// Channels between tabs of the app must not keep a finished test running.
-class Channel extends BroadcastChannel {
-  constructor(name) {
-    super(name);
-    this.unref();
+/**
+ * Channels between the windows of one device: what a script posts reaches no
+ * other editor or workspace. They do not keep a finished test running, and
+ * closing them frees what listens on them.
+ */
+export function createChannels() {
+  const scope = crypto.randomUUID();
+  const open = new Set();
+  let closed = false;
+  class Channel extends BroadcastChannel {
+    #gone = false;
+
+    constructor(name) {
+      super(`${scope}:${name}`);
+      this.unref();
+      if (closed) this.end();
+      else open.add(this);
+    }
+
+    end() {
+      this.#gone = true;
+      super.close();
+    }
+
+    // What still runs after its editor is gone tells nobody.
+    postMessage(message) {
+      if (!this.#gone) super.postMessage(message);
+    }
+
+    close() {
+      open.delete(this);
+      super.close();
+    }
   }
+  return {
+    Channel,
+    close() {
+      closed = true;
+      for (const channel of open) channel.end();
+      open.clear();
+    },
+  };
 }
 
 const platforms = new WeakMap();
@@ -132,9 +168,9 @@ export function createTimers() {
 }
 
 /**
- * What a page loads once. A DOM, if there is one, has to be there first, so
- * each gets its own. Without one, the process is the page. Loading the same
- * script twice would define its elements twice.
+ * What a page loads once. A DOM, if there is one, has to be there first, so it
+ * has scripts of its own. Without one, the process is the page. Loading the
+ * same script twice would define its elements twice.
  */
 export function loadPlatform(build, page = globalThis) {
   let loaded = platforms.get(page);
@@ -147,7 +183,7 @@ export function loadPlatform(build, page = globalThis) {
   if (!entry) {
     const timers = createTimers();
     const platform = evaluate(build.platform, external, {
-      BroadcastChannel: Channel,
+      BroadcastChannel: createChannels().Channel,
       ...timers.globals,
     });
     entry = { platform, timers };
@@ -156,18 +192,17 @@ export function loadPlatform(build, page = globalThis) {
   return entry.platform;
 }
 
-/** End the timers of the scripts of a page that closes. */
-export function closePlatform(page) {
+/**
+ * End the timers of the scripts of a page whose workspaces are all gone. The
+ * scripts stay loaded for the next one.
+ */
+export function stopPlatform(page) {
   for (const { timers } of platforms.get(page)?.values() ?? []) timers.clear();
-  platforms.delete(page);
 }
 
 /** The host for one editor, with that editor's storage and network. */
 export function loadHost(build, platform, globals) {
   const resolveModule = (id) =>
     Object.hasOwn(platform.deps, id) ? platform.deps[id]() : external(id);
-  return evaluate(build.host, resolveModule, {
-    BroadcastChannel: Channel,
-    ...globals,
-  });
+  return evaluate(build.host, resolveModule, globals);
 }

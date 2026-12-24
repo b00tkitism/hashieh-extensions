@@ -108,6 +108,9 @@ editor.docs.setReadable("plan", false);
 await editor.navigate("plan"); // the editor shows another note
 ```
 
+With a page, a `"missing"` or `"partial"` note is shown as loading, as in the
+app: there is no editor, selection or canvas until its content arrives.
+
 `docs.scan`, `docs.versions`, `docs.get`, `docs.readBlocks` and change events
 work on all of them, over the same scanner and storage as in the app. Creating,
 listing and organising notes (`docs.create`, `docs.meta`, `ctx.tags`,
@@ -129,9 +132,10 @@ Dispose the workspace at the end of a test.
 `editor.storage` is the device of one editor. Notes, files and plugin databases
 count against `setQuota(bytes)`, and `used()` tells how many bytes they take.
 `fail("write" | "read" | "upload" | "download", code)` lasts until `recover()`,
-and `evict()` drops everything on the device, as a browser may, and starts the
-plugins again. The files of `ctx.storage.blobs` travel between editors with
-`sync()`.
+and `evict()` drops what the device keeps, as a browser may, and starts the
+plugins again: notes, files, `storage.local`, `storage.device`, device settings,
+and everything that had not reached the server. `sync()` brings the notes back.
+The files of `ctx.storage.blobs` travel between editors with `sync()`.
 
 ```js
 editor.storage.fail("upload");
@@ -144,7 +148,9 @@ await blobs.retry(key);
 ## The page: selection, menus, dialogs and the canvas
 
 With `dom: true` the host runs on a page from happy-dom, which you add to your
-`devDependencies`. A test then does what a person does:
+`devDependencies`. A process has one such page, so its scripts load once.
+Its globals, such as `document`, are there while a workspace that uses it is.
+A test then does what a person does:
 
 ```js
 const lab = await createWorkspace({ dom: true, paragraphs: { first: "Hello" } });
@@ -248,7 +254,9 @@ tokens out of tests. The kit runs as the web client, so `net.mode` is `browser`.
 
 When a plugin asks for a permission, the answer is no until
 `editor.permissions.answer(true)`. `asked` lists the questions, and
-`set("storage", false)` changes one as the user can in Settings. After a no,
+`set("storage", false)` changes one as the user can in Settings. With several
+plugins, name the one that you mean: `set("storage", false, id)`; without an ID
+it changes the first that runs. After a no,
 `net` never asks again. Each call of `permissions.request` does, as if the user
 had just clicked, because Node has no clicks.
 

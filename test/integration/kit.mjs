@@ -4,6 +4,7 @@ import { createAI, createWorkspace, expectNoLeaks } from "@affine-ext/test-kit";
 import "./kit-assistant.mjs";
 import "./kit-built.mjs";
 import "./kit-canvas.mjs";
+import "./kit-device.mjs";
 import "./kit-drafts.mjs";
 import "./kit-first-party.mjs";
 import "./kit-graph.mjs";

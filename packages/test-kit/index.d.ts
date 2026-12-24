@@ -111,8 +111,11 @@ export interface TestPermissions {
   readonly asked: readonly string[];
   /** The answer to later questions. Default: false. */
   answer(allow: boolean): void;
-  /** Change a permission as the user can in Settings. */
-  set(permission: string, allowed: boolean): void;
+  /**
+   * Change a permission of the plugin `id` as the user can in Settings. Without
+   * an ID, of the first plugin that runs.
+   */
+  set(permission: string, allowed: boolean, id?: string): void;
 }
 
 export type TestTool = Omit<AITool, "scope" | "run" | "confirm" | "onSettled"> & {
@@ -355,7 +358,10 @@ export interface TestDeviceStorage {
   ): void;
   /** End every `fail`. */
   recover(): void;
-  /** The browser drops what this device stored; the plugins start again. */
+  /**
+   * The browser drops what this device stored, with whatever had not reached
+   * the server; the plugins start again and `sync()` brings the notes back.
+   */
   evict(): Promise<void>;
   /** Bytes that this device keeps. */
   used(): number;

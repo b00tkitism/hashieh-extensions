@@ -42,43 +42,44 @@ export function sizeOf(value, seen = new Set()) {
  * fit, and like a broken one while `device.faults.write` is set.
  */
 export function guardDatabases(factory, device) {
-  const used = new Map();
+  const sizes = new WeakMap();
+  // What the databases hold, so that a rolled back transaction, a deleted
+  // range, a dropped collection or a deleted database count no more.
   device.databaseSize = () => {
     let size = 0;
-    for (const value of used.values()) size += value;
+    for (const database of factory._databases.values())
+      for (const store of database.rawObjectStores.values())
+        for (const record of store.records.values()) {
+          let bytes = sizes.get(record);
+          if (bytes === undefined) {
+            sizes.set(record, (bytes = sizeOf(record.value)));
+          }
+          size += bytes;
+        }
     return size;
   };
-  const guardStore = (transaction, store) => {
-    for (const method of ["put", "add"]) {
-      const write = store[method];
-      store[method] = function (value, key) {
-        const request = write.apply(
-          this,
-          arguments.length > 1 ? [value, key] : [value],
-        );
-        const place = `${transaction.db.name}/${this.name}/${String(key ?? value?.key ?? value?.id)}`;
-        const size = sizeOf(value);
-        const code =
-          device.faults.write ??
-          (device.fits(size - (used.get(place) ?? 0)) ? undefined : "quota");
-        if (code) {
-          transaction._abort(
-            code === "quota" ? "QuotaExceededError" : "UnknownError",
-          );
-          transaction._state = "finished";
-        } else {
-          used.set(place, size);
-        }
-        return request;
-      };
-    }
-    const remove = store.delete;
-    store.delete = function (key) {
-      const prefix = `${transaction.db.name}/${this.name}/`;
-      used.delete(prefix + String(key));
-      return remove.call(this, key);
+  const refusal = (code) =>
+    code === "quota"
+      ? quotaError()
+      : new DOMException(`Test failure: ${code}`, "UnknownError");
+  // Every write of a request, also of a cursor, ends here when it runs.
+  const guardStore = (store) => {
+    if (store.guarded) return;
+    store.guarded = true;
+    const write = store.storeRecord;
+    store.storeRecord = function (record, noOverwrite, log) {
+      // A rollback writes back what was there, without a log of its own.
+      if (!log) return write.call(this, record, noOverwrite);
+      if (device.faults.write) throw refusal(device.faults.write);
+      const before = log.length;
+      const key = write.call(this, record, noOverwrite, log);
+      if (!device.fits(0)) {
+        // Now, as a browser never keeps it, whatever handles the error.
+        for (const undo of log.slice(before).reverse()) undo();
+        throw refusal("quota");
+      }
+      return key;
     };
-    return store;
   };
   const guard = (database) => {
     if (database.guarded) return;
@@ -89,10 +90,7 @@ export function guardDatabases(factory, device) {
       const open = transaction.objectStore;
       transaction.objectStore = function (name) {
         const store = open.call(this, name);
-        if (!store.guarded) {
-          store.guarded = true;
-          guardStore(transaction, store);
-        }
+        guardStore(store._rawObjectStore);
         return store;
       };
       return transaction;

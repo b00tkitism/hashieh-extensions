@@ -98,13 +98,49 @@ export function createView({ platform, peer, specs, canvas, join }) {
 
   function close() {
     if (!shown) return;
-    const { doc, store, element, detachHistory, scene } = shown;
+    const { doc, store, element, detachHistory, scene, stopWaiting } = shown;
     shown = undefined;
+    stopWaiting?.();
     detachHistory?.();
     scene?.dispose();
-    element.remove?.();
+    element?.remove?.();
     doc.removeStore({ id: storeId });
     store.dispose();
+  }
+
+  /** The editor of the open note, on the page. */
+  function mount() {
+    const scene = createCanvasView({
+      platform,
+      peer,
+      store: shown.store,
+      canvas,
+      bridge,
+      registry: runtime.extensions,
+    });
+    shown.scene = scene;
+    shown.element = scene.element;
+    bridge?.mount(scene.element);
+    runtime.extensions.created.emit(scene.element);
+  }
+
+  /**
+   * Until the first block of a note has arrived, the app shows it as loading,
+   * without an editor.
+   */
+  function mountWhenLoaded() {
+    const { doc, store } = shown;
+    if (store.root) return mount();
+    // After the whole update, when the store knows all of its blocks.
+    const arrived = () => {
+      if (!store.root) return;
+      shown.stopWaiting();
+      mount();
+      runtime.binding.viewChanged.emit();
+    };
+    doc.spaceDoc.on("afterAllTransactions", arrived);
+    shown.stopWaiting = () =>
+      doc.spaceDoc.off("afterAllTransactions", arrived);
   }
 
   function show() {
@@ -114,33 +150,20 @@ export function createView({ platform, peer, specs, canvas, join }) {
     const store = doc.getStore({ id: storeId });
     store.load();
     store.readonly = !writable(current);
-    const scene = peer.page
-      ? createCanvasView({
-          platform,
-          peer,
-          store,
-          canvas,
-          bridge,
-          registry: runtime.extensions,
-        })
-      : undefined;
-    const element = scene?.element ?? {
-      store,
-      isConnected: true,
-      querySelector: () => undefined,
-    };
     shown = {
       doc,
       store,
-      element,
-      scene,
       detachHistory: runtime.binding.attach(
         store.spaceDoc,
         store.history.undoManager,
       ),
     };
-    bridge?.mount(element);
-    if (scene) runtime.extensions.created.emit(element);
+    if (peer.page) return mountWhenLoaded();
+    shown.element = {
+      store,
+      isConnected: true,
+      querySelector: () => undefined,
+    };
   }
 
   const apply = () => {
@@ -166,6 +189,10 @@ export function createView({ platform, peer, specs, canvas, join }) {
     get scene() {
       return shown?.scene;
     },
+    /** A note with a page whose content has not arrived. */
+    get loading() {
+      return !!shown && !shown.element;
+    },
     get bridge() {
       return bridge;
     },
@@ -185,12 +212,16 @@ export function createView({ platform, peer, specs, canvas, join }) {
           watchHost: () => ({ unsubscribe() {} }),
           switchMode() {},
         };
-      binding.editor = (doc) =>
-        shown?.store.spaceDoc === doc
-          ? { store: shown.store, Text, ...shown.scene?.canvas(host) }
-          : undefined;
-      binding.editors = (doc) =>
-        shown?.store.spaceDoc === doc ? [shown.store] : [];
+      const editorOf = (doc) =>
+        shown?.element && shown.store.spaceDoc === doc ? shown : undefined;
+      binding.editor = (doc) => {
+        const open = editorOf(doc);
+        return open && { store: open.store, Text, ...open.scene?.canvas(host) };
+      };
+      binding.editors = (doc) => {
+        const open = editorOf(doc);
+        return open ? [open.store] : [];
+      };
       bridge = peer.page ? new hostModule.EditorBridge(runtime) : undefined;
       if (bridge && canvas) binding.canvasTools = hostModule.canvasTools;
       binding.access = {
@@ -286,15 +317,20 @@ export function createView({ platform, peer, specs, canvas, join }) {
     },
     writable,
     readable,
-    /** Note contents that were evicted are loaded anew from the server. */
-    reset() {
+    /**
+     * A new workspace over the device: after a reload, or, with the server's
+     * note list as `kept`, after an eviction.
+     */
+    reset(kept = device.root) {
       view.detach();
-      const update = Y.encodeStateAsUpdate(device.root);
+      const update = Y.encodeStateAsUpdate(kept);
       disposeCollection();
       device.root.destroy();
       device.root = new Y.Doc();
       createCollection();
       Y.applyUpdate(device.root, update, device.server);
+      // A note that only this device knew is gone with it.
+      if (!collection.docs.get(current)) current = active;
     },
     dispose() {
       view.detach();

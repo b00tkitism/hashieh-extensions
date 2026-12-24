@@ -2,11 +2,17 @@
 // with the parts of a worker scope that message passing needs. Nothing of the
 // DOM exists inside, as in a browser, and there is no `importScripts`.
 import { resolveObjectURL } from "node:buffer";
-import { Worker as Thread } from "node:worker_threads";
+import { MessageChannel, Worker as Thread } from "node:worker_threads";
 
 // Runs in the thread: a worker scope around the module of the plugin.
 const scope = `
 const { parentPort, workerData } = require("node:worker_threads");
+// Transferred ports travel beside the data, for \`event.ports\`.
+const send = (data, transfer) =>
+  parentPort.postMessage(
+    { data, ports: [...(transfer ?? [])].filter((item) => item instanceof MessagePort) },
+    transfer,
+  );
 const target = new EventTarget();
 const handlers = {};
 Object.assign(globalThis, {
@@ -16,7 +22,7 @@ Object.assign(globalThis, {
   removeEventListener: target.removeEventListener.bind(target),
   dispatchEvent: target.dispatchEvent.bind(target),
   postMessage: (data, options) =>
-    parentPort.postMessage(data, Array.isArray(options) ? options : options?.transfer),
+    send(data, Array.isArray(options) ? options : options?.transfer),
   close: () => process.exit(0),
 });
 for (const type of ["message", "messageerror"]) {
@@ -37,7 +43,10 @@ const report = (error) =>
 process.on("uncaughtException", report);
 process.on("unhandledRejection", report);
 import("data:text/javascript;base64," + Buffer.from(workerData.code).toString("base64")).then(
-  () => parentPort.on("message", (data) => target.dispatchEvent(new MessageEvent("message", { data }))),
+  () =>
+    workerData.inbox
+      .on("message", (message) => target.dispatchEvent(new MessageEvent("message", message)))
+      .on("messageerror", () => target.dispatchEvent(new MessageEvent("messageerror"))),
   report,
 );
 `;
@@ -49,7 +58,8 @@ export function threadWorker() {
     onmessageerror = null;
     onerror = null;
     #thread;
-    #queue = [];
+    // To the worker. Messages wait in it until the thread listens.
+    #channel = new MessageChannel();
     #ended = false;
 
     constructor(url, { name = "" } = {}) {
@@ -76,37 +86,38 @@ export function threadWorker() {
 
     #start(code, name) {
       if (this.#ended) return;
+      const { port2: inbox } = this.#channel;
       this.#thread = new Thread(scope, {
         eval: true,
-        workerData: { code, name },
+        workerData: { code, name, inbox },
+        transferList: [inbox],
       });
-      this.#thread.on("message", (data) => {
+      this.#thread.on("message", (message) => {
         if (this.#ended) return;
-        if (data?.kitWorkerError)
-          return this.#fail(data.kitWorkerError.message);
-        this.#emit(new MessageEvent("message", { data }));
+        if (message.kitWorkerError)
+          return this.#fail(message.kitWorkerError.message);
+        this.#emit(new MessageEvent("message", message));
       });
       this.#thread.on("error", (error) => this.#fail(error.message));
       this.#thread.on("messageerror", () =>
         this.#emit(new MessageEvent("messageerror")),
       );
-      for (const [data, transfer] of this.#queue.splice(0)) {
-        this.#thread.postMessage(data, transfer);
-      }
     }
 
     postMessage(data, options) {
       if (this.#ended) return;
       const transfer = Array.isArray(options) ? options : options?.transfer;
+      const ports = [...(transfer ?? [])].filter(
+        (item) => item instanceof MessagePort,
+      );
       // Clones and moves it now, as a browser does, also before the start.
-      if (this.#thread) this.#thread.postMessage(data, transfer);
-      else this.#queue.push([structuredClone(data, { transfer }), []]);
+      this.#channel.port1.postMessage({ data, ports }, transfer);
     }
 
     terminate() {
       if (this.#ended) return;
       this.#ended = true;
-      this.#queue = [];
+      this.#channel.port1.close();
       this.#thread?.terminate();
     }
   };

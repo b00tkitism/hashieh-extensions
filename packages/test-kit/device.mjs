@@ -105,11 +105,17 @@ export function createDevice(server) {
       for (const finish of saved) finish();
     },
 
-    /** The browser deletes what it stored for the site. */
-    evict() {
+    /**
+     * The browser deletes what it stored for the site. What the account keeps
+     * on the server, `user`, is loaded again.
+     */
+    evict(user) {
       for (const { doc } of stored.values()) doc.destroy();
       stored.clear();
       device.blobs.clear();
+      device.user.destroy();
+      device.user = new Y.Doc({ guid: "userdata" });
+      Y.applyUpdate(device.user, Y.encodeStateAsUpdate(user), server);
     },
 
     dispose() {
