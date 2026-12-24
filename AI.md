@@ -556,10 +556,14 @@ refused as a whole if one operation cannot work, before the user sees it. The co
 something is not as expected.
 
 The operations may not contradict each other. Two blocks cannot go into each other,
-nothing can go into a block that the plan deletes, and no connector or frame can use
-an element that the plan removes. A few combinations of canvas changes only show when
-they are written, such as two that want the same element. Then the whole plan fails
-and changes nothing.
+nothing can go into a block that the plan deletes or be changed there, and no
+connector, frame or update can use an element that the plan removes. A note on the
+canvas goes with its blocks, and the preview shows them; `block.move` can take one out
+of it in the same plan. The plan makes its changes before it removes anything, so a
+connector that it attaches to another shape stays. Change an element of your own with
+`canvas.update` alone, not with operations for the blocks in it as well. A few
+combinations of canvas changes only show when they are written, such as two that want
+the same element. Then the whole plan fails and changes nothing.
 
 | | From a tool | From `ctx.ai.review` |
 | --- | --- | --- |
