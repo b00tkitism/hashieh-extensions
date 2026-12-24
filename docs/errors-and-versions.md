@@ -47,7 +47,7 @@ export async function save(items: LocalCollection, next: string) {
 | `limit`              | The input is larger than the host accepts                    | Send less                                 |
 | `timeout`            | The work took too long                                       | Offer a retry                             |
 | `offline`            | A connection is needed                                       | Retry when online                         |
-| `unavailable`        | This client, or its current state, does not support it       | Hide or disable the action                |
+| `unavailable`        | This client does not support it now, or an edit failed       | Hide or disable the action                |
 | `invalid`            | Incorrect arguments or use                                   | Fix the plugin                            |
 
 Show `error.message` to people. `String(error)` puts the class name first.

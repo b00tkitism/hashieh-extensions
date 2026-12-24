@@ -132,6 +132,10 @@ export interface DocChanges {
    * does not affect what others write at the same time. To keep earlier writes
    * after an error, catch it inside the callback.
    *
+   * An edit that the app fails to carry out throws the code "unavailable". If it
+   * was already half done, catching the error does not help: the whole callback
+   * is undone, and this throws the same error at its end.
+   *
    * A change listener may call this directly. Its writes are a transaction and
    * an Undo step of their own, except in answer to Undo or Redo. Listeners that
    * keep answering each other are stopped after 1000 rounds, and all listeners

@@ -21,7 +21,8 @@ import type { AIErrorCode } from "./ai.js";
  *   host accepts.
  * - `timeout`: the work took too long.
  * - `offline`: a connection is needed.
- * - `unavailable`: this client, or its current state, does not support it.
+ * - `unavailable`: this client, or its current state, does not support it, or the
+ *   app failed to carry out an edit.
  * - `invalid`: incorrect arguments or use, which is a bug in the plugin.
  */
 export type PluginErrorCode =
