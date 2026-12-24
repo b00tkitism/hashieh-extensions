@@ -391,6 +391,8 @@ export const panels: Area = {
         "VirtualListOptions.render",
         "VirtualListOptions.release",
         "VirtualListOptions.estimateSize",
+        "VirtualListOptions.key",
+        "VirtualListOptions.refresh",
       ],
       run(t) {
         const data: Record<string, string[]> = {
@@ -452,15 +454,39 @@ export const panels: Area = {
         }
         draw();
 
+        const items = Array.from({ length: 10_000 }, (_, id) => ({
+          id,
+          text: `Row ${id + 1}`,
+        }));
+        const count = (row: HTMLElement, index: number) => {
+          row.querySelector("output")!.value =
+            `${items[index].text.length} letters`;
+        };
         const rows = t.ctx.ui.controls.virtualList({
           label: "Rows",
-          count: 10_000,
-          estimateSize: 32,
+          count: items.length,
+          estimateSize: 40,
+          // The row that you type in goes where its item goes.
+          key: (index) => items[index].id,
           render(index) {
+            const { id, text } = items[index];
             const row = document.createElement("div");
-            row.textContent = `Row ${index + 1}`;
+            row.style.cssText = "display:flex; gap:12px; align-items:center";
+            const field = t.ctx.ui.controls.field("Text of the row", {
+              value: text,
+            });
+            field.addEventListener("input", () => {
+              // Its index can be another one by now.
+              const item = items.find((other) => other.id === id);
+              if (item) item.text = field.value;
+              rows.update();
+            });
+            row.append(field, document.createElement("output"));
+            count(row, index);
             return row;
           },
+          // The count beside the field follows while you type.
+          refresh: count,
           // The row left the screen: give back what render took for it.
           release: (row) => row.replaceChildren(),
         });
@@ -470,12 +496,15 @@ export const panels: Area = {
           t.ctx.ui.controls.button("Go to row 5,000", {
             onClick: () => rows.scrollToIndex(4999),
           }),
-          t.ctx.ui.controls.button("Draw again", {
-            onClick: () => rows.update(),
+          t.ctx.ui.controls.button("Add a row above", {
+            onClick: () => {
+              items.unshift({ id: items.length, text: "New row" });
+              rows.update(items.length);
+            },
           }),
         );
         t.keep({ dispose: () => rows.dispose() });
-        return "Drag a card, or focus it and press Space, then the arrows.";
+        return "Drag a card, or focus it and press Space, then the arrows. Type in a row: the count beside it follows.";
       },
     },
     {

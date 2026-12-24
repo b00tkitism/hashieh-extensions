@@ -222,33 +222,52 @@ export interface VirtualListOptions {
    * each drawn row, so rows may differ and change in height.
    */
   estimateSize: number | ((index: number) => number);
-  /** The content of one row. Called again after the row left and came back. */
+  /**
+   * What tells an item from all others, such as its id: with it, the row that
+   * the user is busy in follows its item. Give one as soon as items can be
+   * added, removed or sorted anywhere but at the end. Without it, an item is
+   * its index, and what is typed goes to the item that has the index now.
+   */
+  key?(index: number): string | number;
+  /**
+   * The content of one row. Called again after the row left and came back.
+   *
+   * A row can outlive changes of your data, and its index with a `key`. So let
+   * its listeners look the item up by its id when they run, and do not keep the
+   * index or an object that you replace.
+   */
   render(index: number): HTMLElement;
+  /**
+   * Change a drawn row to show its item as it is now. With it, `update()` calls
+   * this for the rows whose item is still at its index, and for the one with
+   * the focus, in place of drawing them anew. Use it where something in a row
+   * must change while the user types in it, such as a total or an error. Do not
+   * write to a field whose text is already right: that can move the caret.
+   */
+  refresh?(element: HTMLElement, index: number): void;
   /** A drawn row left the list. Release what `render` took for it. */
   release?(element: HTMLElement, index: number): void;
 }
 export type VirtualList = HTMLDivElement & {
   /**
-   * Draw the rows again from your data, which may have another length. The
-   * focus and the caret stay in the same control of the row, or on the row
-   * itself where that control is gone. Give a control that can move within its
-   * row an `id` or a `name`.
+   * Draw the rows again from your data, which may have another length.
    *
-   * When items are added or removed above the row with the focus, it goes with
-   * its item if the row, or an element in it, has an `id` that stays with that
-   * item and that no other row has: the focus follows the item, and stays on
-   * the row at that place when the item is gone. Do not make such an `id` from
-   * what the user changes. Without one, the list only knows a row's index.
+   * A row that the user is busy in is not replaced: one with the focus in a
+   * field, in editable text or on an open picker, or with a pointer down on it.
+   * It keeps its element, so the caret, undo and an input method go on, moves
+   * with its item (see `key`), and is drawn anew once the user is done. To
+   * change it before that, give `refresh`.
    *
-   * The rows are not always drawn before this returns. Called while the focus
-   * moves from a control of a row, as from its `change` or `blur` listener,
-   * they are drawn once it has arrived. While the user types in a date, time,
-   * number or email field, where a new element would lose the caret, the row
-   * of that field is drawn when the focus leaves the field, or on Enter. While
-   * an input method composes a word, its row is drawn once the word is done.
-   * The same holds for editable text in a shadow root whose caret the browser
-   * does not tell, until the focus leaves it. A call without `count` keeps the
-   * count that was asked for last.
+   * A button, a link or a box that has the focus is replaced at once, and the
+   * focus goes to the one with the same `id` or `name`, or else the one at the
+   * same place if the row has the same kinds of controls. Give a `name` to a
+   * control that can move or whose neighbours can come and go. Where the
+   * control or the item is gone, the row at that place has the focus, and no
+   * key acts on another control.
+   *
+   * The rows are not always drawn before this returns: called while the focus
+   * moves, as from a `change` or `blur` listener, they are drawn once it has
+   * arrived. A call without `count` keeps the count.
    */
   update(count?: number): void;
   /** Bring a row to the top. */
