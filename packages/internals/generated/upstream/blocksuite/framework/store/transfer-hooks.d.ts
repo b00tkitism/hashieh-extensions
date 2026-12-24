@@ -6,6 +6,7 @@ export declare const transferHooks: {
     beforeReplace: Set<(doc: Doc, oldId: string, newId: string, joined: boolean) => void>;
     afterCopy: Set<(doc: Doc, id: string, copyId: string) => void>;
     afterRebuild: Set<(doc: Doc, id: string, snapshot: BlockSnapshot) => void>;
+    writeFailed: Set<(doc: Doc, error: unknown) => void>;
     snapshots: Set<TransformerMiddleware>;
     archiveNotices: Map<string, (docs: readonly DocSnapshot[], generateId: () => string) => DocSnapshot | undefined>;
     archiveData: Map<string, {
