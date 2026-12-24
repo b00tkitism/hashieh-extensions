@@ -169,7 +169,15 @@ installs in only one of them.
 As in a browser, what an event handler or a frame callback throws is uncaught
 and fails the test, unless an `error` listener on `window` calls
 `preventDefault()`. This includes the call of a browser function that happy-dom
-does not have. A canvas has a 2D context that takes all calls and draws nothing.
+does not have. The same holds for what React gives to `reportError`: errors of
+its handlers, and render and effect errors without an error boundary. A rejected
+`connectedCallback` is an unhandled rejection. A canvas has a 2D context that
+takes all calls and draws nothing.
+
+`navigator`, `FormData` and `FileReader` are the page's. `Blob`, `File`, `URL`
+and `DOMException` stay those of Node, also as `window.File` and so on, and the
+page takes them: `new FormData(form)` can be sent with `fetch`, and `FileReader`
+reads any `Blob`. `navigator.onLine` is always `true` there.
 
 A test then does what a person does:
 

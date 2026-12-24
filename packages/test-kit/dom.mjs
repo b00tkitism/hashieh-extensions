@@ -7,13 +7,18 @@ import { pathToFileURL } from "node:url";
 
 import { stopPlatform } from "./runtime.mjs";
 
-// Node has its own of these, and the page accepts only its own events.
+// Node has its own of these, and the page's take the place of them: it accepts
+// only its own events, and its forms and `navigator` are a browser's.
 const replaced = [
   "customElements",
   "Event",
   "EventTarget",
   "CustomEvent",
   "MessageEvent",
+  "FormData",
+  "Navigator",
+  "navigator",
+  "reportError",
 ];
 
 let page;
@@ -149,12 +154,100 @@ function measure(window) {
   }
 }
 
+/** `FormData` of Node, which `fetch` sends, filled from a form of the page. */
+function formData(window, { PropertySymbol }) {
+  const Fields = window.FormData;
+  // Of a field without a file, happy-dom makes a `File` of its own.
+  const ofNode = (value) => {
+    const bytes = value[PropertySymbol.buffer];
+    return bytes ? new File([bytes], value.name, value) : value;
+  };
+  return class FormData extends globalThis.FormData {
+    constructor(form, submitter) {
+      super();
+      if (form === undefined) return;
+      for (const [name, value] of new Fields(form, submitter)) {
+        this.append(name, ofNode(value));
+      }
+    }
+  };
+}
+
+/** `FileReader` of the page, which reads a `Blob` of Node after its bytes. */
+function fileReader(window) {
+  const { Blob: PageBlob, FileReader: Base, ProgressEvent } = window;
+  return class FileReader extends Base {
+    /** The read that waits for bytes. */
+    #pending;
+    #read(method, blob, rest) {
+      const read = (from) => Base.prototype[method].call(this, from, ...rest);
+      // happy-dom refuses what is no Blob, or a second read at a time.
+      if (!(blob instanceof globalThis.Blob) || this.readyState === 1) {
+        read(blob);
+        return;
+      }
+      this.readyState = 1;
+      const pending = blob.arrayBuffer().then((bytes) => {
+        if (this.#pending !== pending) return;
+        this.#pending = undefined;
+        this.readyState = 0;
+        read(new PageBlob([bytes], { type: blob.type }));
+      });
+      this.#pending = pending;
+    }
+    readAsArrayBuffer(blob) {
+      this.#read("readAsArrayBuffer", blob, []);
+    }
+    readAsBinaryString(blob) {
+      this.#read("readAsBinaryString", blob, []);
+    }
+    readAsDataURL(blob) {
+      this.#read("readAsDataURL", blob, []);
+    }
+    readAsText(blob, encoding) {
+      this.#read("readAsText", blob, [encoding]);
+    }
+    abort() {
+      if (!this.#pending) return super.abort();
+      this.#pending = undefined;
+      this.readyState = 2;
+      this.result = null;
+      this.dispatchEvent(new ProgressEvent("abort"));
+      this.dispatchEvent(new ProgressEvent("loadend"));
+    }
+  };
+}
+
+/**
+ * `Blob`, `File` and the rest stay those of Node, which storage and `fetch` of
+ * the kit take. The page gets the same classes, as `window.File` is `File` in a
+ * browser, and what happy-dom makes of them takes these.
+ */
+function shareClasses(window, dom) {
+  window.FormData = formData(window, dom);
+  window.FileReader = fileReader(window);
+  for (const name of ["Blob", "File"]) {
+    const Ours = globalThis[name];
+    Object.defineProperty(window[name], Symbol.hasInstance, {
+      configurable: true,
+      value(value) {
+        const own = Function.prototype[Symbol.hasInstance];
+        return value instanceof Ours || own.call(this, value);
+      },
+    });
+    window[name] = Ours;
+  }
+  window.DOMException = DOMException;
+  window.URL = URL;
+}
+
 /**
  * happy-dom keeps to itself what a handler throws. A browser reports it, so that
- * a test with such a bug fails, as it does without a page.
+ * a test with such a bug fails, as it does without a page. React reports what
+ * it catches with `reportError`, which happy-dom lacks.
  */
 function reportErrors(window, { PropertySymbol }) {
-  window[PropertySymbol.dispatchError] = (error) => {
+  const report = (error) => {
     const event = new window.ErrorEvent("error", {
       message: String(error?.message ?? error),
       error,
@@ -172,6 +265,28 @@ function reportErrors(window, { PropertySymbol }) {
     }
     if (!event.defaultPrevented) uncaught(error);
   };
+  window[PropertySymbol.dispatchError] = report;
+  window.reportError = report;
+}
+
+/**
+ * Leaving a page, happy-dom cancels what waits but not its note of it: no later
+ * timeout without a delay would run, and an observer whose report waited would
+ * never report again. So neither is noted here.
+ */
+function keepScheduling(window) {
+  const { setTimeout: delayed } = window;
+  // happy-dom runs all without a delay in one timer. To Node, 0 is 1 anyway.
+  window.setTimeout = (run, delay, ...args) =>
+    delayed.call(window, run, delay || 1, ...args);
+  window.queueMicrotask = (run) =>
+    queueMicrotask(() => {
+      try {
+        run();
+      } catch (error) {
+        window.reportError(error);
+      }
+    });
 }
 
 /**
@@ -183,6 +298,20 @@ function elementRegistry({ customElements }, { PropertySymbol }) {
   const defined = customElements[PropertySymbol.registry];
   const classes = customElements[PropertySymbol.classRegistry];
   const earlier = new Map();
+  // happy-dom waits for what `connectedCallback` returns, and drops a
+  // rejection. A browser leaves it unhandled, as this does.
+  defined.set = (name, definition) => {
+    const callbacks = definition.lifecycleCallbacks;
+    const connected = callbacks.connectedCallback;
+    if (connected) {
+      callbacks.connectedCallback = function () {
+        const result = connected.call(this);
+        if (result instanceof Promise) result.then();
+        return result;
+      };
+    }
+    return Map.prototype.set.call(defined, name, definition);
+  };
   // What makes an element asks here, and `get` and `define` do not see these.
   defined.get = (name) =>
     Map.prototype.get.call(defined, name) ?? earlier.get(name);
@@ -362,6 +491,9 @@ function pageState(window, dom) {
 async function create(checkout) {
   const dom = await happyDOM(checkout);
   const window = new dom.Window({ url: "https://kit.example.test" });
+  shareClasses(window, dom);
+  reportErrors(window, dom);
+  keepScheduling(window);
   const globals = new Map();
   for (const key of Object.getOwnPropertyNames(window)) {
     if (!(key in globalThis) || replaced.includes(key))
@@ -380,7 +512,6 @@ async function create(checkout) {
   globals.set("DOMQuad", globalThis.DOMQuad ?? quadOf(window));
   globals.set("Path2D", globalThis.Path2D ?? Path2D);
   measure(window);
-  reportErrors(window, dom);
   const state = pageState(window, dom);
   /** The editors whose host runs on this page. */
   const running = new Set();

@@ -639,6 +639,171 @@ test("what a handler on the page throws is uncaught, as in a browser", async (t)
   assert.deepEqual(told.sort(), ["async", "listener", "property"]);
 });
 
+test("what React catches on the page is uncaught, as in a browser", async (t) => {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  const { createElement, useEffect } = lab.modules.react;
+  const { createRoot } = lab.modules["react-dom/client"];
+  const fail = (message) => () => {
+    throw new Error(message);
+  };
+  const render = (component) => {
+    const host = document.body.appendChild(element("div"));
+    const root = createRoot(host);
+    t.after(() => root.unmount());
+    root.render(createElement(component));
+    return host;
+  };
+  const found = await uncaught(async () => {
+    const host = render(() =>
+      createElement("button", { onClick: fail("handler") }),
+    );
+    await new Promise((done) => setTimeout(done, 20));
+    host.firstChild.click();
+    render(fail("render"));
+    render(() => {
+      useEffect(fail("effect"));
+      return null;
+    });
+  });
+  assert.deepEqual(found.sort(), ["effect", "handler", "render"]);
+
+  window.addEventListener("error", (event) => event.preventDefault());
+  assert.deepEqual(await uncaught(() => reportError(new Error("seen"))), []);
+});
+
+test("what an async connectedCallback rejects with is not handled", async (t) => {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  let ran = 0;
+  customElements.define(
+    "zz-late",
+    class extends HTMLElement {
+      async connectedCallback() {
+        ran++;
+        await Promise.resolve();
+        if (this.hasAttribute("broken")) throw new Error("late");
+      }
+    },
+  );
+  // The test runner would fail this test for it.
+  const runner = process.listeners("unhandledRejection");
+  process.removeAllListeners("unhandledRejection");
+  const found = [];
+  process.on("unhandledRejection", (error) => found.push(error.message));
+  try {
+    element("zz-late");
+    const broken = document.createElement("zz-late");
+    broken.setAttribute("broken", "");
+    document.body.append(broken);
+    await window.happyDOM.waitUntilComplete();
+    await new Promise((done) => setTimeout(done, 50));
+  } finally {
+    process.removeAllListeners("unhandledRejection");
+    for (const listener of runner) process.on("unhandledRejection", listener);
+  }
+  assert.equal(ran, 2);
+  assert.deepEqual(found, ["late"]);
+});
+
+test("files, forms and the clipboard of a page work together, as in a browser", async (t) => {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  for (const name of ["Blob", "File", "FormData", "URL", "DOMException"]) {
+    assert.equal(window[name], globalThis[name], name);
+  }
+  assert.equal(window.navigator, navigator);
+  assert.equal(navigator.onLine, true);
+
+  const form = element("form");
+  form.innerHTML =
+    '<input name="title" value="Plan"><input type="file" name="none">' +
+    '<input type="file" name="notes">';
+  const transfer = new DataTransfer();
+  transfer.items.add(new File(["drop"], "drop.txt", { type: "text/plain" }));
+  form.lastElementChild.files = transfer.files;
+  const data = new FormData(form);
+  assert.equal(data.get("title"), "Plan");
+  assert.equal(data.get("none").size, 0);
+  assert.equal(await data.get("notes").text(), "drop");
+  data.append("more", new Blob(["x"]));
+  // What `fetch` sends.
+  const sent = await new Request("https://kit.example.test", {
+    method: "POST",
+    body: data,
+  }).formData();
+  assert.equal(sent.get("title"), "Plan");
+  assert.equal(await sent.get("notes").text(), "drop");
+  assert.equal(await sent.get("more").text(), "x");
+
+  const read = (method, blob) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader[method](blob);
+      assert.equal(reader.readyState, 1);
+      assert.throws(() => reader[method](blob), { name: "InvalidStateError" });
+    });
+  const file = new File(["a"], "a.txt", { type: "text/plain" });
+  assert.equal(await read("readAsText", file), "a");
+  assert.equal(
+    await read("readAsDataURL", file),
+    "data:text/plain;base64,YQ==",
+  );
+  const buffer = await read("readAsArrayBuffer", new Blob(["ab"]));
+  assert.equal(buffer.byteLength, 2);
+  const reader = new FileReader();
+  const events = [];
+  for (const type of ["load", "abort", "loadend"]) {
+    reader.addEventListener(type, () => events.push(type));
+  }
+  reader.readAsText(file);
+  reader.abort();
+  await new Promise((done) => setTimeout(done, 50));
+  assert.deepEqual(events, ["abort", "loadend"]);
+  reader.readAsText(file);
+  await new Promise((done) => setTimeout(done, 50));
+  assert.equal(reader.result, "a");
+  assert.throws(() => reader.readAsText("a"), { name: "TypeError" });
+
+  await navigator.clipboard.writeText("copied");
+  assert.equal(await navigator.clipboard.readText(), "copied");
+  await navigator.clipboard.write([
+    new ClipboardItem({ "text/plain": new Blob(["rich"]) }),
+  ]);
+  assert.equal(await navigator.clipboard.readText(), "rich");
+
+  const url = window.URL.createObjectURL(file);
+  assert.equal(await (await fetch(url)).text(), "a");
+  URL.revokeObjectURL(url);
+  assert.throws(() => document.body.append(document.body), DOMException);
+});
+
+test("timers and observers of the page run in the next dom workspace", async () => {
+  const create = () => createWorkspace({ checkout, dom: true });
+  const ran = [];
+  const first = await create();
+  // A module that the test imports may keep its own element and observer.
+  const node = document.createElement("div");
+  new MutationObserver(() => ran.push("observed")).observe(node, {
+    childList: true,
+  });
+  // Both still wait when the workspace goes.
+  node.append("first");
+  window.setTimeout(() => ran.push("of the disposed one"), 0);
+  first.dispose();
+
+  const next = await create();
+  window.setTimeout(() => ran.push("timeout"), 0);
+  window.setTimeout(() => ran.push("later"), 5);
+  node.append("second");
+  await new Promise((done) => setTimeout(done, 50));
+  next.dispose();
+  // A queued report still runs, as a microtask does. The timer does not.
+  assert.deepEqual(ran.sort(), ["later", "observed", "observed", "timeout"]);
+});
+
 test("a canvas takes the calls of a browser and draws nothing", async (t) => {
   const lab = await createWorkspace({ checkout, dom: true });
   t.after(() => lab.dispose());
