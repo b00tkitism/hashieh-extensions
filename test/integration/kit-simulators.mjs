@@ -330,6 +330,42 @@ test("a file the user chooses, and a picture of a canvas", async (t) => {
   assert.ok(overlay.isConnected);
 });
 
+test("the internals tier: services, the framework and views of the app", async (t) => {
+  const lab = await createWorkspace({ checkout, canvas: true });
+  t.after(() => lab.dispose());
+  const editor = await lab.editor("A");
+  const { Service } = lab.modules["@toeverything/infra"];
+  const { BaseTool } = lab.modules["@blocksuite/affine/std/gfx"];
+  class Count extends Service {}
+  class Stamp extends BaseTool {
+    static toolName = "org.example.stamp";
+  }
+  await editor.install({
+    manifest: manifest({
+      tier: "internals",
+      engines: { affine: "0.27.x" },
+      capabilities: [],
+    }),
+    create: () => ({
+      configure({ framework, editor: views }) {
+        const { WorkspaceScope } = framework.scopes;
+        framework.configure((draft) =>
+          draft.scope(WorkspaceScope).service(Count),
+        );
+        views.registerView(["edgeless"], () => [Stamp]);
+      },
+      activate: (ctx) => ({ ctx }),
+    }),
+  });
+  const { ctx } = editor.exports;
+  assert.ok(ctx.framework.get(Count) instanceof Count);
+  const docs = ctx.framework.get(ctx.services.DocsService);
+  assert.equal(docs.createDoc({ title: "Made" }).title$.value, "Made");
+  await ctx.canvas.open();
+  editor.canvas.gfx.tool.setTool(Stamp);
+  assert.equal(editor.canvas.gfx.tool.currentToolName$.peek(), Stamp.toolName);
+});
+
 test("a leak fails and names its kind", async (t) => {
   const { a } = await setup(t, (ctx) => ({
     open: () => {

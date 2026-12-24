@@ -33,9 +33,17 @@ export function createView({ platform, peer, specs, canvas, join }) {
   };
 
   let app;
+  /** The plugin extensions of the framework in the app workspace, if any. */
+  let registry;
+  let framed = false;
   function createCollection() {
     if (peer.page) {
-      app = createAppWorkspace({ platform, device, join });
+      app = createAppWorkspace({
+        platform,
+        device,
+        join,
+        configure: (framework) => registry?.applyFramework(framework),
+      });
       collection = app.collection;
     } else {
       collection = new WorkspaceImpl({
@@ -107,7 +115,14 @@ export function createView({ platform, peer, specs, canvas, join }) {
     store.load();
     store.readonly = !writable(current);
     const scene = peer.page
-      ? createCanvasView({ platform, peer, store, canvas, bridge })
+      ? createCanvasView({
+          platform,
+          peer,
+          store,
+          canvas,
+          bridge,
+          registry: runtime.extensions,
+        })
       : undefined;
     const element = scene?.element ?? {
       store,
@@ -154,6 +169,8 @@ export function createView({ platform, peer, specs, canvas, join }) {
     get bridge() {
       return bridge;
     },
+    /** Where the app looks for a service, for `ctx.framework.get`. */
+    service: (identifier) => app?.scope.getOptional(identifier),
     attach(next, host) {
       view.detach();
       runtime = next;
@@ -205,9 +222,22 @@ export function createView({ platform, peer, specs, canvas, join }) {
       runtime = undefined;
       bridge = undefined;
     },
-    /** A store knows the block types that were registered when it was made. */
+    /**
+     * A store knows the block types that were registered when it was made, and
+     * a workspace its services. Returns the new bridge of a new workspace.
+     */
     reopen() {
       if (!runtime) return;
+      const hooks = !!app && runtime.extensions.framework.size > 0;
+      if (hooks || framed) {
+        framed = hooks;
+        const [next, module] = [runtime, hostModule];
+        registry = next.extensions;
+        view.reset();
+        const made = view.attach(next, module);
+        next.binding.viewChanged.emit();
+        return made;
+      }
       close();
       show();
       apply();

@@ -3,7 +3,7 @@
 
 const metadata = { id: "workspace", flavour: "local" };
 
-export function createAppWorkspace({ platform, device, join }) {
+export function createAppWorkspace({ platform, device, join, configure }) {
   const app = platform.app;
   const framework = new app.Framework();
   app.configureCommonModules(framework);
@@ -44,6 +44,8 @@ export function createAppWorkspace({ platform, device, join }) {
       canGracefulStop: true,
     },
   });
+  // What the plugins that are on add to the framework, as at app start.
+  configure?.(framework);
   const root = framework.provider();
   const scope = root.createScope(app.WorkspaceScope, {
     openOptions: { metadata },
@@ -60,6 +62,7 @@ export function createAppWorkspace({ platform, device, join }) {
   return {
     workspace,
     collection,
+    scope,
     services: {
       documents: app.documentServices(),
       organisation: app.organisationServices(),

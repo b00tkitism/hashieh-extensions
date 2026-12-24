@@ -356,6 +356,7 @@ export async function createWorkspace(options = {}) {
     peer.attach = (runtime, host) => view.attach(runtime, host);
     peer.detach = () => view.detach();
     peer.reopen = () => view.reopen();
+    peer.service = (identifier) => view.service(identifier);
 
     function dispose() {
       if (peer.closed) return;

@@ -273,6 +273,12 @@ export async function createProfile({ build, platform, peer }) {
       version: peer.version,
       storage,
       modules: peer.modules,
+      // The internals tier. Its services are the app's, which need a page.
+      ...(peer.page && {
+        services: platform.app.coreServices,
+        scopes: platform.app.coreScopes,
+        service: (identifier) => peer.service(identifier),
+      }),
       ...peer.search,
       databases: async () => platform.databaseViews.databaseExtensions,
       ai: bindAI(
@@ -432,8 +438,9 @@ export async function createProfile({ build, platform, peer }) {
     }
     await runtime.start();
     peer.check();
-    // Plugins can have registered block types while they were configured.
-    peer.reopen();
+    // Plugins can have registered block types or services of their own while
+    // they were configured.
+    bridge = peer.reopen() ?? bridge;
     const failures = await activate();
     check(expected, new Map([...refused, ...failures]));
   }
@@ -553,7 +560,7 @@ export async function createProfile({ build, platform, peer }) {
           if (entryOf(id).status === "pending reload") {
             return boot({ ids: [...running.keys(), id] });
           }
-          peer.reopen();
+          bridge = peer.reopen() ?? bridge;
           const failures = await activate();
           check([id], failures);
         }),

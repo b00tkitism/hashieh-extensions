@@ -2,7 +2,14 @@
 // selections are the editor's own, and with `canvas: true` the real surface
 // models of a canvas. Nothing is laid out or painted.
 
-export function createCanvasView({ platform, peer, store, canvas, bridge }) {
+export function createCanvasView({
+  platform,
+  peer,
+  store,
+  canvas,
+  bridge,
+  registry,
+}) {
   const { BlockStdScope } = platform.editor;
   const extensions = [];
   if (bridge) extensions.push({ setup: (di) => bridge.setup(di, canvas) });
@@ -22,6 +29,11 @@ export function createCanvasView({ platform, peer, store, canvas, bridge }) {
       DefaultTool,
     );
   }
+  // The views that plugins of the internals tier add.
+  extensions.push({
+    setup: (di) =>
+      registry.applyExtensions(di, "views", canvas ? "edgeless" : "page"),
+  });
   const std = new BlockStdScope({ store, extensions });
   const element = std.render();
   // Views of blocks are not loaded, and nothing is drawn.

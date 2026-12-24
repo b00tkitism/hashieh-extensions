@@ -484,6 +484,7 @@ export function createWorkspace(options?: {
   /**
    * A page from happy-dom (add it to your devDependencies): the app's note
    * services, the editor's selection, panels and notices. Nothing is drawn.
+   * The internals tier needs it, for `ctx.services` and `ctx.framework`.
    */
   dom?: boolean;
   /**

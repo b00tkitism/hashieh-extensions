@@ -180,6 +180,13 @@ editor.canvas.navigateAway(); // `navigate(docId)` comes back
 Without an answer those calls fail with `unavailable`. Notes in Trash and
 refused notes are left out by the host, as in the app.
 
+## The internals tier
+
+With `dom: true` or `canvas: true` a plugin of the internals tier gets
+`ctx.services` and `ctx.framework` over the app's own services, can add services
+of its own to `framework.scopes`, and its `editor.registerView` extensions are
+part of the editor. The app's views of blocks and its own UI are not there.
+
 ## Workers
 
 `createWorkspace({ worker: "threads" })` runs `ctx.createWorker` in
