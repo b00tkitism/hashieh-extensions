@@ -9,6 +9,8 @@ export declare class HistoryExtension extends StoreExtension {
     private readonly _canUndo;
     readonly onUpdated: Subject<void>;
     constructor(store: Store);
+    undo(): void;
+    redo(): void;
     private readonly _updateCanUndoRedoSignals;
     get canRedo(): boolean;
     get canUndo(): boolean;

@@ -67,9 +67,11 @@ await editor.install(await releaseFromDirectory("."));
 ```
 
 `lab.modules` is that shared table. Import `yjs` in your tests normally: it is the
-same instance. `TestRelease.files` takes files by path, to add an asset to a
-`create` release. `lab.host` names the AFFiNE version and the hashes of the host
-scripts under test. Developing the host? Pass `checkout: "../affine"`.
+same instance. The app patches two defects of Undo in Yjs, and the kit repairs
+them in the `yjs` that npm installs. `TestRelease.files` takes files by path, to
+add an asset to a `create` release. `lab.host` names the AFFiNE version and the
+hashes of the host scripts under test. Developing the host? Pass `checkout:
+"../affine"`.
 
 ## Several plugins
 

@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { builtinModules, createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import * as Y from "yjs";
+import { Y } from "./yjs.mjs";
 
 const require = createRequire(import.meta.url);
 const published = resolve(import.meta.dirname, "dist");

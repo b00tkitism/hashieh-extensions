@@ -16,6 +16,7 @@ import "./kit-session.mjs";
 import "./kit-simulators.mjs";
 import "./kit-tasks.mjs";
 import "./kit-tools.mjs";
+import "./kit-undo.mjs";
 import "./kit-workers.mjs";
 
 // "-" tests the host that the installed package brings.
