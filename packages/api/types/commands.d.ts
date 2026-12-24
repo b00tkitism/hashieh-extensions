@@ -211,18 +211,29 @@ export type CommandPresenter = (
 export interface ListedCommand extends Command {
   app?: true;
 }
-// Refuses argument types that no caller can pass. `Args` itself is open, so that
-// `Parameters<Commands["register"]>[1]` takes any handler, and `unknown` is fine.
-type CommandHandler<Args extends any[]> = Args extends {
-  [Key in keyof Args]: Passable<Args[Key]>;
-}
-  ? (...args: Args) => unknown
-  : (...args: ServiceValue[]) => unknown;
-type Passable<T> = unknown extends T
-  ? T
-  : T extends ServiceValue
-    ? T
-    : ServiceValue;
+// A handler of these arguments, unless no caller can pass them. `unknown` is
+// fine. While `Args` is open, as in an author's generic helper, TypeScript only
+// accepts a handler that fits every branch it cannot rule out. It rules out a
+// check for `never`, but not one for `true`. So nothing is refused there.
+type CommandHandler<Args extends any[]> = [Passable<Args>] extends [never]
+  ? (...args: ServiceValue[]) => unknown
+  : OpenHandler<Args, Args>;
+type Passable<Args extends any[]> = [Args] extends [
+  { [Key in keyof Args]: unknown extends Args[Key] ? Args[Key] : ServiceValue },
+]
+  ? true
+  : never;
+// `Limit` is `any[]` for `Parameters<Commands["register"]>[1]` and in stand-ins
+// for the API. Those take, and call, a handler of any arguments.
+type OpenHandler<Args extends any[], Limit> = Limit extends symbol[]
+  ? (...args: any[]) => unknown
+  : ((...args: Args) => unknown) | JsonHandler;
+// For a union of handlers, which has no single `Args`. The second signature
+// keeps TypeScript from taking the types of untyped arguments from here.
+type JsonHandler = {
+  (...args: Json[]): unknown;
+  <T>(...args: Json[]): unknown;
+};
 export interface Commands {
   /**
    * Whether a plugin that is on has this command. With `includeApp`, also

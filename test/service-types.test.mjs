@@ -28,7 +28,7 @@ test("the types in a package check what other plugins ask of it", async (t) => {
     resolve("packages/api"),
     join(dir, "node_modules/@affine-ext/api"),
   );
-  const source = `import type { Commands, DocsTarget, Json, PluginContext, ServiceMethods, ServiceValue } from "@affine-ext/api";
+  const source = `import type { Commands, DocsTarget, Json, PluginContext, Selection, ServiceMethods, ServiceValue } from "@affine-ext/api";
 import "./types/org.example.live-counter";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -135,6 +135,33 @@ export async function activate(ctx: PluginContext) {
     register: (id: string, handler: (...args: Json[]) => unknown) => ({ dispose: () => void handler(id) }),
   };
   fake.register("a.five", (note: Json) => note);
+
+  // An author's own helper can be generic, and its handler can leave types open.
+  const names = { a: 1, b: 2 };
+  const add = <T extends Json>(run: (value: T) => unknown) => ctx.commands.add({ id: "a.h", title: "H", run });
+  add((value: string) => value);
+  add((value) => same<typeof value, Json>(true));
+  <K extends keyof typeof names>(run: (name: K) => unknown) => ctx.commands.add({ id: "a.i", title: "I", run });
+  <T extends Json>(run: (at?: Selection, choice?: T) => unknown) => ctx.commands.add({ id: "a.j", title: "J", run });
+  <T extends Json>(run: (value: T, options?: unknown) => unknown) => ctx.commands.register("a.k", run);
+  <A extends Json[]>(id: string, run: (...args: A) => unknown) => ctx.commands.register(id, run);
+  <A extends ServiceValue[]>(run: (file: Blob, ...args: A) => unknown) => ctx.commands.register("a.l", run);
+  class Typed<Args extends ServiceValue[]> {
+    constructor(run: (...args: Args) => unknown) {
+      ctx.commands.register("a.m", run);
+      ctx.commands.add({ id: "a.n", title: "N", run });
+    }
+  }
+  new Typed((file: Blob) => file.size);
+  // So can a choice between handlers of different lengths.
+  const either = {} as ((note: Json) => void) | ((note: Json, more: Json) => void);
+  ctx.commands.register("a.o", either);
+  ctx.commands.add({ id: "a.p", title: "P", run: either });
+  ctx.commands.register<[string]>("a.q", (name) => same<typeof name, string>(true));
+  // @ts-expect-error No caller can pass a function, also beside something open.
+  ctx.commands.register("a.wrong", (value: any, done: () => void) => done());
+  // @ts-expect-error No caller can pass a function, also as one of several types.
+  ctx.commands.add({ id: "a.r", title: "R", run: (done: Blob | (() => void)) => done });
 }
 `;
   const file = join(dir, "renderer.ts");
