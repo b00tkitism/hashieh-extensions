@@ -368,6 +368,117 @@ export const panels: Area = {
       },
     },
     {
+      id: "panels.sort",
+      title: "Lists you can reorder, and very long lists",
+      sentence:
+        "Cards move between columns by mouse, finger or keyboard, and a list of ten thousand rows stays fast.",
+      needs: [],
+      covers: [
+        "PluginUI.sortable",
+        "SortableOptions.items",
+        "SortableOptions.group",
+        "SortableOptions.id",
+        "SortableOptions.handle",
+        "SortableOptions.orientation",
+        "SortableOptions.label",
+        "SortableOptions.onMove",
+        "Controls.virtualList",
+        "VirtualList.scrollToIndex",
+        "VirtualList.update",
+        "VirtualList.dispose",
+        "VirtualListOptions.label",
+        "VirtualListOptions.count",
+        "VirtualListOptions.render",
+        "VirtualListOptions.release",
+        "VirtualListOptions.estimateSize",
+      ],
+      run(t) {
+        const data: Record<string, string[]> = {
+          "To do": ["Write", "Check", "Send"],
+          Done: ["Plan"],
+        };
+        const board = box(t);
+        board.style.cssText = "display:flex; gap:12px";
+        const lists = new Map<string, HTMLElement>();
+        const draw = () => {
+          for (const [column, list] of lists) {
+            list.replaceChildren(
+              ...data[column].map((text) => {
+                const item = document.createElement("li");
+                item.dataset.sortId = text;
+                const grip = document.createElement("span");
+                grip.className = "ba-show-grip";
+                grip.setAttribute("aria-label", `Move ${text}`);
+                grip.textContent = "\u2630";
+                grip.style.cssText =
+                  "display:inline-block; width:32px; text-align:center";
+                item.append(grip, text);
+                item.style.padding = "12px";
+                return item;
+              }),
+            );
+          }
+        };
+        for (const column of Object.keys(data)) {
+          const list = document.createElement("ul");
+          list.setAttribute("aria-label", column);
+          list.style.cssText =
+            "flex:1; min-height:44px; margin:0; padding:4px; list-style:none; border:1px solid var(--affine-ext-line)";
+          lists.set(column, list);
+          board.append(list);
+          t.keep(
+            t.ctx.ui.sortable(list, {
+              id: column,
+              group: "board",
+              items: "li",
+              // Only the grip drags, so a finger can scroll over the rest.
+              handle: ".ba-show-grip",
+              orientation: "vertical",
+              label: (item) => item.dataset.sortId ?? "",
+              onMove(id, to) {
+                for (const texts of Object.values(data)) {
+                  const index = texts.indexOf(id);
+                  if (index >= 0) {
+                    texts.splice(index, 1);
+                  }
+                }
+                const texts = data[to.container];
+                const before = to.before ? texts.indexOf(to.before) : -1;
+                texts.splice(before < 0 ? texts.length : before, 0, id);
+                draw();
+              },
+            }),
+          );
+        }
+        draw();
+
+        const rows = t.ctx.ui.controls.virtualList({
+          label: "Rows",
+          count: 10_000,
+          estimateSize: 32,
+          render(index) {
+            const row = document.createElement("div");
+            row.textContent = `Row ${index + 1}`;
+            return row;
+          },
+          // The row left the screen: give back what render took for it.
+          release: (row) => row.replaceChildren(),
+        });
+        rows.style.height = "160px";
+        box(t).append(
+          rows,
+          t.ctx.ui.controls.button("Go to row 5,000", {
+            onClick: () => rows.scrollToIndex(4999),
+          }),
+          t.ctx.ui.controls.button("Draw again", {
+            onClick: () => rows.update(),
+          }),
+        );
+        t.keep({ dispose: () => rows.dispose() });
+        return "Drag a card, or focus it and press Space, then the arrows.";
+      },
+    },
+    {
       id: "panels.looks",
       title: "Follow the app's looks",
       sentence:

@@ -98,6 +98,11 @@ export interface ConfigureHost {
    * A click on a control, such as a button, a field, a link or anything with a
    * `tabindex`, does not select the block. For another element, call
    * `preventDefault()` on the `click` event.
+   *
+   * Keys pressed on such a control are the control's: Backspace does not delete
+   * the block, and arrows and Tab do not move in the note. Shortcuts with Ctrl
+   * or Command still reach the editor, as does Escape. To move things with a
+   * pointer or the keyboard in a view, use `ctx.ui.sortable`.
    */
   registerBlock<P extends CustomProperties>(spec: {
     flavour: string;

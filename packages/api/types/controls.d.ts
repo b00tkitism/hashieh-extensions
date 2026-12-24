@@ -72,6 +72,16 @@ export interface Controls {
    * Put the main action last.
    */
   footer(children: HTMLElement[]): HTMLDivElement;
+  /**
+   * A list of any length that only has elements for the rows near what shows,
+   * so 10,000 rows cost about as much as 30. The host draws the rows; `render`
+   * returns the content of one. `supports("virtual-list")`.
+   *
+   * It scrolls by itself and is at most 60% of the window high until your style
+   * sheet says otherwise. A row that has focus keeps its element while the
+   * user scrolls away. Screen readers hear each row's number and the count.
+   */
+  virtualList(options: VirtualListOptions): VirtualList;
   /** Auto-fit columns collapse to the width of the containing pane. */
   layout(
     children: HTMLElement[],
@@ -201,4 +211,63 @@ export interface AppearanceUI {
   appearance(): Appearance;
   onAppearanceChange(callback: (appearance: Appearance) => void): Disposable;
   injectStyle(css: string): Disposable;
+}
+
+export interface VirtualListOptions {
+  /** Names the list for screen readers. */
+  label?: string;
+  count: number;
+  /**
+   * The height of a row in pixels before it has been drawn. The host measures
+   * each drawn row, so rows may differ and change in height.
+   */
+  estimateSize: number | ((index: number) => number);
+  /** The content of one row. Called again after the row left and came back. */
+  render(index: number): HTMLElement;
+  /** A drawn row left the list. Release what `render` took for it. */
+  release?(element: HTMLElement, index: number): void;
+}
+export type VirtualList = HTMLDivElement & {
+  /** Draw the rows again from your data, which may have another length. */
+  update(count?: number): void;
+  /** Bring a row to the top. */
+  scrollToIndex(index: number): void;
+  /**
+   * Release the rows. The host also does this when the plugin stops; call it
+   * when you make a new list each time a panel opens.
+   */
+  dispose(): void;
+};
+
+/** `ctx.ui.sortable(container, options)` */
+export interface SortableOptions {
+  /**
+   * A selector for the items inside the container, such as `"li"`. Each item
+   * needs a `data-sort-id` or `id` that stays with it.
+   */
+  items: string;
+  /** Names this list in `onMove`. Default: the container's `data-sort-id` or
+   * `id`. Required with `group`. */
+  id?: string;
+  /** Your lists with the same group exchange items, such as the columns of a
+   * board. Give each container an `aria-label`: it is read out. */
+  group?: string;
+  /**
+   * A selector, inside an item, for the part that drags it. Without it the
+   * whole item does: a finger then has to rest on it first, so that it can
+   * still scroll the list. Buttons, fields and links in an item keep their
+   * presses, as does anything with `data-no-drag`.
+   */
+  handle?: string;
+  /** Items are in a column, the default, or in a row. */
+  orientation?: "vertical" | "horizontal";
+  /** What screen readers call an item. Default: its `aria-label` or text. */
+  label?(item: HTMLElement): string;
+  /**
+   * The user moved item `id` into the list `container`, before the item
+   * `before`, or to the end without it. Change your data and draw it: the host
+   * has moved nothing. The item may be gone or elsewhere by now, so look both
+   * up by ID. Keep the containers themselves and draw inside them.
+   */
+  onMove(id: string, to: { container: string; before?: string }): unknown;
 }

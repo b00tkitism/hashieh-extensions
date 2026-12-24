@@ -4,7 +4,7 @@ import type { Auth, ExternalUI } from "./auth.js";
 import type { CanvasAccess } from "./canvas.js";
 import type { Commands, SelectionAccess } from "./commands.js";
 import type { Disposable, Platform } from "./common.js";
-import type { AppearanceUI, Controls } from "./controls.js";
+import type { AppearanceUI, Controls, SortableOptions } from "./controls.js";
 import type { Properties, Tags } from "./doc-metadata.js";
 import type { Docs, Workspaces } from "./docs.js";
 import type { Editor, EditorUI } from "./editor.js";
@@ -29,6 +29,18 @@ import type { Slots, Views } from "./views.js";
 
 export interface PluginUI extends AppearanceUI, PanelUI, EditorUI, ExternalUI {
   controls: Controls;
+  /**
+   * Lets the user move the items of a list, or between lists, by mouse, by
+   * finger and by keyboard: Space picks an item up, the arrow keys move it,
+   * Space or Enter drops it and Escape cancels. The host shows where the item
+   * would go and tells screen readers; it never moves your elements. Works in
+   * panels, settings and custom blocks, right to left too.
+   * `supports("sortable")`.
+   *
+   * Dispose it before you remove the container. Dragging a note or document
+   * from the app into your view is `ctx.editor.onTransfer`.
+   */
+  sortable(container: HTMLElement, options: SortableOptions): Disposable;
   slots: Slots;
   views: Views;
 }
