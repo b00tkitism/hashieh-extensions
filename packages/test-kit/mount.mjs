@@ -20,6 +20,11 @@ async function activate(runtime, id) {
 // address of its own, a sidebar view keeps them in its pane of a split view.
 // A mount whose plugin stopped is still there, but empty: the next mount of the
 // view takes its place, as the app mounts the view there again.
+
+/** The pages of one editor and their addresses, which a reload keeps. */
+export const createPages = () => ({ mounted: new Map(), opened: new Map() });
+
+// What is beside a note ends with the host, as at a reload.
 const workbenches = new WeakMap();
 const running = ({ lifetime }) => !lifetime.disposed;
 const stopped = ({ lifetime }) => lifetime.disposed;
@@ -28,7 +33,7 @@ function workbench(runtime) {
   let found = workbenches.get(runtime);
   if (!found) {
     // The first pane is the one in use, whose sidebar `views.open` names.
-    found = { panes: [runtime.views], mounted: new Map(), opened: new Map() };
+    found = { panes: [runtime.views], mounted: new Map() };
     workbenches.set(runtime, found);
   }
   return found;
@@ -38,21 +43,30 @@ function workbench(runtime) {
  * `views.open` of a main view. In the active place it changes the page shown
  * last. A page that is yet to be mounted gets the parameters otherwise.
  */
-export function openPage(runtime, tab, params, at) {
-  const { mounted, opened } = workbench(runtime);
+export function openPage({ mounted, opened }, tab, params, at) {
   const page =
     at === "active" && [...(mounted.get(tab) ?? [])].findLast(running);
   if (page) page.change(params);
   else opened.set(tab, { params, at });
 }
 
-/** What one mount of a view starts with, and where its `setParams` goes. */
-function viewPlace(runtime, { tab, lifetime, declaration }, change, read) {
-  const { panes, mounted, opened } = workbench(runtime);
+const shownIn = (mounted, tab) => {
   const here = mounted.get(tab) ?? new Set();
   mounted.set(tab, here);
+  return here;
+};
 
+/** What one mount of a view starts with, and where its parameters go. */
+function viewPlace(
+  runtime,
+  pages,
+  { tab, lifetime, declaration },
+  change,
+  read,
+) {
   if (declaration.location === "sidebar") {
+    const { panes, mounted } = workbench(runtime);
+    const here = shownIn(mounted, tab);
     // While the view is shown, another mount of it is in another pane.
     const taken = new Set([...here].filter(running).map(({ pane }) => pane));
     let pane = panes.find((item) => !taken.has(item));
@@ -70,6 +84,14 @@ function viewPlace(runtime, { tab, lifetime, declaration }, change, read) {
     return {
       params: seen ?? {},
       set: (params) => runtime.views.setPanel(tab, { params }, pane),
+      // The test's `mount` or `update` gave them. In the app a sidebar view
+      // has its parameters from its pane, so they are there afterwards.
+      keep(params) {
+        // A mount that has ended must not change its successor.
+        if (!here.has(panel) || !running(panel)) return;
+        seen = params;
+        runtime.views.setPanel(tab, { params }, pane);
+      },
       shown() {},
       leave() {
         stop();
@@ -78,6 +100,8 @@ function viewPlace(runtime, { tab, lifetime, declaration }, change, read) {
     };
   }
 
+  const { mounted, opened } = pages;
+  const here = shownIn(mounted, tab);
   const page = { lifetime, change, read };
   const sent = opened.get(tab);
   // A page opened beside an empty one leaves that one its address.
@@ -87,6 +111,8 @@ function viewPlace(runtime, { tab, lifetime, declaration }, change, read) {
   return {
     params: sent?.params ?? empty?.read() ?? {},
     set: change,
+    // `read` has them.
+    keep() {},
     shown() {
       // This page has them now. The next one is opened afresh.
       here.delete(empty);
@@ -98,6 +124,7 @@ function viewPlace(runtime, { tab, lifetime, declaration }, change, read) {
 
 export async function mountContribution({
   runtime,
+  pages,
   host: { MountPoint, Signal, viewTab, withHandle },
   body,
   id,
@@ -144,8 +171,9 @@ export async function mountContribution({
     view &&
     viewPlace(
       runtime,
+      pages,
       { ...view, lifetime },
-      (params) => queueMicrotask(() => api.update({ params })),
+      (params) => queueMicrotask(() => draw({ params })),
       () => current.params,
     );
   let current = view
@@ -195,6 +223,10 @@ export async function mountContribution({
     point.show({ lifetime, mount, props: current });
     if (failure) throw failure;
   };
+  const draw = (next) => {
+    current = { ...current, ...next };
+    show();
+  };
   const api = {
     element,
     get title() {
@@ -204,8 +236,8 @@ export async function mountContribution({
       return { ...current.params };
     },
     update(next) {
-      current = { ...current, ...next };
-      show();
+      if (next.params) place?.keep(next.params);
+      draw(next);
     },
     setVisible(value) {
       if (value === visible) return;
@@ -220,6 +252,7 @@ export async function mountContribution({
     },
   };
   try {
+    if (props.params) place?.keep(props.params);
     show();
   } catch (error) {
     api.dispose();

@@ -9,7 +9,7 @@ import { publish, renderer, root, server } from "./catalog.mjs";
 import { guardDatabases } from "./faults.mjs";
 import { bindHTTP } from "./http.mjs";
 import { createChannels, createTimers, loadHost } from "./runtime.mjs";
-import { openPage } from "./mount.mjs";
+import { createPages, openPage } from "./mount.mjs";
 import { noWorker, threadWorker } from "./workers.mjs";
 import { createTools } from "./tools.mjs";
 
@@ -159,6 +159,7 @@ export async function createProfile({ build, platform, peer }) {
   let handle;
   let answer = false;
   const asked = [];
+  const pages = createPages();
 
   const entryOf = (id) => {
     peer.check();
@@ -329,7 +330,7 @@ export async function createProfile({ build, platform, peer }) {
     next.views.navigate = (path, at) => {
       const { pathname, search } = new URL(path, "http://kit.invalid");
       const { pluginId, id, params } = host.readViewPath(pathname, search);
-      openPage(next, host.viewTab(pluginId, id), params, at);
+      openPage(pages, host.viewTab(pluginId, id), params, at);
     };
     next.server = selected;
     next.account = peer.account;
@@ -624,6 +625,7 @@ export async function createProfile({ build, platform, peer }) {
     permissions,
     plugin,
     host,
+    pages,
     get runtime() {
       return runtime;
     },

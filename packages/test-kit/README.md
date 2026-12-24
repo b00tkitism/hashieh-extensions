@@ -273,8 +273,11 @@ those that `views.open` gave, and what it sets ends with it. With `at: "active"`
 the default, `views.open` changes the page that was mounted last. A sidebar view
 keeps its parameters until a reload. A second mount of it, while the first is
 there, is in another pane of a split view, and `views.open` reaches the first.
-A mount stays empty after its plugin restarts. The next mount of the view takes
-its place, with its parameters, unless you disposed it first.
+Parameters that you give to `mount` or `update` count as those of the page or
+pane. A mount stays empty after its plugin stops. The next mount of the view
+takes its place, with its parameters, unless you disposed it first.
+`editor.restart()`, `install` and `rollback` reload the app: pages of main views
+keep their addresses, and sidebar views start without parameters.
 
 ## The internals tier
 

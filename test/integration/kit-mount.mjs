@@ -389,3 +389,84 @@ test("a restarted page that was closed leaves no address", async (t) => {
   page.dispose();
   assert.deepEqual((await editor.mount(`${id}.page`)).params, {});
 });
+
+test("a main view keeps its address over a reload", async (t) => {
+  let views;
+  const pages = [];
+  const activate = (ctx) => {
+    views = ctx.ui.views;
+    handles(ctx, "page", pages);
+  };
+  const editor = await open(t, activate);
+  const release = (version) => ({
+    manifest: { ...manifest, version },
+    create: () => ({ activate }),
+  });
+  const first = await editor.mount(`${id}.page`, { params: { item: "a" } });
+  pages.at(-1).setParams({ item: "kept" });
+  await editor.ui.waitFor(() => first.params.item === "kept");
+
+  await editor.restart();
+  const second = await editor.mount(`${id}.page`);
+  assert.deepEqual(second.params, { item: "kept" });
+  await editor.install(release("1.1.0"));
+  const third = await editor.mount(`${id}.page`);
+  assert.deepEqual(third.params, { item: "kept" });
+  await editor.rollback();
+  const fourth = await editor.mount(`${id}.page`);
+  assert.deepEqual(fourth.params, { item: "kept" });
+
+  // In this place, views.open changes the address that the reload kept, and
+  // one that was opened before a reload is still there after it.
+  await editor.restart();
+  views.open(`${id}.page`, { params: { item: "here" } });
+  await editor.restart();
+  const fifth = await editor.mount(`${id}.page`);
+  assert.deepEqual(fifth.params, { item: "here" });
+  // Closing what the reload emptied does not close the page that replaced it.
+  first.dispose();
+  views.open(`${id}.page`, { params: { item: "still" } });
+  await editor.ui.waitFor(() => fifth.params.item === "still");
+});
+
+test("a sidebar view keeps what mount and update gave it until a reload", async (t) => {
+  let views;
+  const asides = [];
+  const editor = await open(t, (ctx) => {
+    views = ctx.ui.views;
+    handles(ctx, "aside", asides);
+  });
+  const left = await editor.mount(`${id}.aside`, { params: { item: "a" } });
+  const right = await editor.mount(`${id}.aside`);
+  right.update({ params: { item: "b" } });
+  assert.deepEqual(left.params, { item: "a" });
+
+  await restart(editor);
+  const again = await editor.mount(`${id}.aside`);
+  assert.deepEqual(again.params, { item: "a" });
+  const second = await editor.mount(`${id}.aside`);
+  assert.deepEqual(second.params, { item: "b" });
+  // A mount that has ended changes no pane.
+  left.update({ params: { item: "stale" } });
+  right.dispose();
+  right.update({ params: { item: "closed" } });
+  again.dispose();
+  second.dispose();
+  const third = await editor.mount(`${id}.aside`);
+  assert.deepEqual(third.params, { item: "a" });
+  const fourth = await editor.mount(`${id}.aside`);
+  assert.deepEqual(fourth.params, { item: "b" });
+
+  // What the view set last wins over what it set before.
+  asides.at(-1).setParams({ item: "one" });
+  asides.at(-1).setParams({ item: "two" });
+  await editor.ui.waitFor(() => fourth.params.item === "two");
+  fourth.dispose();
+  const fifth = await editor.mount(`${id}.aside`);
+  assert.deepEqual(fifth.params, { item: "two" });
+
+  // Another reload, and nothing is left beside the note.
+  await editor.restart();
+  assert.deepEqual((await editor.mount(`${id}.aside`)).params, {});
+  views.open(`${id}.aside`, { params: { item: "new" } });
+});
