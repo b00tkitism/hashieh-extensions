@@ -122,6 +122,16 @@ export async function createProfile({ build, platform, peer }) {
       get onLine() {
         return peer.online;
       },
+      // Of the page, or what a test put there, as a plugin finds it too.
+      get clipboard() {
+        return globalThis.navigator.clipboard;
+      },
+      get canShare() {
+        return globalThis.navigator.canShare;
+      },
+      get share() {
+        return globalThis.navigator.share;
+      },
     },
     fetch: fetchStub,
   };

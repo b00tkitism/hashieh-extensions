@@ -155,7 +155,7 @@ function measure(window) {
 }
 
 /** By its own attribute, or by a `<fieldset>` but not in its first `<legend>`. */
-function disabled(field) {
+export function disabled(field) {
   if (field.disabled) return true;
   const around = "fieldset[disabled]";
   for (let set = field.closest(around); set; ) {
@@ -166,7 +166,7 @@ function disabled(field) {
   return false;
 }
 
-const submits = (field) =>
+export const submits = (field) =>
   field.tagName === "BUTTON"
     ? field.type === "submit"
     : field.type === "submit" || field.type === "image";
@@ -259,13 +259,61 @@ function submitEvents({ HTMLFormElement, SubmitEvent }) {
 }
 
 /**
+ * happy-dom takes no `Blob` here. A PNG gets its own size and others one pixel,
+ * as nothing is drawn. What is no picture is refused, as in a browser.
+ */
+function decodePictures(window) {
+  const { createImageBitmap: create, OffscreenCanvas } = window;
+  window.createImageBitmap = async (source, ...part) => {
+    if (!(source instanceof Blob)) return create.call(window, source, ...part);
+    const start = Buffer.from(await source.slice(0, 24).arrayBuffer());
+    const text = start.toString("latin1");
+    const isPNG = text.startsWith("\x89PNG\r\n\x1a\n") && start.length === 24;
+    const isOther =
+      ["\xff\xd8\xff", "GIF87a", "GIF89a"].some((each) =>
+        text.startsWith(each),
+      ) ||
+      (text.startsWith("RIFF") && text.slice(8, 12) === "WEBP");
+    if (!isPNG && !isOther) {
+      throw new DOMException("This is no picture", "InvalidStateError");
+    }
+    const [width, height] = isPNG
+      ? [start.readUInt32BE(16), start.readUInt32BE(20)]
+      : [1, 1];
+    return create.call(window, new OffscreenCanvas(width, height), ...part);
+  };
+}
+
+/** A click on a link with `download` gets a file, and the page stays. */
+function downloads({ HTMLAnchorElement, HTMLElement }) {
+  const { prototype } = HTMLAnchorElement;
+  const { dispatchEvent: follow } = prototype;
+  const { dispatchEvent } = HTMLElement.prototype;
+  prototype.dispatchEvent = function (event) {
+    const run = this.hasAttribute("download") ? dispatchEvent : follow;
+    return run.call(this, event);
+  };
+}
+
+const writable = new Set([
+  "text/plain",
+  "text/html",
+  "image/png",
+  "image/svg+xml",
+]);
+
+/**
  * For what is no `Blob` of its own, happy-dom makes one from inner bytes, which
  * a `Blob` of Node lacks. This item always gives a `Blob` of Node.
  */
 function clipboardItem(window, { PropertySymbol }) {
   return class ClipboardItem extends window.ClipboardItem {
+    static supports(type) {
+      return writable.has(type) || type.startsWith("web ");
+    }
     #data;
     constructor(data, options) {
+      if (!Object.keys(data).length) throw new TypeError("The item is empty");
       super(data, options);
       this.#data = data;
     }
@@ -281,6 +329,13 @@ function clipboardItem(window, { PropertySymbol }) {
   };
 }
 
+/** Rejects as `write` does in a browser if an item holds what fails. */
+async function contentOf(items) {
+  for (const item of items) {
+    for (const type of item.types) await item.getType(type);
+  }
+}
+
 /**
  * What was copied or permitted is private to happy-dom. So the methods of the
  * object of `navigator`, which a module may hold, ask another one. Returns what
@@ -294,8 +349,16 @@ function renewable(window, name, object, methods) {
   const Own = class extends Base {};
   for (const method of methods) {
     const run = Base.prototype[method];
-    Own.prototype[method] = function (...args) {
-      return run.apply(behind, args);
+    Own.prototype[method] = async function (...args) {
+      if (method === "write") await contentOf(args[0]);
+      try {
+        return await run.apply(behind, args);
+      } catch (error) {
+        // happy-dom refuses what is not permitted without this name.
+        throw error instanceof DOMException && error.name === "Error"
+          ? new DOMException(error.message, "NotAllowedError")
+          : error;
+      }
     };
   }
   Object.setPrototypeOf(object, Own.prototype);
@@ -378,6 +441,8 @@ function shareClasses(window, dom) {
   window.FileReader = fileReader(window);
   window.ClipboardItem = clipboardItem(window, dom);
   submitEvents(window);
+  downloads(window);
+  decodePictures(window);
   for (const name of ["Blob", "File"]) {
     const Ours = globalThis[name];
     Object.defineProperty(window[name], Symbol.hasInstance, {

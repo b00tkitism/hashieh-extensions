@@ -397,10 +397,14 @@ export type TestSelection =
   | string
   | { id: string; offset?: number; length?: number; kind?: "block" | "text" };
 
-/** One dialog or panel. Controls are found by their accessible name. */
+/**
+ * One dialog or panel. Controls are found by their accessible name, also in open
+ * shadow roots. `click` and `fill` throw for a control that is hidden or disabled.
+ */
 export interface TestPanel {
   readonly element: HTMLElement;
   readonly title: string;
+  /** What it says, without elements that are `hidden`. */
   readonly text: string;
   readonly open: boolean;
   click(name: string): void;
@@ -412,14 +416,24 @@ export interface TestUI {
   /** Open ones, the newest last. */
   panels(): TestPanel[];
   notices(): { element: HTMLElement; text: string; click(name: string): void }[];
-  /** In the newest dialog, else anywhere in the editor. */
   /**
    * Answer the file chooser of `ctx.files.pick` or `pickDirectory`; it waits
    * for one. No files stands for Cancel.
    */
   chooseFiles(files?: File | File[]): Promise<void>;
+  /** Press a button, option or checkbox of the newest dialog, else anywhere. */
   click(name: string): void;
+  /**
+   * Type into a field of the newest dialog, else anywhere, set a checkbox to
+   * `true` or `false`, or choose an option by its value or text. The field gets
+   * the focus.
+   */
   fill(name: string, value: string | number | boolean): void;
+  /**
+   * Press a key where the focus is, or in the newest dialog. If no handler
+   * prevents it, Enter submits the form of a field or presses the button that has
+   * the focus, and Space presses a button or checkbox. Text is not typed.
+   */
   press(key: string, modifiers?: { ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; metaKey?: boolean }): void;
   /** Resolves with the first truthy result, or nonempty list, of `check`. */
   waitFor<T>(check: () => T, options?: { timeout?: number }): Promise<NonNullable<T>>;

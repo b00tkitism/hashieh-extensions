@@ -88,11 +88,16 @@ try {
     "kit-assistant.mjs",
     "kit-mount.mjs",
     "kit-activation.mjs",
+    "kit-ui.mjs",
     "kit-undo.mjs",
   ];
   for (const name of checks) {
     await copyFile(join(sdk, "test/integration", name), join(author, name));
   }
+  await copyFile(
+    join(sdk, "test/integration/kit-keys.mjs"),
+    join(author, "kit-keys.mjs"),
+  );
   await writeFile(
     join(author, "types.ts"),
     `

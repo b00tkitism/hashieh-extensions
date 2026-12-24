@@ -185,6 +185,13 @@ takes all calls and draws nothing.
 sent with `fetch`, `FileReader` reads any `Blob`, and a `ClipboardItem` gives
 `Blob`s of Node. `navigator.onLine` is always `true` there.
 
+`ctx.clipboard` and `navigator.clipboard` are one clipboard, so a test can read
+what a plugin copied, or replace `navigator.clipboard` or a method of it. To test
+a refusal, set the `state` of
+`await navigator.permissions.query({ name: "clipboard-write" })` to `"denied"`.
+Without a page `ctx.clipboard` is `unavailable`. `ctx.files.save` answers
+`"started"` and writes no file.
+
 A test then does what a person does:
 
 ```js
@@ -202,10 +209,18 @@ assert.equal(editor.ui.notices()[0].text, "HELLO!");
 
 `runCommand` offers a command only where its `contributes` entry and the
 selection allow it, so `"slash"`, `"more"`, `"toolbar"` and `"mobile"` need a
-selected block. Buttons and fields are found by the names that a screen reader
-would read. `await editor.ui.chooseFiles(new File(["a"], "a.txt"))` answers the
-file chooser of `ctx.files.pick`. `ui.body` and `panel.element` are the DOM, for
-everything else.
+selected block.
+
+Buttons and fields are found by the names that a screen reader would read, also
+in the open shadow roots of Lit elements, in the newest dialog or else anywhere
+in the editor. `ui.click` and `ui.fill` do what a person can: they throw for a
+control that is hidden, disabled or read-only and for an option that a list does
+not have. `fill` reaches the handlers of React, Lit and plain forms, takes `true`
+or `false` for a checkbox, and the value or the text of an option. After it,
+`ui.press("Enter")` submits the form of that field; on a button it presses that.
+`await editor.ui.chooseFiles(new File(["a"], "a.txt"))` answers the file chooser
+of `ctx.files.pick`. `ui.body` and `panel.element` are the DOM, for everything
+else.
 
 `canvas: true` is `dom: true` plus the app's own surface, on a canvas of 1440 by
 900. `ctx.canvas` creates real elements, frames and connectors, with locks and
@@ -274,6 +289,50 @@ await page.setContent(html);
 await pointer({ points: [[10, 10], [60, 40]], pressure: 0.3 });
 await close();
 ```
+
+### Where the simulated page differs from a browser
+
+These come from happy-dom, and the kit leaves them as they are:
+
+- **Stubs:** a function on `window` and its bare name are two. Stub both:
+  `for (const place of [window, globalThis]) t.mock.method(place, "matchMedia", fake)`.
+  `alert`, `confirm` and `prompt` do not exist until you set both, and you delete
+  the one on `globalThis` after the test.
+- **Links and forms:** one that no handler prevents changes `location` and loads
+  nothing. Check `event.defaultPrevented`, not the address.
+- **Pictures:** an `Image` with a `blob:` address never loads, and a broken one
+  fires `load`. Use a `data:` address, or test it in a browser.
+- **Dropped files:** a new `DragEvent` has no `dataTransfer`. Add it with
+  `Object.defineProperty(event, "dataTransfer", { value: transfer })`.
+- **Chosen files:** `input.files` that a test set has no `item()`. Read `files[0]`.
+- **Listeners:** `return false` prevents nothing, so call `preventDefault()`. A
+  `signal` that is aborted already does not keep a listener away, so check
+  `signal.aborted`. A `once` listener that causes its own event runs again.
+- **Disabled groups:** `button.click()` works in a `<fieldset disabled>`. Use
+  `ui.click`, which refuses it.
+- **Elements:** what `connectedCallback` and the other callbacks throw reaches the
+  caller of `append`, `remove` or `setAttribute`. Do not catch it there.
+- **Text fields:** `setRangeText(text, start, end, "end")` puts the caret at the end
+  of all text. Check the caret in a browser.
+
+To run the same view in a real page, give its function to the browser. It must
+not use anything from outside itself; bundle it first if it does:
+
+```js
+import { openBrowser } from "@affine-ext/test-kit/browser";
+
+const mount = (element) => {
+  element.innerHTML = "<button>Save</button>"; // your view
+};
+const { page, close } = await openBrowser();
+await page.setContent("<main></main>");
+await page.evaluate(`(${mount})(document.querySelector("main"))`);
+await page.getByRole("button", { name: "Save" }).click();
+await close();
+```
+
+For the whole plugin, run `affine-plugin dev --serve`, open your AFFiNE with
+`page.goto`, and add the plugin there as a user does.
 
 ## Services
 

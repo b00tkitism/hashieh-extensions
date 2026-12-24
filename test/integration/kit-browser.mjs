@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openBrowser, profiles } from "@affine-ext/test-kit/browser";
+import { keys, listenToKeys } from "./kit-keys.mjs";
 
 const listen = () => {
   const pad = document.querySelector("#pad");
@@ -105,4 +106,45 @@ test("a mouse on a desktop", async (t) => {
     (await seen()).map(({ type, pointerType }) => `${type} ${pointerType}`),
     ["pointerdown mouse", "pointermove mouse", "pointerup mouse"],
   );
+});
+
+test("keys do what editor.ui.press says", async (t) => {
+  const { page, close } = await openBrowser();
+  t.after(close);
+  for (const [html, expected] of Object.entries(keys)) {
+    for (const key of ["Enter", "Control+Enter", " "]) {
+      await page.setContent(html);
+      await page.evaluate(`(${listenToKeys})()`);
+      await page.keyboard.press(key === " " ? "Space" : key);
+      const seen = await page.evaluate(() => window.seen.join());
+      assert.equal(seen, expected[key] ?? "", `${html} ${key}`);
+    }
+  }
+});
+
+// The example of packages/test-kit/README.md, "Where the simulated page differs".
+test("a view of a plugin runs in a real page", async (t) => {
+  function mount(element) {
+    element.innerHTML = '<p>Drop a picture</p><img alt="">';
+    element.ondragover = (event) => event.preventDefault();
+    element.ondrop = (event) => {
+      event.preventDefault();
+      const [file] = event.dataTransfer.files;
+      element.lastChild.src = URL.createObjectURL(file);
+    };
+  }
+  const { page, close } = await openBrowser();
+  t.after(close);
+  await page.setContent("<main></main>");
+  await page.evaluate(`(${mount})(document.querySelector("main"))`);
+  const transfer = await page.evaluateHandle(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 7;
+    const picture = await new Promise((done) => canvas.toBlob(done));
+    const data = new DataTransfer();
+    data.items.add(new File([picture], "a.png", { type: "image/png" }));
+    return data;
+  });
+  await page.dispatchEvent("main", "drop", { dataTransfer: transfer });
+  await page.waitForFunction(() => document.images[0].naturalWidth === 7);
 });

@@ -5,6 +5,8 @@ import "./kit-activation.mjs";
 import "./kit-assistant.mjs";
 import "./kit-built.mjs";
 import "./kit-canvas.mjs";
+// Before kit-device.mjs, whose last test takes the clipboard away for good.
+import "./kit-ui.mjs";
 import "./kit-device.mjs";
 import "./kit-drafts.mjs";
 import "./kit-first-party.mjs";
