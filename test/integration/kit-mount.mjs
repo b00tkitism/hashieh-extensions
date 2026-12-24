@@ -18,13 +18,17 @@ const manifest = {
       { id: `${id}.side`, slot: "doc.sidebar", title: "Side" },
       { id: `${id}.settings`, slot: "settings", title: "Settings" },
     ],
-    views: [{ id: `${id}.page`, title: "Board" }],
+    views: [
+      { id: `${id}.page`, title: "Board" },
+      { id: `${id}.aside`, title: "Aside", location: "sidebar" },
+    ],
   },
 };
 
-const open = async (t, activate) => {
+const open = async (t, activate, options) => {
   const lab = await createWorkspace({
     dom: true,
+    ...options,
     checkout: process.env.AFFINE_CHECKOUT,
   });
   t.after(() => lab.dispose());
@@ -150,4 +154,76 @@ test("a view that fails to mount has an ended handle", async (t) => {
   });
   await assert.rejects(editor.mount(`${id}.page`), /broken/);
   assert.equal(handle.signal.aborted, true);
+});
+
+test("a view that starts over has the manifest's title again", async (t) => {
+  const editor = await open(t, (ctx) => {
+    ctx.ui.views.register(`${id}.page`, (_el, { params, view }) => {
+      if (params.item) view.setTitle(params.item);
+      return { dispose() {} };
+    });
+  });
+  const page = await editor.mount(`${id}.page`, { params: { item: "X" } });
+  assert.equal(page.title, "X");
+  // Without update, the view is mounted again for the new parameters.
+  page.update({ params: {} });
+  assert.equal(page.title, "Board");
+});
+
+test("a disposed view is not mounted again", async (t) => {
+  let handle;
+  let mounts = 0;
+  const editor = await open(t, (ctx) => {
+    ctx.ui.views.register(`${id}.page`, (_el, { view }) => {
+      handle = view;
+      mounts++;
+      return { dispose() {} };
+    });
+  });
+  const page = await editor.mount(`${id}.page`);
+  // The view asks and is closed before the app has drawn again.
+  handle.setParams({ filter: "a" });
+  page.dispose();
+  await new Promise((resolve) => setImmediate(resolve));
+  page.update({ params: { filter: "b" } });
+  assert.equal(mounts, 1);
+});
+
+test("a view that the plugin opens has what it was opened with", async (t) => {
+  let views;
+  const activate = (ctx) => {
+    views = ctx.ui.views;
+    ctx.ui.slots.register("doc.sidebar", () => ({ dispose() {} }));
+    for (const name of ["page", "aside"]) {
+      views.register(`${id}.${name}`, () => ({ update() {}, dispose() {} }));
+    }
+  };
+  // With a canvas, the editor can also leave the note.
+  const editor = await open(t, activate, { canvas: true });
+  await editor.mount("doc.sidebar");
+
+  views.open(`${id}.aside`, { params: { item: "one" } });
+  const aside = await editor.mount(`${id}.aside`);
+  assert.deepEqual(aside.params, { item: "one" });
+  // Opened again while it is shown, the view is updated.
+  views.open(`${id}.aside`, { params: { item: "two" } });
+  await editor.ui.waitFor(() => aside.params.item === "two");
+  // Without parameters, a sidebar view keeps those it has.
+  views.open(`${id}.aside`);
+  aside.dispose();
+  const again = await editor.mount(`${id}.aside`);
+  assert.deepEqual(again.params, { item: "two" });
+
+  views.open(`${id}.page`, { params: { item: "a b&c" } });
+  const page = await editor.mount(`${id}.page`);
+  assert.deepEqual(page.params, { item: "a b&c" });
+  // A main view opened without parameters has none.
+  views.open(`${id}.page`);
+  await editor.ui.waitFor(() => page.params.item === undefined);
+
+  editor.canvas.navigateAway();
+  assert.throws(() => views.open(`${id}.aside`), {
+    name: "PluginError",
+    code: "unavailable",
+  });
 });

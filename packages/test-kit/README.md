@@ -266,6 +266,10 @@ A view gets `params`, `workspaceId`, `view` and, in the sidebar, `docId`.
 and `panel.setVisible(false)` hides it. Nothing is laid out, so check sizes,
 scrolling and focus order in a browser.
 
+`ctx.ui.views.open` opens no tab or page here. `editor.mount` shows the view
+with the parameters that it was opened with or has set, and a view that is
+already mounted is updated with them.
+
 ## The internals tier
 
 With `dom: true` or `canvas: true` a plugin of the internals tier gets

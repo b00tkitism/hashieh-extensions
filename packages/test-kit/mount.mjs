@@ -18,7 +18,7 @@ async function activate(runtime, id) {
 
 export async function mountContribution({
   runtime,
-  host: { MountPoint, Signal, withHandle },
+  host: { MountPoint, Signal, viewTab, withHandle },
   body,
   id,
   props = {},
@@ -40,7 +40,7 @@ export async function mountContribution({
     const registration =
       declaration && runtime.views.mounts.get(`${pluginId}/${id}`);
     if (!slot && registration) {
-      view = { ...registration, declaration };
+      view = { ...registration, declaration, tab: viewTab(pluginId, id) };
       owner = registration.owner;
     }
   }
@@ -57,8 +57,11 @@ export async function mountContribution({
   let title = view?.declaration.title ?? "";
   let failure;
   const sidebar = view?.declaration.location === "sidebar";
+  // What `views.open` or the view's own `setParams` left for it.
+  const opened = () => view && runtime.views.panel(view.tab)?.params;
+  let seen = opened();
   let current = view
-    ? { params: {}, workspaceId, ...(sidebar && { docId }), ...props }
+    ? { params: seen ?? {}, workspaceId, ...(sidebar && { docId }), ...props }
     : {
         ...(slot.slot === "doc.sidebar" && { docId, workspaceId }),
         ...props,
@@ -73,9 +76,8 @@ export async function mountContribution({
             onTitle(value) {
               title = value || view.declaration.title;
             },
-            // The app draws again after the call, not inside it.
             onParams(params) {
-              queueMicrotask(() => api.update({ params }));
+              runtime.views.setPanel(view.tab, { params });
             },
           },
         },
@@ -94,10 +96,15 @@ export async function mountContribution({
     open: () => element.appendChild(document.createElement("div")),
     close(reason) {
       element.replaceChildren();
+      // As in the app, the next mount starts with the manifest's title.
+      title = view?.declaration.title ?? "";
       failure = reason;
     },
   });
+  let disposed = false;
   const show = () => {
+    // A closed page or tab mounts nothing again.
+    if (disposed) return;
     failure = undefined;
     point.show({ lifetime: owner.lifetime, mount, props: current });
     if (failure) throw failure;
@@ -120,10 +127,21 @@ export async function mountContribution({
       changed.emit(value);
     },
     dispose() {
+      disposed = true;
+      stopWatching?.();
       point.dispose();
       element.remove();
     },
   };
+  const stopWatching =
+    view &&
+    runtime.updates.subscribe(() => {
+      const params = opened();
+      if (params === seen) return;
+      seen = params;
+      // The app draws again after the call, not inside it.
+      if (params) queueMicrotask(() => api.update({ params }));
+    });
   try {
     show();
   } catch (error) {

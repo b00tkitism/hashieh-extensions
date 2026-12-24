@@ -109,8 +109,7 @@ test("text selected in one note is not sent from another", async (t) => {
   const { ai, editor, page, ask, shows } = await setup(t);
   page.element.querySelector("select")!.value = "selection";
   editor.select({ id: "first", offset: 0, length: 7 });
-  // The kit has no sidebar to open: the command fails after it has run.
-  await editor.runCommand("org.example.assistant.open").catch(() => {});
+  await editor.runCommand("org.example.assistant.open");
   editor.select([]);
   page.update({ docId: "other" });
   ask.click();

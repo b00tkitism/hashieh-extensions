@@ -322,6 +322,14 @@ export async function createProfile({ build, platform, peer }) {
       ...tools.options,
       setEnabled: (...args) => host.setSourceEnabled(storage, ...args),
     });
+    // Nothing draws tabs or pages here. Keep what a view was opened with, for
+    // `editor.mount`, as the app keeps it for a sidebar view.
+    next.views.showTab = () => {};
+    next.views.navigate = (path) => {
+      const { pathname, search } = new URL(path, "http://kit.invalid");
+      const { pluginId, id, params } = host.readViewPath(pathname, search);
+      next.views.setPanel(host.viewTab(pluginId, id), { params });
+    };
     next.server = selected;
     next.account = peer.account;
     next.aiAccount = peer.account === "local" ? undefined : peer.account;
