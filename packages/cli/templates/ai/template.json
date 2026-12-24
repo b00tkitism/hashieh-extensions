@@ -1,0 +1,25 @@
+{
+  "about": "AI: an answer in a panel with Stop, and a tool for chat",
+  "manifest": {
+    "activation": ["onCommand:__ID__.explain", "onAITool:__ID__.lines"],
+    "capabilities": ["ai.generate", "ai.tools"],
+    "contributes": {
+      "commands": [
+        {
+          "id": "__ID__.explain",
+          "title": "Explain the selection",
+          "editor": {
+            "surfaces": ["more", "slash", "mobile"]
+          }
+        }
+      ],
+      "aiTools": [
+        {
+          "id": "__ID__.lines",
+          "description": "Count the lines of text in the open note.",
+          "kind": "read"
+        }
+      ]
+    }
+  }
+}

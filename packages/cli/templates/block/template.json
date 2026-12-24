@@ -1,0 +1,20 @@
+{
+  "about": "A new kind of block, with a slash command that adds it",
+  "manifest": {
+    "activation": ["onCommand:__ID__.add", "onBlock:__ID__:check"],
+    "capabilities": ["workspace.write"],
+    "contributes": {
+      "blockFlavours": ["__ID__:check"],
+      "commands": [
+        {
+          "id": "__ID__.add",
+          "title": "Add a check box",
+          "editor": {
+            "surfaces": ["slash", "mobile"],
+            "write": true
+          }
+        }
+      ]
+    }
+  }
+}

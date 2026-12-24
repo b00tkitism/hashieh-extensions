@@ -1,0 +1,20 @@
+{
+  "about": "A token inside a line, shown as a chip",
+  "manifest": {
+    "activation": ["onCommand:__ID__.todo"],
+    "capabilities": ["workspace.write"],
+    "contributes": {
+      "inlineAttributes": ["__ID__.tag"],
+      "commands": [
+        {
+          "id": "__ID__.todo",
+          "title": "Tag as to do",
+          "editor": {
+            "surfaces": ["slash", "mobile"],
+            "write": true
+          }
+        }
+      ]
+    }
+  }
+}

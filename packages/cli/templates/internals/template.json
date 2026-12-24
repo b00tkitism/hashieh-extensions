@@ -1,0 +1,25 @@
+{
+  "about": "AFFiNE's own services, for one AFFiNE version",
+  "manifest": {
+    "tier": "internals",
+    "engines": {
+      "affine": "~0.27.5"
+    },
+    "activation": ["onCommand:__ID__.tags"],
+    "contributes": {
+      "commands": [
+        {
+          "id": "__ID__.tags",
+          "title": "Show the tags"
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "@affine-ext/internals": "0.27.5"
+  },
+  "tsconfig": {
+    "skipLibCheck": true,
+    "lib": ["ESNext", "DOM", "DOM.Iterable"]
+  }
+}

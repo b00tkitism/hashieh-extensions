@@ -1,0 +1,21 @@
+{
+  "about": "A sidebar panel made with React",
+  "manifest": {
+    "activation": ["onSlot:doc.sidebar"],
+    "contributes": {
+      "slots": [
+        {
+          "id": "__ID__.words",
+          "slot": "doc.sidebar",
+          "title": "Words"
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

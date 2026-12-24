@@ -1,0 +1,18 @@
+{
+  "about": "A sidebar panel made with Lit",
+  "manifest": {
+    "activation": ["onSlot:doc.sidebar"],
+    "contributes": {
+      "slots": [
+        {
+          "id": "__ID__.lines",
+          "slot": "doc.sidebar",
+          "title": "Lines"
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "lit": "^3.3.0"
+  }
+}

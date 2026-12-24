@@ -1,0 +1,20 @@
+{
+  "about": "A page of its own with an address",
+  "manifest": {
+    "activation": ["onCommand:__ID__.open"],
+    "contributes": {
+      "views": [
+        {
+          "id": "__ID__.notes",
+          "title": "Notes"
+        }
+      ],
+      "commands": [
+        {
+          "id": "__ID__.open",
+          "title": "Open the list of notes"
+        }
+      ]
+    }
+  }
+}

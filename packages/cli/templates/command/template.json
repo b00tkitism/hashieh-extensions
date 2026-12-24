@@ -1,0 +1,18 @@
+{
+  "about": "A command in the editor menus",
+  "manifest": {
+    "activation": ["onCommand:__ID__.hello"],
+    "contributes": {
+      "commands": [
+        {
+          "id": "__ID__.hello",
+          "title": "Hello from __ID__",
+          "editor": {
+            "surfaces": ["slash", "more", "mobile"],
+            "aliases": ["hello"]
+          }
+        }
+      ]
+    }
+  }
+}
