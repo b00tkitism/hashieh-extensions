@@ -32,11 +32,11 @@ const release = (worker) => ({
 const next = (worker, type = "message") =>
   new Promise((done) => worker.addEventListener(type, done, { once: true }));
 
-async function plugin(t, options = { worker: "threads" }) {
+async function plugin(t, options = { worker: "threads" }, code = echo) {
   const lab = await createWorkspace({ checkout, ...options });
   t.after(() => lab.dispose());
   const editor = await lab.editor("A");
-  await editor.install(release(echo));
+  await editor.install(release(code));
   return { editor, ctx: editor.context };
 }
 
@@ -62,6 +62,61 @@ test("a worker tells of an error and lives on", async (t) => {
   worker.postMessage({ n: 2 });
   assert.deepEqual((await answer).data.echo, { n: 2 });
 });
+
+// "internal" also posts what the host keeps to itself in a browser.
+const mirror = `
+self.onmessage = ({ data }) => {
+  if (data === "boom") throw new Error("boom");
+  if (data === "internal") self.postMessage({ affineExt: "ready" });
+  self.postMessage(data);
+};
+`;
+
+// A page brings its own EventTarget, which calls handlers by itself.
+for (const [where, options] of [
+  ["without a page", {}],
+  ["with dom", { dom: true }],
+  ["with canvas", { canvas: true }],
+]) {
+  test(`the handlers of a worker run once each, ${where}`, async (t) => {
+    const { ctx } = await plugin(t, { worker: "threads", ...options }, mirror);
+    const worker = ctx.createWorker("assets/worker.js");
+    const seen = [];
+    const data = (name) => (event) => seen.push([name, event.data]);
+    worker.addEventListener("message", data("first"));
+    worker.onmessage = data("replaced");
+    worker.addEventListener("message", data("last"));
+    // A new handler takes the place of the old one, as in a browser.
+    worker.onmessage = function (event) {
+      assert.equal(this, worker);
+      assert.ok(event instanceof MessageEvent);
+      seen.push(["on", event.data]);
+    };
+    worker.onerror = (event) => seen.push(["onerror", event.message]);
+    worker.addEventListener("error", () => seen.push(["error"]));
+    const failed = next(worker, "error");
+    for (const each of [1, "internal", "boom"]) worker.postMessage(each);
+    await failed;
+    const heard = (value) => ["first", "on", "last"].map((n) => [n, value]);
+    assert.deepEqual(seen, [
+      ...heard(1),
+      ...heard("internal"),
+      ["onerror", "boom"],
+      ["error"],
+    ]);
+
+    worker.onmessage = null;
+    assert.equal(worker.onmessage, null);
+    seen.length = 0;
+    const answer = next(worker);
+    worker.postMessage(2);
+    await answer;
+    assert.deepEqual(seen, [
+      ["first", 2],
+      ["last", 2],
+    ]);
+  });
+}
 
 test("disposing the plugin or the worker terminates it", async (t) => {
   const { editor, ctx } = await plugin(t);

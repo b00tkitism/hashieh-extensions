@@ -171,18 +171,26 @@ export async function createWorkspace(options = {}) {
   };
   let rest;
   let modules;
-  try {
+  const load = () => {
     platform = loadPlatform(build, shared?.window);
     // Loading it keeps the data of plugins with blocks that are copied,
     // converted or deleted, as the app does.
     void platform.hooks;
-    if (page) {
-      // The app defines the editor's elements too, when it loads.
+    if (shared) {
+      // All of it now: what scripts add to a page as they load stays there,
+      // and what is added later goes with the workspaces.
       void platform.app;
-      if (!page.window.customElements.get("editor-host"))
+      void platform.canvas;
+      // The app defines the editor's elements too, when it loads.
+      if (!shared.window.customElements.get("editor-host"))
         platform.editor.effects();
+      for (const dependency of Object.values(platform.deps)) dependency();
     }
     modules = Object.freeze({ ...platform.shared.modules });
+  };
+  try {
+    if (shared) await shared.keep(load);
+    else load();
     rest = writeNotes(platform, specs, server);
     shares = shareModules(modules);
   } catch (error) {

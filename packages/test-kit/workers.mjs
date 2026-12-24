@@ -54,9 +54,9 @@ import("data:text/javascript;base64," + Buffer.from(workerData.code).toString("b
 /** The `Worker` of a host whose plugins may start workers. */
 export function threadWorker() {
   return class Worker extends EventTarget {
-    onmessage = null;
-    onmessageerror = null;
-    onerror = null;
+    // By event type. Not fields: the EventTarget of a page calls an own
+    // property named `on…` by itself.
+    #handlers = new Map();
     #thread;
     // To the worker. Messages wait in it until the thread listens.
     #channel = new MessageChannel();
@@ -72,14 +72,45 @@ export function threadWorker() {
       );
     }
 
-    #emit(event) {
-      this.dispatchEvent(event);
-      this[`on${event.type}`]?.call(this, event);
+    get onmessage() {
+      return this.#handlers.get("message")?.handler ?? null;
+    }
+    set onmessage(handler) {
+      this.#handle("message", handler);
+    }
+    get onmessageerror() {
+      return this.#handlers.get("messageerror")?.handler ?? null;
+    }
+    set onmessageerror(handler) {
+      this.#handle("messageerror", handler);
+    }
+    get onerror() {
+      return this.#handlers.get("error")?.handler ?? null;
+    }
+    set onerror(handler) {
+      this.#handle("error", handler);
+    }
+
+    // As in a browser, a handler is a listener that keeps its place when
+    // another takes it over, and an earlier listener can stop the event.
+    #handle(type, handler) {
+      let slot = this.#handlers.get(type);
+      if (typeof handler !== "function") {
+        if (slot) this.removeEventListener(type, slot.listener);
+        this.#handlers.delete(type);
+        return;
+      }
+      if (!slot) {
+        slot = { listener: (event) => slot.handler.call(this, event) };
+        this.#handlers.set(type, slot);
+        this.addEventListener(type, slot.listener);
+      }
+      slot.handler = handler;
     }
 
     #fail(message) {
       if (this.#ended) return;
-      this.#emit(
+      this.dispatchEvent(
         Object.assign(new Event("error", { cancelable: true }), { message }),
       );
     }
@@ -96,11 +127,11 @@ export function threadWorker() {
         if (this.#ended) return;
         if (message.kitWorkerError)
           return this.#fail(message.kitWorkerError.message);
-        this.#emit(new MessageEvent("message", message));
+        this.dispatchEvent(new MessageEvent("message", message));
       });
       this.#thread.on("error", (error) => this.#fail(error.message));
       this.#thread.on("messageerror", () =>
-        this.#emit(new MessageEvent("messageerror")),
+        this.dispatchEvent(new MessageEvent("messageerror")),
       );
     }
 

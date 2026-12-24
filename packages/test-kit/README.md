@@ -150,6 +150,13 @@ await blobs.retry(key);
 With `dom: true` the host runs on a page from happy-dom, which you add to your
 `devDependencies`. A process has one such page, so its scripts load once.
 Its globals, such as `document`, are there while a workspace that uses it is.
+When the last such workspace is disposed, the page is put back as a new one:
+elements that plugins defined, listeners on `window` and `document`, attributes,
+styles, the title, the address, cookies, stored values, the screen size and
+media settings are gone. Workspaces that are open at the same time, and the
+editors of one workspace, share the page, so a plugin that defines an element by
+a fixed name installs in only one of those editors.
+
 A test then does what a person does:
 
 ```js

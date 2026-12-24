@@ -354,3 +354,102 @@ test("globals of a page go with it, and scripts load once", async (t) => {
   assert.equal(document.body.childElementCount, 0);
   next.dispose();
 });
+
+// Runs `use` in a workspace with a page of its own, one after another.
+async function onPage(installed, use) {
+  const lab = await createWorkspace({ checkout, dom: true });
+  try {
+    const editor = await lab.editor("A");
+    await editor.install(installed);
+    return await use(editor);
+  } finally {
+    lab.dispose();
+  }
+}
+
+test("each new dom workspace can define the elements of a plugin again", async () => {
+  const badges = {
+    manifest: manifest(),
+    files: {
+      "dist/renderer.js": `
+export function activate(ctx) {
+  class Badge extends HTMLElement {
+    connectedCallback() { this.textContent = "badge"; }
+  }
+  class Library extends HTMLElement {}
+  customElements.define("zz-badge", Badge);
+  // As a bundled library of components does it.
+  if (!customElements.get("zz-library")) customElements.define("zz-library", Library);
+  return { ctx, Library };
+}
+`,
+    },
+  };
+  for (let run = 0; run < 3; run++) {
+    await onPage(badges, (editor) => {
+      assert.equal(customElements.get("zz-library"), editor.exports.Library);
+      const badge = document.createElement("zz-badge");
+      document.body.append(badge);
+      assert.equal(badge.textContent, "badge");
+      // The app's own elements stay, as its scripts load once.
+      assert.ok(customElements.get("editor-host"));
+    });
+  }
+});
+
+test("a new dom workspace finds the page as a new one has it", async () => {
+  const heard = [];
+  const hear = (event) => heard.push(event.type);
+  const look = ({ exports: { ctx } }) => {
+    const root = document.documentElement;
+    return {
+      theme: ctx.ui.appearance().theme,
+      attributes: [root, document.body].map((each) => each.attributes.length),
+      head: document.head.childElementCount,
+      title: document.title,
+      address: location.href,
+      state: history.state,
+      cookie: document.cookie,
+      size: [innerWidth, innerHeight, devicePixelRatio],
+      phone: matchMedia("(max-width: 640px)").matches,
+      dark: matchMedia("(prefers-color-scheme: dark)").matches,
+      own: [window.zzOnce, document.zzListening],
+    };
+  };
+  const first = await onPage(release(), look);
+  await onPage(release(), () => {
+    document.documentElement.dataset.theme = "dark";
+    document.body.className = "zz";
+    document.head.append(document.createElement("style"));
+    document.title = "Changed";
+    history.pushState({ zz: 1 }, "", "/elsewhere?q=1#zz");
+    document.cookie = "zz=1";
+    document.cookie = "deep=2; path=/elsewhere; max-age=600";
+    window.happyDOM.setViewport({
+      width: 390,
+      height: 700,
+      devicePixelRatio: 3,
+    });
+    window.happyDOM.settings.device.prefersColorScheme = "dark";
+    window.zzOnce = true;
+    document.zzListening = true;
+    for (const target of [window, document, document.body]) {
+      target.addEventListener("zz-event", hear);
+      target.addEventListener("zz-event", hear, true);
+    }
+    window.onresize = hear;
+    document.onkeydown = hear;
+  });
+  await onPage(release(), (editor) => {
+    assert.deepEqual(look(editor), first);
+    // A cookie for another path shows only there.
+    history.pushState(null, "", "/elsewhere");
+    assert.equal(document.cookie, "");
+    for (const target of [window, document, document.body]) {
+      target.dispatchEvent(new Event("zz-event"));
+    }
+    window.dispatchEvent(new Event("resize"));
+    document.dispatchEvent(new KeyboardEvent("keydown"));
+    assert.deepEqual(heard, []);
+  });
+});

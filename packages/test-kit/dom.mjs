@@ -27,9 +27,9 @@ const png = Buffer.from(
 // Node's Blob, as everywhere else in a test.
 const picture = (type = "image/png") => new Blob([png], { type });
 
-async function happyDOM(checkout) {
+function findHappyDOM(checkout) {
   try {
-    return await import("happy-dom");
+    return import.meta.resolve("happy-dom");
   } catch (cause) {
     if (checkout === undefined) {
       throw new Error("Add happy-dom to your devDependencies for dom: true", {
@@ -39,8 +39,18 @@ async function happyDOM(checkout) {
     const found = createRequire(resolve(checkout, "package.json")).resolve(
       "happy-dom",
     );
-    return import(pathToFileURL(found));
+    return pathToFileURL(found).href;
   }
+}
+
+async function happyDOM(checkout) {
+  const entry = findHappyDOM(checkout);
+  const [{ Window, PropertySymbol }, context] = await Promise.all([
+    import(entry),
+    // Not exported, and the only way to all cookies of a window.
+    import(new URL("window/WindowBrowserContext.js", entry)),
+  ]);
+  return { Window, PropertySymbol, WindowBrowserContext: context.default };
 }
 
 // Enough for code that places things. There is no layout.
@@ -74,9 +84,107 @@ function measure(window) {
   }
 }
 
+/**
+ * A page cannot be loaded anew without its scripts, so it is put back instead.
+ * `keep` notes what loading scripts adds; `reset` takes away whatever else came.
+ */
+function pageState(window, { PropertySymbol, WindowBrowserContext }) {
+  const { document, customElements, happyDOM, location } = window;
+  const address = location.href;
+  const viewport = {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    devicePixelRatio: window.devicePixelRatio,
+  };
+  const device = structuredClone(happyDOM.settings.device);
+  const lasting = [document.documentElement, document.head, document.body];
+
+  /** What can be added to a page, each with how to take it away. */
+  function additions() {
+    const found = [];
+    const names = customElements[PropertySymbol.registry];
+    for (const [name, { elementClass }] of names) {
+      found.push([
+        `element ${name}`,
+        () => {
+          names.delete(name);
+          customElements[PropertySymbol.classRegistry].delete(elementClass);
+        },
+      ]);
+    }
+    for (const node of document.head.childNodes) {
+      found.push([node, () => node.remove()]);
+    }
+    for (const [index, target] of [window, document, ...lasting].entries()) {
+      // Also the marks that say listeners are there, as React leaves them.
+      for (const key of Object.getOwnPropertyNames(target)) {
+        found.push([
+          `${index} ${key}`,
+          () => Reflect.deleteProperty(target, key),
+        ]);
+      }
+      const phases = target[PropertySymbol.listeners];
+      for (const [phase, types] of Object.entries(phases)) {
+        for (const [type, listeners] of types) {
+          for (const listener of listeners) {
+            const capture = phase === "capturing";
+            found.push([
+              listener,
+              () => target.removeEventListener(type, listener, capture),
+            ]);
+          }
+        }
+      }
+      const handlers = target[PropertySymbol.propertyEventListeners];
+      for (const [name, handler] of handlers ?? []) {
+        found.push([handler, () => handlers.delete(name)]);
+      }
+    }
+    return found;
+  }
+
+  const present = () => new Set(additions().map(([item]) => item));
+  const kept = present();
+  return {
+    async keep(load) {
+      const before = present();
+      load();
+      // Scripts that were not loaded yet may import a part of themselves, which
+      // arrives a moment later, as AFFiNE does with its animations.
+      if ([...present()].some((item) => !before.has(item))) {
+        await new Promise((done) => setImmediate(done));
+      }
+      for (const item of present()) {
+        if (!before.has(item)) kept.add(item);
+      }
+    },
+    reset() {
+      // First, so that the page itself forgets what these elements had.
+      document.body.replaceChildren();
+      for (const [item, remove] of additions()) {
+        if (!kept.has(item)) remove();
+      }
+      for (const element of lasting) {
+        for (const { name } of Array.from(element.attributes)) {
+          element.removeAttribute(name);
+        }
+      }
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+      new WindowBrowserContext(window)
+        .getBrowserContext()
+        .cookieContainer.clearCookies();
+      Object.assign(happyDOM.settings.device, device);
+      happyDOM.setViewport(viewport);
+      happyDOM.setURL(address);
+      window.history.replaceState(null, "");
+    },
+  };
+}
+
 async function create(checkout) {
-  const { Window } = await happyDOM(checkout);
-  const window = new Window({ url: "https://kit.example.test" });
+  const dom = await happyDOM(checkout);
+  const window = new dom.Window({ url: "https://kit.example.test" });
   const globals = new Map();
   for (const key of Object.getOwnPropertyNames(window)) {
     if (!(key in globalThis) || replaced.includes(key))
@@ -94,11 +202,13 @@ async function create(checkout) {
   }
   globals.set("DOMQuad", globalThis.DOMQuad ?? quadOf(window));
   measure(window);
+  const state = pageState(window, dom);
 
   /** What the globals were, while the page's are in their place. */
   let before;
   return {
     window,
+    keep: state.keep,
     install() {
       if (before) return;
       before = new Map();
@@ -116,10 +226,8 @@ async function create(checkout) {
       // A timer of a disposed workspace must not run, and finds no `window`.
       stopPlatform(window);
       window.happyDOM.abort().catch(console.warn);
-      // The next workspace finds an empty page and no saved values.
-      window.document.body.replaceChildren();
-      window.localStorage.clear();
-      window.sessionStorage.clear();
+      // The next workspace finds what a new page has.
+      state.reset();
       for (const [key, descriptor] of before) {
         if (descriptor) Object.defineProperty(globalThis, key, descriptor);
         else delete globalThis[key];
@@ -151,6 +259,7 @@ export async function openPage(checkout) {
   let released = false;
   return {
     window: opened.window,
+    keep: opened.keep,
     release() {
       if (released) return;
       released = true;
