@@ -34,6 +34,14 @@ const site = "http://localhost:33147";
 const feed = "https://showcase.example.test";
 const id = "org.affine.showcase";
 
+/** GitHub shows its log only to who is signed in, but this to everyone. */
+function annotate(failed) {
+  if (failed.length && process.env.GITHUB_ACTIONS) {
+    const line = failed.join("\n").slice(0, 3000).replaceAll("%", "%25");
+    console.log(`::error title=showcase::${line.replaceAll("\n", "%0A")}`);
+  }
+}
+
 /** Run every demo in the test kit, as installed from its packed archive. */
 async function inKit(root) {
   const run = (cwd, ...args) =>
@@ -189,6 +197,7 @@ async function inKit(root) {
     console.log(
       `Test kit: ${demos.length} demos, ${counts.worked} worked, ${counts.cannot} cannot run there.`,
     );
+    annotate(unexpected);
     assert.deepEqual(unexpected, [], "Demos failed in the test kit");
   } finally {
     await lab.dispose();
@@ -402,6 +411,8 @@ try {
     }
   }
   const count = (status) => results.filter((r) => r.status === status).length;
+  const failed = results.filter((r) => !["worked", "cannot"].includes(r.status));
+  annotate(failed.map((r) => `${r.demo} (${r.status}): ${r.text}`));
   console.log(
     `${results.length} demos: ${count("worked")} worked, ${count("cannot")} cannot run here, ${results.length - count("worked") - count("cannot")} failed.`,
   );
@@ -440,11 +451,7 @@ try {
   console.log("Disabled and removed.");
 
   assert.deepEqual(errors, [], "Page errors");
-  assert.deepEqual(
-    results.filter((r) => !["worked", "cannot"].includes(r.status)),
-    [],
-    "Demos failed",
-  );
+  assert.deepEqual(failed, [], "Demos failed");
   console.log("Showcase passed in Chromium. Zero page errors.");
 } finally {
   await browser?.close();
