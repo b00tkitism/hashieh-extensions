@@ -1,6 +1,12 @@
 import { aiLimits, type PluginContext } from "@affine-ext/api";
 
-import { countTool, notesTool, remindTool, renameTool } from "./ai-tools";
+import {
+  countTool,
+  notesTool,
+  registerTools,
+  remindTool,
+  renameTool,
+} from "./ai-tools";
 import { cannot, playground, type Area } from "./common";
 
 async function provider(ctx: PluginContext) {
@@ -17,8 +23,6 @@ const question = {
   prompt: "Answer with one short friendly sentence.",
   context: [{ label: "note", text: "The showcase says hello." }],
 };
-
-let registered = false;
 
 export const ai: Area = {
   id: "ai",
@@ -105,12 +109,10 @@ export const ai: Area = {
         "AIEditTool.kind",
         "AIEditTool.scope",
         "AIEditTool.run",
-        "AIEditTool.outputSchema",
         "AIEditTool.onSettled",
         "AIActionTool.kind",
         "AIActionTool.scope",
         "AIActionTool.dependsOn",
-        "AIActionTool.outputSchema",
         "AIActionTool.run",
         "AIActionTool.confirm",
         "AIActionTool.onSettled",
@@ -138,17 +140,10 @@ export const ai: Area = {
         "AIToolDoc.records",
         "AIToolStorage.local.open",
       ],
-      run({ ctx }) {
-        if (!registered) {
-          ctx.subscriptions.push(
-            ctx.ai.registerTool(countTool),
-            ctx.ai.registerTool(notesTool),
-            ctx.ai.registerTool(renameTool),
-            ctx.ai.registerTool(remindTool),
-          );
-          registered = true;
-        }
-        return `AFFiNE chat can now use "${countTool.id}", "${notesTool.id}", "${renameTool.id}" and "${remindTool.id}". With a provider connected, ask chat to count the blocks of your note, or on the page of the chat to count your notes.`;
+      run() {
+        // The plugin registered them when it started.
+        void registerTools;
+        return `AFFiNE chat can use "${countTool.id}", "${notesTool.id}", "${renameTool.id}" and "${remindTool.id}" whenever the showcase is on. With a provider connected, ask chat to count the blocks of your note, or on the page of the chat to count your notes.`;
       },
     },
     {

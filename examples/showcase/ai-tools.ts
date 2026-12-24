@@ -1,4 +1,4 @@
-import { defineAITool } from "@affine-ext/api";
+import { defineAITool, type PluginContext } from "@affine-ext/api";
 
 // Actions that AFFiNE chat can use. The manifest declares all of them.
 export const countTool = defineAITool({
@@ -105,13 +105,6 @@ export const renameTool = defineAITool({
     required: ["text"],
     additionalProperties: false,
   },
-  // Not needed. This is for hosts from before reviews of several notes.
-  outputSchema: {
-    type: "object",
-    properties: {},
-    required: [],
-    additionalProperties: false,
-  },
   onSettled(status) {
     console.info(`The proposed line was ${status}.`);
   },
@@ -152,12 +145,6 @@ export const remindTool = defineAITool({
     required: ["text"],
     additionalProperties: false,
   },
-  outputSchema: {
-    type: "object",
-    properties: {},
-    required: [],
-    additionalProperties: false,
-  },
   run: ({ text }) => ({
     summary: "Remember this until the app closes",
     details: [{ label: "Sentence", value: text }],
@@ -169,3 +156,14 @@ export const remindTool = defineAITool({
     console.info(`Remember "${text}": ${status}.`);
   },
 });
+
+/**
+ * activate() calls this. Chat knows the actions from the manifest before the
+ * plugin starts, and drops those that the start does not register.
+ */
+export const registerTools = (ctx: PluginContext) => [
+  ctx.ai.registerTool(countTool),
+  ctx.ai.registerTool(notesTool),
+  ctx.ai.registerTool(renameTool),
+  ctx.ai.registerTool(remindTool),
+];

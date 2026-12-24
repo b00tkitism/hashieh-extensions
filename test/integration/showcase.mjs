@@ -334,7 +334,7 @@ try {
 
   // Permission questions and confirmations that demos open.
   const answer = async (elapsed) => {
-    for (const name of ["Allow", "Yes please", "Choose me", "Apply reviewed changes"]) {
+    for (const name of ["Allow", "Yes please", "Choose me", "Apply changes"]) {
       const button = page.getByRole("button", { name, exact: true });
       if (await button.first().isVisible()) {
         await button

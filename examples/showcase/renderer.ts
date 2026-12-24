@@ -1,6 +1,7 @@
 import type { ConfigureHost, PluginContext } from "@affine-ext/api";
 
 import { areas } from "./areas";
+import { registerTools } from "./ai-tools";
 import { reset } from "./area-commands";
 import { COMMAND, SIDEBAR, VIEW } from "./common";
 import { registerAll } from "./configure";
@@ -23,6 +24,7 @@ export function activate(ctx: PluginContext) {
     el.append(button);
     return { dispose: () => button.remove() };
   });
+  ctx.subscriptions.push(...registerTools(ctx));
   ctx.onDispose(reset, "editor hooks");
   // What other plugins (and the tests) get from this one.
   return {
