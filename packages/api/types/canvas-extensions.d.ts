@@ -81,7 +81,10 @@ export interface CanvasPresentOptions {
   start?: string;
   signal?: AbortSignal;
 }
-/** Ends when the user leaves it, the view closes or you dispose it. */
+/**
+ * Ends when the user leaves it, the view closes or you dispose it. Choosing
+ * another tool ends it; full screen stays, so that one can draw on the slide.
+ */
 export interface CanvasPresentation extends Disposable {
   /** The frame on screen, or nothing once the presentation has ended. */
   readonly current?: string;
