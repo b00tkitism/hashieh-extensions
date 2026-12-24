@@ -177,6 +177,8 @@ export declare class Store {
     private readonly _readonly;
     private readonly _isEmpty;
     private readonly _schema;
+    /** Blocks that got no model, although this store was told of them. */
+    private readonly _unreadable;
     /**
      * Get the id of the store.
      *
@@ -589,9 +591,10 @@ export declare class Store {
      */
     hasBlock(id: string): boolean;
     /**
-     * Whether a block can be changed: it has a model, or the running transaction
-     * added it, so that it gets one at the end. A block without either cannot be
-     * read, for example since another device left out a part of it.
+     * Whether a block can be changed: it has a model, or gets one when Yjs tells
+     * this store of it. That is after the transaction that adds it, and after
+     * some listeners. Other blocks cannot be read, for example since another
+     * device left out a part of them.
      * @param id - The block's ID
      *
      * @category Block CRUD
