@@ -1,4 +1,5 @@
 import type { Disposable, Json } from "./common.js";
+import type { ServiceValue } from "./plugins.js";
 
 export type Surface = "toolbar" | "more" | "slash" | "mobile";
 /**
@@ -259,9 +260,9 @@ export interface Commands {
    * it. Fails with `conflict` if the ID is taken. Available with
    * `env.supports("editor-commands")`.
    */
-  add(
+  add<Args extends ServiceValue[] = Json[]>(
     command: Omit<Command, "menus" | "docs"> & {
-      run(...args: Json[]): unknown;
+      run(...args: Args): unknown;
     },
   ): Disposable;
   /**
@@ -273,7 +274,15 @@ export interface Commands {
     id: string,
     fn: (target: DocsTarget) => string | false | undefined,
   ): Disposable;
-  register(id: string, fn: (...args: Json[]) => unknown): Disposable;
+  /**
+   * Set what a command from the manifest does. A handler can name the types of
+   * its arguments, but nothing checks them at run time: another plugin can pass
+   * anything that {@link ServiceValue} allows.
+   */
+  register<Args extends ServiceValue[] = Json[]>(
+    id: string,
+    fn: (...args: Args) => unknown,
+  ): Disposable;
   /**
    * Run a command of your own, of another plugin or of AFFiNE, and wait for it.
    * Starts the plugin that owns it. If your plugin counts on a command of
@@ -291,11 +300,13 @@ export interface Commands {
    * AFFiNE's commands take no arguments, which fail with `invalid`, and return
    * nothing. An unknown ID fails with `not_found`.
    *
-   * In `activate`, a command of your own, or of a plugin that waits for yours,
-   * fails at once with `unavailable`: it could only run after `activate`. Call
-   * your function directly there.
+   * While your plugin starts, a command of your own, or of a plugin that waits
+   * for yours, runs once `activate` has finished, for example after a click.
+   * So never wait for one in `activate`: call your function directly there. The
+   * call fails with `unavailable` when half of your ten seconds have passed,
+   * which leaves `activate` the other half.
    */
-  execute(id: string, ...args: Json[]): Promise<unknown>;
+  execute(id: string, ...args: ServiceValue[]): Promise<unknown>;
 }
 export interface SelectionAccess {
   get(): Selection | undefined;

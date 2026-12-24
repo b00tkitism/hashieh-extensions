@@ -24,7 +24,10 @@ function addExtras(ctx: PluginContext) {
     return { dispose: () => el.replaceChildren() };
   };
   ctx.subscriptions.push(
-    ctx.commands.register("showcase.hello", () => "hello back"),
+    // The palette starts it without a file.
+    ctx.commands.register("showcase.hello", async (file?: Blob) =>
+      file ? `Hello back, I got "${await file.text()}"` : "Hello back",
+    ),
     ctx.ui.views.register("showcase.note", view),
     ctx.ui.slots.register<"doc.sidebar">("showcase.doc", view),
   );
@@ -142,7 +145,10 @@ export const start: Area = {
         // registered when the plugin starts (renderer.ts).
         extras ??= addExtras(ctx);
         ctx.ui.views.open(VIEW);
-        const answer = await ctx.commands.execute("showcase.hello");
+        const answer = await ctx.commands.execute(
+          "showcase.hello",
+          new Blob(["Hello from a file"]),
+        );
         const mine = ctx.commands.list().map((command) => command.title);
         const app = ctx.commands
           .list({ includeApp: true })

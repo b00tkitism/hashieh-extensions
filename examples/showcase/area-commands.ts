@@ -104,8 +104,8 @@ export const commands: Area = {
             "showcase.export",
           ]) {
             ctx.subscriptions.push(
-              ctx.commands.register(id, (arg) =>
-                report(arg as unknown as DocsTarget | undefined),
+              ctx.commands.register(id, (target?: DocsTarget) =>
+                report(target),
               ),
             );
           }

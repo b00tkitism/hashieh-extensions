@@ -66,9 +66,11 @@ export interface ProviderStatus {
    *
    * - `not-started`: it waits for an event that starts it, or is starting.
    *   `activate` starts it now.
-   * - `disabled`: the user switched it off.
-   * - `failed`: its own code failed. Settings shows the error.
-   * - `blocked`: a plugin that it requires does not run.
+   * - `disabled`: it is switched off, usually by the user.
+   * - `failed`: its own code failed. Settings shows the error. After several
+   *   failed starts, AFFiNE no longer tries until the user enables it again.
+   * - `blocked`: it is switched on, but something else keeps it from running,
+   *   such as a plugin that it requires or this platform. Settings says what.
    * - `pending-reload`: it changes when the user reloads the app.
    */
   reason?: "not-started" | "disabled" | "failed" | "blocked" | "pending-reload";
@@ -235,9 +237,9 @@ export interface PluginServices {
    * `unavailable`, as does a plugin that fails to start. There is no time limit
    * unless you pass one. Giving up does not stop the other plugin.
    *
-   * In your own `activate`, waiting counts towards your ten seconds. It rejects
-   * at once if the other plugin is waiting for yours. With
-   * `env.supports("plugin-services")`.
+   * In your own `activate`, waiting counts towards your ten seconds. If the
+   * other plugin is waiting for yours, it rejects when half of them have
+   * passed. With `env.supports("plugin-services")`.
    */
   activate(id: string, options?: ServiceCallOptions): Promise<ProviderStatus>;
 }

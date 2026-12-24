@@ -28,7 +28,7 @@ test("the types in a package check what other plugins ask of it", async (t) => {
     resolve("packages/api"),
     join(dir, "node_modules/@affine-ext/api"),
   );
-  const source = `import type { PluginContext, ServiceMethods, ServiceValue } from "@affine-ext/api";
+  const source = `import type { DocsTarget, Json, PluginContext, ServiceMethods, ServiceValue } from "@affine-ext/api";
 import "./types/org.example.live-counter";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -90,6 +90,21 @@ export async function activate(ctx: PluginContext) {
   plugins.emit("done");
   // @ts-expect-error A Map cannot be passed on.
   plugins.emit("done", new Map());
+
+  // Commands take the same values as services.
+  await ctx.commands.execute("org.example.untyped.x", new Blob(), new ArrayBuffer(1));
+  // @ts-expect-error Functions cannot be passed on.
+  await ctx.commands.execute("org.example.untyped.x", () => {});
+  ctx.commands.register("a.file", (file: Blob, name?: string) => [file.size, name]);
+  ctx.commands.register("a.notes", (target: DocsTarget) => target.docIds);
+  ctx.commands.register("a.any", (value: unknown) => value);
+  // As before for a handler that names no types.
+  ctx.commands.register("a.json", (value) => same<typeof value, Json>(true));
+  ctx.commands.register("a.old", (...values: Json[]) => values);
+  // @ts-expect-error No caller can pass a function.
+  ctx.commands.register("a.wrong", (value: () => void) => value());
+  ctx.commands.add({ id: "a.b", title: "B", run: (file: Blob) => file.size });
+  ctx.commands.add({ id: "a.c", title: "C", run: (value) => same<typeof value, Json>(true) });
 }
 `;
   const file = join(dir, "renderer.ts");
