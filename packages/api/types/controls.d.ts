@@ -324,7 +324,9 @@ export interface SortableOptions {
   /**
    * A selector for the items inside the container, such as `"li"`. Each item
    * needs a `data-sort-id` or `id` that stays with it: with another ID it is
-   * another item, and the focus leaves it.
+   * another item, and the focus leaves it, also while the user types in it. If
+   * a server gives a new item its ID later, keep the temporary ID in
+   * `data-sort-id` and store the server's ID separately.
    */
   items: string;
   /** Names this list in `onMove`. Default: the container's `data-sort-id` or
@@ -366,7 +368,9 @@ export interface SortableOptions {
    *
    * To put the focus somewhere yourself, draw first, then call `focus()`. The
    * item needs its own `tabindex="0"` for that, as the host adds one only a
-   * moment after you have drawn. The host does not follow items in a closed
+   * moment after you have drawn. Do this also after Undo or a shortcut of yours
+   * that moves an item to another list: the host follows an item to another list
+   * only after `onMove`. The host does not follow items in a closed
    * shadow root while they wait to be drawn.
    */
   onMove(id: string, to: { container: string; before?: string }): unknown;
