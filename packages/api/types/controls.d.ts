@@ -280,7 +280,8 @@ export interface VirtualListOptions {
    * With it, `update()` calls this for every drawn row whose item is still
    * there, before it returns, and also for the row that the user is in. So the
    * row can open a field on a click and give it the focus, or close it on Enter
-   * or Escape. If the control with the focus goes away, the row has the focus.
+   * or Escape. If the control with the focus goes away, the row has the focus,
+   * also when Lit or React removes it a moment later (within half a second).
    *
    * Write only what differs: writing to a field moves its caret, and a button
    * whose content is replaced while it is pressed may get no `click`. Save what
