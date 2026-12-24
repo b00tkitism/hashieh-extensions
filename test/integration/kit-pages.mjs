@@ -13,16 +13,18 @@ export function draw(root, { html, init }, libs) {
   return init?.(root, (text) => window.seen.push(String(text)), libs);
 }
 
-/** Notes the events of named controls. */
+/** Notes the events of named controls, and where else the mouse does something. */
 export function watch(root) {
-  const nameOf = (element) => element?.closest?.("[data-n]")?.dataset.n;
+  const nameOf = (element, type) =>
+    element?.closest?.("[data-n]")?.dataset.n ??
+    (/down|up|click/.test(type) ? element?.tagName : undefined);
   const types =
     "pointerenter mouseenter pointerdown mousedown focusin focusout pointerup mouseup click input submit reset";
   for (const type of types.split(" ")) {
     root.addEventListener(
       type,
       (event) => {
-        const name = nameOf(event.composedPath()[0]);
+        const name = nameOf(event.composedPath()[0], type);
         if (name) window.seen.push(`${type} ${name}`);
       },
       true,
@@ -39,7 +41,8 @@ export function focused() {
   return element?.dataset?.n ?? element?.tagName;
 }
 
-const at = (top) => `style="position:absolute;left:300px;top:${top}px"`;
+const at = (top) =>
+  `style="position:absolute;left:300px;top:${top}px;width:90px;height:60px"`;
 
 // A list of choices beside a field, as in every autocomplete: what the press on
 // a choice does, and what the field does when it loses the focus.
@@ -116,7 +119,33 @@ const places = {
     '<div data-shadow="<p hidden><slot></slot></p><slot name=a></slot>"><div slot="a">*</div></div>',
   "no such slot": '<div data-shadow="<slot name=a></slot>">*</div>',
   "no slot": '<div data-shadow="<p>Other</p>">*</div>',
+  "unseen host":
+    '<div data-shadow="<style>:host{visibility:hidden}</style><slot></slot>">*</div>',
 };
+places["a rule in a group"] =
+  '<style>@media (min-width:1px){.small{display:none}}</style><div class="small">*</div>';
+// On a long page the kit first looks which classes are there at all.
+const long = "<p>Row</p>".repeat(60);
+for (const [name, rule, around = '<div class="a b">*</div>'] of [
+  ["a class", ".a"],
+  ["a class that is nowhere", ".a .none"],
+  ["one of a list", ".none, .a"],
+  [":is", "div:is(.none, .a)"],
+  [":not", ".a:not(.none)"],
+  ["brackets in brackets", ".a:not(:is(.b).none)"],
+  ["an attribute", "[class~='a']"],
+  [
+    "an attribute with signs",
+    "[title='a].none (']",
+    "<div title='a].none ('>*</div>",
+  ],
+  ["an escaped class", ".md\\:a", '<div class="md:a">*</div>'],
+  ["a class with an accent", ".café", '<div class="café">*</div>'],
+  ["no rule", ".none"],
+]) {
+  places[`long page, ${name}`] =
+    `${long}<style>${rule}{display:none}</style>${around}`;
+}
 const controls = {
   button: '<button data-n="X">X</button>',
   "button with an element": '<button data-n="X"><b>X</b></button>',
@@ -196,6 +225,7 @@ export const names = [
   "<button id=x><svg><title>Save</title></svg></button>",
   '<button id=x><span aria-hidden="true">+</span>Add</button>',
   "<button id=x><span hidden>Busy</span>Add</button>",
+  "<button id=x><style>b{color:red}</style>Add</button>",
   "<button id=x><span style='display:none'>Busy</span>Add</button>",
   '<input id=x aria-label="Old" aria-labelledby="l"><b id=l>New</b>',
   '<input id=x aria-labelledby="a b"><b id=b>two</b><b id=a>one</b>',
@@ -217,6 +247,8 @@ export const names = [
   '<div data-shadow="<button id=x><slot></slot></button>">Slotted</div>',
   '<div data-shadow="<button id=x><slot>Fallback</slot></button>"></div>',
   '<button id=x><span data-shadow="<b>Drawn</b>"></span></button>',
+  "<button id=x><div>One</div><div>Two</div></button>",
+  "<button id=x><i>One</i><i>Two</i></button>",
 ];
 
 const upload = (root, log) =>
@@ -232,7 +264,388 @@ const reactIn =
     return () => made.unmount();
   };
 
+const button = (h, name, props, ...content) =>
+  h(
+    "button",
+    { "data-n": name, ...props },
+    ...(content.length ? content : [name]),
+  );
+/** Two pictures in a button, of which its class says which is shown. */
+const pictures =
+  '<style>.on .off,.new{display:none}.on .new{display:inline}</style><button data-n="Play"><i class="off">Play</i><i class="new">Play</i></button>';
+const play = (type) => (root, log) => {
+  const button = root.querySelector("button");
+  button.addEventListener(type, () => button.classList.add("on"));
+  button.onclick = () => log("played");
+};
+
 export const flows = [
+  ...[
+    "<b>Docs</b>",
+    "Docs",
+    "<svg width=9 height=9><title>Docs</title></svg>",
+    '<span data-shadow="<i>Docs</i>"></span>',
+  ].map((inner) => ({
+    title: `a link with ${inner}`,
+    html: `<input data-n="Text" aria-label="Text"><a href="https://example.test/a" data-n="Docs">${inner}</a>`,
+    init(_root, log) {
+      _root.lastChild.onclick = (event) => {
+        event.preventDefault();
+        log("followed");
+      };
+    },
+    steps: [
+      ["fill", "Text", "a"],
+      ["click", "Docs"],
+      ["focus"],
+      ["press", "Enter"],
+    ],
+  })),
+  ...["pointerdown", "mousedown", "focus"].map((type) => ({
+    title: `a button that changes its picture on ${type}`,
+    // The mouse of Chromium enters the other picture.
+    ignore: /enter/,
+    html: pictures,
+    init: play(type),
+    steps: [["click", "Play"]],
+  })),
+  {
+    title: "a button that replaces its content on mousedown",
+    ignore: /enter/,
+    html: '<button data-n="Go"><b>Go</b></button>',
+    init(root, log) {
+      const go = root.firstChild;
+      go.onmousedown = () => (go.innerHTML = "<i>Go</i>");
+      go.onclick = () => log("went");
+    },
+    steps: [["click", "Go"]],
+  },
+  {
+    title: "a button that is gone on pointerdown, in a row that can be focused",
+    ignore: /enter/,
+    html: '<p tabindex="-1" style="height:50px" data-n="Row"><button data-n="Go">Go</button></p>',
+    init(root) {
+      const go = root.querySelector("button");
+      go.onpointerdown = () => go.remove();
+    },
+    steps: [["click", "Go"], ["focus"]],
+  },
+  {
+    title: "a submit button whose click is prevented, by the element in it",
+    html: '<form data-n="Form"><button data-n="Send"><b>Send</b></button></form>',
+    init(root) {
+      root.querySelector("button").onclick = (event) => event.preventDefault();
+      root.onsubmit = (event) => event.preventDefault();
+    },
+    steps: [["click", "Send"]],
+  },
+  {
+    title: "a picture that the mouse goes through, and a slot",
+    html: '<button data-n="Go"><b data-n="Picture" style="pointer-events:none">Go</b></button><div data-shadow="<button data-n=Own><slot data-n=Slot></slot></button>">Own</div>',
+    steps: [
+      ["click", "Go"],
+      ["click", "Own"],
+    ],
+  },
+  ...["focus", "beforeinput"].map((type) => ({
+    title: `a field that takes nothing from ${type} on`,
+    html: '<input data-n="Text" aria-label="Text">',
+    init(root) {
+      root.firstChild.addEventListener(type, (event) => {
+        if (type === "focus") event.target.readOnly = true;
+        else event.preventDefault();
+      });
+    },
+    steps: [["fill", "Text", "a"], ["focus"]],
+  })),
+  {
+    title: "a field in a toolbar that keeps the caret",
+    html: '<textarea data-n="Text" aria-label="Text"></textarea><div><input data-n="Size" aria-label="Size"><select data-n="Kind" aria-label="Kind"><option>a<option>b</select></div>',
+    init(root) {
+      root.lastChild.onmousedown = (event) => event.preventDefault();
+    },
+    steps: [
+      ["fill", "Text", "a"],
+      ["fill", "Size", "12"],
+      ["focus"],
+      ["fill", "Kind", "b"],
+      ["focus"],
+    ],
+  },
+  {
+    title: "a field that gives the focus away",
+    html: '<input data-n="A" aria-label="A"><input data-n="B" aria-label="B">',
+    // happy-dom tells the first one of its focus after all.
+    ignore: /^focusin/,
+    init(root) {
+      root.firstChild.onfocus = () => root.lastChild.focus();
+    },
+    steps: [["fill", "A", "1"], ["focus"]],
+  },
+  {
+    title: "a checkbox that only its label shows",
+    html: '<style>[type=checkbox]{position:absolute;opacity:0;pointer-events:none}</style><input data-n="Text" aria-label="Text"><input type="checkbox" id="pin"><label for="pin" data-n="Pin">Pin</label>',
+    init(root, log) {
+      root.addEventListener("change", ({ target }) => log(target.checked));
+    },
+    ignore: /^(true|false)$/,
+    steps: [["fill", "Text", "a"], ["click", "Pin"], ["focus"], ["press", " "]],
+  },
+  {
+    title: "a link and a button in a label",
+    html: '<label data-n="Label"><input type="checkbox" data-n="Pin" aria-label="Pin"><a href="#x" data-n="Terms">Terms</a><button data-n="More">More</button></label>',
+    init(root, log) {
+      root.addEventListener("change", ({ target }) => log(target.checked));
+      root.querySelector("a").onclick = (event) => event.preventDefault();
+    },
+    steps: [
+      ["click", "Terms"],
+      ["focus"],
+      ["click", "More"],
+      ["click", "Pin"],
+      ["focus"],
+    ],
+  },
+  ...["display:none", "position:absolute;opacity:0;pointer-events:none"].map(
+    (style) => ({
+      title: `a file field with ${style} in its label`,
+      html: `<label data-n="Upload">Upload<input type="file" style="${style}"></label>`,
+      init: upload,
+      steps: [["files", "Upload", ["a.txt"]], ["focus"]],
+    }),
+  ),
+  {
+    title: "a file field whose click is prevented",
+    html: '<input type="file" data-n="File" aria-label="File">',
+    init(root, log) {
+      upload(root, log);
+      root.firstChild.onclick = (event) => event.preventDefault();
+    },
+    steps: [["files", "File", ["a.txt"]]],
+  },
+  {
+    title: "a dialog that does not close on Escape",
+    ignore: /enter/,
+    html: '<button data-n="Open">Open</button><dialog><button data-n="In">In</button></dialog>',
+    init(root, log) {
+      const dialog = root.lastChild;
+      root.firstChild.onclick = () => dialog.showModal();
+      dialog.oncancel = (event) => event.preventDefault();
+      dialog.onclose = () => log("closed");
+    },
+    steps: [
+      ["click", "Open"],
+      ["press", "Escape"],
+      ["wait"],
+      ["focus"],
+      ["click", "In"],
+    ],
+  },
+  {
+    title: "a control that only an empty slot shows",
+    html: '<div data-shadow="<slot><button data-n=Own>Own</button></slot>"><b>Given</b></div><div data-shadow="<slot><button data-n=Used>Used</button></slot>"></div>',
+    steps: [
+      ["click", "Own"],
+      ["click", "Used"],
+    ],
+  },
+  {
+    title: "rules that change",
+    html: '<style>.a{color:red}.b{display:none}</style><button class="a" data-n="A">A</button><button class="b" data-n="B">B</button><button data-n="Swap">Swap</button><button data-n="Rule">Rule</button>',
+    init(root) {
+      const [style, , , swap, rule] = root.children;
+      swap.onclick = () =>
+        (style.textContent = ".a{display:none}.b{color:red}");
+      rule.onclick = () => {
+        style.sheet.deleteRule(1);
+        style.sheet.insertRule(".b{display:none}", 1);
+      };
+    },
+    // Without these, the other controls move under the mouse.
+    ignore: /enter/,
+    steps: [
+      ["click", "A"],
+      ["click", "B"],
+      ["click", "Swap"],
+      ["click", "A"],
+      ["click", "B"],
+      ["click", "Rule"],
+      ["click", "B"],
+    ],
+  },
+  {
+    title: "what the events of a mouse say",
+    html: '<button data-n="One">One</button><button data-n="Two">Two</button>',
+    init(root, log) {
+      const types = "over enter move down up out leave"
+        .split(" ")
+        .flatMap((type) => [`pointer${type}`, `mouse${type}`]);
+      for (const type of [...types, "click"]) {
+        for (const each of root.children) {
+          each.addEventListener(type, ({ buttons, detail, relatedTarget }) => {
+            const from = relatedTarget?.dataset.n;
+            log(`${type} ${each.dataset.n} ${buttons} ${detail} ${from}`);
+          });
+        }
+      }
+    },
+    steps: [
+      ["click", "One"],
+      ["click", "Two"],
+    ],
+  },
+  {
+    title: "React: each event of a press sees what the one before it changed",
+    html: "",
+    init: reactIn(({ createElement: h, useState }, log) => {
+      const [count, setCount] = useState(0);
+      const more = () => setCount(count + 1);
+      log(count);
+      return button(h, "Add", {
+        onPointerDown: more,
+        onMouseDown: more,
+        onMouseUp: more,
+        onClick: more,
+      });
+    }),
+    steps: [["wait"], ["click", "Add"], ["wait"]],
+  },
+  ...["pointerdown", "mousedown"].flatMap((type) =>
+    [false, true].map((guard) => ({
+      title: `React: a menu that a ${type} on the page closes, ${guard ? "with" : "without"} a guard`,
+      html: "",
+      // happy-dom does not tell one that is removed.
+      ignore: /^focusout Item/,
+      init: reactIn(
+        ({ createElement: h, useEffect, useRef, useState }, log) => {
+          const [open, setOpen] = useState(false);
+          const menu = useRef();
+          useEffect(() => {
+            const close = ({ target }) => {
+              if (!guard || !menu.current.contains(target)) setOpen(false);
+            };
+            document.addEventListener(type, close);
+            return () => document.removeEventListener(type, close);
+          }, []);
+          return h(
+            "div",
+            null,
+            button(h, "Tell", { onClick: () => log(`open ${open}`) }),
+            h(
+              "div",
+              { ref: menu, style: { height: 90 } },
+              button(h, "Menu", { onClick: () => setOpen(true) }),
+              open && button(h, "Item", { onClick: () => log("item") }),
+            ),
+          );
+        },
+      ),
+      steps: [
+        ["wait"],
+        ["click", "Menu"],
+        ["click", "Item"],
+        ["click", "Tell"],
+        ["click", "Menu"],
+        ["click", "Tell"],
+      ],
+    })),
+  ),
+  {
+    title:
+      "React: what follows at once, from listeners of the page and effects",
+    html: "",
+    init: reactIn(({ createElement: h, useEffect, useRef, useState }, log) => {
+      const [text, setText] = useState("");
+      const [isReady, setReady] = useState(false);
+      const [row, setRow] = useState(0);
+      const field = useRef();
+      useEffect(() => {
+        const type = () => setText(field.current.value);
+        const move = ({ key }) =>
+          key === "ArrowDown" && setRow((old) => old + 1);
+        field.current.addEventListener("input", type);
+        window.addEventListener("keydown", move);
+        return () => window.removeEventListener("keydown", move);
+      }, []);
+      useEffect(() => setReady(!!text), [text]);
+      const onKeyDown = ({ key }) => key === "Enter" && log(`row ${row}`);
+      return h(
+        "div",
+        null,
+        h("input", {
+          ref: field,
+          "data-n": "Text",
+          "aria-label": "Text",
+          onKeyDown,
+        }),
+        button(h, "Save", {
+          disabled: !isReady,
+          onClick: () => log(`saved ${text}`),
+        }),
+      );
+    }),
+    steps: [
+      ["wait"],
+      ["fill", "Text", "a"],
+      ["press", "ArrowDown"],
+      ["press", "Enter"],
+      ["click", "Save"],
+    ],
+  },
+  ...["blur", "mousedown", "pointerdown"].map((type) => ({
+    title: `a list of Lit that closes on ${type}`,
+    ignore: /^focus/,
+    html: `<zz-list-${type} style="display:block;height:200px"></zz-list-${type}>`,
+    init(_root, log, { LitElement, html }) {
+      class List extends LitElement {
+        static properties = { open: {}, over: {} };
+        firstUpdated() {
+          const place =
+            type === "blur" ? this.renderRoot.querySelector("input") : document;
+          place.addEventListener(type, () => (this.open = false));
+        }
+        render() {
+          return html`<input
+              data-n="City"
+              aria-label="City"
+              @click=${() => (this.open = true)}
+            />${this.open
+              ? html`<p @mouseenter=${() => (this.over = true)}>
+                  <button data-n="Paris" @click=${() => log("Paris")}>
+                    Paris
+                  </button>
+                </p>`
+              : ""}<b data-n="Over">${this.over}</b>`;
+        }
+      }
+      if (!customElements.get(`zz-list-${type}`))
+        customElements.define(`zz-list-${type}`, List);
+    },
+    steps: [["wait"], ["fill", "City", "P"], ["click", "Paris"], ["wait"]],
+  })),
+  {
+    title: "Lit: a click uses what the mouse changed",
+    ignore: /^focus/,
+    html: "<zz-over></zz-over>",
+    init(_root, log, { LitElement, html }) {
+      class Over extends LitElement {
+        static properties = { over: {} };
+        render() {
+          return html`<button
+              data-n="One"
+              @mouseenter=${() => (this.over = "over")}
+              @click=${() =>
+                log(this.renderRoot.querySelector("b").textContent)}
+            >
+              One</button
+            ><b>${this.over}</b>`;
+        }
+      }
+      if (!customElements.get("zz-over"))
+        customElements.define("zz-over", Over);
+    },
+    steps: [["wait"], ["click", "One"]],
+  },
   {
     title: "a format button keeps the caret",
     html: '<button data-n="Bold">Bold</button><textarea data-n="Text" aria-label="Text"></textarea>',
@@ -302,7 +715,7 @@ export const flows = [
       ["click", "Send"],
     ],
   },
-  ...["keydown", "keypress"].flatMap((type) =>
+  ...["keydown", "keypress", "keyup"].flatMap((type) =>
     ["Enter", " "].map((key) => ({
       title: `${key} on a button whose ${type} is prevented, or moves the focus`,
       html: '<button data-n="A">A</button><button data-n="B">B</button><button data-n="C">C</button>',
@@ -442,7 +855,7 @@ export const flows = [
       };
       return h(
         "div",
-        null,
+        { style: { height: 200 } },
         h("input", {
           "data-n": "City",
           "aria-label": "City",

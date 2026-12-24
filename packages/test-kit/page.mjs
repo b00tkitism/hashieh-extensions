@@ -19,7 +19,7 @@ const slotOf = (node, { shadowRoot }) => {
 function around(element) {
   const parent = element.parentNode;
   if (!parent || parent.nodeType === 9) return undefined;
-  if (parent.host) return parent.host;
+  if (parent.nodeType === 11) return parent.host;
   return parent.shadowRoot ? slotOf(element, parent) : parent;
 }
 
@@ -49,21 +49,38 @@ export function* inside(root) {
 // style of one element, so only those that such a rule is about are asked.
 const takesAway = /none|hidden|collapse|pointer-events|var\(/;
 const known = new WeakMap();
-function hiding(sheet) {
-  const { cssRules } = sheet;
-  let found = known.get(sheet);
-  if (found?.length !== cssRules.length) {
-    const selectors = [...cssRules].flatMap((rule) => {
-      if (rule.cssRules?.length) return hiding(rule);
-      const { display, visibility, pointerEvents } = rule.style ?? {};
-      return rule.selectorText &&
-        (pointerEvents || takesAway.test(`${display} ${visibility}`))
-        ? [rule.selectorText]
-        : [];
-    });
-    known.set(sheet, (found = { length: cssRules.length, selectors }));
+function hides(rule) {
+  if (!known.has(rule)) {
+    const { display, visibility, pointerEvents } = rule.style ?? {};
+    known.set(
+      rule,
+      !!pointerEvents || takesAway.test(`${display} ${visibility}`),
+    );
   }
-  return found.selectors;
+  return known.get(rule);
+}
+const hiding = ({ cssRules }) =>
+  [...cssRules].flatMap((rule) => {
+    if (rule.cssRules?.length) return hiding(rule);
+    return rule.selectorText && hides(rule) ? [rule.selectorText] : [];
+  });
+
+/** Whether a selector can fit, by the classes that are on the page at all. */
+function canFit(selector, classes) {
+  if (selector.includes("\\")) return true;
+  // What is in brackets can also be one of several, or what must not be there.
+  let rest = selector.replace(/"[^"]*"|'[^']*'/g, "");
+  for (let before; before !== rest; ) {
+    before = rest;
+    rest = rest.replace(/\([^()]*\)|\[[^[\]]*\]/g, "");
+  }
+  return rest
+    .split(",")
+    .some((each) =>
+      (each.match(/\.[^\s.#:>+~*]+/g) ?? []).every((name) =>
+        classes.has(name.slice(1)),
+      ),
+    );
 }
 /** Whether such a rule is about an element of this root. */
 function hiddenByRules(root) {
@@ -85,11 +102,20 @@ function hiddenByRules(root) {
     if (++asked < 50) {
       return selectors.some((each) => attempt(() => element.matches(each)));
     }
-    all ??= new Set(
-      selectors.flatMap((each) => [
-        ...(attempt(() => root.querySelectorAll(each)) ?? []),
-      ]),
-    );
+    if (!all) {
+      const classes = new Set(
+        [...root.querySelectorAll("[class]")].flatMap((each) =>
+          each.getAttribute("class").split(/\s+/),
+        ),
+      );
+      all = new Set(
+        selectors
+          .filter((each) => canFit(each, classes))
+          .flatMap((each) => [
+            ...(attempt(() => root.querySelectorAll(each)) ?? []),
+          ]),
+      );
+    }
     return all.has(element);
   };
 }
@@ -259,8 +285,7 @@ export function look(window) {
     ) {
       return element;
     }
-    const middle = only.tagName === "svg" ? only : middleOf(only);
-    return middle.tagName === "SLOT" ? element : middle;
+    return only.tagName === "svg" ? only : middleOf(only);
   }
 
   return { canReach, isShown, labelsOf, middleOf, nameOf, textOf };

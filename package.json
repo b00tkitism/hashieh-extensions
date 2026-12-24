@@ -16,6 +16,7 @@
     "test:kit": "node test/integration/kit.mjs",
     "test:interop": "node test/integration/interop.mjs",
     "test:kit:browser": "node test/integration/kit-browser.mjs",
+    "test:kit:breaks": "node test/integration/kit-breaks.mjs",
     "test:kit:packed": "node test/integration/kit-packed.mjs",
     "test:native": "node test/integration/native.mjs",
     "test:shared": "node test/integration/shared-modules.mjs",

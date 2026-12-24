@@ -106,7 +106,14 @@ async function openChromium(t) {
   let chooser;
   page.on("filechooser", (opened) => (chooser = opened));
   const control = (name) => page.locator(`[data-n="${name}"]`);
-  const options = { timeout: 400 };
+  const options = { timeout: 1000 };
+  async function hasFocus(field) {
+    const has = await field.evaluate(
+      (element) =>
+        element.getRootNode().activeElement === element && !element.readOnly,
+    );
+    if (!has) throw new Error("Nothing can be typed there");
+  }
   const steps = {
     click: (name) => control(name).click(options),
     async fill(name, value) {
@@ -122,8 +129,19 @@ async function openChromium(t) {
         );
         // Choosing the same again changes nothing in a browser.
         if (is === value) return;
+        await hasFocus(field);
         await field.selectOption(value, options);
-      } else await field.fill(value, options);
+        return;
+      }
+      await hasFocus(field);
+      // Playwright's `fill` would take the focus. This types where it is.
+      const isText = await field.evaluate(
+        ({ type }) =>
+          !type || /^(email|password|search|tel|text|textarea|url)$/.test(type),
+      );
+      if (!isText) return field.fill(value, options);
+      await page.keyboard.press("Control+A");
+      return page.keyboard.insertText(value);
     },
     async files(name, names) {
       chooser = undefined;
@@ -134,6 +152,7 @@ async function openChromium(t) {
       for (let i = 0; !chooser && i < 40; i++) await settled();
       const opened = chooser;
       chooser = undefined;
+      if (!opened) throw new Error("No chooser");
       await opened.setFiles(
         names.map((name) => ({
           name,
@@ -150,7 +169,7 @@ async function openChromium(t) {
     steps,
     async start() {
       await page.mouse.move(1400, 880);
-      await page.setContent("<main></main>");
+      await page.setContent('<main style="min-height:850px"></main>');
       await page.addScriptTag({ content: script });
     },
     async run(kind, index) {
@@ -212,8 +231,6 @@ const answers = (seen) =>
     .filter((each) => /^(typed|changed|refused)/.test(each))
     .filter((each, index, all) => each !== all[index - 1]);
 
-const plain = (text) => text.replace(/\s+/g, "");
-
 /** The names that Chromium gives to screen readers. */
 async function names({ ui }, { page, start }, check) {
   await start();
@@ -236,7 +253,7 @@ async function names({ ui }, { page, start }, check) {
       objectId: result.objectId,
       fetchRelatives: false,
     });
-    check(`name of ${html}`, plain(own), plain(nodes[0].name?.value ?? ""));
+    check(`name of ${html}`, own, (nodes[0].name?.value ?? "").trim());
   }
 }
 
@@ -263,7 +280,9 @@ async function reach({ ui }, { page, start }, check) {
       const isRead = document
         .querySelector("#word")
         .checkVisibility({ visibilityProperty: true });
-      const box = document.querySelector("[data-n=X]").getBoundingClientRect();
+      const control = document.querySelector("[data-n=X]");
+      control.scrollIntoView();
+      const box = control.getBoundingClientRect();
       return [isRead, box.x + box.width / 2, box.y + box.height / 2, box.width];
     }, index);
     const [isRead, x, y, width] = spot;

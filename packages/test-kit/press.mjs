@@ -1,13 +1,15 @@
 // The mouse and the keyboard of a person. Each step of a press happens as in a
 // browser: only to what is there then, and only if no handler prevents it.
 import { deepActive, disabled, isFocusable, submits } from "./dom.mjs";
-import { look, outward, topModal } from "./page.mjs";
+import { inside, look, outward, topModal } from "./page.mjs";
 
 const buttons = ["submit", "button", "reset", "image"];
 export const isButton = ({ tagName, type }) =>
   tagName === "BUTTON" || (tagName === "INPUT" && buttons.includes(type));
 export const isCheckable = ({ tagName, type }) =>
   tagName === "INPUT" && (type === "checkbox" || type === "radio");
+
+const isControl = (element) => element.matches("button,input,select,textarea");
 
 // Those that keep Enter from submitting a form without a button, if there are
 // several.
@@ -21,6 +23,9 @@ export function createHands(window, body) {
   const { document } = window;
   const canUse = (element) =>
     look(window).canReach(element, body) && !disabled(element);
+  /** What has the focus takes keys also where no pointer gets to it. */
+  const takesKeys = (element) =>
+    look(window).isShown(element) && !disabled(element);
 
   const event = (type, init) =>
     new window[type.startsWith("mouse") ? "MouseEvent" : "PointerEvent"](type, {
@@ -34,9 +39,26 @@ export function createHands(window, body) {
       ...init,
     });
 
-  // React draws what a press or a key changed before the next step of it.
-  const drawn = () =>
+  // React and Lit draw what a press or a key changed before the next step of it.
+  function drawn() {
     globalThis.__AFFINE_EXT__?.modules["react-dom"].flushSync();
+    // One update can ask for another, but not without end.
+    for (let round = 0; round < 9; round++) {
+      const waiting = [...inside(document)].filter(
+        (each) => each.isUpdatePending,
+      );
+      if (!waiting.length) return;
+      for (const element of waiting) {
+        try {
+          element.performUpdate();
+        } catch (error) {
+          // Nobody handles it in a browser either.
+          Promise.reject(error);
+        }
+      }
+    }
+  }
+  /** An event that a person causes. */
   function dispatch(target, event) {
     const goesOn = target.dispatchEvent(event);
     drawn();
@@ -62,7 +84,9 @@ export function createHands(window, body) {
       tell("leave", gone, { ...only, relatedTarget: target });
       tell("over", [target], { relatedTarget: from });
       tell("enter", come, { ...only, relatedTarget: from });
-      tell("move", [target]);
+    }
+    for (const type of ["pointermove", "mousemove"]) {
+      dispatch(target, event(type));
     }
   }
 
@@ -71,29 +95,33 @@ export function createHands(window, body) {
     hover(look(window).middleOf(control));
     const target = look(window).middleOf(control);
     const path = outward(target);
-    // A browser looks for what is under the pointer when the button goes down,
-    // and again when it goes up. A handler can take it away at any time.
-    const under = () => path.find(look(window).isShown) ?? body;
-    const send = (to, type, init) =>
-      dispatch(
-        to.isConnected ? to : (path.find((each) => each.isConnected) ?? body),
-        event(type, init),
-      );
+    // What a handler took away gets no more events, but what it was in does.
+    const left = (element) =>
+      element.isConnected
+        ? element
+        : (path.find((each) => each.isConnected) ?? body);
+    const send = (to, type, init) => dispatch(left(to), event(type, init));
+    // A disabled control gets none of `mousedown`, `mouseup` and `click`.
+    const isOff = (element) =>
+      outward(element).some((each) => isControl(each) && disabled(each));
+
     const hasMouse = send(target, "pointerdown", { buttons: 1 });
     if (
       hasMouse &&
-      (disabled(control) ||
-        send(target, "mousedown", { buttons: 1, detail: 1 }))
+      (isOff(target) || send(target, "mousedown", { buttons: 1, detail: 1 }))
     ) {
-      focusFrom(under());
+      focusFrom(target);
     }
-    const end = under();
+    // A browser looks again for what is under the pointer when it goes up.
+    const end = path.find(look(window).isShown) ?? body;
     send(end, "pointerup");
-    if (hasMouse && !disabled(control)) send(end, "mouseup", { detail: 1 });
-    if (end === target && target.isConnected && !disabled(control)) {
+    if (hasMouse && !isOff(left(end))) send(end, "mouseup", { detail: 1 });
+    if (target.isConnected && !isOff(end)) {
+      // `end` is what both ends of the press are in.
+      const goesOn = send(end, "click", { detail: 1 });
       // happy-dom submits a form only for a click on the button itself.
-      const goesOn = send(target, "click", { detail: 1 });
-      if (goesOn && target !== control && control.tagName === "BUTTON") {
+      const isInside = path.indexOf(end) < path.indexOf(control);
+      if (goesOn && isInside && control.tagName === "BUTTON") {
         const { form, type, isConnected } = control;
         if (type === "submit" && isConnected) form?.requestSubmit(control);
         if (type === "reset") form?.reset();
@@ -119,7 +147,9 @@ export function createHands(window, body) {
 
   /** A press gives the focus to the nearest that can have it, or takes it. */
   function focusFrom(element) {
-    const next = outward(element).find(isFocusable);
+    const next = outward(element).find(
+      (each) => isFocusable(each) && look(window).isShown(each),
+    );
     if (next && next === deepActive(document)) return;
     if (!next) {
       deepActive(document)?.blur();
@@ -180,7 +210,7 @@ export function createHands(window, body) {
     const goesOn = send("keydown");
     if (goesOn && (key === "Enter" || key.length === 1)) {
       const at = now();
-      if (send("keypress", at) && key === "Enter" && canUse(at)) {
+      if (send("keypress", at) && key === "Enter" && takesKeys(at)) {
         enter(at, modifiers);
       }
     }
@@ -195,12 +225,12 @@ export function createHands(window, body) {
       (target.matches("summary,[type=file]") ||
         isButton(target) ||
         isCheckable(target)) &&
-      canUse(target)
+      takesKeys(target)
     ) {
       target.click();
     }
     drawn();
   }
 
-  return { canUse, press, type };
+  return { canUse, dispatch, press, type };
 }

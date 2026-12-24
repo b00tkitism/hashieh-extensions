@@ -171,7 +171,7 @@ test("the controls of a Lit element are found in its shadow root", async (t) => 
 });
 
 test("ui helpers refuse what a person cannot do", async (t) => {
-  const { ui, open } = await setup(t);
+  const { ctx, ui, open } = await setup(t);
   const content = await open(`
     <style>.off { display: none }</style>
     <div hidden><button>Secret</button></div>
@@ -188,7 +188,7 @@ test("ui helpers refuse what a person cannot do", async (t) => {
     <label><input type="checkbox" class="off">Switch</label>
     <label><input type="radio" name="r" checked>One</label>
     <label><input type="radio" name="r">Two</label>
-    <input type="submit" value="Send">
+    <input type="submit" value="Send"><button aria-disabled="true">Later</button>
     <p hidden>Not said</p>`);
   const pressed = [];
   content.addEventListener("click", ({ target }) =>
@@ -207,6 +207,7 @@ test("ui helpers refuse what a person cannot do", async (t) => {
   );
   assert.throws(() => ui.fill("Unseen", "x"), /is not shown/);
   assert.throws(() => ui.click("Group"), /"Group" is disabled/);
+  assert.throws(() => ui.click("Later"), /"Later" is disabled/);
   assert.throws(() => ui.fill("Grouped", "x"), /"Grouped" is disabled/);
   assert.throws(() => ui.fill("Closed", "x"), /"Closed" is disabled/);
   assert.throws(() => ui.fill("Fixed", "x"), /"Fixed" is read-only/);
@@ -214,6 +215,11 @@ test("ui helpers refuse what a person cannot do", async (t) => {
   assert.throws(() => ui.fill("Kind", "Second"), /"Second" .* is disabled/);
   assert.throws(() => ui.fill("File", "x"), /"File" takes files/);
   assert.throws(() => ui.fill("One", false), /another option/);
+  void ctx.ui.confirm("Sure?");
+  const [behind, dialog] = ui.panels();
+  assert.throws(() => behind.fill("Fixed", "x"), /cannot be pressed.*dialog/);
+  assert.throws(() => behind.close(), /behind a dialog/);
+  dialog.click("Cancel");
   // It is chosen already.
   ui.fill("Kind", "First");
   assert.deepEqual([pressed, changed], [[], []]);

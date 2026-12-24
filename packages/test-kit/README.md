@@ -220,12 +220,13 @@ that a list does not have, and for a value that a field does not take, such as
 
 `click` sends all events of a mouse in their order, from `pointerover` to
 `click`, and moves the focus in between unless a handler prevents `mousedown` or
-`pointerdown`. If the control is gone or disabled by then, no `click` follows, as
-in a browser. `fill` presses the field, then puts in the whole value, with one
-`input` and one `change` event. It takes `true` or `false` for a checkbox, the
-value or the text of an option, and a `File` or a list of them for a file field.
-After it, `ui.press("Enter")` submits the form of that field; on a button it
-presses that. `ui.press("Escape")` closes a modal dialog.
+`pointerdown`. React and Lit draw after each of them. If the control is gone or
+disabled by then, no `click` follows, as in a browser. `fill` presses the field,
+then puts in the whole value, with one `input` and one `change` event. It throws
+if the press does not give the field the focus. It takes `true` or `false` for a
+checkbox, the value or the text of an option, and a `File` or a list of them for
+a file field. After it, `ui.press("Enter")` submits the form of that field; on a
+button it presses that. `ui.press("Escape")` closes a modal dialog.
 
 `await editor.ui.chooseFiles(new File(["a"], "a.txt"))` answers the file chooser
 that `ctx.files.pick` or a press on a button opened. `ui.body` and
@@ -272,6 +273,8 @@ those that `views.open` gave, and what it sets ends with it. With `at: "active"`
 the default, `views.open` changes the page that was mounted last. A sidebar view
 keeps its parameters until a reload. A second mount of it, while the first is
 there, is in another pane of a split view, and `views.open` reaches the first.
+A mount stays empty after its plugin restarts. The next mount of the view takes
+its place, with its parameters, unless you disposed it first.
 
 ## The internals tier
 
@@ -327,17 +330,20 @@ These come from happy-dom, and the kit leaves them as they are:
   `signal.aborted`. A `once` listener that causes its own event runs again.
 - **Disabled groups:** `button.click()` works in a `<fieldset disabled>`. Use
   `ui.click`, which refuses it.
-- **Between two steps of a press:** a browser runs promises there, the kit only
-  what React has to draw. So a list of Lit that goes away on `blur` is still there
-  for `ui.click`. Test such a list in a browser.
+- **Promises during a press:** a browser runs them after each listener, the kit
+  only when `ui.click` has returned. What React draws because the mouse only moved
+  over something also comes then. And a menu whose effect adds a `click` listener
+  to `document` closes at once in a browser, with the click that opened it, but not
+  here. Test such a menu in a browser.
 - **Focus:** `focus()` works on a hidden element. One that is removed gets no
   `blur`. A form with a wrong field is not sent, but the field does not get the
   focus.
 - **Shadow roots:** a listener outside gets the inner element as `event.target`,
   and a browser gives it the host. Use `event.composedPath()[0]`. Focus events
   between two elements of one shadow root also reach that listener.
-- **Styles of a host:** `:host { display: none }` can lose against the styles of
-  AFFiNE. Use the `hidden` attribute.
+- **Styles:** `:host { display: none }` can lose against the styles of AFFiNE. Use
+  the `hidden` attribute. Rules in `@layer` and nested ones, such as
+  `.menu { &.closed { … } }`, do not apply, so what they hide counts as shown.
 - **Popovers:** `showPopover()` does not exist, and an element with the `popover`
   attribute always counts as closed.
 - **Elements:** what `connectedCallback` and the other callbacks throw reaches the
@@ -496,7 +502,8 @@ checkout. `npm run test:kit:packed` packs the API and the test kit, with the hos
 of the checkout bundled in, installs them into an independent author folder and
 runs the README example and the tool and HTTP cases without a checkout. A release
 packs the kit the same way: `node tools/extensions/bundle-test-host.mjs
-<kit>/dist` in the fork, then `npm pack`.
+<kit>/dist` in the fork, then `npm pack`. `npm run test:kit:breaks` breaks
+`editor.ui` in about a hundred places and names those that no test notices.
 
 Create an isolated `createAI()` fixture and pass it as `ai` to `createWorkspace`.
 Declare `ai.generate` in the test plugin and install it normally. The real host

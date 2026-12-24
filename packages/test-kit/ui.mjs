@@ -43,7 +43,7 @@ function optionOf(select, name, value) {
 const freeText = /^(email|password|search|tel|text|textarea|url)$/;
 
 export function createUI(window, body) {
-  const { canUse, press, type } = createHands(window, body);
+  const { canUse, dispatch, press, type } = createHands(window, body);
 
   /** A control by its name, and what is pressed for it. */
   function find(within, fits, name) {
@@ -68,7 +68,8 @@ export function createUI(window, body) {
     }
     for (const { element, own } of matches) {
       // One that is drawn by its label is pressed there.
-      const labels = isCheckable(element) ? page.labelsOf(element) : [];
+      const byLabel = isCheckable(element) || element.type === "file";
+      const labels = byLabel ? page.labelsOf(element) : [];
       const place = [element, ...labels].find((each) =>
         page.canReach(each, body),
       );
@@ -94,7 +95,7 @@ export function createUI(window, body) {
     }
     openOf(window).choosers.delete(input);
     const tell = (name, init) =>
-      input.dispatchEvent(new window.Event(name, { bubbles: true, ...init }));
+      dispatch(input, new window.Event(name, { bubbles: true, ...init }));
     if (!chosen.length) {
       tell("cancel");
       return;
@@ -130,15 +131,22 @@ export function createUI(window, body) {
     const option = tagName === "SELECT" && optionOf(element, own, data);
     if (option === undefined) return;
     press(place);
+    if (isFile) {
+      if (!openOf(window).choosers.has(element)) {
+        throw new Error(`"${own}" opened no chooser when it was pressed`);
+      }
+      answer(element, files);
+      return;
+    }
     if (!canUse(element) || element.readOnly) {
       throw new Error(`"${own}" could not be used after it was pressed`);
     }
-    if (isFile) {
-      if (openOf(window).choosers.has(element)) answer(element, files);
-      return;
+    if (!outward(deepActive(window.document)).includes(element)) {
+      throw new Error(`"${own}" did not get the focus when it was pressed`);
     }
     const tell = (Type, type, init) =>
-      element.dispatchEvent(
+      dispatch(
+        element,
         new window[Type](type, { bubbles: true, composed: true, ...init }),
       );
     if (option) {

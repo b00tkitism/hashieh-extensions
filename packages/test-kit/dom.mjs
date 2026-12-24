@@ -297,6 +297,42 @@ function downloads({ HTMLAnchorElement, HTMLElement }) {
   };
 }
 
+/** React ranks an update by the event that `window.event` names. */
+function currentEvent(window) {
+  // Not `window.EventTarget`, which is a class of its own.
+  const prototype = Object.getPrototypeOf(window.Node.prototype);
+  const { dispatchEvent } = prototype;
+  window.event = undefined;
+  prototype.dispatchEvent = function (event) {
+    const before = window.event;
+    window.event = event;
+    try {
+      return dispatchEvent.call(this, event);
+    } finally {
+      window.event = before;
+    }
+  };
+}
+
+/** happy-dom clicks the control of a label, but does not give it the focus. */
+function labels(window) {
+  const { HTMLElement, HTMLLabelElement } = window;
+  const { dispatchEvent } = HTMLElement.prototype;
+  HTMLLabelElement.prototype.dispatchEvent = function (event) {
+    const goesOn = dispatchEvent.call(this, event);
+    const { control } = this;
+    if (event.type !== "click" || event.eventPhase < 2) return goesOn;
+    if (event.defaultPrevented || !control) return goesOn;
+    // Not for a press on the control itself, or on a link in the label.
+    const active = "a[href],button,input,label,select,textarea";
+    const pressed = outward(event.composedPath()[0]);
+    if (pressed.find((each) => each.matches(active)) !== this) return goesOn;
+    if (isFocusable(control) && look(window).isShown(control)) control.focus();
+    control.click();
+    return goesOn;
+  };
+}
+
 /** What has the focus, also in open shadow roots. */
 export function deepActive({ activeElement }) {
   let element = activeElement;
@@ -824,6 +860,8 @@ async function create(checkout) {
   globals.set("DOMQuad", globalThis.DOMQuad ?? quadOf(window));
   globals.set("Path2D", globalThis.Path2D ?? Path2D);
   measure(window);
+  currentEvent(window);
+  labels(window);
   const forgetOpened = opens(window);
   const state = pageState(window, dom, navigatorObjects);
   /** The editors whose host runs on this page. */
