@@ -931,6 +931,53 @@ test("the next dom workspace finds nothing copied, permitted or visited", async 
   });
 });
 
+test("a mock that ends after its dom workspace leaves the next one whole", async (t) => {
+  const open = async (s) => {
+    const lab = await createWorkspace({ checkout, dom: true });
+    s.after(() => lab.dispose());
+  };
+  const copies = async (s) => {
+    await open(s);
+    await navigator.clipboard.writeText("x");
+    assert.equal(await navigator.clipboard.readText(), "x");
+    assert.ok(navigator.clipboard instanceof window.Clipboard);
+    assert.ok(navigator.permissions instanceof window.Permissions);
+  };
+  const denied = { name: "NotAllowedError" };
+  const refuse = async () => {
+    throw new DOMException("Refused", denied.name);
+  };
+  // Of the class, which each workspace in turn reaches.
+  for (const turn of ["first", "second"]) {
+    await t.test(`${turn} stub of the class`, async (s) => {
+      await open(s);
+      const { prototype } = window.Clipboard;
+      const stub = s.mock.method(prototype, "writeText", refuse);
+      await assert.rejects(() => navigator.clipboard.writeText("x"), denied);
+      assert.equal(stub.mock.callCount(), 1);
+    });
+  }
+  // `t.mock` puts back what it saved only after `lab.dispose()` has run.
+  for (const [object, method] of [
+    ["clipboard", "writeText"],
+    ["clipboard", "readText"],
+    ["permissions", "query"],
+  ]) {
+    await t.test(`refused ${method}`, async (s) => {
+      await open(s);
+      s.mock.method(navigator[object], method, refuse);
+      await assert.rejects(() => navigator[object][method]("x"), denied);
+    });
+    await t.test(`after a refused ${method}`, copies);
+  }
+  await t.test("a stub of the class after those of the object", async (s) => {
+    await open(s);
+    const stub = s.mock.method(window.Clipboard.prototype, "readText", refuse);
+    await assert.rejects(() => navigator.clipboard.readText(), denied);
+    assert.equal(stub.mock.callCount(), 1);
+  });
+});
+
 test("timers and observers of the page run in the next dom workspace", async () => {
   const create = () => createWorkspace({ checkout, dom: true });
   const ran = [];
@@ -979,4 +1026,34 @@ test("a canvas takes the calls of a browser and draws nothing", async (t) => {
   assert.deepEqual(found, []);
   assert.equal(canvas.dataset.drawn, "true");
   assert.equal(canvas.getContext("webgl"), null);
+});
+
+// Last in this file: what is defined here cannot be removed from the page.
+test("what a test defines for good does not stop the page from being put back", async (t) => {
+  const copied = [];
+  const fake = { writeText: async (text) => void copied.push(text) };
+  for (const turn of ["one", "two"]) {
+    await t.test(turn, async (s) => {
+      const lab = await createWorkspace({ checkout, dom: true });
+      s.after(() => lab.dispose());
+      assert.equal(location.pathname, "/");
+      history.pushState(null, "", "/left");
+      // Without `configurable`, so as to stay.
+      Object.defineProperty(navigator, "clipboard", { value: fake });
+      Object.defineProperty(navigator, "permissions", { value: undefined });
+      for (const name of [
+        "getSelection",
+        "history",
+        "localStorage",
+        "scrollTo",
+        "sessionStorage",
+      ]) {
+        Object.defineProperty(window, name, { value: undefined });
+      }
+      // The fake of the test is as the test made it.
+      await navigator.clipboard.writeText(turn);
+    });
+    assert.equal(typeof window, "undefined");
+  }
+  assert.deepEqual(copied, ["one", "two"]);
 });

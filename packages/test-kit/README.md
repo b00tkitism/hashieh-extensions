@@ -155,7 +155,9 @@ That removes what was added to it, such as listeners, observers, elements,
 styles and stubs on `window` and `document`, and resets what was replaced there,
 the title, the address and history, the selection, scroll positions, cookies,
 stored values, the clipboard and permissions, and the screen, media and
-`navigator` settings. What was changed on a prototype stays.
+`navigator` settings. What was changed on a prototype stays, and so does what
+`Object.defineProperty` puts in place without `configurable: true`, such as a
+fake `navigator.clipboard`.
 Workspaces that are open at the same time, and the editors of one workspace,
 share the page.
 

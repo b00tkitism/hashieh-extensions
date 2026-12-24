@@ -282,27 +282,45 @@ function clipboardItem(window, { PropertySymbol }) {
 }
 
 /**
- * What was copied and permitted is private to happy-dom. So the clipboard and
- * the permissions that a module may hold ask new ones.
+ * What was copied or permitted is private to happy-dom. So the methods of the
+ * object of `navigator`, which a module may hold, ask another one. Returns what
+ * makes that other one anew. Nothing is written to the object or `navigator`: a
+ * test may have put its own there, which `t.mock` takes away only later.
  */
-function emptyNavigator(window) {
-  const { clipboard, permissions } = window.navigator;
-  const forward = (object, fresh, names) => {
-    for (const name of names) {
-      Reflect.defineProperty(object, name, {
-        configurable: true,
-        writable: true,
-        value: fresh[name].bind(fresh),
-      });
-    }
+function renewable(window, name, object, methods) {
+  const Base = window[name];
+  let behind = new Base(window);
+  // The classes of happy-dom are those of all its pages; this one is this one's.
+  const Own = class extends Base {};
+  for (const method of methods) {
+    const run = Base.prototype[method];
+    Own.prototype[method] = function (...args) {
+      return run.apply(behind, args);
+    };
+  }
+  Object.setPrototypeOf(object, Own.prototype);
+  window[name] = Own;
+  return () => {
+    behind = new Base(window);
   };
-  forward(clipboard, new window.Clipboard(window), [
-    "read",
-    "readText",
-    "write",
-    "writeText",
-  ]);
-  forward(permissions, new window.Permissions(window), ["query"]);
+}
+
+/** The clipboard and permissions of the page, and what empties them. */
+function navigatorState(window) {
+  const { clipboard, permissions } = window.navigator;
+  const renew = [
+    renewable(window, "Clipboard", clipboard, [
+      "read",
+      "readText",
+      "write",
+      "writeText",
+    ]),
+    renewable(window, "Permissions", permissions, ["query"]),
+  ];
+  return {
+    objects: [clipboard, permissions],
+    empty: () => renew.forEach((anew) => anew()),
+  };
 }
 
 /** `FileReader` of the page, which reads a `Blob` of Node after its bytes. */
@@ -467,9 +485,17 @@ function elementRegistry({ customElements }, { PropertySymbol }) {
  * `keep` notes what loading scripts changes; `reset` takes away whatever else
  * came. What is changed on prototypes stays.
  */
-function pageState(window, dom) {
+function pageState(window, dom, navigatorObjects) {
   const { PropertySymbol, WindowBrowserContext } = dom;
   const { document, happyDOM, location } = window;
+  // Taken now: a test can put its own in the place of these, and `t.mock` does
+  // so until after the workspace is disposed.
+  const { history, scrollTo } = window;
+  const { replaceState } = history;
+  const selection = window.getSelection();
+  const clearStorage = [window.localStorage, window.sessionStorage].map(
+    (storage) => storage.clear.bind(storage),
+  );
   const address = location.href;
   const viewport = {
     width: window.innerWidth,
@@ -489,6 +515,7 @@ function pageState(window, dom) {
     window.history,
     window.location,
     window.screen,
+    ...navigatorObjects.objects,
   ];
   const properties = () =>
     holders.map(
@@ -606,20 +633,19 @@ function pageState(window, dom) {
         }
       }
       restoreProperties();
-      window.getSelection().removeAllRanges();
-      window.scrollTo(0, 0);
+      selection.removeAllRanges();
+      scrollTo.call(window, 0, 0);
       for (const element of lasting) element.scrollTop = element.scrollLeft = 0;
-      window.localStorage.clear();
-      window.sessionStorage.clear();
+      for (const clear of clearStorage) clear();
       const context = new WindowBrowserContext(window);
       context.getBrowserContext().cookieContainer.clearCookies();
-      emptyNavigator(window);
+      navigatorObjects.empty();
       Object.assign(happyDOM.settings.device, device);
       Object.assign(happyDOM.settings.navigator, navigator);
       happyDOM.setViewport(viewport);
       context.getBrowserFrame()[PropertySymbol.history].clear();
       happyDOM.setURL(address);
-      window.history.replaceState(null, "");
+      replaceState.call(history, null, "");
     },
   };
 }
@@ -630,6 +656,8 @@ async function create(checkout) {
   shareClasses(window, dom);
   reportErrors(window, dom);
   keepScheduling(window);
+  // Before the globals are noted, as this replaces two classes.
+  const navigatorObjects = navigatorState(window);
   const globals = new Map();
   for (const key of Object.getOwnPropertyNames(window)) {
     if (!(key in globalThis) || replaced.includes(key))
@@ -648,7 +676,7 @@ async function create(checkout) {
   globals.set("DOMQuad", globalThis.DOMQuad ?? quadOf(window));
   globals.set("Path2D", globalThis.Path2D ?? Path2D);
   measure(window);
-  const state = pageState(window, dom);
+  const state = pageState(window, dom, navigatorObjects);
   /** The editors whose host runs on this page. */
   const running = new Set();
 
