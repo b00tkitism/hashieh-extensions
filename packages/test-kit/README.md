@@ -189,8 +189,8 @@ sent with `fetch`, `FileReader` reads any `Blob`, and a `ClipboardItem` gives
 what a plugin copied, or replace `navigator.clipboard` or a method of it. To test
 a refusal, set the `state` of
 `await navigator.permissions.query({ name: "clipboard-write" })` to `"denied"`.
-Without a page `ctx.clipboard` is `unavailable`. `ctx.files.save` answers
-`"started"` and writes no file.
+Without a page `ctx.clipboard` and `ctx.files` are `unavailable`. With one,
+`ctx.files.save` answers `"started"` and writes no file.
 
 A test then does what a person does:
 
@@ -213,14 +213,23 @@ selected block.
 
 Buttons and fields are found by the names that a screen reader would read, also
 in the open shadow roots of Lit elements, in the newest dialog or else anywhere
-in the editor. `ui.click` and `ui.fill` do what a person can: they throw for a
-control that is hidden, disabled or read-only and for an option that a list does
-not have. `fill` reaches the handlers of React, Lit and plain forms, takes `true`
-or `false` for a checkbox, and the value or the text of an option. After it,
-`ui.press("Enter")` submits the form of that field; on a button it presses that.
+in the editor. `ui.click` and `ui.fill` do what a person can. They throw for a
+control that is hidden, disabled, read-only or behind a dialog, for an option
+that a list does not have, and for a value that a field does not take, such as
+"tomorrow" for a date.
+
+`click` sends all events of a mouse in their order, from `pointerover` to
+`click`, and moves the focus in between unless a handler prevents `mousedown` or
+`pointerdown`. If the control is gone or disabled by then, no `click` follows, as
+in a browser. `fill` presses the field, then puts in the whole value, with one
+`input` and one `change` event. It takes `true` or `false` for a checkbox, the
+value or the text of an option, and a `File` or a list of them for a file field.
+After it, `ui.press("Enter")` submits the form of that field; on a button it
+presses that. `ui.press("Escape")` closes a modal dialog.
+
 `await editor.ui.chooseFiles(new File(["a"], "a.txt"))` answers the file chooser
-of `ctx.files.pick`. `ui.body` and `panel.element` are the DOM, for everything
-else.
+that `ctx.files.pick` or a press on a button opened. `ui.body` and
+`panel.element` are the DOM, for everything else.
 
 `canvas: true` is `dom: true` plus the app's own surface, on a canvas of 1440 by
 900. `ctx.canvas` creates real elements, frames and connectors, with locks and
@@ -304,12 +313,26 @@ These come from happy-dom, and the kit leaves them as they are:
   fires `load`. Use a `data:` address, or test it in a browser.
 - **Dropped files:** a new `DragEvent` has no `dataTransfer`. Add it with
   `Object.defineProperty(event, "dataTransfer", { value: transfer })`.
-- **Chosen files:** `input.files` that a test set has no `item()`. Read `files[0]`.
+- **Chosen files:** `input.files` that a test set itself has no `item()`. Use
+  `ui.fill` or `ui.chooseFiles`.
 - **Listeners:** `return false` prevents nothing, so call `preventDefault()`. A
   `signal` that is aborted already does not keep a listener away, so check
   `signal.aborted`. A `once` listener that causes its own event runs again.
 - **Disabled groups:** `button.click()` works in a `<fieldset disabled>`. Use
   `ui.click`, which refuses it.
+- **Between two steps of a press:** a browser runs promises there, the kit only
+  what React has to draw. So a list of Lit that goes away on `blur` is still there
+  for `ui.click`. Test such a list in a browser.
+- **Focus:** `focus()` works on a hidden element. One that is removed gets no
+  `blur`. A form with a wrong field is not sent, but the field does not get the
+  focus.
+- **Shadow roots:** a listener outside gets the inner element as `event.target`,
+  and a browser gives it the host. Use `event.composedPath()[0]`. Focus events
+  between two elements of one shadow root also reach that listener.
+- **Styles of a host:** `:host { display: none }` can lose against the styles of
+  AFFiNE. Use the `hidden` attribute.
+- **Popovers:** `showPopover()` does not exist, and an element with the `popover`
+  attribute always counts as closed.
 - **Elements:** what `connectedCallback` and the other callbacks throw reaches the
   caller of `append`, `remove` or `setAttribute`. Do not catch it there.
 - **Text fields:** `setRangeText(text, start, end, "end")` puts the caret at the end

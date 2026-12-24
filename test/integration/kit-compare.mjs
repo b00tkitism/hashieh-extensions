@@ -1,0 +1,348 @@
+// Runs the pages of kit-pages.mjs in the kit and in Chromium, and compares.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { join, resolve } from "node:path";
+import { createWorkspace } from "@affine-ext/test-kit";
+import { openBrowser } from "@affine-ext/test-kit/browser";
+import { build } from "esbuild";
+import { look } from "../../packages/test-kit/page.mjs";
+import * as pages from "./kit-pages.mjs";
+
+const checkout = resolve(process.argv[2] ?? "../affine");
+const id = "org.example.pages";
+const settled = () => new Promise((done) => setTimeout(done, 30));
+
+/** The kit, with one editor. */
+async function openKit(t) {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  const editor = await lab.editor("A");
+  await editor.install({
+    manifest: {
+      id,
+      name: "Pages",
+      version: "1.0.0",
+      sdkVersion: "1.0.0",
+      tier: "stable",
+      main: "dist/renderer.js",
+      platforms: ["web"],
+      capabilities: [],
+    },
+    create: () => ({ activate: (ctx) => ({ ctx }) }),
+  });
+  const { ui } = editor;
+  const { lit, react } = lab.modules;
+  const { createRoot } = lab.modules["react-dom/client"];
+  const libs = { ...lit, React: react, createRoot };
+  const named = (names) => names.map((name) => new File([name], name));
+  const steps = {
+    click: (name) => ui.click(name),
+    fill: (name, value) => ui.fill(name, value),
+    files: (name, names) => ui.fill(name, named(names)),
+    choose: (names) => ui.chooseFiles(named(names)),
+    press: (key) => ui.press(key),
+  };
+  return {
+    ctx: editor.exports.ctx,
+    ui,
+    libs,
+    steps,
+    async run(page) {
+      const root = document.createElement("main");
+      ui.body.append(root);
+      const end = pages.draw(root, page, libs);
+      await perform(page.steps, window.seen, steps, () => pages.focused());
+      const { seen } = window;
+      end?.();
+      root.remove();
+      return seen;
+    },
+  };
+}
+
+/** Does the steps, and notes what a person could not do. */
+async function perform(all, seen, steps, focused) {
+  for (const [name, ...values] of all) {
+    if (name === "wait") await settled();
+    else if (name === "focus") await seen.push(`focus: ${await focused()}`);
+    else if (name === "blur") await steps.blur?.();
+    else {
+      try {
+        await steps[name](...values);
+      } catch (error) {
+        if (error instanceof TypeError) throw error;
+        await seen.push(`refused: ${name} ${values[0]}`);
+      }
+    }
+  }
+}
+
+async function openChromium(t) {
+  const { page, close } = await openBrowser();
+  t.after(close);
+  const { outputFiles } = await build({
+    stdin: {
+      contents: `import * as React from "react";
+        import { createRoot } from "react-dom/client";
+        import * as lit from "lit";
+        export * from "./kit-pages.mjs";
+        export const libs = { ...lit, React, createRoot };`,
+      resolveDir: import.meta.dirname,
+    },
+    nodePaths: [
+      join(checkout, "node_modules"),
+      join(
+        createRequire(join(checkout, "package.json")).resolve("lit"),
+        "../..",
+      ),
+    ],
+    bundle: true,
+    globalName: "pages",
+    format: "iife",
+    define: { "process.env.NODE_ENV": '"production"' },
+    write: false,
+  });
+  const script = outputFiles[0].text;
+  let chooser;
+  page.on("filechooser", (opened) => (chooser = opened));
+  const control = (name) => page.locator(`[data-n="${name}"]`);
+  const options = { timeout: 400 };
+  const steps = {
+    click: (name) => control(name).click(options),
+    async fill(name, value) {
+      const field = control(name);
+      // As the kit does, and as a person does.
+      await field.click(options);
+      const tag = await field.evaluate(({ tagName }) => tagName);
+      if (tag === "SELECT") {
+        // Closes its list, which is not part of the page.
+        await page.keyboard.press("Escape");
+        const is = await field.evaluate(
+          ({ options, selectedIndex }) => options[selectedIndex].text,
+        );
+        // Choosing the same again changes nothing in a browser.
+        if (is === value) return;
+        await field.selectOption(value, options);
+      } else await field.fill(value, options);
+    },
+    async files(name, names) {
+      chooser = undefined;
+      await control(name).click(options);
+      await steps.choose(names);
+    },
+    async choose(names) {
+      for (let i = 0; !chooser && i < 40; i++) await settled();
+      const opened = chooser;
+      chooser = undefined;
+      await opened.setFiles(
+        names.map((name) => ({
+          name,
+          mimeType: "text/plain",
+          buffer: Buffer.from(name),
+        })),
+      );
+    },
+    press: (key) => page.keyboard.press(key === " " ? "Space" : key),
+    blur: () => page.evaluate(() => document.activeElement.blur()),
+  };
+  return {
+    page,
+    steps,
+    async start() {
+      await page.mouse.move(1400, 880);
+      await page.setContent("<main></main>");
+      await page.addScriptTag({ content: script });
+    },
+    async run(kind, index) {
+      await this.start();
+      await page.evaluate(
+        ([kind, index]) => {
+          pages.draw(
+            document.querySelector("main"),
+            pages[kind][index],
+            pages.libs,
+          );
+        },
+        [kind, index],
+      );
+      const { steps: all } = pages[kind][index];
+      const seen = {
+        push: (text) => page.evaluate((text) => window.seen.push(text), text),
+      };
+      await perform(all, seen, steps, () =>
+        page.evaluate(() => pages.focused()),
+      );
+      return page.evaluate(() => window.seen);
+    },
+  };
+}
+
+export async function compare(t) {
+  const [kit, chromium] = await Promise.all([openKit(t), openChromium(t)]);
+  const different = [];
+  const check = (title, own, real) => {
+    try {
+      assert.deepEqual(own, real);
+    } catch {
+      different.push(
+        `${title}\n  kit      ${JSON.stringify(own)}\n  Chromium ${JSON.stringify(real)}`,
+      );
+    }
+  };
+  for (const kind of ["lists", "fields", "flows"]) {
+    for (const [index, page] of pages[kind].entries()) {
+      const all = [await kit.run(page), await chromium.run(kind, index)];
+      // Playwright types line by line, and a date has a field for each part.
+      const [own, real] = (kind === "fields" ? all.map(answers) : all).map(
+        (seen) => seen.filter((each) => !page.ignore?.test(each)),
+      );
+      check(page.title, own, real);
+    }
+  }
+  await names(kit, chromium, check);
+  await reach(kit, chromium, check);
+  await ownPanels(kit, chromium, check);
+  console.log(`${different.length} differences`);
+  assert.equal(different.length, 0, different.join("\n"));
+}
+
+/** What a field said about its value, each thing once. */
+const answers = (seen) =>
+  seen
+    .filter((each) => /^(typed|changed|refused)/.test(each))
+    .filter((each, index, all) => each !== all[index - 1]);
+
+const plain = (text) => text.replace(/\s+/g, "");
+
+/** The names that Chromium gives to screen readers. */
+async function names({ ui }, { page, start }, check) {
+  await start();
+  const session = await page.context().newCDPSession(page);
+  await session.send("Accessibility.enable");
+  for (const html of pages.names) {
+    const root = document.createElement("main");
+    ui.body.append(root);
+    pages.draw(root, { html });
+    const find = (root) =>
+      root.querySelector("#x") ??
+      root.querySelector("[data-shadow]").shadowRoot.querySelector("#x");
+    const own = look(window).nameOf(find(root));
+    root.remove();
+    const { result } = await session.send("Runtime.evaluate", {
+      expression: `pages.draw(document.querySelector("main"), { html: ${JSON.stringify(html)} });
+        (${find})(document.querySelector("main"))`,
+    });
+    const { nodes } = await session.send("Accessibility.getPartialAXTree", {
+      objectId: result.objectId,
+      fetchRelatives: false,
+    });
+    check(`name of ${html}`, plain(own), plain(nodes[0].name?.value ?? ""));
+  }
+}
+
+/** What can be pressed, and what is there to read. */
+async function reach({ ui }, { page, start }, check) {
+  await start();
+  const pressed = (seen) => seen.some((each) => each === "click X");
+  for (const [index, one] of pages.reach.entries()) {
+    const root = document.createElement("main");
+    ui.body.append(root);
+    pages.draw(root, one);
+    const text = look(window).textOf(root).includes("Word");
+    try {
+      if (one.isField) ui.fill("X", "b");
+      else ui.click("X");
+    } catch {
+      // It says so in `seen`: nothing was pressed.
+    }
+    const own = [text, pressed(window.seen)];
+    root.remove();
+    const spot = await page.evaluate((index) => {
+      const root = document.querySelector("main");
+      pages.draw(root, pages.reach[index]);
+      const isRead = document
+        .querySelector("#word")
+        .checkVisibility({ visibilityProperty: true });
+      const box = document.querySelector("[data-n=X]").getBoundingClientRect();
+      return [isRead, box.x + box.width / 2, box.y + box.height / 2, box.width];
+    }, index);
+    const [isRead, x, y, width] = spot;
+    if (width) await page.mouse.click(x, y);
+    const seen = await page.evaluate(() => window.seen);
+    await page.keyboard.press("Escape");
+    check(one.title, own, [isRead, pressed(seen)]);
+  }
+}
+
+/** Panels that the SDK draws, with the same HTML in both. */
+async function ownPanels({ ctx, ui, steps }, chromium, check) {
+  const { ui: made } = ctx;
+  const { page } = chromium;
+  const field = (...args) => made.controls.formField(...args);
+  const form = (element) => {
+    element.append(
+      field("Email", made.controls.field("x"), { required: true }),
+      field("Kind", made.controls.select("y", ["a", "b"])),
+      made.controls.checkbox("Pin"),
+      made.controls.toolbar("Tools", [{ label: "Bold", onClick() {} }]),
+    );
+    return { dispose() {} };
+  };
+  const panels = [
+    [() => made.confirm("Sure?"), [["focus"], ["press", "Enter"]]],
+    [() => made.confirm("Sure?"), [["click", "Cancel"]]],
+    [
+      () => made.confirm({ title: "Delete?", danger: true }),
+      [["focus"], ["press", "Enter"]],
+    ],
+    [() => made.input("Your name"), [["focus"]]],
+    [
+      () => made.openPanel("Form", form),
+      [
+        ["focus"],
+        ["fill", "Email", "a@b.c"],
+        ["focus"],
+        ["fill", "Kind", "b"],
+        ["click", "Pin"],
+        ["press", " "],
+        ["click", "Bold"],
+      ],
+    ],
+  ];
+  for (const [open, all] of panels) {
+    await chromium.start();
+    void open();
+    const { element } = ui.panels().at(-1);
+    const page_ = look(window);
+    for (const each of element.querySelectorAll("button,input,select")) {
+      each.dataset.n = page_.nameOf(each).replace("*", "");
+    }
+    const html = element.outerHTML.replace(/ open(="")?/, "");
+    pages.watch(element);
+    window.seen = [];
+    await perform(all, window.seen, steps, () => pages.focused());
+    const own = [...window.seen];
+    ui.panels().at(-1)?.close();
+    await page.evaluate((html) => {
+      const root = document.querySelector("main");
+      root.innerHTML = html;
+      pages.watch(root.firstChild);
+      window.seen = [];
+      root.firstChild.showModal();
+      window.seen = [];
+    }, html);
+    const seen = {
+      push: (text) => page.evaluate((text) => window.seen.push(text), text),
+    };
+    await perform(all, seen, chromium.steps, () =>
+      page.evaluate(() => pages.focused()),
+    );
+    check(
+      `panel ${JSON.stringify(all)}`,
+      own.filter((each) => !each.startsWith("focusout")),
+      (await page.evaluate(() => window.seen)).filter(
+        (each) => !each.startsWith("focusout"),
+      ),
+    );
+  }
+}

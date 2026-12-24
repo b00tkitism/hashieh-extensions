@@ -1,260 +1,198 @@
 // What one editor shows with `dom: true`: the host's own panels, dialogs,
 // menus and notices, which a test reads and answers as a person would.
-import { disabled, submits } from "./dom.mjs";
+import { deepActive, disabled, openOf } from "./dom.mjs";
+import { inside, look, outward, roleOf } from "./page.mjs";
+import { createHands, isButton, isCheckable } from "./press.mjs";
 
-const unread = new Set(["SCRIPT", "STYLE", "TEMPLATE"]);
+const pressed = new Set(
+  "button checkbox combobox link menuitem menuitemcheckbox menuitemradio option radio switch tab treeitem".split(
+    " ",
+  ),
+);
+const isField = (element) =>
+  element.matches(
+    "input:not([type=hidden]),textarea,select,[contenteditable]:not([contenteditable=false])",
+  ) && !isButton(element);
+const isPressable = (element) =>
+  isButton(element) ||
+  isCheckable(element) ||
+  (pressed.has(roleOf(element)) &&
+    element.tagName !== "OPTION" &&
+    !isField(element));
 
-/** What it says, also in open shadow roots, without what is `hidden`. */
-function words(node, without) {
-  if (node.nodeType === 3) return node.data;
-  const inner = (node.shadowRoot ?? node).childNodes;
-  const slotted = node.tagName === "SLOT" ? node.assignedNodes() : [];
-  return [...(slotted.length ? slotted : inner)]
-    .filter(
-      (child) =>
-        child !== without && !child.hidden && !unread.has(child.tagName),
-    )
-    .map((child) => words(child, without))
-    .join("");
-}
-const text = (element, without) =>
-  words(element, without).replace(/\s+/g, " ").trim();
-
-/** The elements that fit in it, also in open shadow roots, in their order. */
-function* inside(root, selector) {
-  const fitting = new Set(root.querySelectorAll(selector));
-  for (const element of root.querySelectorAll("*")) {
-    if (fitting.has(element)) yield element;
-    if (element.shadowRoot) yield* inside(element.shadowRoot, selector);
-  }
-}
-
-const labelOf = (element) =>
-  (element.id &&
-    [...element.getRootNode().querySelectorAll("label")].find(
-      (label) => label.htmlFor === element.id,
-    )) ||
-  element.closest("label");
-
-/** How a screen reader would name a control. */
-function nameOf(element) {
-  const label = element.getAttribute("aria-label");
-  if (label) return label.trim();
-  const labelled = element.getAttribute("aria-labelledby");
-  if (labelled) {
-    const root = element.getRootNode();
-    const names = labelled.split(/\s+/).map((id) => root.getElementById(id));
-    return names
-      .filter(Boolean)
-      .map((each) => text(each))
-      .join(" ");
-  }
-  const own = labelOf(element);
-  if (own) return text(own, element);
-  return (
-    (isButton(element) && element.value) ||
-    (element.tagName !== "SELECT" && text(element)) ||
-    element.getAttribute("alt") ||
-    element.getAttribute("title") ||
-    element.getAttribute("placeholder") ||
-    element.getAttribute("name") ||
-    ""
-  );
-}
-
-const buttons = ["submit", "button", "reset", "image"];
-const isButton = ({ tagName, type }) =>
-  tagName === "INPUT" && buttons.includes(type);
-const isCheckable = ({ tagName, type }) =>
-  tagName === "INPUT" && (type === "checkbox" || type === "radio");
-
-const pressable = [
-  ..."button,a[href],summary".split(","),
-  ..."button,menuitem,option,tab,checkbox,radio,switch"
-    .split(",")
-    .map((role) => `[role=${role}]`),
-  ...["checkbox", "radio", ...buttons].map((type) => `input[type=${type}]`),
-].join(",");
-const field =
-  "input,textarea,select,[contenteditable]:not([contenteditable=false])";
-
-/** Whether a person can find it there, as far as a page without layout tells. */
-function isShown(element, within) {
-  if (!element.isConnected) return false;
-  const { defaultView } = element.ownerDocument;
-  if (defaultView.getComputedStyle(element).visibility === "hidden")
-    return false;
-  for (let each = element; each && each !== within; ) {
-    const parent = each.parentElement ?? each.getRootNode().host;
-    if (
-      each.hidden ||
-      each.hasAttribute("inert") ||
-      defaultView.getComputedStyle(each).display === "none" ||
-      (parent?.tagName === "DETAILS" &&
-        !parent.open &&
-        each.tagName !== "SUMMARY")
-    ) {
-      return false;
-    }
-    each = parent;
-  }
-  return true;
-}
-
-function find(within, selector, name) {
-  const all = [...inside(within, selector)].map((element) => ({
-    element,
-    own: nameOf(element),
-  }));
-  let matches = all.filter(({ own }) => own === name);
-  if (!matches.length) {
-    const wanted = name.toLowerCase();
-    matches = all.filter(({ own }) => own.toLowerCase().includes(wanted));
-  }
-  if (!matches.length) {
-    const names = all.map(({ own }) => own).filter(Boolean);
-    throw new Error(
-      `No "${name}" here. There is: ${names.join(", ") || "nothing"}`,
-    );
-  }
-  const found = matches.find(({ element }) => {
-    if (isShown(element, within)) return true;
-    // One that is drawn by its label is pressed there.
-    const label = isCheckable(element) && labelOf(element);
-    return !!label && isShown(label, within);
-  });
-  if (!found) throw new Error(`"${matches[0].own}" is not shown`);
-  const { element, own } = found;
-  if (disabled(element)) throw new Error(`"${own}" is disabled`);
-  return element;
-}
-
-/** Choose an option by its value or its text. Gives whether that is new. */
-function choose(select, name, value) {
+/** Choose an option by its value or its text. Undefined if it is chosen. */
+function optionOf(select, name, value) {
   const options = [...select.options];
+  const says = (each) => each.textContent.replace(/\s+/g, " ").trim();
   const option =
     options.find((each) => each.value === value) ??
-    options.find((each) => text(each) === value);
+    options.find((each) => says(each) === value);
   if (!option) {
     throw new Error(
-      `"${name}" has no "${value}". There is: ${options.map((each) => text(each)).join(", ") || "nothing"}`,
+      `"${name}" has no "${value}". There is: ${options.map(says).join(", ") || "nothing"}`,
     );
   }
   if (option.disabled || option.closest("optgroup[disabled]")) {
     throw new Error(`"${value}" of "${name}" is disabled`);
   }
   const before = options.filter((each) => each.selected);
-  if (before.length === 1 && before[0] === option) return false;
-  select.selectedIndex = options.indexOf(option);
-  return true;
+  return before.length === 1 && before[0] === option ? undefined : option;
 }
 
-// Those that keep Enter from submitting a form without a button, if there are
-// several.
-const typed = new Set(
-  "text search tel url email password date month week time datetime-local number".split(
-    " ",
-  ),
-);
-
-/** What Enter does in a browser if no handler prevents it. */
-function enter(element, { ctrlKey, altKey, metaKey }) {
-  if (element.matches("a[href]")) return element.click();
-  if (ctrlKey || altKey || metaKey) return undefined;
-  if (element.matches("button,summary") || isButton(element)) {
-    return element.click();
-  }
-  if (element.tagName !== "INPUT" || !element.form) return undefined;
-  const fields = [...element.form.elements];
-  const button = fields.find(submits);
-  // A disabled one keeps the form from being sent, and `click` does nothing.
-  if (button) return disabled(button) ? undefined : button.click();
-  if (fields.filter(({ type }) => typed.has(type)).length > 1) return undefined;
-  return element.form.requestSubmit();
-}
-
-/** A click also moves the focus, to what can have it. */
-function clickOn(element) {
-  if (
-    element.matches("button,summary,input,a[href],[tabindex]") &&
-    element.getRootNode().activeElement !== element
-  ) {
-    element.focus();
-  }
-  element.click();
-}
+// Of these, a browser takes any text and cuts it at `maxlength`.
+const freeText = /^(email|password|search|tel|text|textarea|url)$/;
 
 export function createUI(window, body) {
-  const press = (within, name) => {
-    const target = find(within, pressable, name);
-    if (target.getAttribute("aria-disabled") === "true") {
-      throw new Error(`"${name}" is disabled`);
+  const { canUse, press, type } = createHands(window, body);
+
+  /** A control by its name, and what is pressed for it. */
+  function find(within, fits, name) {
+    const page = look(window);
+    const all = [...inside(within)]
+      .filter(fits)
+      .map((element) => ({ element, own: page.nameOf(element) }));
+    // Where a name has spaces depends on how it is drawn.
+    const plain = (value) => value.replace(/\s+/g, "");
+    let matches = all.filter(({ own }) => plain(own) === plain(name));
+    if (!matches.length) {
+      const wanted = plain(name).toLowerCase();
+      matches = all.filter(({ own }) =>
+        plain(own).toLowerCase().includes(wanted),
+      );
     }
-    clickOn(target);
-  };
-  const fill = (within, name, value) => {
-    const target = find(within, field, name);
-    const { tagName } = target;
-    if (isCheckable(target)) {
-      if (target.checked === !!value) return;
-      if (target.type === "radio" && !value) {
-        throw new Error(`Choose another option instead of clearing "${name}"`);
+    if (!matches.length) {
+      const names = all.map(({ own }) => own).filter(Boolean);
+      throw new Error(
+        `No "${name}" here. There is: ${names.join(", ") || "nothing"}`,
+      );
+    }
+    for (const { element, own } of matches) {
+      // One that is drawn by its label is pressed there.
+      const labels = isCheckable(element) ? page.labelsOf(element) : [];
+      const place = [element, ...labels].find((each) =>
+        page.canReach(each, body),
+      );
+      if (!place) continue;
+      if (disabled(element) || element.getAttribute("aria-disabled") === "true")
+        throw new Error(`"${own}" is disabled`);
+      return { element, own, place };
+    }
+    const { element, own } = matches[0];
+    throw new Error(
+      page.isShown(element)
+        ? `"${own}" cannot be pressed: it is inert, behind a dialog or without pointer events`
+        : `"${own}" is not shown`,
+    );
+  }
+
+  const click = (within, name) => press(find(within, isPressable, name).place);
+
+  function answer(input, files) {
+    const chosen = [files].flat();
+    if (chosen.length > 1 && !input.multiple && !input.webkitdirectory) {
+      throw new Error("The chooser takes one file. It is not `multiple`");
+    }
+    openOf(window).choosers.delete(input);
+    const tell = (name, init) =>
+      input.dispatchEvent(new window.Event(name, { bubbles: true, ...init }));
+    if (!chosen.length) {
+      tell("cancel");
+      return;
+    }
+    const list = new window.FileList();
+    list.push(...chosen);
+    input.files = list;
+    tell("input", { composed: true });
+    tell("change");
+  }
+
+  /** As a person: press the field, then type over what is in it. */
+  function fill(within, name, value) {
+    const { element, own, place } = find(within, isField, name);
+    const { tagName } = element;
+    if (isCheckable(element)) {
+      if (element.checked === !!value) return;
+      if (element.type === "radio" && !value) {
+        throw new Error(`Choose another option instead of clearing "${own}"`);
       }
-      clickOn(target);
+      press(place);
       return;
     }
-    if (target.type === "file") {
-      throw new Error(`"${name}" takes files. Use chooseFiles`);
+    const isFile = element.type === "file";
+    const files = [value].flat();
+    if (isFile !== files.every((each) => each instanceof File)) {
+      throw new Error(
+        isFile ? `"${own}" takes files` : `"${own}" takes no files`,
+      );
     }
-    if (isButton(target)) throw new Error(`"${name}" is a button`);
-    if (target.readOnly) throw new Error(`"${name}" is read-only`);
-    target.focus();
-    const tell = (Type, type, init) =>
-      target.dispatchEvent(new window[Type](type, { bubbles: true, ...init }));
-    if (tagName === "SELECT") {
-      if (!choose(target, name, String(value))) return;
-      tell("Event", "input", { composed: true });
-      tell("Event", "change");
-      return;
-    }
+    if (element.readOnly) throw new Error(`"${own}" is read-only`);
     const data = String(value);
-    const isField = tagName === "INPUT" || tagName === "TEXTAREA";
-    if (isField) {
+    const option = tagName === "SELECT" && optionOf(element, own, data);
+    if (option === undefined) return;
+    press(place);
+    if (!canUse(element) || element.readOnly) {
+      throw new Error(`"${own}" could not be used after it was pressed`);
+    }
+    if (isFile) {
+      if (openOf(window).choosers.has(element)) answer(element, files);
+      return;
+    }
+    const tell = (Type, type, init) =>
+      element.dispatchEvent(
+        new window[Type](type, { bubbles: true, composed: true, ...init }),
+      );
+    if (option) {
+      element.selectedIndex = [...element.options].indexOf(option);
+      tell("Event", "input");
+      tell("Event", "change", { composed: false });
+      return;
+    }
+    const init = { data, inputType: "insertText" };
+    if (!tell("InputEvent", "beforeinput", { ...init, cancelable: true })) {
+      return;
+    }
+    if (tagName === "INPUT" || tagName === "TEXTAREA") {
+      const isFree = freeText.test(element.type);
+      const { maxLength } = element;
       const { prototype } =
         window[
           tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"
         ];
-      const { maxLength } = target;
-      // Not `target.value = …`: React puts a setter of its own on the element,
+      const { set } = Object.getOwnPropertyDescriptor(prototype, "value");
+      const before = element.value;
+      // Not `element.value = …`: React puts a setter of its own on the element,
       // and takes what goes through it for no change by the user.
-      Object.getOwnPropertyDescriptor(prototype, "value").set.call(
-        target,
-        maxLength >= 0 ? data.slice(0, maxLength) : data,
+      set.call(
+        element,
+        isFree && maxLength >= 0 ? data.slice(0, maxLength) : data,
       );
+      if (!isFree && element.value !== data) {
+        set.call(element, before);
+        throw new Error(`"${own}" does not take "${data}"`);
+      }
     } else {
-      target.textContent = data;
+      element.textContent = data;
     }
-    tell("InputEvent", "input", {
-      composed: true,
-      data,
-      inputType: "insertText",
-    });
-    if (isField) tell("Event", "change");
-  };
+    tell("InputEvent", "input", init);
+    if ("value" in element) tell("Event", "change", { composed: false });
+  }
 
+  const textOf = (element) => look(window).textOf(element);
   const panel = (element) => ({
     element,
     title: element.getAttribute("aria-label") ?? "",
     get text() {
-      return text(element.querySelector(".ext-content") ?? element);
+      return textOf(element.querySelector(".ext-content") ?? element);
     },
     get open() {
       return element.isConnected && element.hasAttribute("open");
     },
-    click: (name) => press(element, name),
+    click: (name) => click(element, name),
     fill: (name, value) => fill(element, name, value),
     close() {
-      element.querySelector(".ext-close").click();
+      const button = element.querySelector(".ext-close");
+      if (canUse(button)) press(button);
+      else if (this.open) throw new Error(`"${this.title}" is behind a dialog`);
     },
   });
 
@@ -264,14 +202,16 @@ export function createUI(window, body) {
       .map(panel);
   const top = () => {
     const found = panels().at(-1);
-    if (!found) throw new Error("No dialog is open");
+    if (!found) {
+      throw new Error("Nothing here has the focus, and no dialog is open");
+    }
     return found;
   };
   const notices = () =>
     [...body.querySelectorAll(".ext-toast")].map((element) => ({
       element,
-      text: text(element.querySelector(".ext-toast-text") ?? element),
-      click: (name) => press(element, name),
+      text: textOf(element.querySelector(".ext-toast-text") ?? element),
+      click: (name) => click(element, name),
     }));
 
   return {
@@ -281,25 +221,22 @@ export function createUI(window, body) {
     panels,
     notices,
     /**
-     * Answer the file chooser of `ctx.files.pick` or `pickDirectory`, as the
-     * user does. No files stands for Cancel.
+     * Answer the file chooser that `ctx.files.pick`, `pickDirectory` or a file
+     * field opened, as the user does. No files stands for Cancel.
      */
     async chooseFiles(files = []) {
+      const { choosers } = openOf(window);
       const input = await this.waitFor(() =>
-        [...body.querySelectorAll("input[type=file]")].at(-1),
+        [...choosers].findLast(([each, onPage]) =>
+          // One that never was on the page belongs to no editor.
+          onPage ? outward(each).includes(body) : !each.isConnected,
+        ),
       );
-      const chosen = [files].flat();
-      Object.defineProperty(input, "files", {
-        configurable: true,
-        value: chosen,
-      });
-      input.dispatchEvent(
-        new window.Event(chosen.length ? "change" : "cancel"),
-      );
+      answer(input[0], files);
     },
     /** Press a button, option or checkbox of the newest dialog, else anywhere. */
     click(name) {
-      press(panels().at(-1)?.element ?? body, name);
+      click(panels().at(-1)?.element ?? body, name);
     },
     /** Type into a field of the newest dialog, else anywhere, by its label. */
     fill(name, value) {
@@ -312,41 +249,8 @@ export function createUI(window, body) {
      */
     press(key, modifiers = {}) {
       const { document } = window;
-      const focused = () => {
-        let element = document.activeElement;
-        while (element?.shadowRoot?.activeElement) {
-          element = element.shadowRoot.activeElement;
-        }
-        return element;
-      };
-      const target = body.contains(document.activeElement)
-        ? focused()
-        : top().element;
-      const send = (type, to) =>
-        to.dispatchEvent(
-          new window.KeyboardEvent(type, {
-            key,
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-            ...modifiers,
-          }),
-        );
-      const goesOn = send("keydown", target);
-      if (goesOn && key === "Enter") enter(target, modifiers);
-      // The key can have closed the panel or moved the focus.
-      const now = target.isConnected ? target : (focused() ?? document.body);
-      if (
-        send("keyup", now) &&
-        goesOn &&
-        key === " " &&
-        now === target &&
-        (target.matches("button,summary") ||
-          isButton(target) ||
-          isCheckable(target))
-      ) {
-        target.click();
-      }
+      const has = body.contains(document.activeElement);
+      type(has ? deepActive(document) : top().element, key, modifiers);
     },
     /** Wait for what the host shows, for example `() => ui.panels()[0]`. */
     async waitFor(check, { timeout = 2000 } = {}) {

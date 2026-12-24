@@ -42,6 +42,7 @@ async function inKit(root) {
   const folders = [
     "packages/api",
     "packages/test-kit",
+    "node_modules/dom-accessibility-api",
     "node_modules/yjs",
     "node_modules/lib0",
     "node_modules/isomorphic.js",

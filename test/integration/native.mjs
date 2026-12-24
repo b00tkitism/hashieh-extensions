@@ -54,7 +54,7 @@ try {
     join(sdk, "packages/api"),
     join(sdk, "packages/cli"),
     kitFolder,
-    ...["yjs", "lib0", "isomorphic.js"].map((name) =>
+    ...["dom-accessibility-api", "yjs", "lib0", "isomorphic.js"].map((name) =>
       join(sdk, "node_modules", name),
     ),
   ].map((folder) => {

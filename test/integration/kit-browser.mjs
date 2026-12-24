@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openBrowser, profiles } from "@affine-ext/test-kit/browser";
 import { keys, listenToKeys } from "./kit-keys.mjs";
+import { compare } from "./kit-compare.mjs";
 
 const listen = () => {
   const pad = document.querySelector("#pad");
@@ -148,3 +149,7 @@ test("a view of a plugin runs in a real page", async (t) => {
   await page.dispatchEvent("main", "drop", { dataTransfer: transfer });
   await page.waitForFunction(() => document.images[0].naturalWidth === 7);
 });
+
+// Whatever `editor.ui` does, the same page does with the mouse and the keyboard
+// of Chromium.
+test("the kit does what Chromium does", (t) => compare(t));

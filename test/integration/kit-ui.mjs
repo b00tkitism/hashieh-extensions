@@ -9,8 +9,8 @@ const checkout =
   process.argv[2] === "-" ? undefined : (process.argv[2] ?? "../affine");
 const id = "org.example.ui";
 
-async function setup(t) {
-  const lab = await createWorkspace({ checkout, dom: true });
+async function setup(t, dom = true) {
+  const lab = await createWorkspace({ checkout, dom });
   t.after(() => lab.dispose());
   const editor = await lab.editor("A");
   await editor.install({
@@ -36,7 +36,7 @@ async function setup(t) {
     }),
   });
   const { ctx } = editor.exports;
-  const { ui } = editor;
+  const ui = dom ? editor.ui : undefined;
   /** Opens a panel with this HTML, or what a function draws. */
   const open = async (draw) => {
     let content;
@@ -198,9 +198,13 @@ test("ui helpers refuse what a person cannot do", async (t) => {
   content.addEventListener("change", ({ target }) =>
     changed.push(target.ariaLabel ?? target.getAttribute("aria-label")),
   );
-  for (const name of ["Secret", "Styled", "Asleep", "Inside"]) {
+  for (const name of ["Secret", "Styled", "Inside"]) {
     assert.throws(() => ui.click(name), new RegExp(`"${name}" is not shown`));
   }
+  assert.throws(
+    () => ui.click("Asleep"),
+    /"Asleep" cannot be pressed: it is inert/,
+  );
   assert.throws(() => ui.fill("Unseen", "x"), /is not shown/);
   assert.throws(() => ui.click("Group"), /"Group" is disabled/);
   assert.throws(() => ui.fill("Grouped", "x"), /"Grouped" is disabled/);
@@ -208,7 +212,7 @@ test("ui helpers refuse what a person cannot do", async (t) => {
   assert.throws(() => ui.fill("Fixed", "x"), /"Fixed" is read-only/);
   assert.throws(() => ui.fill("Kind", "c"), /no "c"\. There is: First, Second/);
   assert.throws(() => ui.fill("Kind", "Second"), /"Second" .* is disabled/);
-  assert.throws(() => ui.fill("File", "x"), /chooseFiles/);
+  assert.throws(() => ui.fill("File", "x"), /"File" takes files/);
   assert.throws(() => ui.fill("One", false), /another option/);
   // It is chosen already.
   ui.fill("Kind", "First");
@@ -331,6 +335,17 @@ test("a copy that fails to prepare is not copied", async (t) => {
   assert.throws(() => new ClipboardItem({}), TypeError);
   assert.equal(ClipboardItem.supports("image/png"), true);
   assert.equal(ClipboardItem.supports("image/jpeg"), false);
+});
+
+test("files need a page", async (t) => {
+  const { ctx } = await setup(t, false);
+  const { files } = ctx;
+  const code = "unavailable";
+  await assert.rejects(files.save("a.txt", new Blob(["a"])), { code });
+  await assert.rejects(files.pick(), { code });
+  await assert.rejects(files.pickDirectory(), { code });
+  assert.equal(await files.openForWrite("a.txt"), "unsupported");
+  assert.equal(await files.share("a.txt", new Blob(["a"])), "unsupported");
 });
 
 test("saving a file leaves the page where it is", async (t) => {

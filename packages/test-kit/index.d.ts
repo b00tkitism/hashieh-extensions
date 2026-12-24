@@ -399,16 +399,16 @@ export type TestSelection =
 
 /**
  * One dialog or panel. Controls are found by their accessible name, also in open
- * shadow roots. `click` and `fill` throw for a control that is hidden or disabled.
+ * shadow roots. `click` and `fill` throw for a control that a person cannot use.
  */
 export interface TestPanel {
   readonly element: HTMLElement;
   readonly title: string;
-  /** What it says, without elements that are `hidden`. */
+  /** What a person can read in it. */
   readonly text: string;
   readonly open: boolean;
   click(name: string): void;
-  fill(name: string, value: string | number | boolean): void;
+  fill(name: string, value: string | number | boolean | File | File[]): void;
   close(): void;
 }
 export interface TestUI {
@@ -417,22 +417,23 @@ export interface TestUI {
   panels(): TestPanel[];
   notices(): { element: HTMLElement; text: string; click(name: string): void }[];
   /**
-   * Answer the file chooser of `ctx.files.pick` or `pickDirectory`; it waits
-   * for one. No files stands for Cancel.
+   * Answer the file chooser that `ctx.files.pick`, `pickDirectory` or a file
+   * field opened; it waits for one. No files stands for Cancel.
    */
   chooseFiles(files?: File | File[]): Promise<void>;
   /** Press a button, option or checkbox of the newest dialog, else anywhere. */
   click(name: string): void;
   /**
    * Type into a field of the newest dialog, else anywhere, set a checkbox to
-   * `true` or `false`, or choose an option by its value or text. The field gets
-   * the focus.
+   * `true` or `false`, choose an option by its value or text, or choose files.
+   * The field gets the focus.
    */
-  fill(name: string, value: string | number | boolean): void;
+  fill(name: string, value: string | number | boolean | File | File[]): void;
   /**
    * Press a key where the focus is, or in the newest dialog. If no handler
    * prevents it, Enter submits the form of a field or presses the button that has
-   * the focus, and Space presses a button or checkbox. Text is not typed.
+   * the focus, Space presses a button or checkbox, and Escape closes a modal
+   * dialog. Text is not typed.
    */
   press(key: string, modifiers?: { ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; metaKey?: boolean }): void;
   /** Resolves with the first truthy result, or nonempty list, of `check`. */

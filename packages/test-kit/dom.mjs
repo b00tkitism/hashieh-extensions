@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { inside, look, outward } from "./page.mjs";
 import { stopPlatform } from "./runtime.mjs";
 
 // Node has its own of these, and the page's take the place of them: it accepts
@@ -156,6 +157,7 @@ function measure(window) {
 
 /** By its own attribute, or by a `<fieldset>` but not in its first `<legend>`. */
 export function disabled(field) {
+  if (!field.matches("button,fieldset,input,select,textarea")) return false;
   if (field.disabled) return true;
   const around = "fieldset[disabled]";
   for (let set = field.closest(around); set; ) {
@@ -292,6 +294,87 @@ function downloads({ HTMLAnchorElement, HTMLElement }) {
   prototype.dispatchEvent = function (event) {
     const run = this.hasAttribute("download") ? dispatchEvent : follow;
     return run.call(this, event);
+  };
+}
+
+/** What has the focus, also in open shadow roots. */
+export function deepActive({ activeElement }) {
+  let element = activeElement;
+  while (element?.shadowRoot?.activeElement) {
+    element = element.shadowRoot.activeElement;
+  }
+  return element;
+}
+
+/** What a click or an opening dialog gives the focus to. */
+export const isFocusable = (element) =>
+  element.matches(
+    "button,summary,input:not([type=hidden]),select,textarea,a[href],[tabindex],[contenteditable]:not([contenteditable=false])",
+  ) && !disabled(element);
+
+const opened = new WeakMap();
+/**
+ * The `modals` of a page, the newest last, and the file fields whose `choosers`
+ * wait for an answer, each with whether it was on the page.
+ */
+export const openOf = (window) => opened.get(window);
+
+/**
+ * happy-dom only marks a dialog as open. In a browser it also gets the focus,
+ * gives it back when it closes, and keeps people away from what is behind it.
+ * And a press on a file field opens a chooser.
+ */
+function opens(window) {
+  const { document, HTMLDialogElement, HTMLInputElement } = window;
+  const modals = new Set();
+  const choosers = new Map();
+  opened.set(window, { modals, choosers });
+
+  const dialog = HTMLDialogElement.prototype;
+  const { close } = dialog;
+  const before = new WeakMap();
+  const open = (run, isModal) =>
+    function () {
+      const wasOpen = this.open;
+      run.call(this);
+      if (wasOpen) return;
+      before.set(this, deepActive(document));
+      if (isModal) modals.add(this);
+      const { isShown } = look(window);
+      const fields = [...inside(this)].filter(
+        (each) => isFocusable(each) && isShown(each),
+      );
+      const first = fields.find((each) => each.hasAttribute("autofocus"));
+      (first ?? fields[0] ?? this).focus();
+    };
+  dialog.showModal = open(dialog.showModal, true);
+  dialog.show = open(dialog.show, false);
+  dialog.close = function (...args) {
+    const hasFocus = () => {
+      const active = deepActive(document);
+      return !!active && outward(active).includes(this);
+    };
+    const had = hasFocus();
+    if (this.open && (modals.delete(this) || had)) {
+      before.get(this)?.focus();
+      if (hasFocus()) deepActive(document).blur();
+    }
+    return close.apply(this, args);
+  };
+
+  const input = HTMLInputElement.prototype;
+  const { dispatchEvent } = input;
+  input.dispatchEvent = function (event) {
+    const isNew = event.type === "click" && event.eventPhase === 0;
+    const goesOn = dispatchEvent.call(this, event);
+    if (isNew && this.type === "file" && !disabled(this)) {
+      if (!event.defaultPrevented) choosers.set(this, this.isConnected);
+    }
+    return goesOn;
+  };
+  return () => {
+    modals.clear();
+    choosers.clear();
   };
 }
 
@@ -741,6 +824,7 @@ async function create(checkout) {
   globals.set("DOMQuad", globalThis.DOMQuad ?? quadOf(window));
   globals.set("Path2D", globalThis.Path2D ?? Path2D);
   measure(window);
+  const forgetOpened = opens(window);
   const state = pageState(window, dom, navigatorObjects);
   /** The editors whose host runs on this page. */
   const running = new Set();
@@ -775,6 +859,7 @@ async function create(checkout) {
       window.happyDOM.abort().catch(console.warn);
       // The next workspace finds what a new page has.
       state.reset();
+      forgetOpened();
       for (const [key, descriptor] of before) {
         if (descriptor) Object.defineProperty(globalThis, key, descriptor);
         else delete globalThis[key];
