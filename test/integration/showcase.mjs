@@ -42,11 +42,15 @@ function annotate(failed) {
   }
 }
 
+process.on("uncaughtExceptionMonitor", (error) =>
+  annotate([String(error?.stack ?? error)]),
+);
+
 /** Run every demo in the test kit, as installed from its packed archive. */
 async function inKit(root) {
   const run = (cwd, ...args) =>
     execFileSync("npm", args, { cwd, encoding: "utf8", timeout: 120000 });
-  // The dependencies too, so that no registry is needed.
+  // The dependencies too, as this checkout has them.
   const folders = [
     "packages/api",
     "packages/test-kit",
@@ -73,7 +77,8 @@ async function inKit(root) {
   run(
     root,
     "install",
-    "--offline",
+    // A fresh machine, as on GitHub, has not saved the types that they need.
+    "--prefer-offline",
     "--no-audit",
     "--no-fund",
     "--ignore-scripts",
