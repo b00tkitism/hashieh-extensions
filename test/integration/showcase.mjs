@@ -431,7 +431,9 @@ try {
   page.on("dialog", (dialog) => void dialog.accept());
   const card = page.locator(`article[data-plugin="${id}"]`);
   const settings = async () => {
-    await page.getByTestId("settings-modal-trigger").first().click();
+    // After a start that the app asked for, the settings open by themselves and cover the button.
+    const trigger = page.getByTestId("settings-modal-trigger").first();
+    await trigger.click({ timeout: 5000 }).catch(() => {});
     await page.getByTestId("plugin-settings").first().click();
     await card.waitFor();
   };
