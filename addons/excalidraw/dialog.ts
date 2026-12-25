@@ -334,7 +334,8 @@ export function editBoard(
       savedSettings = editor!.settings();
     }
     basis = next;
-    reviewPreview = false;
+    // Two saves at the same time: the picture shows only one of them.
+    reviewPreview = heads.length > 1;
     draft?.saved({
       id: target.id,
       caption: target.caption,
