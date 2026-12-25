@@ -58,6 +58,8 @@ test("a key that is taken is found however it is written", () => {
     owner: "the browser or the system",
     on: "Apple devices",
   });
+  // Option turns "Close Window" into "Close All Windows".
+  assert.equal(takenBy("Alt+Shift+W")?.on, "Apple devices");
   for (const free of ["Alt+Shift+KeyR", "$mod+Alt+Slash", "g i", "F2"]) {
     assert.equal(takenBy(free), undefined, free);
   }

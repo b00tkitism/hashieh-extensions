@@ -426,7 +426,7 @@ export function activate(ctx: PluginContext) {
     };
     const add = document.createElement("button");
     add.innerHTML = icon("add");
-    add.title = "New whiteboard (Alt+Shift+W)";
+    add.title = "New whiteboard (Alt+Shift+X)";
     add.setAttribute("aria-label", "Create whiteboard");
     add.onclick = () => {
       ctx.ui.dismiss(el);

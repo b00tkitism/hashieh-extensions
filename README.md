@@ -28,7 +28,7 @@ Already installed? Save open work before reloading. AFFiNE tells you once about 
 
 ### Excalidraw whiteboards
 
-1. In a document, click **+** beside **Whiteboards** or press `Alt+Shift+W`. On an Edgeless canvas, click **+ Whiteboard**. The host opens Edgeless in the active document. In split view, focus the intended document first. On phones, leave read-only mode and tap **Plugins → +** beside **Whiteboards**.
+1. In a document, click **+** beside **Whiteboards** or press `Alt+Shift+X` (`⌥⇧⌘X` on a Mac). On an Edgeless canvas, click **+ Whiteboard**. The host opens Edgeless in the active document. In split view, focus the intended document first. On phones, leave read-only mode and tap **Plugins → +** beside **Whiteboards**.
 2. Draw right away. The title is optional. The first drawing appears on this canvas after a two-second pause or when you choose **Leave**. To place an empty whiteboard, choose **Save board** before drawing. **Leave** on an untouched new board cancels creation. Click or tap a preview with the selection tool to reopen it. Drag to move it, Shift-click to resize it, or use the normal Edgeless delete action to remove it. On desktop, **Expand board** makes room for drawing without leaving the document.
 3. Use the arrow beside **+ Whiteboard**, the **Whiteboards** sidebar entry or `Alt+Shift+E` for this document’s previews, **Import drawing**, **Locate**, **History** and local recovery drafts. Inside the editor, **… → Save a copy** creates another independent board.
 

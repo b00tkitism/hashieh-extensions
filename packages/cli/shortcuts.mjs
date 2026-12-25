@@ -225,7 +225,7 @@ const taken = {
     apple: list(`
       Mod+Alt+B Mod+Alt+F Mod+Alt+H Mod+Alt+I Mod+Alt+J Mod+Alt+L Mod+Alt+M
       Mod+Alt+R Mod+Alt+U Mod+Alt+W Mod+Alt+Escape Mod+Alt+Shift+Q
-      Mod+Alt+Shift+V Mod+Shift+3 Mod+Shift+4 Mod+Shift+5 Mod+Shift+/ Mod+Tab
+      Mod+Alt+Shift+V Mod+Alt+Shift+W Mod+Shift+3 Mod+Shift+4 Mod+Shift+5 Mod+Shift+/ Mod+Tab
       Mod+Space Control+Space Control+ArrowUp Control+ArrowDown
       Control+ArrowLeft Control+ArrowRight Mod+Control+F Mod+Control+Q
       Mod+Control+Space
