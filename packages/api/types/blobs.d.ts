@@ -72,10 +72,11 @@ export interface HeldBlob {
  * people through the "Unused blobs" setting. A file is in use while a plugin
  * holds it. Without a hold, it is also in use while its key stands in a record,
  * in shared text, in workspace storage or in a property of a plugin's block,
- * even inside a longer string such as a link. An encoded key, for example with
- * `%3D` for `=`, does not count. Files stay when the plugin is off or
- * uninstalled. Servers without BetterAFFiNE plugin support know none of this.
- * They delete plugin files and do not send them to other devices.
+ * even inside a longer string such as a link, also with `%3D` for `=`. If an app
+ * without plugin support deletes a block, its records and texts remain and keep
+ * their files. Files stay when the plugin is off or uninstalled. Servers without
+ * BetterAFFiNE plugin support know none of this. They delete plugin files and do
+ * not send them to other devices.
  *
  * There is no way to delete a file directly, since others can use the same
  * content. Release it instead.
