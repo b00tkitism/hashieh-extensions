@@ -13,11 +13,11 @@ export type Permission = Capability | "ai.tools.network" | `net:${string}`;
  * so a plugin should work without AI. Available
  * with `env.supports("permissions")`.
  *
- * Answers are kept on this device for one account. An update of the plugin
- * starts over, because the user approved other code. The user can change them
- * at any time under Settings → Plugins → Details, which also lists refused
- * servers. Taking a permission away ends running requests and sockets, and
- * methods fail with `permission_denied`.
+ * Answers are kept on this device for one account. An update that asks for
+ * more than the version they were given to starts over. In older hosts, every
+ * update does. The user can change them at any time under Settings → Plugins →
+ * Details, which also lists refused servers. Taking a permission away ends
+ * running requests and sockets, and methods fail with `permission_denied`.
  */
 export interface Permissions {
   /** Whether the plugin may use this now. Never asks. */
