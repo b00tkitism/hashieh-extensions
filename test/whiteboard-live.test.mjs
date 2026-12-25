@@ -699,7 +699,7 @@ test("snapshot resets refresh restored records and respect teardown", async (t) 
   await tick();
   assert.equal(shapes.get("old").id, "old");
   doc.canWrite = false;
-  assert.throws(() => live.flush(), /no longer editable/);
+  assert.throws(() => live.flush(), /no longer edit this note/);
   live.dispose();
   legacy.set(key("later"), shape("later"));
   notify();

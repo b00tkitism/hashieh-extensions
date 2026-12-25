@@ -364,7 +364,7 @@ test("read-only and locked boards reject writes before storing a blob", async ()
     return "next";
   };
   f.doc.canWrite = false;
-  await assert.rejects(f.save("next"), /editable/);
+  await assert.rejects(f.save("next"), /no longer edit/);
   f.doc.canWrite = true;
   f.canvas.gfx.getElementById = () => ({ isLocked: () => true });
   await assert.rejects(f.save("next", f.list()[0]), /locked/);
@@ -422,7 +422,7 @@ test("a stale save cannot overwrite a peer, a closed canvas or another document"
     };
     await assert.rejects(
       f.save("next", original, () => !f.closed),
-      /editable|changed/,
+      /no longer edit|changed/,
     );
     assert.notEqual(f.doc.block(original.id)?.props.sourceId, "next");
   }
@@ -511,7 +511,7 @@ test("repair rechecks the document, lock and original after reading and after wr
           return f.key;
         };
       }
-      await assert.rejects(f.repair(), /editable|changed/);
+      await assert.rejects(f.repair(), /no longer edit|changed/);
       assert.notEqual(f.list()[0].sourceId, f.key);
       assert.equal(f.doc.records(f.board.id).get("source"), f.board.sourceId);
     }

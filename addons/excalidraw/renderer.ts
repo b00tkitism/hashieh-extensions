@@ -221,17 +221,21 @@ export function activate(ctx: PluginContext) {
         const tools: Disposable[] = [previews];
         const repairs = new Map<string, () => Promise<boolean>>();
         const alive = () => ticket === generation && el.isConnected && !drawing;
-        if (writable) {
-          const draftList = document.createElement("section");
-          el.append(draftList);
-          void showDrafts(ctx, doc, canvas, draftList, status, edit).catch(
-            () => {
-              if (alive()) {
-                status.textContent = "Local draft storage is unavailable.";
-              }
-            },
-          );
-        }
+        const draftList = document.createElement("section");
+        el.append(draftList);
+        void showDrafts(
+          ctx,
+          doc,
+          canvas,
+          draftList,
+          status,
+          edit,
+          writable,
+        ).catch(() => {
+          if (alive()) {
+            status.textContent = "Local draft storage is unavailable.";
+          }
+        });
         for (const board of boards) {
           const row = document.createElement("div");
           row.className = "ba-board-row";

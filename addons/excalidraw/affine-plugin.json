@@ -3,7 +3,7 @@
   "name": "Excalidraw whiteboards",
   "description": "Draw together on your document’s Edgeless canvas. Whiteboards open live and save automatically.",
   "version": "1.7.2",
-  "changelog": "New whiteboard now has the keys Alt+Shift+X (⌥⇧⌘X on a Mac), because the old ones close all windows of Safari. Keys that you chose yourself stay. When somebody saves a whiteboard, everybody else who has it open goes on drawing together and can save, too. Whiteboards say \"Not shared\" when your drawing does not reach the others. A double click on New note with a whiteboard makes one note instead of two, and a note that nobody waited for goes to the trash. Whiteboards in the sidebar works without an open note.",
+  "changelog": "New whiteboard now has the keys Alt+Shift+X (⌥⇧⌘X on a Mac), because the old ones close all windows of Safari. Keys that you chose yourself stay. When somebody saves a whiteboard, everybody else who has it open goes on drawing together and can save, too. Whiteboards say \"Not shared\" when your drawing does not reach the others. If somebody takes your right to edit away while you draw, the whiteboard tells you, and you can export your drawing. A double click on New note with a whiteboard makes one note instead of two, and a note that nobody waited for goes to the trash. Whiteboards in the sidebar works without an open note.",
   "icon": "M3 4h18v13H3zM12 17v4m-5 0h10M6 13l3-5 3 4 3-6 3 5",
   "tier": "stable",
   "sdkVersion": "1.0.0",

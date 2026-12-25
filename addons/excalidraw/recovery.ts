@@ -12,7 +12,7 @@ import {
   type Board,
   type Canvas,
 } from "./canvas";
-import { drafts, type Draft, type Recovery } from "./drafts";
+import { drafts, drawingName, type Draft, type Recovery } from "./drafts";
 import { history, replay } from "./history";
 import { hasLiveChanges } from "./live";
 
@@ -156,6 +156,38 @@ export function draftBoard(doc: DocHandle, canvas: Canvas, draft: Draft) {
   }
 }
 
+const drawingFile = (scene: string) =>
+  new Blob([scene], { type: "application/json" });
+
+/** Somebody took the access to the note away while this person was drawing. */
+export function offerExport(ctx: PluginContext, name: string, scene: string) {
+  ctx.ui.openPanel("Keep your drawing?", (el, surface) => {
+    const text = document.createElement("p");
+    text.textContent =
+      "You no longer have access to this note. Export your drawing now if you want to keep it.";
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    const save = ctx.ui.controls.button("Export", { kind: "primary" });
+    save.onclick = async () => {
+      try {
+        const result = await ctx.files.save(
+          drawingName(name),
+          drawingFile(scene),
+        );
+        if (result === "saved") {
+          surface.close();
+        } else if (result === "started") {
+          status.textContent = "Check that the file is there, then close this.";
+        }
+      } catch (reason) {
+        status.textContent = message(reason);
+      }
+    };
+    el.append(text, status, ctx.ui.controls.footer([save]));
+    return { dispose: () => el.replaceChildren() };
+  });
+}
+
 export async function showDrafts(
   ctx: PluginContext,
   doc: DocHandle,
@@ -163,6 +195,7 @@ export async function showDrafts(
   el: HTMLElement,
   status: HTMLElement,
   edit: Edit,
+  writable: boolean,
 ) {
   const store = await drafts(ctx, doc.id);
   const list = await store.list();
@@ -170,7 +203,7 @@ export async function showDrafts(
     const row = document.createElement("div");
     row.className = "ba-board-row";
     const restore = document.createElement("button");
-    restore.textContent = `Recover draft · ${draft.name || "Untitled"} · ${new Date(draft.updated).toLocaleString()}`;
+    restore.textContent = `${writable ? "Recover" : "Export"} draft · ${draft.name || "Untitled"} · ${new Date(draft.updated).toLocaleString()}`;
     const discard = document.createElement("button");
     discard.textContent = "Discard draft";
     restore.onclick = async () => {
@@ -179,7 +212,9 @@ export async function showDrafts(
         if (!scene) {
           throw Error("Draft no longer available.");
         }
-        if (el.isConnected) {
+        if (!writable) {
+          await ctx.files.save(drawingName(draft.name), drawingFile(scene));
+        } else if (el.isConnected) {
           edit(
             draftBoard(doc, canvas, draft),
             undefined,

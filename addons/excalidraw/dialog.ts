@@ -1,6 +1,8 @@
 import type { Disposable, DocHandle, PluginContext } from "@affine-ext/api";
 import {
+  checkWrite,
   needsRepair,
+  readOnly,
   reveal,
   saveBoard,
   title,
@@ -10,7 +12,7 @@ import {
 import { readScene, type BoardEditor, type StartEditor } from "./scene";
 import { editorAssets } from "./assets";
 import { drawingControls, followTheme, icon } from "./controls";
-import { autosave, type Recovery } from "./drafts";
+import { autosave, drawingName, type Recovery } from "./drafts";
 import {
   history,
   prepareRevision,
@@ -19,7 +21,7 @@ import {
   type Saved,
 } from "./history";
 import { collaborate, hasLiveChanges, hasLivePeers, notShared } from "./live";
-import { message } from "./recovery";
+import { message, offerExport } from "./recovery";
 import { deliveryStatus } from "./status";
 
 const scripts = new WeakMap<PluginContext, Promise<string>>();
@@ -244,6 +246,7 @@ export function editBoard(
   let previewTask: Promise<void> | undefined;
   let saving = false;
   let confirming = false;
+  let denied = false;
   const alive = () =>
     dialog.open && dialog.isConnected && !signal.aborted && !ctx.signal.aborted;
   const stopTheme = followTheme(ctx, dialog, () => {
@@ -290,9 +293,21 @@ export function editBoard(
   }
   function error(reason: unknown) {
     if (alive()) {
+      let text = message(reason);
+      if (text === readOnly) {
+        text += " Export your drawing to keep it.";
+      }
+      // Every stroke can fail for the same reason. Open the menu once.
+      const known = status.textContent === text;
       status.className = "ba-error";
-      status.textContent = message(reason);
-      if (!copy.hidden && status.textContent.includes("Save a copy")) {
+      status.textContent = text;
+      if (known) {
+        return;
+      }
+      if (
+        (!copy.hidden && status.textContent.includes("Save a copy")) ||
+        status.textContent.includes("Export")
+      ) {
         dialog.querySelector("details")!.open = true;
       }
     }
@@ -346,6 +361,43 @@ export function editBoard(
       draft?.changed();
     }
   }
+  function showAutosave() {
+    presence.classList.toggle("ba-lost", denied);
+    presence.textContent = denied ? "Not saved" : "Autosave on";
+    presence.title = denied
+      ? "You can no longer edit this note."
+      : "Draw to add this board automatically, or choose Save board to place a blank board.";
+  }
+  // Somebody can take the right to edit away, or give it back, at any time.
+  const rights = doc.onDidChangeWritable((writable) => {
+    denied = !writable;
+    if (!alive() || !editor) {
+      return;
+    }
+    if (denied && edits) {
+      // What was drawn offline may be saved here only, and is now refused.
+      dirty = true;
+      warnBeforeLeaving();
+      draft?.changed();
+      draft?.flush();
+    }
+    if (live) {
+      live.recheck();
+    } else if (automatic) {
+      showAutosave();
+      if (writable) {
+        status.className = status.textContent = "";
+        queuePreview();
+      } else {
+        try {
+          checkWrite(ctx, doc, canvas, alive);
+        } catch (reason) {
+          error(reason);
+        }
+      }
+    }
+  });
+  signal.addEventListener("abort", () => rights.dispose(), { once: true });
   function startLive(target: Board, source: BoardEditor) {
     let failed = false;
     let label = "Live";
@@ -353,6 +405,7 @@ export function editBoard(
     let timing = "";
     function renderPresence() {
       const lost = label === notShared;
+      presence.classList.toggle("ba-lost", lost);
       const text = lost ? label : label + delivery;
       if (text !== presence.textContent) {
         presence.textContent = text;
@@ -738,7 +791,7 @@ export function editBoard(
     }
     fileNotice.textContent = "";
     const data = new Blob([editor.download()], { type: "application/json" });
-    const filename = `${name.value.trim() || "Whiteboard"}.excalidraw`;
+    const filename = drawingName(name.value);
     if (sharing) {
       const result = await ctx.files.share(filename, data);
       if (result === "unsupported" && alive()) {
@@ -830,9 +883,7 @@ export function editBoard(
           notice = "A shared image is still syncing.";
         }
       } else {
-        presence.textContent = "Autosave on";
-        presence.title =
-          "Draw to add this board automatically, or choose Save board to place a blank board.";
+        showAutosave();
       }
       presence.hidden = false;
       cancel.innerHTML = `${icon("back")}<span>Leave</span>`;
@@ -916,5 +967,16 @@ export function editBoard(
     busy(false);
   }
   void open().catch(error);
-  return { dispose, focus: () => frame.focus() };
+  return {
+    /** The canvas goes away. The user did not choose to leave. */
+    dispose() {
+      // Without access, nobody can open the note and its recovery draft.
+      const scene = denied && dirty ? editor?.download() : undefined;
+      dispose();
+      if (scene && !ctx.signal.aborted) {
+        offerExport(ctx, name.value, scene);
+      }
+    },
+    focus: () => frame.focus(),
+  };
 }

@@ -9,6 +9,9 @@ type Metadata = {
 export type Draft = Metadata & { revision: string | null };
 export type Recovery = { scene: string; draft?: Draft };
 
+export const drawingName = (name: string) =>
+  `${name.trim() || "Whiteboard"}.excalidraw`;
+
 function collection(ctx: PluginContext, doc: string) {
   const workspace = ctx.workspaces.current;
   if (!workspace || workspace.activeDocId !== doc) {

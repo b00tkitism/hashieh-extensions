@@ -130,6 +130,7 @@ function presence(
     }
   });
   return {
+    ended: () => closed || !session.active,
     alone: () => alone && !closed && session.active,
     /** Who has this board open in a version that cannot follow a save. */
     older: () =>
@@ -381,19 +382,21 @@ export function collaborate(
         });
     }
   };
-  const { alone, absent, older, release, disconnect } = presence(
-    doc,
-    board,
-    editor,
-    active,
-    (text) => {
-      label = text;
-      if (sharing) {
-        report(text);
-      }
-    },
-    error,
-  );
+  const join = () =>
+    presence(
+      doc,
+      board,
+      editor,
+      active,
+      (text) => {
+        label = text;
+        if (sharing) {
+          report(text);
+        }
+      },
+      error,
+    );
+  let link = join();
   const refresh = () => {
     if (!writing) {
       rescan = true;
@@ -457,10 +460,27 @@ export function collaborate(
   });
   return {
     flush,
-    alone,
-    absent,
-    older,
-    release,
+    alone: () => link.alone(),
+    absent: () => link.absent(),
+    older: () => link.older(),
+    release: () => link.release(),
+    /** The right to write this note was taken away or came back. */
+    recheck() {
+      if (!active()) {
+        return;
+      }
+      if (doc.canWrite && link.ended()) {
+        link.disconnect();
+        link = join();
+      }
+      if (!paused) {
+        try {
+          flush();
+        } catch (reason) {
+          error(reason);
+        }
+      }
+    },
     /** While paused: applies what arrived, and tells whether anything did. */
     take,
     waitingForImage: () => waiting.size > 0,
@@ -511,7 +531,7 @@ export function collaborate(
       off.dispose();
       stop();
       end();
-      disconnect();
+      link.disconnect();
     },
   };
 }

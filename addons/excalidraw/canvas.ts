@@ -84,6 +84,8 @@ export function reveal(canvas: Canvas, [x, y, w, h]: CanvasBounds) {
   }
 }
 
+export const readOnly = "You can no longer edit this note.";
+
 export function guardWrite(...args: Parameters<typeof checkWrite>) {
   const check = () => checkWrite(...args);
   check();
@@ -104,11 +106,12 @@ export function checkWrite(
     !canvas.active ||
     ws?.id !== canvas.workspaceId ||
     ws?.activeDocId !== doc.id ||
-    canvas.docId !== doc.id ||
-    canvas.readonly ||
-    !doc.canWrite
+    canvas.docId !== doc.id
   ) {
     throw Error("The original canvas is no longer editable.");
+  }
+  if (canvas.readonly || !doc.canWrite) {
+    throw Error(readOnly);
   }
   if (!original) {
     return;

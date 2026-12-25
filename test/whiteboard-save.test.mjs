@@ -82,7 +82,9 @@ async function room(t, names, { follows = () => true } = {}) {
     });
     const doc = {
       id: "doc",
-      canWrite: true,
+      get canWrite() {
+        return !self.reader;
+      },
       image: () => (image.size ? image.toJSON() : undefined),
       records: () => ({
         get: (key) => structuredClone(records.get(key)),
@@ -126,8 +128,15 @@ async function room(t, names, { follows = () => true } = {}) {
           peers.set(self, {});
           queueMicrotask(announce);
           const controller = new AbortController();
+          self.expel = () => {
+            peers.delete(self);
+            announce();
+            controller.abort();
+          };
           return {
-            active: true,
+            get active() {
+              return !controller.signal.aborted;
+            },
             signal: controller.signal,
             update(data) {
               peers.set(self, follows(name) ? data : {});
@@ -584,6 +593,42 @@ test("a picture that was changed elsewhere, or a lock, is said to be not shared 
   await tick();
   assert.equal(anna.labels.at(-1), "Not shared");
   await assert.rejects(anna.save(), /Save a copy/);
+});
+
+test("who loses the right to edit is told at once, sends nothing more, and goes on when it is back", async (t) => {
+  const [anna, ben] = await room(t, ["Anna", "Ben"]);
+  ben.draw(box("ben"));
+  await tick();
+  // As the app does it: the shared pointers end first, then the plugin hears.
+  ben.reader = true;
+  ben.expel();
+  ben.live.recheck();
+  assert.equal(ben.labels.at(-1), "Not shared");
+  assert.equal(anna.labels.at(-1), "Live");
+  assert.match(ben.errors.at(-1), /no longer edit this note/);
+  ben.draw(box("late"));
+  await tick();
+  await assert.rejects(ben.save(), /no longer edit/);
+  ben.live.resume();
+  await tick();
+  assert.equal(anna.sees(), "base,ben,other");
+  assert.equal(ben.sees(), "base,ben,late,other");
+  // Others still draw and save, and this person sees nothing false.
+  anna.draw(box("anna"));
+  await anna.save();
+  await tick();
+  assert.equal(ben.labels.at(-1), "Not shared");
+
+  ben.reader = false;
+  ben.live.recheck();
+  await tick();
+  assert.match(ben.labels.at(-1), /^Live(?! ended)/);
+  anna.open();
+  await tick();
+  assert.equal(anna.sees(), "anna,base,ben,late,other");
+  assert.match(ben.labels.at(-1), /Anna/);
+  await ben.save();
+  assert.equal(history(anna.doc.records()).heads.length, 1);
 });
 
 test("a save after another only stores what changed, whatever the order of the fields", async (t) => {

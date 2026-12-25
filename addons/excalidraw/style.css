@@ -247,6 +247,9 @@ dialog.ba-drawing[data-platform="android"]:modal {
   background: #27ae60;
   margin-inline-end: 6px;
 }
+.ba-drawing aside.ba-lost::before {
+  background: #c64a4a;
+}
 .ba-drawing button:disabled {
   opacity: 0.55;
   cursor: default;
