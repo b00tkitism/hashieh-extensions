@@ -354,12 +354,86 @@ export function activate(ctx: PluginContext) {
       { width: 540 },
     );
   }
-  function show(selected?: string, createNow = false) {
-    void open(selected, createNow).catch((reason) => {
-      if (!ctx.signal.aborted) {
-        ctx.ui.notify(message(reason));
+  /** A board needs a canvas. Without an open note, make one and draw there. */
+  async function newNote() {
+    const ws = ctx.workspaces.current;
+    if (!ws) {
+      return;
+    }
+    const id = await ctx.docs.create(ws, {
+      title: "Whiteboard",
+      mode: "edgeless",
+    });
+    if (ctx.signal.aborted || ctx.workspaces.current?.id !== ws.id) {
+      return;
+    }
+    const arrived = ctx.canvas.onDidChange((canvas) => {
+      if (canvas?.docId === id) {
+        stop();
+        show(undefined, true);
       }
     });
+    // The user can go elsewhere before the note is there.
+    const timer = setTimeout(() => arrived.dispose(), 15_000);
+    const stop = () => {
+      clearTimeout(timer);
+      arrived.dispose();
+    };
+    ctx.docs.open(ws, id);
+  }
+
+  function offerNote() {
+    panel?.dispose();
+    panel = ctx.ui.openPanel(
+      "Whiteboards",
+      (el) => {
+        const text = document.createElement("p");
+        text.textContent =
+          "Whiteboards are on the canvas of a note. Open a note to see its whiteboards, or start one in a new note.";
+        el.append(text);
+        if (ctx.workspaces.current?.writable) {
+          const bar = ctx.ui.controls.toolbar("Whiteboards", [
+            {
+              label: "New note with a whiteboard",
+              onClick() {
+                panel?.dispose();
+                newNote().catch(report);
+              },
+            },
+          ]);
+          bar.firstElementChild!.classList.add("ba-primary");
+          el.append(bar);
+        }
+        return { dispose: () => el.replaceChildren() };
+      },
+      { width: 420 },
+    );
+  }
+
+  const report = (reason: unknown) => {
+    if (!ctx.signal.aborted) {
+      ctx.ui.notify(message(reason));
+    }
+  };
+
+  async function openOrOffer(selected?: string, createNow = false) {
+    try {
+      await open(selected, createNow);
+    } catch (reason) {
+      const { code } = reason as { code?: string };
+      if (code !== "unavailable" || (await ctx.docs.current())) {
+        throw reason;
+      }
+      if (createNow && ctx.workspaces.current?.writable) {
+        await newNote();
+      } else {
+        offerNote();
+      }
+    }
+  }
+
+  function show(selected?: string, createNow = false) {
+    openOrOffer(selected, createNow).catch(report);
   }
   const create = () => show(undefined, true);
   canvasActions(ctx, create, show, reset);
