@@ -47,6 +47,7 @@ test("a highlight in progress covers the area drawn when the PDF is resized", as
     const ctx = {
       signal: new AbortController().signal,
       log: console,
+      env: { supports: () => false },
       workspaces: { current: { id: "workspace", activeDocId: "doc" } },
       docs: { get: async () => doc },
       ui: {
@@ -65,6 +66,11 @@ test("a highlight in progress covers the area drawn when the PDF is resized", as
         controls: {
           textarea: () => document.createElement("textarea"),
           button: () => document.createElement("button"),
+          footer: (items) => {
+            const footer = document.createElement("div");
+            footer.append(...items);
+            return footer;
+          },
         },
       },
     };
