@@ -78,6 +78,52 @@ test("whiteboard messages show no class name for the host's or the addon's error
   assert.equal(message("Plain text"), "Plain text");
 });
 
+test("a double click makes one note, and one that nobody sees goes to the trash", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settle = () => new Promise(setImmediate);
+  const { noteMaker } = await load("new-note");
+  const ws = { id: "w" };
+  const listeners = new Set();
+  const calls = [];
+  let shown;
+  const ctx = {
+    signal: new AbortController().signal,
+    workspaces: { current: ws },
+    canvas: {
+      onDidChange(run) {
+        listeners.add(run);
+        return { dispose: () => listeners.delete(run) };
+      },
+    },
+    docs: {
+      create: async () => `note${calls.push("create")}`,
+      open: (_, id) => calls.push(`open ${id}`),
+      trash: async (_, id) => void calls.push(`trash ${id}`),
+      current: async () => shown && { id: shown },
+    },
+  };
+  const newNote = noteMaker(ctx, () => calls.push("draw"));
+  const first = newNote();
+  await newNote();
+  await settle();
+  listeners.forEach((run) => run({ docId: "other" }));
+  listeners.forEach((run) => run({ docId: "note1" }));
+  await first;
+  assert.deepEqual(calls.splice(0), ["create", "open note1", "draw"]);
+  assert.equal(listeners.size, 0);
+
+  // The user goes to another note, or stays with a slow one.
+  for (const stays of [false, true]) {
+    shown = stays ? "note1" : "other";
+    const waiting = newNote();
+    await settle();
+    t.mock.timers.tick(15_000);
+    await waiting;
+    const rest = stays ? [] : ["trash note1"];
+    assert.deepEqual(calls.splice(0), ["create", "open note1", ...rest]);
+  }
+});
+
 test("Excalidraw imports JSON and compressed and uncompressed PNG scenes losslessly", async () => {
   const drawing = { ...scene, name: "نقشه 🗺️" };
   const text = JSON.stringify(drawing);

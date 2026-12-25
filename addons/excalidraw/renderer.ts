@@ -12,6 +12,7 @@ import { editBoard, editorScript, warmEditor } from "./dialog";
 import { icon } from "./controls";
 import { canvasActions, thumbnails } from "./launch";
 import type { Recovery } from "./drafts";
+import { noteMaker } from "./new-note";
 import { boardTools, legacyQueue, message, showDrafts } from "./recovery";
 import { registerDiagramTool } from "./ai";
 
@@ -354,39 +355,14 @@ export function activate(ctx: PluginContext) {
       { width: 540 },
     );
   }
-  /** A board needs a canvas. Without an open note, make one and draw there. */
-  async function newNote() {
-    const ws = ctx.workspaces.current;
-    if (!ws) {
-      return;
-    }
-    const id = await ctx.docs.create(ws, {
-      title: "Whiteboard",
-      mode: "edgeless",
-    });
-    if (ctx.signal.aborted || ctx.workspaces.current?.id !== ws.id) {
-      return;
-    }
-    const arrived = ctx.canvas.onDidChange((canvas) => {
-      if (canvas?.docId === id) {
-        stop();
-        show(undefined, true);
-      }
-    });
-    // The user can go elsewhere before the note is there.
-    const timer = setTimeout(() => arrived.dispose(), 15_000);
-    const stop = () => {
-      clearTimeout(timer);
-      arrived.dispose();
-    };
-    ctx.docs.open(ws, id);
-  }
+  const newNote = noteMaker(ctx, () => show(undefined, true));
 
   function offerNote() {
     panel?.dispose();
     panel = ctx.ui.openPanel(
       "Whiteboards",
       (el) => {
+        el.classList.add("ba-boards");
         const text = document.createElement("p");
         text.textContent =
           "Whiteboards are on the canvas of a note. Open a note to see its whiteboards, or start one in a new note.";
