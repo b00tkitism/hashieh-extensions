@@ -671,6 +671,20 @@ function keepScheduling(window) {
     });
 }
 
+/** What changes while a page goes away is reported to nobody, as in a browser. */
+function quietObservers(window, isOpen) {
+  window.MutationObserver = class MutationObserver extends (
+    window.MutationObserver
+  ) {
+    constructor(callback) {
+      const report = (...args) => {
+        if (isOpen()) callback(...args);
+      };
+      super(typeof callback === "function" ? report : callback);
+    }
+  };
+}
+
 /**
  * The elements of a page, so that a name can be defined again after a reload.
  * A module that a test imports runs once, and its elements must still work: an
@@ -886,6 +900,7 @@ async function create(checkout) {
   shareClasses(window, dom);
   reportErrors(window, dom);
   keepScheduling(window);
+  quietObservers(window, () => before);
   // Before the globals are noted, as these replace classes.
   const navigatorObjects = navigatorState(window);
   const forgetOpened = opens(window);

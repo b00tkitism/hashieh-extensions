@@ -998,8 +998,8 @@ test("timers and observers of the page run in the next dom workspace", async () 
   node.append("second");
   await new Promise((done) => setTimeout(done, 50));
   next.dispose();
-  // A queued report still runs, as a microtask does. The timer does not.
-  assert.deepEqual(ran.sort(), ["later", "observed", "observed", "timeout"]);
+  // What still waited belonged to the page that is gone.
+  assert.deepEqual(ran.sort(), ["later", "observed", "timeout"]);
 });
 
 test("a canvas takes the calls of a browser and draws nothing", async (t) => {
