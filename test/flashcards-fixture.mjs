@@ -238,9 +238,9 @@ export function device(ids = ["note"], parts = {}) {
   const ws = { id: "w" };
   const moves = new Map();
   const watching = new Map();
-  const stateOf = (card) =>
+  const lineAt = (card) =>
     notes[card.doc].doc.ready
-      ? cards.stateIn(notes[card.doc].doc, card.block)
+      ? cards.lineOf(notes[card.doc].doc, card.block)
       : undefined;
   const me = {
     root,
@@ -295,7 +295,7 @@ export function device(ids = ["note"], parts = {}) {
     },
     card: (key = "note:line") => cards.openDeck(ctx)[key],
     sorted: (docId) =>
-      cards.sortOut(cards.openDeck(ctx), listed, stateOf, docId),
+      cards.sortOut(cards.openDeck(ctx), listed, lineAt, docId),
     /** Line, question and reviews of each card that is shown. */
     shown: () =>
       me

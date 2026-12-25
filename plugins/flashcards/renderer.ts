@@ -29,7 +29,7 @@ import {
   showQuestion,
   writeQuestion,
 } from "./halves";
-import { isAsked, sortOut, stateIn, watchLines } from "./lines";
+import { isAsked, lineOf, sortOut, watchLines } from "./lines";
 import {
   createCard,
   openDeck,
@@ -121,11 +121,11 @@ export function activate(ctx: PluginContext) {
   type Screen = { id: string; doc?: DocHandle; dispose(): void };
   let onScreen: Screen | undefined;
   /** Undefined if unknown. */
-  function stateOf(card: Card) {
+  function lineAt(card: Card) {
     const doc = onScreen?.id === card.doc ? onScreen.doc : undefined;
     return doc && doc.ready !== false
-      ? stateIn(doc, card.block)
-      : lines?.stateOf(card);
+      ? lineOf(doc, card.block)
+      : lines?.lineAt(card);
   }
   // Keep the entire saved deck for Restore. Only project visible notes into
   // the sidebar and review UI, and of them the cards that have a question.
@@ -133,7 +133,7 @@ export function activate(ctx: PluginContext) {
     const ws = ctx.workspaces.current;
     const visible = new Set(ws && ctx.docs.list(ws));
     refused.forEach((id) => visible.delete(id));
-    return sortOut(cards, visible, stateOf, docId);
+    return sortOut(cards, visible, lineAt, docId);
   }
   const visibleCards = (cards: Deck, docId?: string) =>
     sorted(cards, docId).cards;

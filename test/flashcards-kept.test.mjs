@@ -80,6 +80,7 @@ function forAll(name, run) {
           },
           make,
           wait,
+          setTime: (time) => t.mock.timers.setTime(time),
           async reload() {
             me = me.reload();
             open();
@@ -354,6 +355,86 @@ forAll("Undo after other text in the line of a card that moved", async (t) => {
     note.redo();
     await t.expect(line, reload);
   }
+});
+
+forAll("a copy of another card in the line of a card", async (t) => {
+  await addSecond(t);
+  const { note } = t.me.notes;
+  // The first card waits. Its line has the question of the second one now.
+  const alone = async () => {
+    await t.wait();
+    assert.deepEqual(t.me.shown(), [["note:two", other, 3]]);
+    assert.equal(t.me.sorted().waiting, 1);
+  };
+  for (const way of ["paste", "redo"]) {
+    note.write("line", "");
+    note.paste("line", note.copy("two"));
+    for (let i = 0; way === "redo" && i < 4; i++) {
+      note[i < 2 ? "undo" : "redo"]();
+      await t.wait();
+      assert.equal(t.me.shown().length, i === 1 ? 2 : 1);
+    }
+    await alone();
+    assert.deepEqual(await closed(t), [["note:two", 3]]);
+    note.undo();
+    note.undo();
+    await t.wait();
+    assert.equal(t.me.shown().length, 2);
+  }
+  note.write("line", "");
+  note.paste("line", note.copy("two"));
+  await alone();
+  await t.reload();
+  await alone();
+  t.me.notes.note.remove("two");
+  await t.wait();
+  assert.deepEqual(t.me.shown(), [[key, other, 3]]);
+});
+
+forAll("a copy of another card in the line that a card left", async (t) => {
+  await addSecond(t);
+  const { note } = t.me.notes;
+  const text = note.copy("line");
+  t.me.notes.other.paste("copy", text);
+  note.write("line", "");
+  note.paste("line", note.copy("two"));
+  // Only a note that is open looks after its copies.
+  await t.wait();
+  await t.reload();
+  const wanted = [
+    ["note:two", other, 3],
+    ["other:copy", question, 7],
+  ];
+  assert.deepEqual(t.me.shown().toSorted(), wanted);
+  assert.deepEqual(
+    (await closed(t)).toSorted(),
+    wanted.map(([at, , reps]) => [at, reps]),
+  );
+});
+
+/** The cards and their reviews if no note is open. */
+async function closed(t) {
+  const { ctx, ws, listed } = t.me;
+  const end = new AbortController();
+  const lines = cards.watchLines(ctx, ws, end.signal, () => {});
+  const deck = cards.openDeck(ctx);
+  lines.follow(deck);
+  await t.wait();
+  end.abort();
+  const { cards: shown } = cards.sortOut(deck, listed, lines.lineAt);
+  return shown.map(([at, { state }]) => [at, state.reps]);
+}
+
+forAll("the clock of the next person is behind", async (t) => {
+  const { note } = t.me.notes;
+  note.paste("new", note.cutText("line"));
+  await t.expect("note:new", { reload: false });
+  const [now, hour] = [Date.now(), 3_600_000];
+  t.setTime(now - hour);
+  note.paste("third", note.cutText("new"));
+  await t.expect("note:third", { reload: false });
+  note.write("new", "Call the bank");
+  await t.expect("note:third");
 });
 
 forAll("other text before the card is pasted", async (t) => {
@@ -663,6 +744,89 @@ test("without personal storage the learning goes along too", async () => {
   me.leave();
 });
 
+test("what version 1.9.1 knew about a note is read again", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const me = device();
+  me.notes.note.write("line", text);
+  me.make({ question });
+  const version = (await me.ctx.docs.versions()).note;
+  const { device: local } = me.ctx.storage;
+  const card = { doc: "note", block: "line" };
+  for (const line of [true, "left"]) {
+    local.set("lines:w:note", { version, lines: { line } });
+    const end = new AbortController();
+    const lines = cards.watchLines(me.ctx, me.ws, end.signal, () => {});
+    assert.equal(lines.lineAt(card), undefined);
+    lines.follow(cards.openDeck(me.ctx));
+    t.mock.timers.tick(1000);
+    await settle();
+    await settle();
+    assert.equal(lines.lineAt(card).sources.length, 1);
+    end.abort();
+  }
+  assert.deepEqual(me.reads, ["note", "note"]);
+});
+
+test("two cards of one line are shown before anyone opens the note", (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  const [anna, ben] = [device(), device()];
+  // Of two changes at the same time, the one with the higher number wins.
+  [anna.root.clientID, ben.root.clientID] = [2, 1];
+  const [first, second] = [anna, ben].map((me) => me.notes.note.state);
+  [first.clientID, second.clientID] = [1, 2];
+  anna.notes.note.write("line", text);
+  meet(anna, ben);
+  anna.make({ question: "Of Anna?" });
+  t.mock.timers.tick(10);
+  ben.make({ question: "Of Ben?" });
+  meet(anna, ben);
+  // Until then the question can be Ben's and the entry Anna's.
+  for (const me of [anna, ben]) {
+    assert.deepEqual(me.shown(), [[key, "Of Ben?", 0]]);
+    assert.equal(me.sorted().waiting, 0);
+  }
+});
+
+test("two people paste different cards in one line at the same time", (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  const [anna, ben] = [device(), device()];
+  const [first, second] = [anna, ben].map((me) => me.notes.note.state);
+  [first.clientID, second.clientID] = [1, 2];
+  const [mine, other] = [anna, ben].map((me) => me.notes.note);
+  mine.write("line", text);
+  mine.write("two", "Oslo");
+  anna.make({ question });
+  t.mock.timers.tick(10);
+  anna.make({ question: "Capital of Norway?" }, "two");
+  anna.review(key, 7);
+  anna.review("note:two", 3);
+  const cut = mine.cutText("line");
+  meet(anna, ben);
+  mine.paste("line", cut);
+  other.paste("line", other.copy("two"));
+  meet(anna, ben);
+  // The line has both, and shows the copy. The card of Anna waits.
+  assert.deepEqual(anna.shown(), [["note:two", "Capital of Norway?", 3]]);
+  assert.equal(anna.sorted().waiting, 1);
+});
+
+test("a card of V11 that moved, was edited with 1.9.0 and moved again", () => {
+  const me = device();
+  const { note } = me.notes;
+  const first = "note:gone";
+  note.write("line", text);
+  // 1.9.0 saved the line where the question was written last.
+  const saved = { question, doc: "note", block: "edited", created: "" };
+  const { doc } = note;
+  doc.records("line").set("question", question);
+  doc.records("line").set("card:-x", saved);
+  for (const block of ["edited", "line"]) {
+    const card = { doc: "note", block, state, first, moved: block };
+    me.root.getMap("shared").set(`schedule:note:${block}`, card);
+  }
+  assert.deepEqual(me.shown(), [[key, question, 7]]);
+});
+
 test("only notes that changed are read to count their cards", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let me = device(["note", "other", "third"]);
@@ -684,23 +848,23 @@ test("only notes that changed are read to count their cards", async (t) => {
   };
   const card = { doc: "note", block: "line" };
   const lines = start();
-  assert.equal(lines.stateOf(card), undefined);
+  assert.equal(lines.lineAt(card), undefined);
   await wait();
-  assert.equal(lines.stateOf(card), true);
+  assert.equal(!!lines.lineAt(card), true);
   assert.deepEqual(me.reads, ["note", "other"]);
   me.notes.note.write("line", "");
   lines.changed("note");
   await wait();
-  assert.equal(lines.stateOf(card), false);
+  assert.equal(lines.lineAt(card), false);
   assert.deepEqual(me.reads, ["note", "other", "note"]);
   end.abort();
 
   me = me.reload();
   me.notes.other.remove("line");
   const again = start();
-  assert.equal(again.stateOf(card), false);
+  assert.equal(again.lineAt(card), false);
   await wait();
-  assert.equal(again.stateOf({ ...card, doc: "other" }), false);
+  assert.equal(again.lineAt({ ...card, doc: "other" }), false);
   assert.deepEqual(me.reads, ["other"]);
   // What is not on this device is unknown, and not asked for without end.
   me.notes.note.doc.missing = true;
@@ -708,7 +872,7 @@ test("only notes that changed are read to count their cards", async (t) => {
   again.changed("note");
   await wait();
   await wait();
-  assert.equal(again.stateOf(card), undefined);
+  assert.equal(again.lineAt(card), undefined);
   assert.deepEqual(me.reads, ["other", "note"]);
   end.abort();
   assert.deepEqual(me.errors, []);

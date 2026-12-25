@@ -1,30 +1,104 @@
 import type { DocHandle, PluginContext, Workspace } from "@affine-ext/api";
-import { identity, placesOf, type Card, type Deck } from "./schedules";
+import type { Question } from "./halves";
+import { cardKey, identity, placesOf, type Card, type Deck } from "./schedules";
 
 // A card lives in the line that its text went to last. Once the text is in
 // another line, the one that it was cut out of has the card again only when that
 // text is back. Until then, new text there is a new answer.
 
-/**
- * Whether a line can have a card: it says something and has a question. "left"
- * if the text of the card was cut out of it and it says something else now.
- */
-export type LineState = boolean | "left";
+/** With its place, because a copy of the line takes its records along. */
+export type Saved = Question &
+  Pick<Card, "doc" | "block" | "first"> & { created: string };
+/** Where a pasted question comes from. Only for cards without a whole copy. */
+export type Origin = { question: string; first: string; created: string };
+type Entries = Partial<Record<string, unknown>>;
 
-export function lineState(
-  text = "",
-  records: Partial<Record<string, unknown>> = {},
-): LineState {
+export const whole = "card:";
+export const origin = "origin";
+
+export function versionsOf(records: Entries) {
+  return Object.entries(records)
+    .filter(([name]) => name.startsWith(whole))
+    .map(([name, value]) => ({ name, card: value as Saved }))
+    .filter(({ card }) => card?.question)
+    .sort((a, b) => (a.name < b.name ? -1 : 1));
+}
+
+/** Which card a question is of. `isFirst` is false if `first` is a guess. */
+type Source = Omit<Origin, "question"> & { isFirst: boolean };
+
+/** What the questions in a line say about their cards. */
+export function sourcesOf(records: Entries): (Source & Origin)[] {
+  const from = records[origin] as Origin | undefined;
+  return [
+    ...versionsOf(records).map(({ card }) => ({
+      question: card.question!,
+      // Version 1.9.0 only saved the line where the question was written last.
+      first: card.first ?? cardKey(card.doc, card.block),
+      isFirst: card.first !== undefined,
+      created: card.created,
+    })),
+    ...(from && from.question === records.question
+      ? [{ ...from, isFirst: true }]
+      : []),
+  ];
+}
+
+export function isFrom(source: Source, key: string, card: Card) {
+  const { first = key, created = "" } = card;
+  // Without a date, only the line tells two cards apart.
+  return source.created === created && (!!created || source.first === first);
+}
+
+export const mayBeFrom = ({ first, isFirst }: Source, at: string, card: Card) =>
+  !card.created && !isFirst && first === at;
+
+/** A line that says something and has a question. False for any other. */
+export type Line = false | { left?: true; sources: Shown[] };
+/** One line can have the questions of several people, and shows one of them. */
+type Shown = Source & { isShown: boolean };
+
+export function readLine(text = "", records: Entries = {}): Line {
   if (!text.trim() || !records.question) {
     return false;
   }
-  return records.left === undefined || "left";
+  const sources = sourcesOf(records).map(({ question, ...source }) => ({
+    ...source,
+    isShown: question === records.question,
+  }));
+  return records.left === undefined ? { sources } : { left: true, sources };
 }
 
-export const stateIn = (doc: DocHandle, block: string) =>
-  lineState(doc.block(block)?.text, doc.records(block).entries());
+export const lineOf = (doc: DocHandle, block: string) =>
+  readLine(doc.block(block)?.text, doc.records(block).entries());
 
-export const isAsked = (doc: DocHandle, block: string) => !!stateIn(doc, block);
+export const isAsked = (doc: DocHandle, block: string) => !!lineOf(doc, block);
+
+/**
+ * Whether the card of this entry is in its line. Not if the user pasted another
+ * one there. "left" if its text was cut out and the line says something else
+ * now. Undefined if nobody can tell.
+ */
+export function stateFor(deck: Deck, key: string, line: Line | undefined) {
+  if (!line) {
+    return line;
+  }
+  const { left } = line;
+  const card = deck[key];
+  const shown = line.sources.filter(({ isShown }) => isShown);
+  // Cards that people made from this line at the same time are all in it, and
+  // the entry can be of another one until someone opens the note.
+  const isMade = shown.some(({ first }) => first === key);
+  const sources = isMade ? line.sources : shown;
+  const isHere =
+    // Older versions do not save which card a question is of.
+    !sources.length ||
+    sources.some((source) => isFrom(source, key, card)) ||
+    [key, ...placesOf(deck, key)].some((at) =>
+      sources.some((source) => mayBeFrom(source, at, card)),
+    );
+  return isHere && (left ? "left" : true);
+}
 
 /**
  * Whether a line that the text was cut out of is no longer the place of the
@@ -43,13 +117,13 @@ function isLater(a: Card, b: Card) {
 
 /**
  * Each card with the line where it lives, in these notes or only in `docId`,
- * and how many wait for their question. `stateOf` returns undefined for a line
+ * and how many wait for their question. `lineAt` returns undefined for a line
  * that nobody can tell about.
  */
 export function sortOut(
   deck: Deck,
   notes: ReadonlySet<string>,
-  stateOf: (card: Card) => LineState | undefined,
+  lineAt: (card: Card) => Line | undefined,
   docId?: string,
 ) {
   const shown = new Map<string, [string, Card]>();
@@ -61,7 +135,7 @@ export function sortOut(
     if (!notes.has(card.doc)) {
       continue;
     }
-    const state = stateOf(card);
+    const state = stateFor(deck, key, lineAt(card));
     if (state === false || (state === "left" && hasGone(deck, key))) {
       if (isHere) {
         waiting.add(id);
@@ -79,8 +153,8 @@ export function sortOut(
   return { cards: [...shown.values()], waiting: waiting.size };
 }
 
-/** The state in that version of each line with a card. */
-type Note = { version: string; lines: Record<string, LineState> };
+/** What was in each line with a card, in that version. */
+type Note = { version: string; lines: Record<string, Line> };
 
 const prefix = "lines:";
 const pause = 1000;
@@ -107,7 +181,12 @@ export function watchLines(
 
   if (isSupported) {
     for (const [key, value] of Object.entries(device.entries())) {
-      if (key.startsWith(name)) {
+      // Version 1.9.1 and older ones only saved whether there is a question.
+      const isOld = (line: unknown) => line === true || line === "left";
+      if (
+        key.startsWith(name) &&
+        !Object.values((value as Note).lines).some(isOld)
+      ) {
         notes.set(key.slice(name.length), value as Note);
         changed.add(key.slice(name.length));
       }
@@ -157,7 +236,7 @@ export function watchLines(
         [...blocks].map((key) => [key, false]),
       );
       for (const { id: block, text, records } of found) {
-        lines[block] = lineState(text, records);
+        lines[block] = readLine(text, records);
       }
       save(id, { version, lines });
       refresh();
@@ -194,7 +273,7 @@ export function watchLines(
   signal.addEventListener("abort", () => clearTimeout(timer));
   return {
     /** Undefined as long as nobody knows. */
-    stateOf: ({ doc, block }: Card) => notes.get(doc)?.lines[block],
+    lineAt: ({ doc, block }: Card) => notes.get(doc)?.lines[block],
     changed(id: string) {
       changed.add(id);
       plan();

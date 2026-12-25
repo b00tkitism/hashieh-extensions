@@ -10,7 +10,20 @@ import type {
 import { createEmptyCard } from "ts-fsrs";
 import { errorText } from "../../shared/ui";
 import type { Cloze } from "./content";
-import { hasGone, isAsked, lineState } from "./lines";
+import {
+  hasGone,
+  isAsked,
+  isFrom,
+  mayBeFrom,
+  origin,
+  readLine,
+  sourcesOf,
+  stateFor,
+  versionsOf,
+  whole,
+  type Origin,
+  type Saved,
+} from "./lines";
 import {
   cardKey,
   identity,
@@ -42,11 +55,6 @@ export type Question = {
   /** The text of the line that the answer belongs to. */
   answerSource?: string;
 };
-/** With its place, because a copy of the line takes its records along. */
-type Saved = Question &
-  Pick<Card, "doc" | "block" | "first"> & { created: string };
-/** Where a pasted question comes from. Only for cards without a whole copy. */
-type Origin = { question: string; first: string; created: string };
 type Records = ReturnType<DocHandle["records"]>;
 type Context = Pick<PluginContext, "storage">;
 
@@ -58,8 +66,6 @@ const fields = [
   "answer",
   "answerSource",
 ] as const;
-const whole = "card:";
-const origin = "origin";
 // The text that was cut out of the line, see lines.ts. Neither this nor the
 // origin is an Undo step, or the user would have to undo something unseen.
 const left = "left";
@@ -73,13 +79,7 @@ const patience = 5000;
 // above merges on its own, and would mix them. So every card is there as a
 // whole too, and the question, of which one wins, says which it is. The fields
 // alone are cards of versions before 1.9, or changes made with one.
-function versions(records: Records) {
-  return Object.entries(records.entries())
-    .filter(([name]) => name.startsWith(whole))
-    .map(([name, value]) => ({ name, card: value as unknown as Saved }))
-    .filter(({ card }) => card?.question)
-    .sort((a, b) => (a.name < b.name ? -1 : 1));
-}
+const versions = (records: Records) => versionsOf(records.entries());
 
 function current(records: Records) {
   const question = records.get("question");
@@ -145,34 +145,19 @@ export function keepShown(records: Records) {
 /** What the shown question says about its card. */
 function sources(records: Records) {
   const question = records.get("question");
-  const from = records.get(origin) as Origin | undefined;
-  const own = versions(records).filter(
-    ({ card }) => card.question === question,
+  return sourcesOf(records.entries()).filter(
+    (source) => source.question === question,
   );
-  return [
-    ...own.map(({ card: { doc, block, first, created } }) => ({
-      // Version 1.9.0 only saved the line where the question was written last.
-      first: first ?? cardKey(doc, block),
-      isFirst: first !== undefined,
-      created,
-    })),
-    ...(from && from.question === question ? [{ ...from, isFirst: true }] : []),
-  ];
 }
 
 /** Whether the question in this line is surely the one of this entry. */
 function isOf(records: Records, key: string, card: Card) {
-  const { first = key, created = "" } = card;
   const known = sources(records);
   if (!known.length) {
     // Older versions do not save which card a question is of.
-    return !card.whole && first === key;
+    return !card.whole && (card.first ?? key) === key;
   }
-  // Without a date, only the line tells two cards apart.
-  return known.some(
-    (source) =>
-      source.created === created && (created || source.first === first),
-  );
+  return known.some((source) => isFrom(source, key, card));
 }
 
 /** Whether nothing says that the question is of another card. */
@@ -180,7 +165,7 @@ function mayBeOf(records: Records, key: string, card: Card) {
   const { created = "" } = card;
   const known = sources(records);
   return known.length
-    ? !created && known.some(({ first, isFirst }) => !isFirst && first === key)
+    ? known.some((source) => mayBeFrom(source, key, card))
     : !card.whole ||
         versions(records).some(({ card }) => card.created === created);
 }
@@ -339,12 +324,15 @@ async function settle(
     return;
   }
   const { copy, ...card } = now.last[1];
+  // The clock of this device can be behind that of the last one.
+  const next = card.moved ? Date.parse(card.moved) + 1 : 0;
+  const moved = new Date(Math.max(Date.now(), next)).toISOString();
   replaceCard(storage, key, {
     ...card,
     doc: doc.id,
     block,
     first: now.id.slice(0, now.id.lastIndexOf("|")),
-    ...(isMoved ? { moved: new Date().toISOString() } : { copy: true }),
+    ...(isMoved ? { moved } : { copy: true }),
   });
 }
 
@@ -361,8 +349,8 @@ async function isThere(
   text: string,
 ) {
   const { doc, block } = deck[key];
-  const decide = (line = "", records: Record<string, unknown> = {}) => {
-    const state = lineState(line, records);
+  const decide = (line?: string, records: Record<string, unknown> = {}) => {
+    const state = stateFor(deck, key, readLine(line, records));
     return state === "left"
       ? records[left] !== text && !hasGone(deck, key)
       : state;
