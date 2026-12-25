@@ -10,7 +10,8 @@ trash.
 
 It is an example. It is never installed by default. It is a plugin of the stable
 tier, so it shows `@affine-ext/api` only. The internals tier has its own example,
-[`examples/internals`](../examples/internals/renderer.ts).
+[`examples/internals`](../examples/internals/renderer.ts): a block with a schema
+and a view, and a command that counts notes and tags through AFFiNE's services.
 
 ## Offer it in a catalog
 

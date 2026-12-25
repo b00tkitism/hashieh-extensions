@@ -1,12 +1,15 @@
 // The internals tier: a block with a schema of its own, drawn by a Lit element
-// that AFFiNE's editor treats like one of its blocks. It follows AFFiNE, so
+// that AFFiNE's editor treats like one of its blocks, and a service of its own
+// that reads AFFiNE's services. It follows AFFiNE, so
 // affine-plugin.json names the versions in engines.affine. Prefer
 // registerBlock of the stable tier where it is enough: a block made with it
 // survives AFFiNE updates, and clients without the plugin show it better.
 import { defineElement, type Selection } from "@affine-ext/api";
 import type {
+  DocsService,
   InternalsConfigureHost,
   InternalsContext,
+  TagService,
 } from "@affine-ext/internals";
 import {
   BlockComponent,
@@ -19,6 +22,7 @@ import {
   type BlockModel,
   type Text,
 } from "@blocksuite/affine/store";
+import { Service } from "@toeverything/infra";
 import { html, literal, unsafeStatic } from "lit/static-html.js";
 
 const FLAVOUR = "org.example.meter:meter";
@@ -76,8 +80,34 @@ class Editors extends LifeCycleWatcher {
   }
 }
 
-// Schemas and views are registered here, before the app renders.
+// AFFiNE makes one for each workspace, when something first asks for it. These
+// services skip the capability checks of the stable API, which would ask for
+// workspace.read here. So this one only reads.
+class Tally extends Service {
+  constructor(
+    private readonly docs: DocsService,
+    private readonly tags: TagService,
+  ) {
+    super();
+  }
+
+  describe() {
+    if (!this.docs.list.isReady$.value) {
+      return "The notes are still loading";
+    }
+    const notes = this.docs.list.nonTrashDocsIds$.value.length;
+    return `Notes: ${notes}, tags: ${this.tags.tagList.tags$.value.length}`;
+  }
+}
+
+// Schemas, views and services are registered here, before the app renders.
 export function configure(host: InternalsConfigureHost) {
+  const { framework, services } = host;
+  framework.configure((draft) => {
+    draft
+      .scope(framework.scopes.WorkspaceScope)
+      .service(Tally, [services.DocsService, services.TagService]);
+  });
   host.editor.registerSchema(schema);
   // A tag name that survives turning the plugin off and on.
   const tag = unsafeStatic(defineElement(Meter));
@@ -91,6 +121,11 @@ export function configure(host: InternalsConfigureHost) {
 }
 
 export function activate(ctx: InternalsContext) {
+  ctx.commands.register("org.example.meter.count", () => {
+    // Throws "unavailable" while no workspace is open. Ask each time: another
+    // workspace has another one.
+    ctx.ui.notify(ctx.framework.get(Tally).describe());
+  });
   ctx.commands.register("org.example.meter.insert", (arg) => {
     const at = arg as Selection | undefined;
     const std = [...editors].find((item) => item.store.id === at?.doc);

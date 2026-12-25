@@ -66,6 +66,14 @@ ctx.ui.views.open("words.board", { params: { word: "note" } });
 
 A `main` view has an address that contains its `params`, so Reload, Back and copied links work. A link to it in a note opens it in place, like a link to a note. So does a `target="_blank"` link in your own interface, unless your code calls `preventDefault()`. A `sidebar` view is a tab beside each note, and each pane of a split view has its own. It receives the next note through `update`, and with `keepMounted` it also stays alive behind other tabs, so drafts and streams go on. On mobile, the Plugins button on every page lists main views, and in a note also sidebar views. See [the view types](../packages/api/types/views.d.ts).
 
+## Commands in the editor
+
+`editor.surfaces` says where the editor offers a command: `toolbar` (a button over
+selected text), `more` (an entry in the More menu of that toolbar), `slash` and
+`mobile` (the bar over the keyboard). Name each once, and take `toolbar` or
+`more`, not both, or the manifest is rejected with "Duplicate editor placement".
+The same rules apply to `commands.add`.
+
 ## Commands for several blocks
 
 A command is offered for one block at a time, unless it sets `multiple`. Its handler then always gets a list. `group` and `order` arrange commands, and `description` is a second line in the slash menu.

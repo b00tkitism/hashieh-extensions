@@ -144,6 +144,14 @@ try {
   await meter.filter({ hasText: "1" }).waitFor({ timeout: 60_000 });
   console.log(engine.name(), "internals: inserted, updated, kept");
 
+  // Its own service, over AFFiNE's services.
+  await command("Count notes and tags");
+  await page
+    .getByText(/^Notes: [1-9]\d*, tags: \d+$/)
+    .first()
+    .waitFor();
+  console.log(engine.name(), "internals: counted through the app's services");
+
   // The schema allows the meter in a note alone, also from a nested line.
   await newNote("Nested");
   // A paragraph stays at the top, for newNote to wait on.

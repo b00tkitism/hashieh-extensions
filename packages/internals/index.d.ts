@@ -54,6 +54,8 @@ export interface InternalsConfigureHost extends StableConfigureHost {
      * `PluginError`: `unavailable` when there is none or it cannot start, and
      * `invalid` when the argument is neither an identifier nor a named class.
      */
+    // First, or a class whose constructor takes services gives `unknown`.
+    get<T>(identifier: abstract new (...args: never) => T): T;
     get<T>(identifier: import("@toeverything/infra").GeneralIdentifier<T>): T;
     get<T>(identifier: unknown): T;
   };

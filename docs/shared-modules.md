@@ -127,4 +127,9 @@ export function activate({ docs, framework, workspaces }: InternalsContext) {
 
 `draft.scope(WorkspaceScope).override(TagService, …)` replaces a service of AFFiNE for the whole app. The app uses more members than `services.d.ts` declares, and a replacement needs all of them. Extend AFFiNE's class to keep the rest. That works for `TagService`, `OrganizeService` and `WorkbenchService`: the constructors of the others need stores that plugins cannot get. Your plugin fails to start when it registers one of the seven services in any other scope, or with `service` instead of `override`.
 
+`editor.registerStore(() => extension)` adds a BlockSuite extension to the store
+of each note, which also exists where no editor draws it. An example is an adapter
+that exports a block of your own. A plugin with `blockFlavours` can call it only
+in `configure`.
+
 Do not define new element types for the canvas. A note that contains an unknown type does not open for anyone without your plugin. Use the stable canvas API, or a block of your own.

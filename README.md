@@ -104,7 +104,7 @@ an author would, from the packed SDK.
 | [editor](examples/editor/renderer.ts) | Text replacement, a completion list, highlighting, a key, a block that holds lines |
 | [react-panel](examples/react-panel/renderer.tsx) | A React panel beside a note that keeps its state between notes |
 | [lit-panel](examples/lit-panel/renderer.ts) | A Lit page with its own elements, safe to turn off and on |
-| [internals](examples/internals/renderer.ts) | A block with its own schema and view, for one AFFiNE version |
+| [internals](examples/internals/renderer.ts) | A block with its own schema and view, and AFFiNE's services, for one AFFiNE version |
 
 ## Contracts
 

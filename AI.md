@@ -308,7 +308,9 @@ schema never start it.
 
 IDs start with the plugin ID or its last segment. The code registers the tool
 with the same `description`, `kind`, `scope`, `editor`, `network` and `inputSchema`; any
-difference throws an error that names the field. A plugin that declares one tool
+difference throws an error that names the field. The manifest may leave
+`inputSchema` out only for a tool without arguments. The code still passes one:
+`{ type: "object", properties: {}, required: [], additionalProperties: false }`. A plugin that declares one tool
 must declare all of them. A tool that `activate` does not register disappears, and its call fails
 with `tool_unavailable`. Undeclared tools of plugins without `aiTools` keep
 working, but only while the plugin runs.

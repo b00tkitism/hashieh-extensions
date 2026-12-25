@@ -33,6 +33,11 @@ import { LifeCycleWatcher } from "@blocksuite/affine/std";
 import { BaseTool } from "@blocksuite/affine/std/gfx";
 
 class PerPage extends Service {}
+class Needs extends Service {
+  constructor(readonly page: PerPage) {
+    super();
+  }
+}
 class Watcher extends LifeCycleWatcher {
   static override key = "org.example.internals";
 }
@@ -58,6 +63,8 @@ export function activate(context: InternalsContext) {
   const { TagService } = context.services;
   const tags = context.framework.get(TagService).tagList.tags$.value;
   tags.map((tag): string => tag.value$.value);
+  // Also the type of a service whose constructor takes others.
+  const page: PerPage = context.framework.get(Needs).page;
   // @ts-expect-error A service is typed by its class.
   context.framework.get(TagService).folderTree;
   // @ts-expect-error Blocks are registered during configure only.

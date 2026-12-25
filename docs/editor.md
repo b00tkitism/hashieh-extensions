@@ -173,8 +173,8 @@ export function configure(host: ConfigureHost) {
 
 ## The internals tier
 
-[`examples/internals`](../examples/internals/renderer.ts) registers a schema and a
-Lit view. `create-affine-plugin <id> --template internals` starts a smaller one.
+[`examples/internals`](../examples/internals/renderer.ts) registers a schema, a
+Lit view and a service of its own, which only reads AFFiNE's services. `create-affine-plugin <id> --template internals` starts a smaller one.
 
 Before you choose it:
 
