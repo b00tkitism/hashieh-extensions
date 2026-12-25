@@ -636,9 +636,15 @@ test(
         await keyboard.press("Escape");
         await row(index).waitFor({ state: "detached" });
       };
-      const reloaded = async (action) => {
+      const loaded = async (action) => {
         await Promise.all([page.waitForEvent("domcontentloaded"), action()]);
         await first.waitFor({ timeout: 45000 });
+      };
+      // The settings open again after a reload that began there.
+      const reloaded = async (action) => {
+        await loaded(action);
+        await row(index).waitFor();
+        await close();
       };
       const questions = [];
       page.on("dialog", (question) => {
@@ -714,7 +720,7 @@ test(
 
       // A patch waits for its approval, and its dependents wait with it.
       const start = async () => {
-        await reloaded(() => page.reload({ waitUntil: "domcontentloaded" }));
+        await loaded(() => page.reload({ waitUntil: "domcontentloaded" }));
       };
       offer(index, version("2.3.99"));
       await start();
@@ -724,7 +730,7 @@ test(
         .getByText(/Waits for your decision about Block index/)
         .waitFor();
       await row(index)
-        .getByRole("button", { name: "Update", exact: true })
+        .getByRole("button", { name: "Update Block index", exact: true })
         .click();
       await reloaded(accept);
       await drawn();
@@ -748,7 +754,7 @@ test(
       await start();
       await settings();
       await row(index)
-        .getByRole("button", { name: "Update", exact: true })
+        .getByRole("button", { name: "Update Block index", exact: true })
         .click();
       for (const name of ["Linked blocks", "Block tools"]) {
         await dialog
@@ -778,7 +784,7 @@ test(
       await start();
       await settings();
       await row(index)
-        .getByRole("button", { name: "Update", exact: true })
+        .getByRole("button", { name: "Update Block index", exact: true })
         .click();
       await reloaded(accept);
       await plain.waitFor();
@@ -854,7 +860,7 @@ test(
       for (const id of [index, linked, workbench, ...others()]) {
         await settings();
         await row(id)
-          .getByRole("button", { name: "Update", exact: true })
+          .getByRole("button", { name: /^Update / })
           .click();
         await reloaded(accept);
       }
