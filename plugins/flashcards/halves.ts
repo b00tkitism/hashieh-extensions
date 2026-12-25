@@ -1,17 +1,20 @@
 import type {
+  Change,
   Disposable,
   DocHandle,
   Json,
   PluginContext,
+  Transfer,
   Workspace,
 } from "@affine-ext/api";
 import { createEmptyCard } from "ts-fsrs";
 import { errorText } from "../../shared/ui";
 import type { Cloze } from "./content";
-import { isAsked } from "./lines";
+import { hasGone, isAsked, lineState } from "./lines";
 import {
   cardKey,
   identity,
+  isRemoved,
   keptCards,
   keptEntries,
   placeOf,
@@ -40,7 +43,10 @@ export type Question = {
   answerSource?: string;
 };
 /** With its place, because a copy of the line takes its records along. */
-type Saved = Question & Pick<Card, "doc" | "block"> & { created: string };
+type Saved = Question &
+  Pick<Card, "doc" | "block" | "first"> & { created: string };
+/** Where a pasted question comes from. Only for cards without a whole copy. */
+type Origin = { question: string; first: string; created: string };
 type Records = ReturnType<DocHandle["records"]>;
 type Context = Pick<PluginContext, "storage">;
 
@@ -53,6 +59,11 @@ const fields = [
   "answerSource",
 ] as const;
 const whole = "card:";
+const origin = "origin";
+// The text that was cut out of the line, see lines.ts. Neither this nor the
+// origin is an Undo step, or the user would have to undo something unseen.
+const left = "left";
+const quiet = { undo: "none" } as const;
 const unfinished = "saving:";
 
 /** How long the other half may take to arrive. */
@@ -104,21 +115,26 @@ export function writeQuestion(
   doc: DocHandle,
   block: string,
   question: Question,
-  created: string,
+  card: Pick<Card, "created" | "first">,
 ) {
+  const { created = "" } = card;
+  // Without a date, a later line could not tell which card it is.
+  const { first = created ? undefined : cardKey(doc.id, block) } = card;
   const records = doc.records(block);
   const name =
     current(records)?.name ??
     `${whole}${created}-${Math.random().toString(36).slice(2)}`;
   showQuestion(records, question);
-  const card: Saved = { ...question, doc: doc.id, block, created };
-  records.set(name, JSON.parse(JSON.stringify(card)) as Json);
+  const saved: Saved = { ...question, doc: doc.id, block, created, first };
+  records.set(name, JSON.parse(JSON.stringify(saved)) as Json);
 }
 
 /** Call it inside `transact`. */
 export function clearQuestion(records: Records) {
   showQuestion(records, {});
-  versions(records).forEach(({ name }) => records.delete(name));
+  [origin, left, ...versions(records).map(({ name }) => name)]
+    .filter((name) => records.get(name) !== undefined)
+    .forEach((name) => records.delete(name));
 }
 
 /** Forget what others asked about this line. Call it inside `transact`. */
@@ -126,19 +142,53 @@ export function keepShown(records: Records) {
   otherQuestions(records).forEach(({ name }) => records.delete(name));
 }
 
-/** Whether the question is the one of this entry. */
-function belongs(records: Records, { created = "", whole }: Card) {
-  return (
-    versions(records).some(({ card }) => card.created === created) ||
-    // Older versions do not save which card a question is of.
-    (!whole && !current(records))
+/** What the shown question says about its card. */
+function sources(records: Records) {
+  const question = records.get("question");
+  const from = records.get(origin) as Origin | undefined;
+  const own = versions(records).filter(
+    ({ card }) => card.question === question,
   );
+  return [
+    ...own.map(({ card: { doc, block, first, created } }) => ({
+      // Version 1.9.0 only saved the line where the question was written last.
+      first: first ?? cardKey(doc, block),
+      isFirst: first !== undefined,
+      created,
+    })),
+    ...(from && from.question === question ? [{ ...from, isFirst: true }] : []),
+  ];
+}
+
+/** Whether the question in this line is surely the one of this entry. */
+function isOf(records: Records, key: string, card: Card) {
+  const { first = key, created = "" } = card;
+  const known = sources(records);
+  if (!known.length) {
+    // Older versions do not save which card a question is of.
+    return !card.whole && first === key;
+  }
+  // Without a date, only the line tells two cards apart.
+  return known.some(
+    (source) =>
+      source.created === created && (created || source.first === first),
+  );
+}
+
+/** Whether nothing says that the question is of another card. */
+function mayBeOf(records: Records, key: string, card: Card) {
+  const { created = "" } = card;
+  const known = sources(records);
+  return known.length
+    ? !created && known.some(({ first, isFirst }) => !isFirst && first === key)
+    : !card.whole ||
+        versions(records).some(({ card }) => card.created === created);
 }
 
 /**
  * Give questions of these lines their entry in the workspace. `done` has those
  * that got one before, so that two devices cannot go on without end. Returns
- * lines whose card may be the one of another line.
+ * lines whose card is the one of another line.
  */
 export function addEntries(
   ctx: Context,
@@ -159,11 +209,22 @@ export function addEntries(
       done.delete(key);
       continue;
     }
-    if (deck[key] && belongs(records, deck[key])) {
+    const now = deck[key];
+    if (!now && records.get(left) !== undefined) {
+      // The card was removed after its text had left this line.
+      continue;
+    }
+    if (now && isOf(records, key, now)) {
+      continue;
+    }
+    const before = keptCards(storage, key);
+    const sure = before.find((card) => isOf(records, key, card));
+    if (!sure && now && mayBeOf(records, key, now)) {
       continue;
     }
     const card =
-      keptCards(storage, key).find((card) => belongs(records, card)) ??
+      sure ??
+      before.find((card) => mayBeOf(records, key, card)) ??
       newCard(records, doc.id, block);
     if (!card) {
       strays.push(block);
@@ -183,42 +244,56 @@ function newCard(records: Records, doc: string, block: string) {
     (version) => version?.card.doc === doc && version.card.block === block,
   );
   if (made) {
-    const { created } = made.card;
+    const { created, first } = made.card;
     // A card of a version before 1.8 has no date.
     const state = createEmptyCard(created ? new Date(created) : new Date());
     const card: Card = { doc, block, state, whole: true };
-    return created ? { ...card, created } : card;
+    return {
+      ...card,
+      ...(created ? { created } : {}),
+      ...(first === undefined ? {} : { first }),
+    };
   }
 }
 
 /** Lines that were made from others on this device, with their original. */
 type Moves = Map<string, string>;
 
-/** The card that came to this line with its text. */
-function origin(records: Records, deck: Deck, key: string, moves: Moves) {
-  const places = versions(records).map(({ card }) =>
-    cardKey(card.doc, card.block),
-  );
+/** A line that the card of this question is or was in. */
+function placeOfCard(records: Records, deck: Deck, key: string, moves: Moves) {
+  const places = [
+    key,
+    ...sources(records).map(({ first }) => first),
+    ...versions(records).map(({ card }) => cardKey(card.doc, card.block)),
+  ];
   const passed = new Set([key]);
   for (let at = moves.get(key); at && !passed.has(at); at = moves.get(at)) {
     passed.add(at);
     places.push(at);
   }
-  return places.find((at) => deck[at] && belongs(records, deck[at]));
+  const known = places.filter((at) => deck[at]);
+  return (
+    known.find((at) => isOf(records, at, deck[at])) ??
+    known.find((at) => mayBeOf(records, at, deck[at]))
+  );
 }
 
 /**
  * The app gives a line another ID when it becomes a list or a heading, and when
- * it is cut and pasted. Its card goes along, unless the old line is still there
- * too, because then this one is a copy. The entry of the old line stays, for
- * Undo.
+ * it is cut and pasted. Its card goes along, unless a line that has it is still
+ * there, because then this one is a copy. A copy has the card once the others
+ * are gone. The entries of the other lines stay, for Undo.
+ *
+ * `isMoved` is true if the user brought the text to this line just now, with
+ * Undo and Redo too.
  */
-async function adopt(
+async function settle(
   ctx: Pick<PluginContext, "storage" | "docs" | "env">,
   ws: Workspace,
   doc: DocHandle,
   block: string,
   moves: Moves,
+  isMoved: boolean,
 ) {
   const storage = ctx.storage.workspace;
   const key = cardKey(doc.id, block);
@@ -226,49 +301,74 @@ async function adopt(
     const deck = readDeck(storage);
     const from =
       isAsked(doc, block) && !readOnly(ctx, doc)
-        ? origin(doc.records(block), deck, key, moves)
+        ? placeOfCard(doc.records(block), deck, key, moves)
         : undefined;
-    if (from === undefined || from === key) {
+    if (from === undefined) {
       return;
     }
     const id = identity(from, deck[from]);
+    const own = deck[key];
+    const has = own && identity(key, own) === id;
+    if (has && !(isMoved && (own.copy || hasGone(deck, key)))) {
+      return;
+    }
     const isSame = ([at, card]: [string, Card]) => identity(at, card) === id;
     const lines = Object.entries(deck).filter(isSame);
     const last = [...lines, ...keptEntries(storage).filter(isSame)]
       .sort(([, a], [, b]) => ((a.moved ?? "") > (b.moved ?? "") ? -1 : 1))
       .at(0)!;
-    return { id, lines, last };
+    return { id, deck, others: lines.filter(([at]) => at !== key), last };
   };
   const found = find();
-  for (const [, card] of found?.lines ?? []) {
-    if (await isThere(ctx, ws, doc, card)) {
+  if (!found?.others.length) {
+    return;
+  }
+  const text = doc.block(block)!.text.trim();
+  for (const [at, card] of found.others) {
+    // The user pasted the original, so a copy that stood in gives way.
+    if (isMoved && card.copy) {
+      continue;
+    }
+    if (await isThere(ctx, ws, doc, found.deck, at, text)) {
       return;
     }
   }
   const now = find();
   // The user may have removed it where it was last, or gone on meanwhile.
-  if (!now || now.id !== found!.id || !now.lines.includes(now.last)) {
+  if (!now || now.id !== found.id || isRemoved(storage, now.last[0])) {
     return;
   }
-  const [, card] = now.last;
+  const { copy, ...card } = now.last[1];
   replaceCard(storage, key, {
     ...card,
     doc: doc.id,
     block,
     first: now.id.slice(0, now.id.lastIndexOf("|")),
-    moved: new Date().toISOString(),
+    ...(isMoved ? { moved: new Date().toISOString() } : { copy: true }),
   });
 }
 
-/** Also true if this device cannot tell. */
+/**
+ * Whether a line still has its card, although `text` came from it. Also true if
+ * this device cannot tell.
+ */
 async function isThere(
   ctx: Pick<PluginContext, "docs" | "env">,
   ws: Workspace,
   open: DocHandle,
-  { doc, block }: Card,
+  deck: Deck,
+  key: string,
+  text: string,
 ) {
+  const { doc, block } = deck[key];
+  const decide = (line = "", records: Record<string, unknown> = {}) => {
+    const state = lineState(line, records);
+    return state === "left"
+      ? records[left] !== text && !hasGone(deck, key)
+      : state;
+  };
   if (doc === open.id) {
-    return isAsked(open, block);
+    return decide(open.block(block)?.text, open.records(block).entries());
   }
   if (!ctx.env.supports("doc-reads") || !ctx.docs.list(ws).includes(doc)) {
     return true;
@@ -276,15 +376,13 @@ async function isThere(
   try {
     const options = { records: true };
     const found = await ctx.docs.readBlocks(ws, doc, [block], options);
-    return (
-      !found || found.some((line) => line.text.trim() && line.records?.question)
-    );
+    return !found || found.some((line) => decide(line.text, line.records));
   } catch {
     return true;
   }
 }
 
-/** Bring the cards of these lines in order. */
+/** Bring the cards of these lines in order. Returns those that are copies. */
 export async function completeCards(
   ctx: Pick<PluginContext, "storage" | "docs" | "env">,
   ws: Workspace,
@@ -292,10 +390,72 @@ export async function completeCards(
   blocks: Iterable<string>,
   moves: Moves = new Map(),
   done?: Map<string, string>,
+  moved: ReadonlySet<string> = new Set(),
 ) {
-  for (const block of addEntries(ctx, doc, blocks, done)) {
-    await adopt(ctx, ws, doc, block, moves);
+  const strays = addEntries(ctx, doc, blocks, done);
+  for (const block of new Set([...strays, ...moved])) {
+    await settle(ctx, ws, doc, block, moves, moved.has(block));
   }
+  return strays;
+}
+
+/** Note in the line which text the user cut out of it, until that is back. */
+function noteCuts(
+  ctx: Pick<PluginContext, "storage">,
+  doc: DocHandle,
+  { source, changed }: Change,
+  emptied: Map<string, string>,
+) {
+  const cuts = new Map<string, string | undefined>();
+  if (source === "user" || source === "redo") {
+    const deck = readDeck(ctx.storage.workspace);
+    for (const [block, text] of emptied) {
+      const key = cardKey(doc.id, block);
+      const records = doc.records(block);
+      const isOther = records.get(left) !== undefined && deck[key];
+      if (records.get("question") && !(isOther && hasGone(deck, key))) {
+        cuts.set(block, text);
+      }
+    }
+  } else if (source === "undo") {
+    for (const block of changed) {
+      const cut = doc.records(block).get(left);
+      if (typeof cut === "string" && doc.block(block)?.text.includes(cut)) {
+        cuts.set(block, undefined);
+      }
+    }
+  }
+  return cuts;
+}
+
+/** Which card came with a pasted question, if the question does not say so. */
+function noteOrigins(
+  ctx: Pick<PluginContext, "storage">,
+  doc: DocHandle,
+  transfers: Transfer[],
+) {
+  const origins = new Map<string, Origin | undefined>();
+  const deck = readDeck(ctx.storage.workspace);
+  for (const { from, fromDoc = doc.id, to, reason } of transfers) {
+    const records = doc.block(to) && doc.records(to);
+    const question = records?.get("question");
+    if (from === undefined || !records || typeof question !== "string") {
+      continue;
+    }
+    // Lines that were joined keep the question of the first one.
+    if (reason === "convert") {
+      continue;
+    }
+    const key = cardKey(fromDoc, from);
+    const card = deck[key];
+    const isNew = key !== cardKey(doc.id, to) && !sources(records).length;
+    const { first = key, created = "" } = card ?? {};
+    origins.set(
+      to,
+      card && !card.whole && isNew ? { question, first, created } : undefined,
+    );
+  }
+  return origins;
 }
 
 /** Apply the rule to a note while it is on screen. */
@@ -307,15 +467,23 @@ export function keepWhole(
 ): Disposable {
   const done = new Map<string, string>();
   const lines = new Set(doc.blocks().map(({ id }) => id));
+  const copies = new Set<string>();
+  /** What the lines with a question say. */
+  const texts = new Map<string, string>();
   let timer: ReturnType<typeof setTimeout>;
   let isOver = false;
-  const run = (ids: string[]) => {
-    if (!isOver) {
-      completeCards(ctx, ws, doc, ids, moves, done).catch((error) => {
-        if (!isOver) {
-          ctx.log.error(error);
-        }
-      });
+  const run = async (ids: string[], moved?: Set<string>) => {
+    if (isOver) {
+      return;
+    }
+    try {
+      const all = [ctx, ws, doc, ids, moves, done, moved] as const;
+      const strays = await completeCards(...all);
+      strays.forEach((id) => copies.add(id));
+    } catch (error) {
+      if (!isOver) {
+        ctx.log.error(error);
+      }
     }
   };
   const check = (delay = patience) => {
@@ -326,9 +494,75 @@ export function keepWhole(
       run(ids);
     }, delay);
   };
+  const read = (id: string) => {
+    const before = texts.get(id);
+    const now = isAsked(doc, id) ? doc.block(id)!.text.trim() : undefined;
+    if (now === undefined) {
+      texts.delete(id);
+    } else {
+      texts.set(id, now);
+    }
+    return { before, now };
+  };
+  lines.forEach(read);
+  const note = (change: Change, emptied: Map<string, string>) => {
+    if (readOnly(ctx, doc)) {
+      return;
+    }
+    const { source, transfers = [] } = change;
+    const cuts = noteCuts(ctx, doc, change, emptied);
+    const origins =
+      source === "user" ? noteOrigins(ctx, doc, transfers) : new Map();
+    // A copy starts afresh, whatever happened to the text of the original.
+    for (const block of origins.keys()) {
+      if (doc.records(block).get(left) !== undefined) {
+        cuts.set(block, undefined);
+      }
+    }
+    if (!cuts.size && ![...origins.values()].some(Boolean)) {
+      return;
+    }
+    doc.transact(() => {
+      for (const [block, text] of cuts) {
+        const records = doc.records(block);
+        if (text === undefined) {
+          records.delete(left);
+        } else {
+          records.set(left, text);
+        }
+      }
+      for (const [block, from] of origins) {
+        if (from) {
+          doc.records(block).set(origin, from);
+        }
+      }
+    }, quiet);
+  };
   const subscriptions = [
-    doc.onDidChange(({ added, changed, source, transfers = [] }) => {
+    doc.onDidChange((change) => {
+      const { added, changed, removed, source, transfers = [] } = change;
       const ids = [...added, ...changed];
+      const isBack = source === "undo" || source === "redo";
+      const emptied = new Map<string, string>();
+      /** Lines that the text of a card has just come to. */
+      const moved = new Set<string>();
+      for (const id of [...ids, ...removed]) {
+        const { before, now } = read(id);
+        if (before !== undefined && now === undefined) {
+          emptied.set(id, before);
+        } else if (before === undefined && now !== undefined && isBack) {
+          moved.add(id);
+        }
+      }
+      try {
+        note(change, emptied);
+      } catch (error) {
+        ctx.log.error(error);
+      }
+      if (emptied.size) {
+        copies.forEach((id) => lines.add(id));
+        copies.clear();
+      }
       for (const id of ids) {
         lines.add(id);
         if (!doc.block(id) || !doc.records(id).get("question")) {
@@ -338,11 +572,12 @@ export function keepWhole(
       for (const { from, fromDoc = doc.id, to } of transfers) {
         if (from) {
           moves.set(cardKey(doc.id, to), cardKey(fromDoc, from));
+          moved.add(to);
         }
       }
       // This device made the change, so nothing is still on its way.
-      if (transfers.length || source === "undo" || source === "redo") {
-        queueMicrotask(() => run(ids));
+      if (transfers.length || isBack) {
+        queueMicrotask(() => run(ids, moved));
       }
       check();
     }),

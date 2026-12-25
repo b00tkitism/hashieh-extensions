@@ -12,6 +12,8 @@ export type Card = {
   /** Where the card was first, if its text has moved to this line. */
   first?: string;
   moved?: string;
+  /** In a copy of its line, because the line itself is gone. */
+  copy?: true;
 };
 export type Deck = Record<string, Card>;
 /** `card` is not in reviews of versions before 1.9. */
@@ -40,9 +42,19 @@ export const cardKey = (doc: string, block: string) => `${doc}:${block}`;
 export const identity = (key: string, { first = key, created = "" }: Card) =>
   `${first}|${created}`;
 
+/** The other lines that the card of this line has been in. */
+export function placesOf(deck: Deck, key: string) {
+  const id = deck[key] && identity(key, deck[key]);
+  return Object.keys(deck).filter(
+    (at) => at !== key && identity(at, deck[at]) === id,
+  );
+}
+
 function keep(storage: ObservableStorage, key: string, card?: Card) {
   if (card) {
-    writeEntry(storage, `${kept}${key}:${card.created ?? ""}`, card);
+    // Cards of versions before 1.8 have no date to tell them apart.
+    const from = card.first === undefined ? "" : `@${card.first}`;
+    writeEntry(storage, `${kept}${key}:${card.created ?? ""}${from}`, card);
   }
 }
 
@@ -62,6 +74,10 @@ export function keptCards(storage: ObservableStorage, key: string) {
     .map(([, card]) => card)
     .sort((a, b) => ((a.created ?? "") > (b.created ?? "") ? -1 : 1));
 }
+
+/** Whether the user removed the card that was in this line. */
+export const isRemoved = (storage: ObservableStorage, key: string) =>
+  storage.get(prefix + key) === null;
 
 /** Which card an entry in the workspace is about, also if it was removed. */
 export function placeOf(name: string) {
@@ -83,7 +99,9 @@ function reviewed(ctx: Context, deck: Deck, key: string, review: Review) {
   if (review.card !== undefined) {
     return review.card;
   }
-  const isOlder = ({ created = "" }: Card) => !(review.at < created);
+  // The card was here at that time, before others came to this line.
+  const isOlder = ({ created = "", first = key, moved = "" }: Card) =>
+    !(review.at < created) && (first === key || !(review.at < moved));
   const card =
     deck[key] && isOlder(deck[key])
       ? deck[key]
@@ -128,23 +146,22 @@ export function readOnly(ctx: Context, doc: Pick<DocHandle, "canWrite">) {
 // later is for halves.ts.
 function together(
   ctx: Context,
-  key: string,
-  card: Card | null,
+  cards: [key: string, card: Card | null][],
   note: () => void,
 ) {
   const storage = ctx.storage.workspace;
   const before = storage.entries();
-  replaceCard(storage, key, card);
+  cards.forEach(([key, card]) => replaceCard(storage, key, card));
   try {
     note();
   } catch (error) {
-    const name = prefix + key;
-    if (name in before) {
-      storage.set(name, before[name]);
+    for (const [name, value] of Object.entries(storage.entries())) {
+      if (!(name in before)) {
+        storage.delete(name);
+      } else if (JSON.stringify(value) !== JSON.stringify(before[name])) {
+        storage.set(name, before[name]);
+      }
     }
-    Object.keys(storage.entries())
-      .filter((name) => !(name in before))
-      .forEach((name) => storage.delete(name));
     throw error;
   }
 }
@@ -156,7 +173,9 @@ export function createCard(
   note: (created: string) => void = () => {},
 ) {
   const created = new Date().toISOString();
-  together(ctx, key, { ...card, created, whole: true }, () => note(created));
+  together(ctx, [[key, { ...card, created, whole: true }]], () =>
+    note(created),
+  );
 }
 
 export function saveReview(
@@ -187,13 +206,22 @@ export function saveReview(
   writeEntry(own, name, review);
 }
 
-/** Undo in the note brings the card back, with everything that was learned. */
+/**
+ * Remove a card from each line that it has been in, or an earlier one would
+ * have it again. Undo in the note brings it back, with everything that was
+ * learned.
+ */
 export function removeCard(
   ctx: Context,
   key: string,
   note: () => void = () => {},
 ) {
-  together(ctx, key, null, note);
+  const places = placesOf(readDeck(ctx.storage.workspace), key);
+  together(
+    ctx,
+    [key, ...places].map((at) => [at, null]),
+    note,
+  );
 }
 
 /** What is there now is kept if it is another card. */

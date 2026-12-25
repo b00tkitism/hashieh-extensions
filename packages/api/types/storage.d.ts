@@ -74,9 +74,10 @@ export interface UserStorage extends ObservableStorage, WatchesDelivery {}
  * slash menu, takes the place of that line and its records.
  *
  * Records are also on the clipboard, for a whole block and for the whole text of
- * a line. Pasted on an empty line, the text brings them along, unless that line
- * already has records of this plugin. A part of a line, or a paste into other
- * text, brings only text.
+ * a line. Pasted on an empty line, the text brings them along, in place of those
+ * that this plugin has for that line. A part of a line, or a paste into other
+ * text, brings only text. When the user cuts the text of a line, the empty line
+ * stays with its records.
  *
  * Enter at the start of a block adds a blank block above it, so the text keeps
  * its block ID and records. Enter elsewhere leaves them on the first part. An AI

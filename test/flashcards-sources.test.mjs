@@ -410,7 +410,7 @@ test("a note that turns out to be refused does not empty the review", async (t) 
   assert.deepEqual(errors, []);
 });
 
-test("of two cards from one line the other one can be used instead", async (t) => {
+test("of two cards from one line the user keeps one, and sees what goes", async (t) => {
   const { panels, note, deck, run } = fixture(t);
   note.ready = true;
   note.block = paris;
@@ -428,22 +428,33 @@ test("of two cards from one line the other one can be used instead", async (t) =
     await settle();
     return panels.at(-1).el;
   };
-  let el = await open();
-  assert.match(el.textContent, /Another card was made .* Of Ben\?/);
-  el.button("Use this one").onclick();
-  await settle();
-  assert.equal(note.records.question, "Of Ben?");
+  const kept = () =>
+    Object.keys(note.records).filter((name) => name.startsWith("card:"));
+  const before = { ...note.records };
+  for (const [asks, name] of [
+    ["Of Ben?", "card:b"],
+    ["Of Anna?", "card:a"],
+  ]) {
+    note.records = { ...before };
+    panels.length = 0;
+    const el = await open();
+    assert.match(el.textContent, /the other is removed.*Undo/);
+    assert.doesNotMatch(el.textContent, /mine/);
+    // Every question stands in a row with the button that keeps it.
+    assert.match(
+      el.textContent,
+      /Of Anna\? Keep this one +Of Ben\? Keep this one/,
+    );
+    const row = el.children.find(
+      ({ textContent }) => textContent === `${asks} Keep this one`,
+    );
+    assert.deepEqual(kept(), ["card:a", "card:b"]);
+    row.button("Keep this one").onclick();
+    await settle();
+    assert.equal(note.records.question, asks);
+    assert.deepEqual(kept(), [name]);
+  }
   panels.length = 0;
-  el = await open();
-  assert.match(el.textContent, /Another card was made .* Of Anna\?/);
-  el.button("Keep mine").onclick();
-  await settle();
-  assert.equal(note.records.question, "Of Ben?");
-  assert.deepEqual(
-    Object.keys(note.records).filter((name) => name.startsWith("card:")),
-    ["card:b"],
-  );
-  panels.length = 0;
-  el = await open();
-  assert.doesNotMatch(el.textContent, /Another card|Keep mine/);
+  const el = await open();
+  assert.doesNotMatch(el.textContent, /Keep this one/);
 });

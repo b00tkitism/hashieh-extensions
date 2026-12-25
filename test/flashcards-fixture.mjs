@@ -59,10 +59,13 @@ export function openNote(id, state = new Y.Doc()) {
     return { dispose: () => listeners[kind].delete(fn) };
   };
   let transfers;
-  const change = (fn, made) => {
+  const change = (fn, made, origin = id) => {
     transfers = made;
-    state.transact(fn, id);
+    state.transact(fn, origin);
   };
+  /** Of the plugin. Without a step it is in no history, as in the app. */
+  const transact = (fn, { undo = "step" } = {}) =>
+    change(fn, undefined, undo === "none" ? "quiet" : id);
   const records = (line) => state.getMap(`ext:${line}`);
   state.on("afterTransaction", ({ origin, changedParentTypes }) => {
     const changed = new Set();
@@ -90,7 +93,9 @@ export function openNote(id, state = new Y.Doc()) {
             : "redo"
           : origin === id
             ? "user"
-            : "remote",
+            : origin === "quiet"
+              ? "plugin"
+              : "remote",
       transfers,
     };
     transfers = undefined;
@@ -107,7 +112,7 @@ export function openNote(id, state = new Y.Doc()) {
     blocks: () => [...lines.keys()].map(blockOf),
     block: blockOf,
     records: (line) => storageOf(state, `ext:${line}`),
-    transact: (fn) => change(fn),
+    transact,
     whenSynced: async () => {},
     onDidChange: listen("change"),
     onDidChangeWritable: listen("writable"),
@@ -120,6 +125,10 @@ export function openNote(id, state = new Y.Doc()) {
   });
   const put = (line, { text, records: saved }) => {
     lines.set(line, text);
+    // Those of an empty line make room.
+    if (Object.keys(saved).length) {
+      records(line).clear();
+    }
     Object.entries(saved).forEach(([name, value]) =>
       records(line).set(name, value),
     );
@@ -150,6 +159,12 @@ export function openNote(id, state = new Y.Doc()) {
       return taken;
     },
     copy: take,
+    /** Only the text. The empty line and its records stay. */
+    cutText(line) {
+      const taken = take(line);
+      change(() => lines.set(line, ""));
+      return taken;
+    },
     paste(to, taken) {
       const { from, fromDoc } = taken;
       const origin = fromDoc === id ? { from } : { from, fromDoc };
@@ -223,9 +238,9 @@ export function device(ids = ["note"], parts = {}) {
   const ws = { id: "w" };
   const moves = new Map();
   const watching = new Map();
-  const isThere = (card) =>
+  const stateOf = (card) =>
     notes[card.doc].doc.ready
-      ? cards.isAsked(notes[card.doc].doc, card.block)
+      ? cards.stateIn(notes[card.doc].doc, card.block)
       : undefined;
   const me = {
     root,
@@ -263,7 +278,7 @@ export function device(ids = ["note"], parts = {}) {
             { doc: id, block: line, state: { due: new Date(0), reps: 0 } },
             (created) =>
               notes[id].doc.transact(() =>
-                cards.writeQuestion(notes[id].doc, line, question, created),
+                cards.writeQuestion(notes[id].doc, line, question, { created }),
               ),
           ),
         "Card saved",
@@ -280,7 +295,7 @@ export function device(ids = ["note"], parts = {}) {
     },
     card: (key = "note:line") => cards.openDeck(ctx)[key],
     sorted: (docId) =>
-      cards.sortOut(cards.openDeck(ctx), listed, isThere, docId),
+      cards.sortOut(cards.openDeck(ctx), listed, stateOf, docId),
     /** Line, question and reviews of each card that is shown. */
     shown: () =>
       me

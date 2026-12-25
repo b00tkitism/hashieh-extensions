@@ -29,7 +29,7 @@ import {
   showQuestion,
   writeQuestion,
 } from "./halves";
-import { isAsked, sortOut, watchLines } from "./lines";
+import { isAsked, sortOut, stateIn, watchLines } from "./lines";
 import {
   createCard,
   openDeck,
@@ -82,6 +82,9 @@ export function activate(ctx: PluginContext) {
     .hsh-study button[data-reveal] { padding-block:8px }
     .hsh-study .hsh-count { margin-inline-end:auto }
     .hsh-study .hsh-source { border-inline-start:2px solid var(--affine-ext-line); padding-inline-start:12px; max-height:24vh; overflow:auto }
+    .hsh-study .hsh-choice { display:flex; align-items:center; gap:12px; border:1px solid var(--affine-ext-line); border-radius:9px; padding-block:8px; padding-inline:12px 8px }
+    .hsh-study .hsh-choice p { flex:1; min-width:0; overflow-wrap:anywhere }
+    .hsh-study .hsh-choice button { flex:none }
     .hsh-due:not(:empty) { margin-inline-start:auto; font-size:12px; color:var(--affine-v2-text-secondary,#777); font-variant-numeric:tabular-nums; background:var(--affine-v2-layer-background-hoverOverlay,#8881); border-radius:5px; padding:0 6px }
     @media (pointer:coarse), (max-width:600px) {
       .hsh-study .hsh-segment .hsh-tab { min-height:36px; padding-inline:6px }
@@ -117,12 +120,12 @@ export function activate(ctx: PluginContext) {
   let lines: ReturnType<typeof watchLines> | undefined;
   type Screen = { id: string; doc?: DocHandle; dispose(): void };
   let onScreen: Screen | undefined;
-  /** False if the card has no question right now, undefined if unknown. */
-  function isThere(card: Card) {
+  /** Undefined if unknown. */
+  function stateOf(card: Card) {
     const doc = onScreen?.id === card.doc ? onScreen.doc : undefined;
     return doc && doc.ready !== false
-      ? isAsked(doc, card.block)
-      : lines?.isAsked(card);
+      ? stateIn(doc, card.block)
+      : lines?.stateOf(card);
   }
   // Keep the entire saved deck for Restore. Only project visible notes into
   // the sidebar and review UI, and of them the cards that have a question.
@@ -130,7 +133,7 @@ export function activate(ctx: PluginContext) {
     const ws = ctx.workspaces.current;
     const visible = new Set(ws && ctx.docs.list(ws));
     refused.forEach((id) => visible.delete(id));
-    return sortOut(cards, visible, isThere, docId);
+    return sortOut(cards, visible, stateOf, docId);
   }
   const visibleCards = (cards: Deck, docId?: string) =>
     sorted(cards, docId).cards;
@@ -155,14 +158,11 @@ export function activate(ctx: PluginContext) {
   const update = () => {
     const saved = (lastDeck = deck());
     lines?.follow(saved, onScreen?.doc?.id);
-    const there = Object.entries(saved).filter(
-      ([, card]) => isThere(card) !== false,
-    );
-    cardKeys = new Set(there.map(([key]) => key));
+    const cards = visibleCards(saved);
+    cardKeys = new Set(cards.map(([key]) => key));
     cardDocs = new Set(Object.values(saved).map((card) => card.doc));
-    const cards = visibleCards(saved).map(([, card]) => card);
     const now = Date.now();
-    const n = cards.filter((c) => due(c) <= now).length;
+    const n = cards.filter(([, c]) => due(c) <= now).length;
     for (const badge of badges) {
       badge.textContent = n ? String(n) : "";
     }
@@ -170,7 +170,7 @@ export function activate(ctx: PluginContext) {
     if (id) {
       markers.set(
         id,
-        there.filter(([, c]) => c.doc === id).map(([, c]) => c.block),
+        cards.filter(([, c]) => c.doc === id).map(([, c]) => c.block),
       );
     }
   };
@@ -308,8 +308,10 @@ export function activate(ctx: PluginContext) {
     const key = `${doc.id}:${block.id}`;
     const ext = doc.records(block.id);
     await completeCards(ctx, ws, doc, [block.id], moves);
-    // Without a question or a text there is a place for another card.
-    const hasCard = () => !!deck()[key] && isAsked(doc, block.id);
+    // A line without a question or a text, or whose card went to another line,
+    // is a place for another card.
+    const hasCard = () =>
+      isAsked(doc, block.id) && visibleCards(deck()).some(([at]) => at === key);
     if (hasCard()) {
       return editCard(key);
     }
@@ -359,7 +361,7 @@ export function activate(ctx: PluginContext) {
             doc,
             block.id,
             { question, cloze: gap, children: children || undefined },
-            created,
+            { created },
           );
         });
       const entry = { doc: doc.id, block: block.id, state: createEmptyCard() };
@@ -595,7 +597,7 @@ export function activate(ctx: PluginContext) {
                 doc,
                 block.id,
                 { ...kept, prompt, question: value },
-                entry.created ?? "",
+                entry,
               ),
             );
           }),
@@ -624,21 +626,30 @@ export function activate(ctx: PluginContext) {
           }),
         );
         const others = otherQuestions(ext);
-        for (const other of others) {
+        if (others.length) {
+          const choose = (text: string, write: () => void) => {
+            const keep = action("Keep this one", () => change(write));
+            keep.setAttribute("aria-label", `Keep this one: ${text}`);
+            const row = element("div", "", "hsh-choice");
+            row.append(element("p", text), keep);
+            el.append(row);
+          };
           el.append(
             element(
               "span",
-              "Another card was made from this line at the same time:",
+              others.length === 1
+                ? "Two cards were made from this line at the same time. Keep one, and the other is removed. Undo in the note brings it back."
+                : `${others.length + 1} cards were made from this line at the same time. Keep one, and the others are removed. Undo in the note brings them back.`,
               "hsh-muted",
             ),
-            element("p", other.card.question!),
-            action("Use this one", () =>
-              change(() => showQuestion(ext, other.card)),
-            ),
           );
-        }
-        if (others.length) {
-          el.append(action("Keep mine", () => change(() => keepShown(ext))));
+          choose(question, () => keepShown(ext));
+          for (const { card: other } of others) {
+            choose(other.question!, () => {
+              showQuestion(ext, other);
+              keepShown(ext);
+            });
+          }
         }
       } else {
         const [name, explanation] = absences.note;

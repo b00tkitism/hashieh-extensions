@@ -1,21 +1,55 @@
 import type { DocHandle, PluginContext, Workspace } from "@affine-ext/api";
-import { identity, type Card, type Deck } from "./schedules";
+import { identity, placesOf, type Card, type Deck } from "./schedules";
 
-/** Whether the line is there, says something and has its question. */
-export function isAsked(doc: DocHandle, block: string) {
-  return (
-    !!doc.block(block)?.text.trim() && !!doc.records(block).get("question")
+// A card lives in the line that its text went to last. Once the text is in
+// another line, the one that it was cut out of has the card again only when that
+// text is back. Until then, new text there is a new answer.
+
+/**
+ * Whether a line can have a card: it says something and has a question. "left"
+ * if the text of the card was cut out of it and it says something else now.
+ */
+export type LineState = boolean | "left";
+
+export function lineState(
+  text = "",
+  records: Partial<Record<string, unknown>> = {},
+): LineState {
+  if (!text.trim() || !records.question) {
+    return false;
+  }
+  return records.left === undefined || "left";
+}
+
+export const stateIn = (doc: DocHandle, block: string) =>
+  lineState(doc.block(block)?.text, doc.records(block).entries());
+
+export const isAsked = (doc: DocHandle, block: string) => !!stateIn(doc, block);
+
+/**
+ * Whether a line that the text was cut out of is no longer the place of the
+ * card. If the card did not go anywhere, the user wrote a new answer.
+ */
+export const hasGone = (deck: Deck, key: string) =>
+  placesOf(deck, key).some(
+    (at) => (deck[at].moved ?? "") >= (deck[key].moved ?? ""),
   );
+
+/** Whether the card came to the line of `a` after that of `b`. */
+function isLater(a: Card, b: Card) {
+  const [one, other] = [a.moved ?? "", b.moved ?? ""];
+  return one === other ? !a.copy && !!b.copy : one > other;
 }
 
 /**
- * The cards of these notes, or only of `docId`, and how many of them wait for
- * their question. `isThere` is undefined for a card that nobody can tell about.
+ * Each card with the line where it lives, in these notes or only in `docId`,
+ * and how many wait for their question. `stateOf` returns undefined for a line
+ * that nobody can tell about.
  */
 export function sortOut(
   deck: Deck,
   notes: ReadonlySet<string>,
-  isThere: (card: Card) => boolean | undefined,
+  stateOf: (card: Card) => LineState | undefined,
   docId?: string,
 ) {
   const shown = new Map<string, [string, Card]>();
@@ -27,7 +61,8 @@ export function sortOut(
     if (!notes.has(card.doc)) {
       continue;
     }
-    if (isThere(card) === false) {
+    const state = stateOf(card);
+    if (state === false || (state === "left" && hasGone(deck, key))) {
       if (isHere) {
         waiting.add(id);
       }
@@ -36,7 +71,7 @@ export function sortOut(
     there.add(id);
     // Undo can bring the old line of a card back while it has a new one.
     const other = shown.get(id)?.[1];
-    if (isHere && !(other && (other.moved ?? "") > (card.moved ?? ""))) {
+    if (isHere && !(other && isLater(other, card))) {
       shown.set(id, [key, card]);
     }
   }
@@ -44,8 +79,8 @@ export function sortOut(
   return { cards: [...shown.values()], waiting: waiting.size };
 }
 
-/** For each line with a card, whether `isAsked` was true in that version. */
-type Note = { version: string; lines: Record<string, boolean> };
+/** The state in that version of each line with a card. */
+type Note = { version: string; lines: Record<string, LineState> };
 
 const prefix = "lines:";
 const pause = 1000;
@@ -118,9 +153,11 @@ export function watchLines(
         continue;
       }
       missing.delete(id);
-      const lines = Object.fromEntries([...blocks].map((key) => [key, false]));
+      const lines: Note["lines"] = Object.fromEntries(
+        [...blocks].map((key) => [key, false]),
+      );
       for (const { id: block, text, records } of found) {
-        lines[block] = !!text.trim() && !!records?.question;
+        lines[block] = lineState(text, records);
       }
       save(id, { version, lines });
       refresh();
@@ -157,7 +194,7 @@ export function watchLines(
   signal.addEventListener("abort", () => clearTimeout(timer));
   return {
     /** Undefined as long as nobody knows. */
-    isAsked: ({ doc, block }: Card) => notes.get(doc)?.lines[block],
+    stateOf: ({ doc, block }: Card) => notes.get(doc)?.lines[block],
     changed(id: string) {
       changed.add(id);
       plan();

@@ -373,7 +373,7 @@ export function registerAIDrafts(ctx: PluginContext) {
                   (created) =>
                     doc.transact(() => {
                       clearQuestion(records);
-                      writeQuestion(doc, block.id, draft, created);
+                      writeQuestion(doc, block.id, draft, { created });
                     }),
                 ),
               "Card saved. Source text unchanged.",
