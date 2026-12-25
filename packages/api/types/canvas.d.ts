@@ -273,8 +273,8 @@ export type CanvasReadonlyReason =
   | "permission"
   /** The user has switched the document to read-only. */
   | "user-mode"
-  /** The mobile app edits canvases only after the user turns on Settings,
-   * Experimental features, Enable Edgeless Editing. */
+  /** On a phone the user has turned off Settings, Experimental features,
+   * Enable Edgeless Editing. */
   | "mobile-editing-disabled"
   /** A published page. */
   | "shared"
