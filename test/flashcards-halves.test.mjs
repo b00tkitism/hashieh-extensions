@@ -116,6 +116,21 @@ test("the other question can be forgotten", () => {
   }
 });
 
+test("losing access to an open note is not an error", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const ben = device();
+  ben.follow();
+  t.after(() => ben.leave());
+  ben.make({ question: "Capital of France?" });
+  const read = t.mock.method(ben.note.doc, "blocks", () => {
+    throw Error("No access to this document");
+  });
+  ben.note.allow(false);
+  read.mock.restore();
+  t.mock.timers.tick(60_000);
+  assert(ben.card());
+});
+
 test("an open note completes its cards after a while, and not without end", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const [anna, ben] = [device(), device()];

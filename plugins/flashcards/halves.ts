@@ -570,7 +570,11 @@ export function keepWhole(
       }
       check();
     }),
-    doc.onDidChangeWritable(() => {
+    doc.onDidChangeWritable((writable) => {
+      // Nothing can be completed now, and the note may be out of reach.
+      if (!writable) {
+        return;
+      }
       doc.blocks().forEach(({ id }) => lines.add(id));
       check();
     }),
