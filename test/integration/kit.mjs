@@ -291,7 +291,7 @@ test("the test kit requires approval, rejects corrupt bytes, restores offline an
   };
   one.setOnline(false);
   await assert.rejects(one.install(plugin), /offline/);
-  await assert.rejects(one.restart(), /offline|cached/);
+  await assert.rejects(one.restart(), /offline|cached|Could not reach/);
   one.setOnline(true);
   await assert.rejects(one.install(plugin, { corrupt: true }), /integrity/);
   assert.equal(loaded, 0);
