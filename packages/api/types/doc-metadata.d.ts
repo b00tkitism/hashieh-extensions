@@ -80,7 +80,8 @@ export interface DocMetadata {
   /**
    * Change fields of a note, open or closed. Resolves once this device has
    * stored them; the server gets them when it can. Needs `workspace.write` and
-   * the right to edit the note.
+   * the right to edit the note. For `favorite` alone, which is the user's own,
+   * the right to read it is enough.
    *
    * With `expected`, nothing changes and this rejects with "stale" unless the
    * fields in it still have these values. Of `properties`, it compares only the
