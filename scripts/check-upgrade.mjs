@@ -15,6 +15,7 @@ import {
   installedVersion,
   packageOf,
 } from "../packages/cli/shared-modules.mjs";
+import { unknownShortcuts } from "./affine-shortcuts.mjs";
 const args = process.argv.slice(2);
 const bump = args.includes("--bump");
 const write = bump || args.includes("--write");
@@ -62,6 +63,12 @@ if (mismatches.length) {
   throw Error(mismatches.join("\n"));
 }
 console.log("Shared module versions match the SDK");
+const shortcuts = await unknownShortcuts(affine);
+if (shortcuts.length) {
+  console.warn(
+    `New shortcuts in AFFiNE. Add them to packages/cli/shortcuts.mjs, and see whether a plugin uses one:\n${shortcuts.join("\n")}`,
+  );
+}
 const generated = resolve("packages/internals/generated");
 const declarations = [...listed]
   .map((name) => `  '${name}': typeof import('${name}');`)

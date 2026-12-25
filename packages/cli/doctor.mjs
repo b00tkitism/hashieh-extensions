@@ -12,7 +12,7 @@ import {
   suggest,
   validateManifest,
 } from "./manifest.mjs";
-import { checkShortcut } from "./shortcuts.mjs";
+import { checkShortcut, takenBy } from "./shortcuts.mjs";
 
 export { sdkVersion } from "./manifest.mjs";
 
@@ -123,6 +123,14 @@ function inspectManifest(m, packages) {
       const label = (text) => `${m.id}: shortcut of ${id}: ${text}`;
       errors.push(...found.errors.map(label));
       warnings.push(...found.warnings.map(label));
+      const other = found.errors.length ? undefined : takenBy(keybinding);
+      if (other) {
+        warnings.push(
+          label(
+            `"${keybinding}" already belongs to ${other.owner} on ${other.on}. Choose other keys`,
+          ),
+        );
+      }
     }
   }
   if (

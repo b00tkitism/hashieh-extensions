@@ -177,9 +177,9 @@ Write modifiers first, then a character or other [`KeyboardEvent.key`](https://d
 
 A shortcut works only in a note if its command declares `editor.write`, `editor.flavours` or `editor.selection`, and everywhere otherwise. `keybindingScope` (`editor` or `app`) overrides this. The command's rules hold either way.
 
-On macOS, Option with a letter, digit or punctuation key types another character. A shortcut such as `Alt+KeyW` needs Command as well there, in either scope, and the palette shows it so. Write `$mod+Alt+KeyW` to have one combination everywhere. Name punctuation keys by their code, such as `$mod+Alt+Slash`.
+On macOS, Option with a letter, digit or punctuation key types another character. A shortcut such as `Alt+KeyY` needs Command as well there, in either scope, and the palette shows it so. Write `$mod+Alt+KeyY` to have one combination everywhere. Name punctuation keys by their code, such as `$mod+Alt+Slash`.
 
-One press runs one command. AFFiNE's own shortcuts come first, then those the user chose, then the plugin that was there first. A shortcut that lost does nothing. The command list in **Settings → Plugins** names the conflict there, and lets the user choose other keys or none. To stay clear of AFFiNE's shortcuts, avoid `$mod` with a single letter, and `$mod+Shift` or `$mod+Alt` with a digit.
+One press runs one command. AFFiNE's own shortcuts come first, then those the user chose, then the plugin that was there first. A shortcut that lost does nothing. The command list in **Settings → Plugins** names the conflict there, and lets the user choose other keys or none. To stay clear of AFFiNE's shortcuts, avoid `$mod` with a single letter, and `$mod+Shift` or `$mod+Alt` with a digit. `affine-plugin doctor` warns about keys that AFFiNE, a browser or the system already uses. If you change the default in an update, keys that the user chose stay.
 
 ## Permissions
 

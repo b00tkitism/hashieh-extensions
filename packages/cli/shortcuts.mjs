@@ -185,3 +185,109 @@ export function checkShortcut(keybinding) {
   }
   return { errors, warnings };
 }
+
+const list = (text) => words(text).map((name) => name.replaceAll("Mod+", "$mod+"));
+/**
+ * Keys that are taken where a plugin's shortcut would be used. AFFiNE's come
+ * first there, and a browser may never pass its own on.
+ * `scripts/affine-shortcuts.mjs` finds what is missing here after an upgrade.
+ */
+const taken = {
+  AFFiNE: {
+    all: list(`
+      Mod+A Mod+B Mod+E Mod+F Mod+G Mod+I Mod+K Mod+N Mod+S Mod+U Mod+Y Mod+Z
+      Mod+C Mod+V Mod+X Mod+Shift+V
+      Mod+/ Mod+, Mod+[ Mod+] Mod+- Mod+= Mod++ Mod+Enter Mod+Backspace
+      Mod+Shift+C Mod+Shift+D Mod+Shift+E Mod+Shift+G Mod+Shift+L Mod+Shift+R
+      Mod+Shift+S Mod+Shift+Z Mod+Alt+C Mod+Alt+D
+      ${[0, 1, 2, 3, 4, 5, 6, 8, 9].map((n) => `Mod+Alt+${n} Mod+Shift+${n}`).join(" ")}
+      Mod+Shift+ArrowUp Mod+Shift+ArrowDown Mod+Alt+ArrowUp Mod+Alt+ArrowDown
+      Control+D Control+Y Alt+0 Alt+1 Alt+2 Alt+S
+      Mod+R Mod+T Mod+W Mod+Shift+T Control+Tab Control+Shift+Tab
+    `),
+    apple: list(`Mod+Alt+[ Mod+Alt+]`),
+  },
+  "the browser or the system": {
+    all: list(`
+      F1 F3 F5 F6 F7 F11 F12 Mod+D Mod+H Mod+J Mod+L Mod+M Mod+O Mod+P Mod+Q
+      Mod+0 Mod+1 Mod+2 Mod+3 Mod+4 Mod+5 Mod+6 Mod+7 Mod+8 Mod+9
+      Mod+Shift+A Mod+Shift+B Mod+Shift+I Mod+Shift+J Mod+Shift+K Mod+Shift+M
+      Mod+Shift+N Mod+Shift+O Mod+Shift+P Mod+Shift+Q Mod+Shift+W
+      Mod+Shift+Delete
+    `),
+    other: list(`
+      Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+Home Alt+D Alt+E Alt+F
+      Alt+Tab Alt+Shift+Tab Alt+Escape Alt+Space Alt+F4 Alt+Enter
+      Alt+Shift+A Alt+Shift+B Alt+Shift+I Alt+Shift+T
+      Control+Alt+Delete Control+Alt+T Control+Alt+L
+      Control+Shift+Escape Control+Escape Control+F4 Control+F5
+    `),
+    apple: list(`
+      Mod+Alt+B Mod+Alt+F Mod+Alt+H Mod+Alt+I Mod+Alt+J Mod+Alt+L Mod+Alt+M
+      Mod+Alt+R Mod+Alt+U Mod+Alt+W Mod+Alt+Escape Mod+Alt+Shift+Q
+      Mod+Alt+Shift+V Mod+Shift+3 Mod+Shift+4 Mod+Shift+5 Mod+Shift+/ Mod+Tab
+      Mod+Space Control+Space Control+ArrowUp Control+ArrowDown
+      Control+ArrowLeft Control+ArrowRight Mod+Control+F Mod+Control+Q
+      Mod+Control+Space
+    `),
+  },
+};
+const signs = {
+  Backquote: "`",
+  Backslash: "\\",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Comma: ",",
+  Equal: "=",
+  Minus: "-",
+  Period: ".",
+  Quote: "'",
+  Semicolon: ";",
+  Slash: "/",
+};
+
+/** One text for all ways to write a press on one kind of device. */
+function pressOf(press, apple) {
+  const held = press.split(/\b\+/);
+  const key = held.pop();
+  const name = key.replace(/^(?:Key|Digit)(?=.$)/, "");
+  const mod = apple ? "Meta" : "Control";
+  return [
+    ...new Set(held.map((item) => (item === "$mod" ? mod : item))),
+    (signs[name] ?? name).toUpperCase(),
+  ]
+    .sort()
+    .join("+");
+}
+
+/** The presses of a shortcut as they are on such a device. */
+export function pressesOn(keybinding, apple) {
+  return words(keybinding).map((press) => {
+    const held = press.split(/\b\+/);
+    // The host adds Command, because Option alone types a character.
+    const typesText =
+      apple &&
+      character.test(held.pop()) &&
+      held.includes("Alt") &&
+      !held.some((name) => ["$mod", "Control", "Meta"].includes(name));
+    return pressOf(typesText ? `$mod+${press}` : press, apple);
+  });
+}
+
+/** Who has the keys of this shortcut already, on any device. */
+export function takenBy(keybinding) {
+  for (const [owner, { all, apple = [], other = [] }] of Object.entries(
+    taken,
+  )) {
+    for (const isApple of [false, true]) {
+      const [first] = pressesOn(keybinding, isApple);
+      const found = [...all, ...(isApple ? apple : other)].some(
+        (item) => pressOf(item, isApple) === first,
+      );
+      if (found) {
+        return { owner, on: isApple ? "Apple devices" : "Windows and Linux" };
+      }
+    }
+  }
+  return undefined;
+}
