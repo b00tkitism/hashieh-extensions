@@ -38,6 +38,9 @@ const personal = ({ storage: { user } }: Context) =>
 
 export const cardKey = (doc: string, block: string) => `${doc}:${block}`;
 
+/** When the card came to this line. 0 if it was made there, or for no date. */
+export const movedAt = ({ moved = "" }: Card) => Date.parse(moved) || 0;
+
 /** The same for each line that a card has been in. */
 export const identity = (key: string, { first = key, created = "" }: Card) =>
   `${first}|${created}`;
@@ -100,8 +103,9 @@ function reviewed(ctx: Context, deck: Deck, key: string, review: Review) {
     return review.card;
   }
   // The card was here at that time, before others came to this line.
-  const isOlder = ({ created = "", first = key, moved = "" }: Card) =>
-    !(review.at < created) && (first === key || !(review.at < moved));
+  const isOlder = (card: Card) =>
+    !(review.at < (card.created ?? "")) &&
+    ((card.first ?? key) === key || !(Date.parse(review.at) < movedAt(card)));
   const card =
     deck[key] && isOlder(deck[key])
       ? deck[key]

@@ -437,6 +437,19 @@ forAll("the clock of the next person is behind", async (t) => {
   await t.expect("note:third");
 });
 
+forAll("a card with a damaged date moves on", async (t) => {
+  const { note } = t.me.notes;
+  note.paste("new", note.cutText("line"));
+  await t.expect("note:new", { reload: false });
+  const shared = t.me.root.getMap("shared");
+  const entry = shared.get("schedule:note:new");
+  shared.set("schedule:note:new", { ...entry, moved: "no date" });
+  note.paste("third", note.cutText("new"));
+  await t.expect("note:third", { reload: false });
+  note.write("new", "Call the bank");
+  await t.expect("note:third");
+});
+
 forAll("other text before the card is pasted", async (t) => {
   for (const target of ["note", "other"]) {
     const { note } = t.me.notes;
@@ -820,8 +833,11 @@ test("a card of V11 that moved, was edited with 1.9.0 and moved again", () => {
   const { doc } = note;
   doc.records("line").set("question", question);
   doc.records("line").set("card:-x", saved);
-  for (const block of ["edited", "line"]) {
-    const card = { doc: "note", block, state, first, moved: block };
+  for (const [block, moved] of [
+    ["edited", "2026-01-01T00:00:00.000Z"],
+    ["line", "2026-01-02T00:00:00.000Z"],
+  ]) {
+    const card = { doc: "note", block, state, first, moved };
     me.root.getMap("shared").set(`schedule:note:${block}`, card);
   }
   assert.deepEqual(me.shown(), [[key, question, 7]]);

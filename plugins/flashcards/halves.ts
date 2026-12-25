@@ -30,6 +30,7 @@ import {
   isRemoved,
   keptCards,
   keptEntries,
+  movedAt,
   placeOf,
   readDeck,
   readOnly,
@@ -300,7 +301,7 @@ async function settle(
     const isSame = ([at, card]: [string, Card]) => identity(at, card) === id;
     const lines = Object.entries(deck).filter(isSame);
     const last = [...lines, ...keptEntries(storage).filter(isSame)]
-      .sort(([, a], [, b]) => ((a.moved ?? "") > (b.moved ?? "") ? -1 : 1))
+      .sort(([, a], [, b]) => movedAt(b) - movedAt(a))
       .at(0)!;
     return { id, deck, others: lines.filter(([at]) => at !== key), last };
   };
@@ -325,8 +326,8 @@ async function settle(
   }
   const { copy, ...card } = now.last[1];
   // The clock of this device can be behind that of the last one.
-  const next = card.moved ? Date.parse(card.moved) + 1 : 0;
-  const moved = new Date(Math.max(Date.now(), next)).toISOString();
+  const next = Math.max(Date.now(), movedAt(card) + 1);
+  const moved = new Date(next).toISOString();
   replaceCard(storage, key, {
     ...card,
     doc: doc.id,

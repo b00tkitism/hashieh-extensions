@@ -1,6 +1,13 @@
 import type { DocHandle, PluginContext, Workspace } from "@affine-ext/api";
 import type { Question } from "./halves";
-import { cardKey, identity, placesOf, type Card, type Deck } from "./schedules";
+import {
+  cardKey,
+  identity,
+  movedAt,
+  placesOf,
+  type Card,
+  type Deck,
+} from "./schedules";
 
 // A card lives in the line that its text went to last. Once the text is in
 // another line, the one that it was cut out of has the card again only when that
@@ -105,13 +112,11 @@ export function stateFor(deck: Deck, key: string, line: Line | undefined) {
  * card. If the card did not go anywhere, the user wrote a new answer.
  */
 export const hasGone = (deck: Deck, key: string) =>
-  placesOf(deck, key).some(
-    (at) => (deck[at].moved ?? "") >= (deck[key].moved ?? ""),
-  );
+  placesOf(deck, key).some((at) => movedAt(deck[at]) >= movedAt(deck[key]));
 
 /** Whether the card came to the line of `a` after that of `b`. */
 function isLater(a: Card, b: Card) {
-  const [one, other] = [a.moved ?? "", b.moved ?? ""];
+  const [one, other] = [movedAt(a), movedAt(b)];
   return one === other ? !a.copy && !!b.copy : one > other;
 }
 
