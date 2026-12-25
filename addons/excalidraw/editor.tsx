@@ -1,5 +1,6 @@
 // Runs in the drawing document only. Its keyboard handlers, portals and
 // styles belong to that window. No React nodes cross the document boundary.
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
   Excalidraw,
@@ -157,6 +158,28 @@ const start: StartEditor = async (scene, dark) => {
         state.gridSize,
         state.gridStep,
       ]);
+    },
+    adopt(settings) {
+      const known = Object.entries(settings).filter(([key]) =>
+        [
+          "viewBackgroundColor",
+          "gridModeEnabled",
+          "gridSize",
+          "gridStep",
+        ].includes(key),
+      );
+      const appState = Object.fromEntries(known);
+      // Not an edit of this person. The next save must already include it.
+      previous = { ...previous, ...appState };
+      flushSync(() =>
+        api.updateScene({
+          appState: appState as Pick<
+            typeof previous,
+            "viewBackgroundColor" | "gridModeEnabled" | "gridSize" | "gridStep"
+          >,
+          captureUpdate: CaptureUpdateAction.NEVER,
+        }),
+      );
     },
     isEditingElement(id) {
       const state = api.getAppState();

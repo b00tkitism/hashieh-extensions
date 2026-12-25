@@ -84,46 +84,48 @@ export function reveal(canvas: Canvas, [x, y, w, h]: CanvasBounds) {
   }
 }
 
-export function guardWrite(
+export function guardWrite(...args: Parameters<typeof checkWrite>) {
+  const check = () => checkWrite(...args);
+  check();
+  return { check };
+}
+
+export function checkWrite(
   ctx: PluginContext,
   doc: DocHandle,
   canvas: Canvas,
   alive: () => boolean,
   original?: Board,
 ) {
-  const check = () => {
-    const ws = ctx.workspaces.current;
-    if (
-      !alive() ||
-      ctx.signal.aborted ||
-      !canvas.active ||
-      ws?.id !== canvas.workspaceId ||
-      ws?.activeDocId !== doc.id ||
-      canvas.docId !== doc.id ||
-      canvas.readonly ||
-      !doc.canWrite
-    ) {
-      throw Error("The original canvas is no longer editable.");
-    }
-    if (!original) {
-      return;
-    }
-    const current = boardAt(doc, original.id);
-    if (
-      !current ||
-      current.sourceId !== original.sourceId ||
-      current.caption !== original.caption ||
-      !canvas.contains(current.id) ||
-      canvas.locked(current.id)
-    ) {
-      throw Error(
-        "This board changed, moved or was locked. Save a copy to keep your edits.",
-      );
-    }
-    return current;
-  };
-  check();
-  return { check };
+  const ws = ctx.workspaces.current;
+  if (
+    !alive() ||
+    ctx.signal.aborted ||
+    !canvas.active ||
+    ws?.id !== canvas.workspaceId ||
+    ws?.activeDocId !== doc.id ||
+    canvas.docId !== doc.id ||
+    canvas.readonly ||
+    !doc.canWrite
+  ) {
+    throw Error("The original canvas is no longer editable.");
+  }
+  if (!original) {
+    return;
+  }
+  const current = boardAt(doc, original.id);
+  if (
+    !current ||
+    current.sourceId !== original.sourceId ||
+    current.caption !== original.caption ||
+    !canvas.contains(current.id) ||
+    canvas.locked(current.id)
+  ) {
+    throw Error(
+      "This board changed, moved or was locked. Save a copy to keep your edits.",
+    );
+  }
+  return current;
 }
 
 export function needsRepair(board: Board) {

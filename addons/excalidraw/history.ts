@@ -1,5 +1,11 @@
 import type { DocHandle, Json } from "@affine-ext/api";
-import { maxBytes, maxElements, readScene } from "./scene";
+import {
+  maxBytes,
+  maxElements,
+  readScene,
+  validateScene,
+  type LiveElement,
+} from "./scene";
 
 type Shape = {
   id: string;
@@ -9,6 +15,12 @@ type Shape = {
   isDeleted?: boolean;
 };
 type ImageFile = { dataURL: string; id: string };
+/** A saved drawing, put together from its history. */
+export type Saved = {
+  elements: LiveElement[];
+  files: Record<string, ImageFile>;
+  appState: Record<string, Json>;
+};
 type Scene = {
   elements: Shape[];
   files?: Record<string, ImageFile>;
@@ -62,6 +74,10 @@ export function history(records: Records) {
 // Simultaneous changes to a single shape use the same tie-break on every
 // peer; both original revisions remain available from History.
 export async function replay(records: Records, heads: string[]) {
+  return readScene(new Blob([JSON.stringify(merge(records, heads))]));
+}
+
+export function merge(records: Records, heads: string[]): Saved {
   const { revisions } = history(records);
   const seen = new Set<string>();
   const pending = new Set<string>();
@@ -132,7 +148,25 @@ export async function replay(records: Records, heads: string[]) {
     }
   }
   const scene = { type: "excalidraw", version: 2, elements, files, appState };
-  return readScene(new Blob([JSON.stringify(scene)]));
+  validateScene(scene);
+  return scene as typeof scene & { elements: LiveElement[] };
+}
+
+// The fields of a record can come back from sync in another order.
+function equal(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") {
+    return false;
+  }
+  const other = b as Record<string, unknown>;
+  const fields = Object.entries(a);
+  return (
+    Array.isArray(a) === Array.isArray(b) &&
+    fields.length === Object.keys(b).length &&
+    fields.every(([key, value]) => key in b && equal(value, other[key]))
+  );
 }
 
 async function imageKey(data: string) {
@@ -173,7 +207,7 @@ export async function prepareRevision(scene: string, basis?: Basis) {
       if (!shape.id) {
         throw Error("The drawing contains an element without an ID.");
       }
-      if (JSON.stringify(before.get(shape.id)) !== JSON.stringify(shape)) {
+      if (!equal(before.get(shape.id), shape)) {
         patch.put.push(shape);
       }
       before.delete(shape.id);
@@ -189,7 +223,7 @@ export async function prepareRevision(scene: string, basis?: Basis) {
     }
     patch.remove = [...before.keys()];
     for (const [key, value] of Object.entries(next.appState ?? {})) {
-      if (JSON.stringify(previous?.appState?.[key]) !== JSON.stringify(value)) {
+      if (!equal(previous?.appState?.[key], value)) {
         patch.settings[key] = value;
       }
     }

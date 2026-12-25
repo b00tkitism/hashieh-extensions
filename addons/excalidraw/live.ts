@@ -1,5 +1,6 @@
 import type { DocHandle, PluginContext, PresenceUpdate } from "@affine-ext/api";
-import { guardWrite, type Board, type Canvas } from "./canvas";
+import { boardAt, checkWrite, type Board, type Canvas } from "./canvas";
+import { history, merge, type Saved } from "./history";
 import {
   maxBytes,
   maxElements,
@@ -14,15 +15,18 @@ import {
 // Long enough for a reload or a short loss of the network.
 const patience = 60_000;
 const stamp = (shape: LiveElement) => `${shape.version}:${shape.versionNonce}`;
+/** The label of a board whose strokes do not reach the others. */
+export const notShared = "Not shared";
 
 export function hasLiveChanges(doc: DocHandle, id: string) {
   const records = doc.records(id);
   return records.keys().some((key) => key.startsWith("live:shape:"));
 }
 
-// Replacing the PNG changes the base revision for anyone still drawing.
 // While collaborating, persist the individual records and let the last
-// editor refresh the PNG. Never publish presence just to read a drawing.
+// editor refresh the PNG. Only "Save board" replaces it earlier, and every
+// open editor then goes on from there. Never publish presence just to read
+// a drawing.
 export function hasLivePeers(doc: DocHandle, id: string) {
   return doc.presence.peers(id).length > 0;
 }
@@ -42,15 +46,17 @@ function presence(
   // Otherwise two disconnected editors could each replace their shared base.
   let alone = false;
   let absent: PresenceUpdate["disconnected"] = [];
+  // Before 1.7.2 an open editor could not go on once somebody else had saved.
+  const older = new Map<string, string>();
   let lastPeers = "";
   let lastLabel = "";
   let closed = false;
-  const publish = (pointer: Pointer) => {
+  const publish = (pointer?: Pointer) => {
     if (closed || !active()) {
       return;
     }
     try {
-      session.update(pointer);
+      session.update({ ...pointer, follows: true });
     } catch (reason) {
       closed = true;
       alone = false;
@@ -64,7 +70,18 @@ function presence(
     alone = !event.peers.length && !event.disconnected.length;
     absent = event.peers.length ? [] : event.disconnected;
     const peers: Participant[] = [];
+    const known = [...event.peers, ...event.disconnected].map(({ id }) => id);
+    for (const id of older.keys()) {
+      if (!known.includes(id)) {
+        older.delete(id);
+      }
+    }
     for (const { id, name, data } of event.peers) {
+      if (data.follows === true) {
+        older.delete(id);
+      } else {
+        older.set(id, name);
+      }
       const person: Participant = { id, username: name };
       const point = data.pointer;
       if (
@@ -103,6 +120,7 @@ function presence(
     }
   };
   const session = doc.presence.join(board.id, update);
+  publish();
   const unsubscribe = editor.onPointer(publish);
   session.signal.addEventListener("abort", () => {
     if (!closed) {
@@ -113,6 +131,12 @@ function presence(
   });
   return {
     alone: () => alone && !closed && session.active,
+    /** Who has this board open in a version that cannot follow a save. */
+    older: () =>
+      absent.length &&
+      absent.every(({ since }) => Date.now() - since >= patience)
+        ? []
+        : [...older.values()],
     /** Everyone this waits for, if all of them have been gone for long. */
     absent: () =>
       absent.every(({ since }) => Date.now() - since >= patience)
@@ -141,13 +165,61 @@ export function collaborate(
   alive: () => boolean,
   report: (message: string) => void,
   error: (reason: unknown) => void,
+  /** The revisions that the drawing in the editor was opened from. */
+  heads = history(doc.records(board.id)).heads,
+  /** Somebody else saved the board, and this editor goes on from there. */
+  followed: (saved: Saved, heads: string[]) => void = () => {},
 ) {
-  const { check } = guardWrite(ctx, doc, canvas, alive, board);
   const shared = sharedDrawing(doc, board.id, editor);
   const { records, session, sent, knownFiles, observed, waiting, deferred } =
     shared;
-  // Load pending strokes before enabling input or announcing presence.
   // The initial scene is already shared; opening it must never echo it.
+  for (const shape of editor.elements()) {
+    sent.set(shape.id, stamp(shape));
+  }
+  let stale = true;
+  // Everybody who saves adds a revision in the same transaction as the new
+  // picture. A picture without one was not saved by an editor of this board.
+  function follow() {
+    const current = boardAt(doc, board.id);
+    if (!current) {
+      return false;
+    }
+    const { heads: next, revisions } = history(records);
+    if (
+      (current.sourceId === board.sourceId &&
+        current.caption === board.caption &&
+        next.join() === heads.join()) ||
+      !next.some((id) => revisions.get(id)?.source === current.sourceId)
+    ) {
+      return false;
+    }
+    let saved: Saved;
+    try {
+      saved = merge(records, next);
+    } catch (reason) {
+      // Without a readable base, this is a conflict like any other.
+      console.warn(reason);
+      return false;
+    }
+    shared.rebase(saved);
+    heads = next;
+    Object.assign(board, current);
+    followed(saved, heads);
+    return true;
+  }
+  /** Throws if this board cannot be written. */
+  function check() {
+    const current = boardAt(doc, board.id);
+    const replaced =
+      current?.sourceId !== board.sourceId || current.caption !== board.caption;
+    const changed = (stale || replaced) && follow();
+    stale = false;
+    checkWrite(ctx, doc, canvas, alive, board);
+    return changed;
+  }
+  check();
+  // Load pending strokes before enabling input or announcing presence.
   shared.read();
   if (observed.size) {
     editor.fit();
@@ -157,6 +229,15 @@ export function collaborate(
   }
   let writing = false;
   let paused = false;
+  let label = "";
+  let sharing = true;
+  // Never claim "Live" while the strokes of this person stay here.
+  function setSharing(value: boolean) {
+    if (sharing !== value) {
+      sharing = value;
+      report(value ? label : notShared);
+    }
+  }
   let disposed = false;
   const pending = new Set<string>();
   let reading: Promise<void> | undefined;
@@ -170,6 +251,15 @@ export function collaborate(
     if (!active()) {
       return;
     }
+    try {
+      send(duringEdit);
+    } catch (reason) {
+      setSharing(false);
+      throw reason;
+    }
+    setSharing(true);
+  }
+  function send(duringEdit: boolean) {
     check();
     const changes: LiveElement[] = [];
     let count = 0;
@@ -262,11 +352,23 @@ export function collaborate(
     if (!active() || paused) {
       return;
     }
-    check();
-    const dirty = rescan ? undefined : [...pending];
+    take();
+    if (!sharing) {
+      schedule();
+    }
+  }
+  /** Applies what the others have saved or drawn. True if there was any. */
+  function take() {
+    const all = check() || rescan;
+    const dirty = all ? undefined : [...pending];
     pending.clear();
     rescan = false;
-    shared.read(dirty);
+    const read = shared.read(dirty);
+    if (all) {
+      // What nobody has saved or received yet belongs to the new base, too.
+      schedule();
+    }
+    return all || read;
   }
   const queue = () => {
     if (!paused && !disposed && !writing) {
@@ -279,12 +381,17 @@ export function collaborate(
         });
     }
   };
-  const { alone, absent, release, disconnect } = presence(
+  const { alone, absent, older, release, disconnect } = presence(
     doc,
     board,
     editor,
     active,
-    report,
+    (text) => {
+      label = text;
+      if (sharing) {
+        report(text);
+      }
+    },
     error,
   );
   const refresh = () => {
@@ -294,6 +401,7 @@ export function collaborate(
     }
   };
   const changes = doc.watchRecords(board.id, ({ keys, reset }) => {
+    stale ||= reset || keys.some((key) => key.startsWith("revision:"));
     if (writing) {
       return;
     }
@@ -340,7 +448,7 @@ export function collaborate(
     // The throttle belongs to this drag. A quick second stroke gets its
     // first visible point immediately, even after a release-time write.
     lastWrite = -Infinity;
-    if (deferred.size) {
+    if (deferred.size || shared.skipped.size) {
       for (const key of deferred) {
         pending.add(key);
       }
@@ -351,7 +459,10 @@ export function collaborate(
     flush,
     alone,
     absent,
+    older,
     release,
+    /** While paused: applies what arrived, and tells whether anything did. */
+    take,
     waitingForImage: () => waiting.size > 0,
     async pause() {
       await reading;
@@ -378,7 +489,8 @@ export function collaborate(
       }
     },
     finish: shared.finish,
-    saved() {
+    saved(next: string[]) {
+      heads = next;
       // Deleted images may be restored with Undo after the snapshot. Their
       // bytes must be sent again if the new PNG no longer contains them.
       knownFiles.clear();
@@ -420,7 +532,109 @@ function sharedDrawing(doc: DocHandle, id: string, editor: BoardEditor) {
   const observed = new Map<string, string>();
   const waiting = new Map<string, string>();
   const deferred = new Set<string>();
+  // Shapes of a new base that this person was just editing.
+  const skipped = new Map<string, LiveElement>();
+  let skippedFiles: LiveFile[] = [];
+  // Somebody saved the board. Keep what is newer here, take over the rest,
+  // and work out again what the others still have to receive.
+  function rebase(saved: Saved) {
+    const base = new Map(saved.elements.map((shape) => [shape.id, shape]));
+    const shared = new Map<string, Set<string>>();
+    knownFiles.clear();
+    skipped.clear();
+    for (const id of Object.keys(saved.files)) {
+      knownFiles.add(id);
+    }
+    for (const key of keys()) {
+      if (key.startsWith("live:image:")) {
+        knownFiles.add(key.slice(11));
+        continue;
+      }
+      const shape = records.get(key) as LiveElement | undefined;
+      if (shape && typeof shape.id === "string") {
+        const stamps = shared.get(shape.id) ?? new Set();
+        shared.set(shape.id, stamps.add(stamp(shape)));
+      }
+    }
+    const changes: LiveElement[] = [];
+    const change = (next: LiveElement) => {
+      if (editor.isEditingElement(next.id)) {
+        skipped.set(next.id, next);
+      } else {
+        changes.push(next);
+      }
+    };
+    const local = new Set<string>();
+    for (const shape of editor.elements()) {
+      const { id } = shape;
+      const next = base.get(id);
+      local.add(id);
+      if (next) {
+        if (stamp(next) !== stamp(shape) && next.version >= shape.version) {
+          change(next);
+        }
+      } else if (
+        !shape.isDeleted &&
+        !shared.has(id) &&
+        sent.get(id) === stamp(shape)
+      ) {
+        // The others had this version, and it is not in what they saved.
+        change({ ...shape, isDeleted: true, version: shape.version + 1 });
+      }
+    }
+    changes.push(...saved.elements.filter(({ id }) => !local.has(id)));
+    const files = (shapes: Iterable<LiveElement>) =>
+      [...shapes].flatMap(
+        ({ fileId }) => (fileId && saved.files[fileId]) || [],
+      );
+    skippedFiles = files(skipped.values());
+    if (changes.length) {
+      editor.receive(changes, files(changes));
+    }
+    for (const shape of editor.elements()) {
+      const { id } = shape;
+      const next = base.get(id);
+      const version = stamp(shape);
+      if (
+        (next && stamp(next) === version) ||
+        shared.get(id)?.has(version) ||
+        (shape.isDeleted && !next && !shared.has(id))
+      ) {
+        sent.set(id, version);
+      } else if (!skipped.has(id)) {
+        sent.delete(id);
+      }
+    }
+  }
+  function settle() {
+    const ready = [...skipped.values()].filter(
+      ({ id }) => !editor.isEditingElement(id),
+    );
+    if (!ready.length) {
+      return;
+    }
+    // What this person has changed meanwhile was not meant by a deletion.
+    const versions = new Map(editor.elements().map((s) => [s.id, s.version]));
+    editor.receive(
+      ready.filter(
+        ({ id, isDeleted, version }) =>
+          !isDeleted || versions.get(id) === version - 1,
+      ),
+      skippedFiles,
+    );
+    for (const shape of editor.elements()) {
+      const next = skipped.get(shape.id);
+      if (next && stamp(next) === stamp(shape)) {
+        sent.set(shape.id, stamp(shape));
+      }
+    }
+    for (const { id } of ready) {
+      skipped.delete(id);
+    }
+  }
+  /** True if there was anything new. */
   function read(dirty?: string[]) {
+    settle();
     if (!dirty) {
       waiting.clear();
       deferred.clear();
@@ -479,7 +693,7 @@ function sharedDrawing(doc: DocHandle, id: string, editor: BoardEditor) {
       changes.push(shape);
     }
     if (!changes.length) {
-      return;
+      return false;
     }
     // Validate before passing remote data to the editor. Different writers
     // may have concurrent versions of the same element.
@@ -519,6 +733,7 @@ function sharedDrawing(doc: DocHandle, id: string, editor: BoardEditor) {
     for (const [key, version] of batch) {
       observed.set(key, version);
     }
+    return true;
   }
   return {
     records,
@@ -528,32 +743,45 @@ function sharedDrawing(doc: DocHandle, id: string, editor: BoardEditor) {
     waiting,
     deferred,
     observed,
+    skipped,
     read,
-    finish() {
-      if (waiting.size) {
+    rebase,
+    /**
+     * Returns what clears the saved strokes. Strokes that arrived meanwhile
+     * are an error, or with `partly` stay as changes to the new picture.
+     */
+    finish(partly = false) {
+      if (!partly && waiting.size) {
         throw Error(
           "A shared image is still syncing. Try again or Save a copy.",
         );
       }
-      const current = keys();
-      for (const key of current) {
-        if (
-          key.startsWith("live:shape:") &&
-          observed.get(key) !== stamp(records.get(key) as LiveElement)
-        ) {
-          throw Error(
-            "Live changes arrived during save. Review them and save again.",
-          );
+      const strokes: string[] = [];
+      const images: string[] = [];
+      const kept = new Set<string>();
+      for (const key of keys()) {
+        if (key.startsWith("live:image:")) {
+          // An image can sync ahead of its shape. Do not remove bytes the
+          // editor never received, even when saving another part of the board.
+          if (knownFiles.has(key.slice(11))) {
+            images.push(key);
+          }
+        } else if (key.startsWith("live:shape:")) {
+          const shape = records.get(key) as LiveElement;
+          if (observed.get(key) === stamp(shape)) {
+            strokes.push(key);
+          } else if (!partly) {
+            throw Error(
+              "Live changes arrived during save. Review them and save again.",
+            );
+          } else if (shape.fileId) {
+            kept.add(`live:image:${shape.fileId}`);
+          }
         }
       }
       return () => {
-        for (const key of current) {
-          // An image can sync ahead of its shape. Do not remove bytes the
-          // editor never received, even when saving another part of the board.
-          if (
-            key.startsWith("live:shape:") ||
-            (key.startsWith("live:image:") && knownFiles.has(key.slice(11)))
-          ) {
+        for (const key of [...strokes, ...images]) {
+          if (!kept.has(key)) {
             records.delete(key);
           }
         }

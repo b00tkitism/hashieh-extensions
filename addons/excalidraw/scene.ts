@@ -182,6 +182,8 @@ export interface BoardEditor {
   fit(): void;
   isEditing(): boolean;
   settings(): string;
+  /** Takes over the background and grid that somebody else has saved. */
+  adopt(settings: Record<string, unknown>): void;
   isEditingElement(id: string): boolean;
   onEditEnd(finished: () => void): () => void;
   render(): Promise<Drawing>;

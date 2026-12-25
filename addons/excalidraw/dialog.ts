@@ -3,6 +3,7 @@ import {
   needsRepair,
   reveal,
   saveBoard,
+  title,
   type Board,
   type Canvas,
 } from "./canvas";
@@ -10,8 +11,14 @@ import { readScene, type BoardEditor, type StartEditor } from "./scene";
 import { editorAssets } from "./assets";
 import { drawingControls, followTheme, icon } from "./controls";
 import { autosave, type Recovery } from "./drafts";
-import { history, prepareRevision, replay, type Basis } from "./history";
-import { collaborate, hasLiveChanges, hasLivePeers } from "./live";
+import {
+  history,
+  prepareRevision,
+  replay,
+  type Basis,
+  type Saved,
+} from "./history";
+import { collaborate, hasLiveChanges, hasLivePeers, notShared } from "./live";
 import { message } from "./recovery";
 import { deliveryStatus } from "./status";
 
@@ -307,19 +314,51 @@ export function editBoard(
     }
     return dirty || hasLiveChanges(doc, board.id);
   }
+  // The name, background and grid are not part of the live strokes.
+  const renamed = () => name.value !== basis?.name;
+  const restyled = () => editor?.settings() !== savedSettings;
+  // Another editor saved this board. Go on from their version, but keep what
+  // this person has set and not saved yet.
+  function follow(target: Board, saved: Saved, heads: string[]) {
+    const next = {
+      heads,
+      scene: JSON.stringify(saved),
+      source: target.sourceId,
+      name: title(target),
+    };
+    if (!renamed()) {
+      name.value = next.name;
+    }
+    if (!restyled()) {
+      editor!.adopt(saved.appState);
+      savedSettings = editor!.settings();
+    }
+    basis = next;
+    reviewPreview = false;
+    draft?.saved({
+      id: target.id,
+      caption: target.caption,
+      sourceId: target.sourceId,
+      heads,
+    });
+    if (dirty) {
+      draft?.changed();
+    }
+  }
   function startLive(target: Board, source: BoardEditor) {
+    let failed = false;
     let label = "Live";
     let delivery = "";
     let timing = "";
     function renderPresence() {
-      const text = label + delivery;
+      const lost = label === notShared;
+      const text = lost ? label : label + delivery;
       if (text !== presence.textContent) {
         presence.textContent = text;
       }
-      presence.title =
-        text +
-        ". Your pointer and drawing edits are shared with other editors of this board." +
-        timing;
+      presence.title = lost
+        ? "Your drawing edits do not reach other editors of this board."
+        : `${text}. Your pointer and drawing edits are shared with other editors of this board.${timing}`;
     }
     live = collaborate(
       ctx,
@@ -329,11 +368,21 @@ export function editBoard(
       source,
       alive,
       (message) => {
+        if (label === notShared && failed) {
+          // What was wrong is over, and all strokes are on their way.
+          failed = false;
+          status.className = status.textContent = "";
+        }
         label = message;
         renderPresence();
         queuePreview();
       },
-      error,
+      (reason) => {
+        failed = true;
+        error(reason);
+      },
+      basis?.heads,
+      (saved, heads) => follow(target, saved, heads),
     );
     // Avoid flashing a status on every point of a healthy drag.
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -433,7 +482,7 @@ export function editBoard(
       };
       reviewPreview = false;
       if (session) {
-        session.saved();
+        session.saved(basis.heads);
       } else if (alive()) {
         // The new image now has a stable block ID. Keep the same Excalidraw
         // instance and Undo history while attaching the live session.
@@ -470,6 +519,25 @@ export function editBoard(
     asCopy: boolean,
     current: () => boolean,
   ) {
+    // Others can draw or save while this drawing is being stored. Take that in
+    // and store again. Who draws without a pause must not hold up a save, so
+    // strokes after that stay as changes to the new picture.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await store(source, asCopy, current, attempt > 2);
+      } catch (reason) {
+        if (asCopy || attempt > 5 || !current() || !live?.take()) {
+          throw reason;
+        }
+      }
+    }
+  }
+  async function store(
+    source: BoardEditor,
+    asCopy: boolean,
+    current: () => boolean,
+    partly: boolean,
+  ) {
     const drawing = await source.render();
     // Never replace a good board with a flattened or unreadable image.
     const scene = await readScene(drawing.png);
@@ -487,7 +555,7 @@ export function editBoard(
         ? undefined
         : () => {
             if (live) {
-              return live.finish();
+              return live.finish(partly);
             }
             if (
               board &&
@@ -520,6 +588,18 @@ export function editBoard(
         if (live && !reviewPreview && !needsPreview()) {
           if (creating && board) {
             reveal(canvas, board.bounds);
+          }
+          dispose(true);
+          return;
+        }
+        const older = live?.older() ?? [];
+        if (older.length) {
+          // A new picture would cut them off. Everything drawn is already in
+          // the note, and whoever leaves last refreshes the picture.
+          if (renamed() || restyled()) {
+            throw Error(
+              `The board name and canvas settings are still local. ${older.join(", ")} has this board open in an older version that cannot go on after a save. Try again when they have left, or Save a copy.`,
+            );
           }
           dispose(true);
           return;
@@ -578,7 +658,7 @@ export function editBoard(
             board &&
             live &&
             !live.alone() &&
-            (name.value !== basis?.name || editor.settings() !== savedSettings)
+            (renamed() || restyled())
           ) {
             // Live records carry shapes and images only. The last editor
             // cannot recover another participant's name or background edits.
