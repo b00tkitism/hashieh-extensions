@@ -266,11 +266,16 @@ test("drafts send only the explicit selection, require a trusted save and preser
 
 test("a draft that was not saved can be edited and saved when it is back", async (context) => {
   const first = await fixture(context);
-  assert.equal(first.options.draft, "ai:doc:source");
+  const { draft } = first.options;
+  assert.match(draft, /^ai:doc:source:\w+$/);
   await first.click("Generate draft");
   assert.deepEqual(events, [["Question", "Which city?", "input"]]);
 
+  const other = await fixture(context, { wholeBlock: true });
+  assert.notEqual(other.options.draft, draft, "a draft is about its text");
+
   const state = await fixture(context);
+  assert.equal(state.options.draft, draft);
   state.fill("Question", "Which city?");
   assert.equal(state.controls.get("Save card").disabled, true);
   state.fill("Answer", "Paris, France");

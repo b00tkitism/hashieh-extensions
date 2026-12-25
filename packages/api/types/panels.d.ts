@@ -106,7 +106,8 @@ export interface PanelOptions {
    * Keep what the user types in this panel. If it was not saved, it is back
    * when a panel with the same key opens again, also after a reload or an
    * update of the plugin. A line above the fields says so and offers to start
-   * over. The key names what is edited, such as `note:${doc.id}:${block.id}`.
+   * over. If the fields begin with another text by then, it says that too and
+   * shows it. The key names what is edited, such as `note:${doc.id}:${block.id}`.
    *
    * Only `panel.close()` and `ui.dismiss()` end the draft, so call them when
    * the text is saved or the user presses Cancel. It stays after Escape, a
@@ -114,10 +115,11 @@ export interface PanelOptions {
    *
    * It covers text fields, selects, dates and numbers, by their name or
    * aria-label, but never passwords, searches, checkboxes or files. A field
-   * that gets its text back fires "input", as if the user had typed it. Fire
-   * "input" yourself after you fill in a field that should be kept. Drafts are
-   * on this device, for this account, and the newest 30 are kept. While there
-   * is no room for one, the app asks before the page closes.
+   * that gets its text back fires "input", as if the user had typed it, and a
+   * select "change" too. Fire "input" yourself after you fill in a field that
+   * should be kept. Drafts are on this device, for this account, and the
+   * newest 30 are kept. While there is no room for one, the app asks before the
+   * page closes.
    *
    * Hosts without `ctx.env.supports("panel-drafts")` ignore it.
    */

@@ -125,6 +125,14 @@ function failure(reason: unknown) {
     : "AI could not finish this draft. No card was saved. You can retry.";
 }
 
+function fingerprint(texts: string[]) {
+  let hash = 5381;
+  for (const letter of JSON.stringify(texts)) {
+    hash = (hash * 33 + letter.codePointAt(0)!) >>> 0;
+  }
+  return hash.toString(36);
+}
+
 export function registerAIDrafts(ctx: PluginContext) {
   ctx.commands.register("flashcards.ai", async (arg?: Json) => {
     const workspace = ctx.workspaces.current;
@@ -408,7 +416,8 @@ export function registerAIDrafts(ctx: PluginContext) {
       {
         blockId: block.id,
         width: 440,
-        draft: `ai:${doc.id}:${block.id}`,
+        // Questions about a text that has changed since do not come back.
+        draft: `ai:${doc.id}:${block.id}:${fingerprint([block.text, selected])}`,
       },
     );
   });

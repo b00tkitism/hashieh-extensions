@@ -4,7 +4,7 @@
   "description": "Highlight a PDF, add a note and copy a link to the passage.",
   "icon": "m5 14 9-10 6 6-10 9H5v-5Zm4-4 6 6M3 21h18",
   "version": "1.6.1",
-  "changelog": "A note that you typed and did not save is there again when you open the highlight, also after a reload. Resolve saved references before a PDF viewer opens. Use native dialogs to edit notes and copy references.",
+  "changelog": "A note that you typed and did not save is there again when you open the highlight, also after a reload. For a new highlight, it is there when you mark the next passage of that PDF. Resolve saved references before a PDF viewer opens. Use native dialogs to edit notes and copy references.",
   "tier": "stable",
   "sdkVersion": "1.0.0",
   "platforms": ["web", "desktop", "mobile"],
