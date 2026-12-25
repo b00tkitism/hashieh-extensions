@@ -71,12 +71,14 @@ export interface HeldBlob {
  * AFFiNE deletes files that nothing uses: the server some time after upload,
  * people through the "Unused blobs" setting. A file is in use while a plugin
  * holds it. Without a hold, it is also in use while its key stands in a record,
- * in shared text, in workspace storage or in a property of a plugin's block,
- * even inside a longer string such as a link, also with `%3D` for `=`. If an app
- * without plugin support deletes a block, its records and texts remain and keep
- * their files. Files stay when the plugin is off or uninstalled. Servers without
- * BetterAFFiNE plugin support know none of this. They delete plugin files and do
- * not send them to other devices.
+ * in shared text, in workspace storage, in a property of a plugin's block or in
+ * a cell of a database. The key can be part of a longer string, such as a link,
+ * if it is a SHA-256 with its `=` at the end, or with `%3D` for it. Files from
+ * old versions of AFFiNE can have other keys. These only count if the string is
+ * nothing but the key. If an app without plugin support deletes a block, its
+ * records and texts remain and keep their files. Files stay when the plugin is
+ * off or uninstalled. Servers without BetterAFFiNE plugin support know none of
+ * this. They delete plugin files and do not send them to other devices.
  *
  * There is no way to delete a file directly, since others can use the same
  * content. Release it instead.

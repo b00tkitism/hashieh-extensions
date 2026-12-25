@@ -11,7 +11,8 @@ import type { Mount } from "./mount.js";
  * - "date": milliseconds since 1970, or null.
  * - "select": the ID of an option, or null. "multi-select": a list of IDs.
  *   A name also works for writing. Deleted options are left out.
- * - "image": the key of a file, or null.
+ * - "image": the key of a file, or null. The file is in use while its key
+ *   stands in the cell. Nothing else has to hold it.
  *
  * AFFiNE has more that a plugin can read only: "title", the text of the row,
  * which `setCell` can write, "created-time" and "created-by". Cells of a type
