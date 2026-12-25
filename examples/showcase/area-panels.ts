@@ -131,6 +131,46 @@ export const panels: Area = {
       },
     },
     {
+      id: "panels.draft",
+      title: "Keep what you typed",
+      sentence:
+        "Text that you did not save is back when the window opens again, even after a reload.",
+      covers: ["PanelUI.openPanel"],
+      async run({ ctx, keep }) {
+        if (!ctx.env.supports("panel-drafts")) {
+          return "This version of the app does not keep drafts of windows yet.";
+        }
+        const open = () => {
+          const field = ctx.ui.controls.textarea("Your note");
+          const panel = keep(
+            ctx.ui.openPanel(
+              "A note with a draft",
+              (el) => {
+                el.append(field);
+                return { dispose: () => field.remove() };
+              },
+              { draft: "showcase:note" },
+            ),
+          );
+          return { field, panel };
+        };
+        const first = open();
+        first.field.value = "Written, but never saved";
+        // Your own typing does this by itself.
+        first.field.dispatchEvent(new Event("input", { bubbles: true }));
+        await wait(800);
+        // As when the page reloads. `close` would say that it is saved.
+        first.panel.dispose();
+        const again = open();
+        await wait(1500);
+        const found = again.field.value;
+        again.panel.close();
+        return found
+          ? `The window was gone, and its text came back: “${found}”.`
+          : "The text did not come back.";
+      },
+    },
+    {
       id: "panels.text",
       title: "Show formatted text and a web frame",
       sentence:

@@ -433,7 +433,11 @@ export function activate(ctx: PluginContext) {
         );
         return { dispose: () => el.replaceChildren() };
       },
-      { blockId: block.id, width: 390 },
+      {
+        blockId: block.id,
+        width: 390,
+        draft: `card:${doc.id}:${block.id}`,
+      },
     );
   }
   function sourceCard(doc: DocHandle, id: string) {
@@ -585,7 +589,10 @@ export function activate(ctx: PluginContext) {
             if (problem) {
               return ctx.ui.notify(problem);
             }
-            const value = (await ctx.ui.input("Question", question))?.trim();
+            const draft = `question:${doc.id}:${block.id}`;
+            const value = (
+              await ctx.ui.input("Question", question, { draft })
+            )?.trim();
             if (!value) {
               return;
             }

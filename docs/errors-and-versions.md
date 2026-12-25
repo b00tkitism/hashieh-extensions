@@ -116,6 +116,7 @@ if (ctx.env.supports("errors")) {
 | `shared-text` | `doc.sharedText`, and `texts` on blocks that were read with their records |
 | `settings-formats` | The formats, `enumNames` and messages of the settings form, and secrets from it |
 | `unsaved-work`     | `ctx.ui.unsavedWork`                                                                                                                                       |
+| `panel-drafts` | `draft` in the options of `ctx.ui.openPanel` and `ctx.ui.input` |
 | `views` | `ctx.ui.views`, `contributes.views`, `onView` events, and a named tab for each `doc.sidebar` slot |
 | `doc-menus` | `menus` and `docs` on commands, and `commands.presentMenu` |
 | `editor-commands` | `multiple`, `group`, `order` and `description` in `editor`, `CommandState` and `refresh` in `commands.present`, `commands.add`, targets for `commands.available`, `kind` on selections, lists in `selection.set`, and `selection.rects` |

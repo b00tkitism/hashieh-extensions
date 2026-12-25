@@ -102,6 +102,26 @@ export interface PanelOptions {
   width?: number;
   /** Always use a sheet at the bottom edge. "auto" does so when it fits. */
   sheet?: boolean;
+  /**
+   * Keep what the user types in this panel. If it was not saved, it is back
+   * when a panel with the same key opens again, also after a reload or an
+   * update of the plugin. A line above the fields says so and offers to start
+   * over. The key names what is edited, such as `note:${doc.id}:${block.id}`.
+   *
+   * Only `panel.close()` and `ui.dismiss()` end the draft, so call them when
+   * the text is saved or the user presses Cancel. It stays after Escape, a
+   * press outside, `panel.dispose()` and the end of the plugin.
+   *
+   * It covers text fields, selects, dates and numbers, by their name or
+   * aria-label, but never passwords, searches, checkboxes or files. A field
+   * that gets its text back fires "input", as if the user had typed it. Fire
+   * "input" yourself after you fill in a field that should be kept. Drafts are
+   * on this device, for this account, and the newest 30 are kept. While there
+   * is no room for one, the app asks before the page closes.
+   *
+   * Hosts without `ctx.env.supports("panel-drafts")` ignore it.
+   */
+  draft?: string;
 }
 export interface NotifyOptions {
   /** "error" is announced at once by screen readers. Default: "info". */
@@ -196,11 +216,21 @@ export interface PanelUI {
    * or given up. It ends when the plugin stops.
    *
    * It does not cover your own panels, which have onBeforeClose, or a phone
-   * that ends the app, so also keep a draft in storage.local. Check
+   * that ends the app, so also keep a draft in storage.local. For fields in a
+   * panel, `draft` in PanelOptions does all of this. Check
    * `ctx.env.supports("unsaved-work")` on older hosts.
    */
   unsavedWork(label: string): Disposable;
-  input(label: string, initial?: string): Promise<string | null>;
+  /**
+   * Ask for one line of text. Resolves to null when the user cancels or closes
+   * it. `draft` keeps the text as in PanelOptions, until the user accepts or
+   * cancels.
+   */
+  input(
+    label: string,
+    initial?: string,
+    options?: { draft?: string },
+  ): Promise<string | null>;
   /**
    * Choose one of a few strings. Text after the last " · " is shown as a
    * detail. Use items instead when labels can repeat or contain that sign.

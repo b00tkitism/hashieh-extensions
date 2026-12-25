@@ -96,7 +96,7 @@ export function activate(ctx: PluginContext) {
     doc.canWrite &&
     !!doc.block(id);
   const edit = (doc: DocHandle, id: string, property?: string) => {
-    ctx.ui.openPanel(property ? "Edit property" : "Add property", (el) => {
+    const mount = (el: HTMLElement) => {
       const form = document.createElement("form");
       form.className = "hsh-properties";
       const field = (name: string, placeholder: string) => {
@@ -187,6 +187,9 @@ export function activate(ctx: PluginContext) {
       };
       el.append(form);
       return { dispose: () => el.replaceChildren() };
+    };
+    ctx.ui.openPanel(property ? "Edit property" : "Add property", mount, {
+      draft: `property:${doc.id}:${id}:${property ?? ""}`,
     });
   };
   const selectProperty = async (arg?: Json) => {

@@ -29,10 +29,17 @@ class Element {
   focus() {
     this.focused = true;
   }
+  dispatchEvent(event) {
+    events.push([this.textContent, this.value, event.type]);
+    this["on" + event.type]?.(event);
+  }
 }
+/** What the host hears of, and keeps as a draft. */
+let events = [];
 
 async function fixture(context, options = {}) {
   globalThis.document = { createElement: () => new Element() };
+  events = [];
   context.after(() => delete globalThis.document);
   const lifetime = new AbortController();
   const commands = new Map();
@@ -95,6 +102,7 @@ async function fixture(context, options = {}) {
   let mount;
   let closed = false;
   let panelElement;
+  let panelOptions;
   const ctx = {
     ai,
     signal: lifetime.signal,
@@ -133,7 +141,8 @@ async function fixture(context, options = {}) {
           },
         ]),
       ),
-      openPanel(_title, render) {
+      openPanel(_title, render, options) {
+        panelOptions = options;
         panelElement = new Element();
         mount = render(panelElement, {
           close() {
@@ -159,6 +168,15 @@ async function fixture(context, options = {}) {
     ctx,
     listeners,
     controls,
+    /** The host fills the fields of a draft in like this. */
+    fill(label, value) {
+      const field = controls.get(label);
+      field.value = value;
+      field.oninput({ isTrusted: false });
+    },
+    get options() {
+      return panelOptions;
+    },
     get closed() {
       return closed;
     },
@@ -244,6 +262,32 @@ test("drafts send only the explicit selection, require a trusted save and preser
   assert.deepEqual(state.schedules.get("schedule:other:card"), unrelated);
   assert.equal(state.schedules.size, 2);
   assert.equal(state.listeners.size, 0);
+});
+
+test("a draft that was not saved can be edited and saved when it is back", async (context) => {
+  const first = await fixture(context);
+  assert.equal(first.options.draft, "ai:doc:source");
+  await first.click("Generate draft");
+  assert.deepEqual(events, [["Question", "Which city?", "input"]]);
+
+  const state = await fixture(context);
+  state.fill("Question", "Which city?");
+  assert.equal(state.controls.get("Save card").disabled, true);
+  state.fill("Answer", "Paris, France");
+  assert.equal(state.controls.get("Question").disabled, false);
+  assert.equal(state.controls.get("Generate draft").disabled, true);
+  await state.click("Save card");
+  assert.equal(state.closed, true);
+  assert.equal(state.metadata.get("answer"), "Paris, France");
+  assert.equal(state.calls.length, 0);
+});
+
+test("starting over offers to generate a draft again", async (context) => {
+  const state = await fixture(context);
+  state.fill("Question", "Which city?");
+  state.fill("Question", "");
+  assert.equal(state.controls.get("Generate draft").disabled, false);
+  assert.equal(state.controls.get("Question").disabled, true);
 });
 
 test("discarding a generated card leaves no metadata or schedule", async (context) => {

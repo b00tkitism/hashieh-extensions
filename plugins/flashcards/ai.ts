@@ -286,7 +286,13 @@ export function registerAIDrafts(ctx: PluginContext) {
           }),
         ];
         ctx.signal.addEventListener("abort", invalidate, { once: true });
-        question.oninput = answer.oninput = refresh;
+        question.oninput = answer.oninput = (event) => {
+          // The host puts back a draft that was not saved, or takes it out.
+          if (!event.isTrusted && !request) {
+            complete = !!(question.value || answer.value);
+          }
+          refresh();
+        };
         stop.onclick = () => request?.abort();
         reject.onclick = () => panel.close();
         generate.onclick = async (event) => {
@@ -323,6 +329,8 @@ export function registerAIDrafts(ctx: PluginContext) {
             status.textContent =
               "Draft ready. Check the facts and edit both fields before saving.";
             refresh();
+            // The host keeps what is in the fields when it hears of it.
+            question.dispatchEvent(new Event("input", { bubbles: true }));
             question.focus();
           } catch (error) {
             if (!disposed && !stale) {
@@ -397,7 +405,11 @@ export function registerAIDrafts(ctx: PluginContext) {
           },
         };
       },
-      { blockId: block.id, width: 440 },
+      {
+        blockId: block.id,
+        width: 440,
+        draft: `ai:${doc.id}:${block.id}`,
+      },
     );
   });
 }

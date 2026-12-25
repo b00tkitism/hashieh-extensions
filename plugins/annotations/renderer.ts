@@ -78,18 +78,28 @@ export function activate(ctx: PluginContext) {
     }
   `,
   );
-  function panel(title: string, render: (body: HTMLElement) => void) {
-    ctx.ui.openPanel(title, (body) => {
-      render(body);
-      return { dispose: () => body.replaceChildren() };
-    });
+  function panel(
+    title: string,
+    render: (body: HTMLElement) => void,
+    options?: { draft: string },
+  ) {
+    ctx.ui.openPanel(
+      title,
+      (body) => {
+        render(body);
+        return { dispose: () => body.replaceChildren() };
+      },
+      options,
+    );
   }
+  /** `draft` names the highlight, so that a note that was not saved is back. */
   function editNote(
+    draft: string,
     initial: string,
     accept: (note: string, color: keyof typeof colors) => string | undefined,
     color: keyof typeof colors = "Yellow",
   ) {
-    panel("Annotation", (body) => {
+    const render = (body: HTMLElement) => {
       const form = document.createElement("form");
       form.className = "hsh-annotation-form";
       const field = ctx.ui.controls.textarea("Annotation", initial);
@@ -161,7 +171,8 @@ export function activate(ctx: PluginContext) {
         }
       };
       body.append(form);
-    });
+    };
+    panel("Annotation", render, { draft });
   }
   ctx.ui.slots.register<Page>("annotations.layer", (el, page) => {
     const layer = document.createElement("div");
@@ -297,6 +308,7 @@ export function activate(ctx: PluginContext) {
                           v ? [v.note] : [],
                         );
                         editNote(
+                          `highlight:${doc.id}:${block.id}:${m.id}`,
                           [...new Set(notes)].join("\n\n"),
                           (note, color) => {
                             const reason = save(
@@ -360,7 +372,7 @@ export function activate(ctx: PluginContext) {
             }
             reset();
             const area = bounds(start, pointAt(layer, end) ?? last);
-            editNote("", (note, color) =>
+            editNote(`highlight:${doc.id}:${block.id}`, "", (note, color) =>
               save({
                 id: crypto.randomUUID(),
                 note,

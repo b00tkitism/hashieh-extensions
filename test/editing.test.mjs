@@ -109,12 +109,16 @@ async function fixture(t, plugin) {
     },
   };
   let panel;
+  const drafts = [];
   const ui = {
     slots: { register: (id, mount) => slots.set(id, mount) },
     injectStyle() {},
     registerBlockMarkers: () => ({ set() {} }),
     confirm: async () => true,
-    input: async () => "Draft",
+    input: async (_label, _initial, options) => {
+      drafts.push(options?.draft);
+      return "Draft";
+    },
     notify: (message) => notices.push(message),
     controls: {
       field: (label, options) =>
@@ -134,7 +138,8 @@ async function fixture(t, plugin) {
       element.close();
       return true;
     },
-    openPanel(_, mount) {
+    openPanel(_, mount, options) {
+      drafts.push(options?.draft);
       panel = new Element("dialog");
       const current = panel;
       return mount(current, {
@@ -173,6 +178,7 @@ async function fixture(t, plugin) {
     onDispose: (fn) => t.after(fn),
   });
   return {
+    drafts,
     presenters,
     schedules,
     notifyStorage: (keys) => changed(keys),
@@ -278,6 +284,29 @@ test("a refused property change shows its message without a class name", async (
     find((el) => el.role === "alert").textContent,
     "Read-only document",
   );
+});
+
+test("what a person types is kept as a draft of the thing that it is for", async (t) => {
+  const block = await fixture(t, "workbench");
+  await block.command("workbench.properties");
+  assert.equal(block.drafts.at(-1), "property:d:b:");
+  block.metadata.set("Orbit", 1);
+  await block.command("workbench.inspect");
+  await block.click("Edit");
+  assert.equal(block.drafts.at(-1), "property:d:b:Orbit");
+
+  const card = await fixture(t, "flashcards");
+  card.block.text = "";
+  await card.command("flashcards.add");
+  assert.equal(card.drafts.at(-1), "card:d:b");
+  card.block.text = "Answer";
+  card.workspace.set("deck", {
+    "d:b": { doc: "d", block: "b", state: { due: "2026-01-01" } },
+  });
+  card.metadata.set("question", "Original");
+  await card.command("flashcards.edit");
+  await card.click("Edit question");
+  assert.equal(card.drafts.at(-1), "question:d:b");
 });
 
 test("Trash updates the badge, queue and Manage without changing the saved deck", async (t) => {
@@ -421,7 +450,7 @@ test("an open card cannot reset a later review or edit or remove a changed sourc
 });
 
 test("a PDF dialog protects the selected highlight and merges unrelated edits", async (t) => {
-  const { click, slots, metadata, block, doc, find } = await fixture(
+  const { click, slots, metadata, block, doc, drafts, find } = await fixture(
     t,
     "annotations",
   );
@@ -451,6 +480,7 @@ test("a PDF dialog protects the selected highlight and merges unrelated edits", 
   await click("Edit note");
   const input = find((el) => el.tag === "dialog");
   assert.equal(find((el) => el.tag === "textarea").value, original.note);
+  assert.equal(drafts.at(-1), "highlight:d:b:mark");
   await click("Cancel");
   assert.equal(input.closed, true);
   assert.equal(details.closed, undefined);
