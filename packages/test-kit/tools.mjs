@@ -30,13 +30,13 @@ export function createTools(peer, prepareAIEdit) {
     return review.controls;
   };
   function cancel() {
-    epoch++;
     session.abort();
     session = new AbortController();
-    if (identity) runtime?.proposals?.cancel(identity.clientId, identity.sessionId);
   }
   function detach() {
+    epoch++;
     cancel();
+    if (identity) runtime?.proposals?.endSession(identity.sessionId);
     for (const id of reviews.keys()) forget(id);
     runtime = undefined;
     identity = undefined;
@@ -75,6 +75,7 @@ export function createTools(peer, prepareAIEdit) {
       const host = current();
       return host.ai.list(place(options));
     },
+    // Like the app: Stop ends a call that runs. What a finished one proposed stays.
     async invoke(tool, input, options = {}) {
       const host = current();
       if (!peer.online) throw unavailable("offline");
@@ -83,25 +84,32 @@ export function createTools(peer, prepareAIEdit) {
       }
       const revision = epoch;
       const before = changes;
-      const signals = [session.signal];
-      if (options.signal) signals.push(options.signal);
-      return host.ai.invoke(
-        {
-          ...place(options),
-          show: options.onDisplay,
-          signal: AbortSignal.any(signals),
-          requestId: options.requestId ?? crypto.randomUUID(),
-          current: (scope = "editor") =>
-            runtime === host &&
-            epoch === revision &&
-            peer.online &&
-            !peer.closed &&
-            (scope === "session" || changes[scope] === before[scope]),
-        },
-        tool.id,
-        tool.revision,
-        input,
-      );
+      const call = new AbortController();
+      const signals = [session.signal, options.signal].filter(Boolean);
+      const stop = () => call.abort();
+      if (signals.some(({ aborted }) => aborted)) stop();
+      for (const signal of signals) signal.addEventListener("abort", stop);
+      try {
+        return await host.ai.invoke(
+          {
+            ...place(options),
+            show: options.onDisplay,
+            signal: call.signal,
+            requestId: options.requestId ?? crypto.randomUUID(),
+            current: (scope = "editor") =>
+              runtime === host &&
+              epoch === revision &&
+              peer.online &&
+              !peer.closed &&
+              (scope === "session" || changes[scope] === before[scope]),
+          },
+          tool.id,
+          tool.revision,
+          input,
+        );
+      } finally {
+        for (const signal of signals) signal.removeEventListener("abort", stop);
+      }
     },
     proposal(id) {
       return current().proposals.state(id);

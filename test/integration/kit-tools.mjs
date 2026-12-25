@@ -223,18 +223,18 @@ test("proposal fixtures use actual preparation and confirmation with Undo/Redo a
   assert.equal(peer.doc.block("first").text, "Hi world");
 });
 
-test("rejected and cancelled proposals never mutate a document or leave actionable controls", async (context) => {
+test("a rejected proposal never mutates a document, and one made before Stop can still be reviewed", async (context) => {
   const { editor, propose } = await setup(context);
   const rejected = await propose();
   const review = editor.tools.review(rejected.proposalId);
   review.reject();
   assert.equal(review.state().status, "rejected");
   await assert.rejects(review.approve(), { code: "stale_proposal" });
-  const cancelled = await propose();
+  const stopped = await propose();
   editor.tools.cancel();
-  assert.equal(editor.tools.proposal(cancelled.proposalId).status, "rejected");
-  assert.equal(editor.tools.review(cancelled.proposalId), undefined);
   assert.equal(editor.doc.block("first").text, "Hello world");
+  const kept = editor.tools.review(stopped.proposalId);
+  assert.equal((await kept.approve()).status, "applied");
 });
 
 test("proposal fixture expiration uses the real single-use deadline", async (context) => {

@@ -649,12 +649,11 @@ without Markdown, and cannot check that it is true. `onSettled` works for
 ### How long a proposal is valid
 
 A proposal of the chat waits for five minutes. It stays valid while the user
-scrolls, selects, types elsewhere, asks a follow-up question, or other people edit
-other places. It ends when:
+scrolls, selects, types elsewhere, presses Stop, asks a follow-up question, or other
+people edit other places. It ends when:
 
 - something that it changes or stands beside changes, is locked or is removed;
 - the user opens another note, or leaves or closes the chat;
-- the user presses Stop while the answer that made it is still running;
 - the account, workspace, permission, plugin or tool changes.
 
 A request of `ctx.ai.review` does not depend on the open note or on a chat. Each

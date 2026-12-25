@@ -185,6 +185,7 @@ export interface TestTools {
   review(id: string): TestReview | undefined;
   /** The open reviews, also those that a plugin asked for with `ctx.ai.review`. */
   reviews(): TestReview[];
+  /** As the Stop button: ends running calls. Finished proposals can still be reviewed. */
   cancel(): void;
   /**
    * As if this changed in the editor. "session" is the account or the note, and

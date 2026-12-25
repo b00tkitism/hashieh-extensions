@@ -520,7 +520,8 @@ plugin's production `PluginContext`.
 `reviews()` lists the open reviews, also those that a plugin asked for with
 `ctx.ai.review`. `undo()` of an approved review is the Undo button of the dialog.
 
-`tools.cancel()` represents Stop and rejects pending proposals. `tools.invalidate()`
+`tools.cancel()` represents Stop: running calls end, and what they proposed before
+can still be reviewed. `tools.invalidate()`
 simulates a change of the editor, such as a scroll, which voids a call that is
 preparing an edit. Finished proposals stay, as long as what they change is the same.
 `invalidate("document")`, `invalidate("selection")` and `invalidate("session")`
