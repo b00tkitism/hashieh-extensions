@@ -212,6 +212,32 @@ test("signed releases are verified and keep their signature", async (t) => {
   assert.equal(entry().releases[0].signature, signature);
   readIndexedPackage(out, entry());
 
+  // Beside a notice for old apps, each release still has its own signature.
+  const data = join(dir, "data");
+  await mkdir(data);
+  await writeFile(
+    join(data, "selection.json"),
+    JSON.stringify({ web: { [id]: "enabled" } }),
+  );
+  const app = marketplace({
+    token: randomBytes(32).toString("hex"),
+    data,
+    roots: [out],
+    noticeForOldApps: true,
+  });
+  await new Promise((resolve) => app.listen(0, "127.0.0.1", resolve));
+  t.after(() => app.close());
+  const index = `http://127.0.0.1:${app.address().port}/web/plugins/index.json`;
+  const [listed] = await (await fetch(index)).json();
+  assert.equal(listed.signature, undefined);
+  assert.deepEqual(
+    listed.releases.map((release) => [release.version, release.signature]),
+    [
+      ["1.1.0", entry().signature],
+      ["1.0.0", signature],
+    ],
+  );
+
   const forged = entry();
   forged.signature = forged.releases[0].signature;
   assert.throws(() => readIndexedPackage(out, forged), /does not match/);

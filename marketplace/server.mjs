@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 import {
   encodeCatalog,
   limits,
+  maxReleases,
   readBounded,
   readIndexedPackage,
 } from "create-affine-plugin/catalog.mjs";
@@ -77,6 +78,50 @@ export function loadCatalog(roots) {
   return packages;
 }
 
+const oldAppText =
+  "This app is too old for the new version of this plugin. Install the new app to use it again. Nothing is lost: your notes and what the plugin saved are still there. \u2014 " +
+  "این برنامه برای نسخهٔ تازهٔ این افزونه قدیمی است. برنامهٔ تازه را نصب کنید تا افزونه برگردد. چیزی از دست نرفته است.";
+
+/**
+ * Apps from before SDK 1.0 read only the descriptor itself and cannot show the
+ * manifests of today. They get one that they can show and never run, because
+ * it asks for a plugin API that they do not have. Other clients choose from
+ * `releases`, which has the plugin itself. Its signature goes along: it covers
+ * the ID, the version and the files, wherever they are listed.
+ *
+ * Leave this out again when nobody uses such an app any more. Until then it
+ * takes the place of the oldest of the `maxReleases` releases.
+ */
+function withNoticeForOldApps({ entry, manifest }) {
+  const { id, version, zipSha256, revoked, releases = [] } = entry;
+  const { name, icon, sdkVersion, engines, platforms } = manifest;
+  const notice = {
+    ...{ id, name, icon, version, platforms, apiVersion: "^2.0.0" },
+    ...{ tier: "stable", main: "dist/renderer.js" },
+    ...{ description: oldAppText, changelog: oldAppText },
+  };
+  const bytes = new Map([
+    ["affine-plugin.json", Buffer.from(JSON.stringify(notice))],
+    ["dist/renderer.js", Buffer.from("export {};\n")],
+  ]);
+  const files = Object.fromEntries(
+    [...bytes].map(([file, body]) => [file, sha(body)]),
+  );
+  const { files: own, sha256, signature } = entry;
+  const current = { version, sdkVersion, engines, platforms };
+  const listed = [
+    { ...current, files: own, sha256, signature },
+    ...releases,
+  ].slice(0, maxReleases);
+  return {
+    bytes,
+    entry: {
+      ...{ id, version, sdkVersion: "0.0.0", zipSha256, revoked },
+      ...{ files, sha256: files["dist/renderer.js"], releases: listed },
+    },
+  };
+}
+
 /** Checks a selection and returns the manifests in it, by plugin ID. */
 function validate(packages, state) {
   const selection = state?.web;
@@ -134,14 +179,27 @@ function validate(packages, state) {
   );
 }
 
-export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
+export function marketplace({
+  token,
+  data,
+  roots = [join(here, "catalog")],
+  noticeForOldApps = false,
+}) {
   if (typeof token !== "string" || token.length < 32 || /\s/.test(token)) {
     throw Error(
       "Set MARKET_ADMIN_TOKEN to a random secret of at least 32 characters.",
     );
   }
   const packages = loadCatalog(roots);
-  const entries = [...packages.values()].map(({ entry }) => entry);
+  const notices = new Map(
+    [...packages].flatMap(([id, plugin]) =>
+      noticeForOldApps ? [[id, withNoticeForOldApps(plugin)]] : [],
+    ),
+  );
+  const entries = [...packages.values()].map(
+    ({ entry }) => notices.get(entry.id)?.entry ?? entry,
+  );
+  encodeCatalog(entries);
   const site = new Map(
     ["index.html", "store.css", "store.js"].map((file) => [
       "/" + file,
@@ -322,7 +380,11 @@ export function marketplace({ token, data, roots = [join(here, "catalog")] }) {
           ? []
           : earlier
             ? selected.releases.filter(({ entry }) => entry.path === folder)
-            : [selected, ...(digest === null ? [] : selected.releases)];
+            : [
+                selected,
+                ...(digest === null ? [] : selected.releases),
+                ...(notices.has(id) ? [notices.get(id)] : []),
+              ];
         const found =
           enabled[id] === "enabled" &&
           releases.find(
@@ -361,6 +423,7 @@ if (
   const server = marketplace({
     token,
     roots,
+    noticeForOldApps: process.env.MARKET_NOTICE_FOR_OLD_APPS === "1",
     data: process.env.MARKET_DATA ?? join(here, "data"),
   });
   server.listen(

@@ -6,6 +6,7 @@ import { mkdtemp, cp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { unzipSync, zipSync } from "fflate";
+import semver from "semver";
 import { packagePlugin } from "../../packages/cli/build.mjs";
 import { loadCatalog, marketplace } from "../server.mjs";
 import { editorAssets } from "../../addons/excalidraw/assets.ts";
@@ -18,11 +19,16 @@ const headers = {
   Authorization: "Bearer " + token,
   "Content-Type": "application/json",
 };
-async function setup(t, catalogs = roots) {
+async function setup(t, catalogs = roots, options = {}) {
   const data = await mkdtemp(join(tmpdir(), "market-"));
   t.after(() => rm(data, { recursive: true, force: true }));
   async function start() {
-    const app = marketplace({ token, data, roots: catalogs });
+    const app = marketplace({
+      token,
+      data,
+      roots: catalogs,
+      ...options,
+    });
     await new Promise((resolve) => app.listen(0, "127.0.0.1", resolve));
     t.after(() => app.close());
     const get = (path, options) =>
@@ -90,6 +96,59 @@ test("operator catalogs reject conflicting availability and ambiguous descriptor
     await writeFile(index, JSON.stringify(data));
     assert.throws(() => loadCatalog([dir]), /Invalid|selection/);
   }
+});
+
+test("apps from before SDK 1.0 can be told to update, and others get the plugin", async (t) => {
+  const plain = await setup(t);
+  const { get, change } = await setup(t, roots, { noticeForOldApps: true });
+  const read = async (from) => (await from("/web/plugins/index.json")).json();
+  const own = new Map(
+    (await read(plain.get)).map((entry) => [entry.id, entry]),
+  );
+  const entries = await read(get);
+  assert.equal(entries.length, own.size);
+  const file = async ({ id, files }, name) => {
+    const response = await get(`/plugins/${id}/${name}?sha256=${files[name]}`);
+    const body = Buffer.from(await response.arrayBuffer());
+    assert.equal(
+      createHash("sha256").update(body).digest("hex"),
+      files[name],
+      `${id}/${name}`,
+    );
+    return body;
+  };
+  for (const entry of entries) {
+    // No client of today runs the descriptor itself.
+    assert.equal(entry.sdkVersion, "0.0.0");
+    assert.equal(entry.variants, undefined);
+    const notice = JSON.parse(await file(entry, "affine-plugin.json"));
+    // What the app of that time checked before it showed anything.
+    assert.equal(notice.id, entry.id);
+    assert.equal(notice.version, entry.version);
+    assert.equal(notice.sdkVersion, undefined);
+    assert.equal(notice.capabilities, undefined);
+    assert.ok(notice.description.length <= 400);
+    // Its plugin API was 1.4, so it never offers to run this.
+    assert.equal(semver.satisfies("1.4.0", notice.apiVersion), false);
+    const code = String(await file(entry, "dist/renderer.js"));
+    assert.equal(code, "export {};\n");
+    const [current] = entry.releases;
+    assert.deepEqual(current.files, own.get(entry.id).files);
+    const manifest = JSON.parse(
+      await file({ id: entry.id, ...current }, "affine-plugin.json"),
+    );
+    for (const key of ["version", "sdkVersion", "platforms"]) {
+      assert.deepEqual(current[key], manifest[key], key);
+    }
+    await file({ id: entry.id, ...current }, "dist/renderer.js");
+  }
+  await change(graph, "disabled");
+  const off = entries.find(({ id }) => id === graph);
+  const name = "affine-plugin.json";
+  const { status } = await get(
+    `/plugins/${graph}/${name}?sha256=${off.files[name]}`,
+  );
+  assert.equal(status, 404);
 });
 
 test("two published plugins cannot define the same command", async (t) => {
