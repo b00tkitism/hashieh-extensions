@@ -1,4 +1,5 @@
 import type { Block, DocHandle } from "@affine-ext/api";
+import { readQuestion } from "./halves";
 
 export type Cloze = { text: string; offset: number };
 
@@ -15,14 +16,14 @@ export function mask(text: string, gap: Cloze) {
 }
 
 export function content(doc: DocHandle, block: Block) {
-  const ext = doc.records(block.id);
-  const question = String(ext.get("question") ?? "");
-  const gap = ext.get("cloze") as Cloze | undefined;
+  const saved = readQuestion(doc.records(block.id));
+  const question = String(saved.question ?? "");
+  const gap = saved.cloze;
   if (gap) {
     const front = mask(block.text, gap);
     return { question: front ?? question, answer: block.text, invalid: !front };
   }
-  if (ext.get("children")) {
+  if (saved.children) {
     const seen = new Set([block.id]);
     const lines: string[] = [];
     function walk(parent: Block, depth: number) {
@@ -37,19 +38,19 @@ export function content(doc: DocHandle, block: Block) {
       }
     }
     walk(block, 0);
-    const prompt = String(ext.get("prompt") ?? block.text);
+    const prompt = String(saved.prompt ?? block.text);
     return {
       question: prompt,
       answer: lines.join("\n"),
       invalid: !lines.length || !prompt.trim(),
     };
   }
-  const answer = ext.get("answer");
+  const { answer } = saved;
   if (typeof answer === "string") {
     return {
       question,
       answer,
-      invalid: !answer.trim() || ext.get("answerSource") !== block.text,
+      invalid: !answer.trim() || saved.answerSource !== block.text,
     };
   }
   return { question, answer: block.text, invalid: !block.text.trim() };

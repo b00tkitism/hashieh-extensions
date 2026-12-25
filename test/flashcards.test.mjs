@@ -13,6 +13,11 @@ const { mask, content } = await import(
     Buffer.from(outputFiles[0].contents).toString("base64")
 );
 
+const records = (entries) => ({
+  get: (name) => entries[name],
+  entries: () => entries,
+});
+
 test("cloze uses the selected occurrence even with non-BMP text and identical answers", () => {
   const text = "🍎 red and red";
   assert.equal(
@@ -37,9 +42,7 @@ test("card follows child edits and never follows a circular child list indefinit
   const b = { id: "b", text: "Blue", children: ["p"] };
   const doc = {
     block: (id) => ({ a, b, p: parent })[id],
-    records: () => ({
-      get: (name) => (name === "children" ? true : undefined),
-    }),
+    records: () => records({ question: "Which colours?", children: true }),
   };
   assert.deepEqual(content(doc, parent), {
     question: "Which colours?",
@@ -57,7 +60,7 @@ test("AI answers preserve source text and become stale when their source changes
     ["question", "Capital?"], ["answer", "Paris"],
     ["answerSource", "Paris is the capital of France."],
   ]);
-  const doc = { records: () => ({ get: (key) => fields.get(key) }) };
+  const doc = { records: () => records(Object.fromEntries(fields)) };
   const block = { id: "source", text: "Paris is the capital of France." };
   assert.deepEqual(content(doc, block), { question: "Capital?", answer: "Paris", invalid: false });
   block.text = "Changed source";

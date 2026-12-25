@@ -52,6 +52,7 @@ async function fixture(context, options = {}) {
     delete: (name) => entries.delete(name),
     entries: () => structuredClone(Object.fromEntries(entries)),
   });
+  const delivered = { whenSynced: async () => {} };
   const block = { id: "source", text: "Paris is the capital of France." };
   const workspace = { id: "workspace", activeDocId: "doc" };
   let selected = {
@@ -73,6 +74,7 @@ async function fixture(context, options = {}) {
       callback();
     },
     onDidChange: (callback) => subscribe("source", callback),
+    ...delivered,
   };
   const ai = {
     availability: async () => ({ available: true }),
@@ -111,7 +113,12 @@ async function fixture(context, options = {}) {
       onDidChangeActive: (callback) => subscribe("active", callback),
     },
     storage: {
-      workspace: { ...storage(schedules), canWrite: !options.readOnly },
+      workspace: {
+        ...storage(schedules),
+        ...delivered,
+        canWrite: !options.readOnly,
+      },
+      device: storage(new Map()),
     },
     ui: {
       notify: (message) => notices.push(message),
@@ -222,11 +229,17 @@ test("drafts send only the explicit selection, require a trusted save and preser
   await state.click("Save card");
   assert.equal(state.closed, true);
   assert.equal(state.block.text, original);
-  assert.deepEqual(Object.fromEntries(state.metadata), {
+  const [, , , [name, { created, ...whole }]] = state.metadata;
+  assert.match(name, /^card:/);
+  state.metadata.delete(name);
+  const question = {
     question: "Edited question?",
     answer: "Edited answer",
     answerSource: original,
-  });
+  };
+  assert.deepEqual(Object.fromEntries(state.metadata), question);
+  assert.deepEqual(whole, { ...question, doc: "doc", block: "source" });
+  assert.equal(created, state.schedules.get("schedule:doc:source").created);
   assert.equal(state.schedules.get("schedule:doc:source").state.reps, 0);
   assert.deepEqual(state.schedules.get("schedule:other:card"), unrelated);
   assert.equal(state.schedules.size, 2);
@@ -414,7 +427,7 @@ test("a change of the source stops a request to a newer server", async (context)
     yield { type: "object", value: { question: "Late?", answer: "Late" } };
   };
   await state.click("Generate draft");
-  assert.match(state.status, /Source or permissions changed/);
+  assert.match(state.status, /Source changed/);
   assert.equal(state.controls.get("Question").value, "");
   assert.equal(state.controls.get("Save card").disabled, true);
 });

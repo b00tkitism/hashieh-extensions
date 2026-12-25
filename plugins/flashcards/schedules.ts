@@ -25,6 +25,16 @@ const reviews = "review:";
 const personal = ({ storage: { user } }: Context) =>
   user?.canWrite ? user : undefined;
 
+export const cardKey = (doc: string, block: string) => `${doc}:${block}`;
+
+/** Which card an entry in the workspace is about, also if it was removed. */
+export function placeOf(name: string) {
+  const end = name.lastIndexOf(":");
+  return name.startsWith(prefix) && end >= prefix.length
+    ? { doc: name.slice(prefix.length, end), block: name.slice(end + 1) }
+    : undefined;
+}
+
 export function scheduleChanged(keys: string[]) {
   return keys.some(
     (key) =>
@@ -59,7 +69,8 @@ export function readOnly(ctx: Context, doc: Pick<DocHandle, "canWrite">) {
 
 // The question is in the note and the card in the workspace, which can have
 // different rights. Change the card first and take that back if the note
-// cannot follow, so that neither is there without the other.
+// cannot follow, so that neither is there without the other. What only shows
+// later is for halves.ts.
 function together(
   ctx: Context,
   key: string,
@@ -85,10 +96,10 @@ export function createCard(
   ctx: Context,
   key: string,
   card: Pick<Card, "doc" | "block" | "state">,
-  note: () => void = () => {},
+  note: (created: string) => void = () => {},
 ) {
   const created = new Date().toISOString();
-  together(ctx, key, { ...card, created }, note);
+  together(ctx, key, { ...card, created }, () => note(created));
 }
 
 export function saveReview(
@@ -123,7 +134,7 @@ export function readDeck(storage: ObservableStorage): Deck {
   for (const [key, card] of Object.entries(
     (entries.deck ?? {}) as unknown as Deck,
   )) {
-    if (card?.state && key === `${card.doc}:${card.block}`) {
+    if (card?.state && key === cardKey(card.doc, card.block)) {
       cards[key] = card;
     }
   }
@@ -135,7 +146,7 @@ export function readDeck(storage: ObservableStorage): Deck {
     const card = value as Card | null;
     if (card === null) {
       delete cards[key];
-    } else if (card?.state && key === `${card.doc}:${card.block}`) {
+    } else if (card?.state && key === cardKey(card.doc, card.block)) {
       cards[key] = card;
     }
   }

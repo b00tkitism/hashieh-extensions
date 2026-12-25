@@ -2,6 +2,7 @@ import type { Json, PluginContext } from "@affine-ext/api";
 import { createEmptyCard } from "ts-fsrs";
 import { source, target } from "../../shared/blocks";
 import { active } from "../../shared/ui";
+import { clearQuestion, savePair, writeQuestion } from "./halves";
 import { createCard, openDeck, readOnly } from "./schedules";
 
 const sourceLimit = 8192;
@@ -254,7 +255,8 @@ export function registerAIDrafts(ctx: PluginContext) {
           stale = true;
           request?.abort();
           status.textContent =
-            "Source or permissions changed. Discard this draft and reopen the block.";
+            readOnly(ctx, doc) ??
+            "Source changed. Discard this draft and reopen the block.";
           refresh();
         };
         const check = () => {
@@ -355,18 +357,28 @@ export function registerAIDrafts(ctx: PluginContext) {
           saved = true;
           refresh();
           try {
-            createCard(
+            const draft = {
+              question: question.value.trim(),
+              answer: answer.value.trim(),
+              answerSource: block.text,
+            };
+            savePair(
               ctx,
-              key,
-              { doc: doc.id, block: block.id, state: createEmptyCard() },
+              workspace,
+              doc,
               () =>
-                doc.transact(() => {
-                  records.set("question", question.value.trim());
-                  records.set("answer", answer.value.trim());
-                  records.set("answerSource", block.text);
-                }),
+                createCard(
+                  ctx,
+                  key,
+                  { doc: doc.id, block: block.id, state: createEmptyCard() },
+                  (created) =>
+                    doc.transact(() => {
+                      clearQuestion(records);
+                      writeQuestion(doc, block.id, draft, created);
+                    }),
+                ),
+              "Card saved. Source text unchanged.",
             );
-            ctx.ui.notify("Card saved. Source text unchanged.");
             panel.close();
           } catch {
             invalidate();

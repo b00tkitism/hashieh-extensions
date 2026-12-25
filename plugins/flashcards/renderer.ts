@@ -1,5 +1,6 @@
 import { fsrs, createEmptyCard, Rating } from "ts-fsrs";
 import type {
+  Disposable,
   DocHandle,
   Json,
   PluginContext,
@@ -16,6 +17,17 @@ import {
 import { locate, source, target } from "../../shared/blocks";
 import { content, mask } from "./content";
 import { registerAIDrafts } from "./ai";
+import {
+  addEntries,
+  clearQuestion,
+  finish,
+  keepWhole,
+  otherQuestions,
+  readQuestion,
+  savePair,
+  showQuestion,
+  writeQuestion,
+} from "./halves";
 import {
   createCard,
   openDeck,
@@ -98,6 +110,8 @@ export function activate(ctx: PluginContext) {
   ctx.commands.present("flashcards.ai", (at) =>
     cardKeys.has(`${at.doc}:${at.id}`) ? false : "Draft flashcard with AI",
   );
+  // Notes that this account may no longer read. docs.list still has them.
+  const refused = new Set<string>();
   // Keep the entire saved deck for Restore. Only project visible notes into
   // the sidebar and review UI; missing blocks in visible notes remain editable.
   function visibleCards(cards: Deck, docId?: string) {
@@ -106,13 +120,23 @@ export function activate(ctx: PluginContext) {
       return [];
     }
     const visible = new Set(ctx.docs.list(ws));
+    refused.forEach((id) => visible.delete(id));
     return Object.entries(cards).filter(
       ([, c]) => visible.has(c.doc) && (docId === undefined || c.doc === docId),
     );
   }
   function onInvalidate(ws: Workspace, fn: (id: string) => void) {
-    return ctx.docs.onDidChange(ws, ({ docId, added, changed, removed }) => {
+    return ctx.docs.onDidChange(ws, (change) => {
+      const { docId, added, changed, removed } = change;
       if (!added.length && !changed.length && !removed.length) {
+        if (change.kind === "access") {
+          const isListed = ctx.docs.list(ws).includes(docId);
+          if (isListed && ctx.docs.title(ws, docId) === undefined) {
+            refused.add(docId);
+          } else {
+            refused.delete(docId);
+          }
+        }
         fn(docId);
       }
     });
@@ -167,16 +191,49 @@ export function activate(ctx: PluginContext) {
       },
     };
   }
+  let onScreen: { id: string; dispose(): void } | undefined;
+  async function follow() {
+    const ws = ctx.workspaces.current;
+    const id = ws?.activeDocId;
+    if (id === onScreen?.id) {
+      return;
+    }
+    onScreen?.dispose();
+    onScreen = undefined;
+    if (!ws || !id) {
+      return;
+    }
+    let stop: (() => void) | undefined;
+    const current = (onScreen = { id, dispose: () => stop?.() });
+    const doc = await ctx.docs.get(ws, id);
+    // The host frees a note after its last handle. The types do not have it.
+    const release = () => (doc as Partial<Disposable>).dispose?.();
+    if (onScreen !== current || ctx.signal.aborted) {
+      return release();
+    }
+    const watching = keepWhole(ctx, doc);
+    stop = () => {
+      watching.dispose();
+      release();
+    };
+  }
+  const followed = () => {
+    update();
+    follow().catch((error) => ctx.log.warn("Flashcards of a note", error));
+  };
   function watch(ws: Workspace) {
+    refused.clear();
     // Document subscriptions automatically end on workspace close.
     watchCards(ws, update);
-    update();
+    followed();
+    finish(ctx, ws).catch((error) => ctx.log.warn("Unfinished card", error));
   }
+  ctx.onDispose(() => onScreen?.dispose());
   const timer = setInterval(update, 60000);
   ctx.onDispose(() => clearInterval(timer));
   ctx.workspaces.onDidOpen(watch);
-  ctx.workspaces.onDidClose(update);
-  ctx.docs.onDidChangeActive(update);
+  ctx.workspaces.onDidClose(followed);
+  ctx.docs.onDidChangeActive(followed);
   const saved = (keys: string[]) => {
     if (scheduleChanged(keys)) {
       update();
@@ -194,12 +251,14 @@ export function activate(ctx: PluginContext) {
     JSON.stringify(doc.records(id).entries());
   async function compose(arg?: Json, edit = false) {
     const at = target(ctx, arg);
+    const ws = ctx.workspaces.current!;
     const doc = await active(ctx);
     const block = await source(ctx, doc, at);
     if (!block) {
       return;
     }
     const key = `${doc.id}:${block.id}`;
+    addEntries(ctx, doc, [block.id]);
     if (deck()[key]) {
       return editCard(key);
     }
@@ -227,34 +286,39 @@ export function activate(ctx: PluginContext) {
       throw Error("Selection changed. Select the answer again.");
     }
     const store = (question: string, answer?: string) => {
+      const problem = readOnly(ctx, doc);
+      if (problem) {
+        throw Error(problem);
+      }
       if (
         ctx.signal.aborted ||
         ctx.workspaces.current?.activeDocId !== doc.id ||
-        !doc.canWrite ||
         doc.block(block.id)?.text !== block.text ||
         metadata(doc, block.id) !== original ||
         deck()[key]
       ) {
         throw Error("Source changed. Reopen this block to make the card.");
       }
-      const write = () =>
+      const write = (created: string) =>
         doc.transact(() => {
           if (answer) {
             doc.setText(block.id, answer);
           }
-          ext.set("question", question);
-          if (gap) {
-            ext.set("cloze", gap);
-          }
-          if (children) {
-            ext.set("children", true);
-          }
+          clearQuestion(ext);
+          writeQuestion(
+            doc,
+            block.id,
+            { question, cloze: gap, children: children || undefined },
+            created,
+          );
         });
-      createCard(
+      const entry = { doc: doc.id, block: block.id, state: createEmptyCard() };
+      savePair(
         ctx,
-        key,
-        { doc: doc.id, block: block.id, state: createEmptyCard() },
-        write,
+        ws,
+        doc,
+        () => createCard(ctx, key, entry, write),
+        "Card saved",
       );
       const current = ctx.selection.get();
       if (
@@ -271,7 +335,6 @@ export function activate(ctx: PluginContext) {
           length: 0,
         });
       }
-      ctx.ui.notify("Card saved");
     };
     if (front) {
       return store(front);
@@ -328,13 +391,45 @@ export function activate(ctx: PluginContext) {
     }
     return { doc, block, metadata: metadata(doc, id), ...content(doc, block) };
   }
-  /** Without a card, `absent` tells whether the source may still arrive. */
+  /** Without a card, `missing` says why. */
   async function read(ws: Workspace, entry: Card) {
-    const doc = await ctx.docs.get(ws, entry.doc);
+    let doc: DocHandle;
+    try {
+      doc = await ctx.docs.get(ws, entry.doc);
+    } catch (error) {
+      if ((error as { code?: unknown }).code !== "permission_denied") {
+        throw error;
+      }
+      refused.add(entry.doc);
+      update();
+      return { missing: "refused" } as const;
+    }
     const card = sourceCard(doc, entry.block);
+    if (card) {
+      return { card };
+    }
     // Hosts before SDK feature "doc-reads" do not know.
-    return { card, absent: !card && doc.ready === false };
+    if (doc.ready === false) {
+      return { missing: "note" } as const;
+    }
+    const missing = doc.block(entry.block) ? "question" : "line";
+    return { missing } as const;
   }
+  const absences = {
+    refused: [
+      "No access",
+      "You no longer have access to the note of this card.",
+    ],
+    note: [
+      "Not downloaded yet",
+      "The note of this card is not on this device. The card appears here once it is.",
+    ],
+    question: [
+      "Question not here yet",
+      "The line is there, but the question has not reached this device. It may come later. If not, the card goes away by itself.",
+    ],
+    line: ["Source block removed", ""],
+  } as const;
   // Both the FSRS schedule and the live answer can change while a dialog
   // is open. Only compare this card, so unrelated reviews can still merge.
   function unchanged(
@@ -362,7 +457,12 @@ export function activate(ctx: PluginContext) {
     if (!ws || !entry || !ctx.docs.list(ws).includes(entry.doc)) {
       return;
     }
-    const { card, absent } = await read(ws, entry);
+    const { card, missing } = await read(ws, entry);
+    if (missing === "refused") {
+      return ctx.ui.notify(absences.refused[1]);
+    }
+    // The missing part can arrive while the dialog is open.
+    const awaited = missing === "note" || missing === "question";
     if (ctx.signal.aborted || ws.id !== ctx.workspaces.current?.id) {
       return;
     }
@@ -375,11 +475,18 @@ export function activate(ctx: PluginContext) {
         close();
       };
       const stop = ctx.workspaces.onDidClose(invalidate);
-      const changes = absent
+      const arrived = async () => {
+        const isHere =
+          missing === "note" || (await read(ws, entry)).missing !== missing;
+        if (isHere && !stale) {
+          invalidate();
+          await editCard(key);
+        }
+      };
+      const changes = awaited
         ? ctx.docs.onDidChange(ws, ({ docId }) => {
             if (docId === entry.doc && !stale) {
-              invalidate();
-              void editCard(key).catch(ctx.log.error);
+              void arrived().catch(ctx.log.error);
             }
           })
         : onInvalidate(ws, (id) => {
@@ -406,6 +513,16 @@ export function activate(ctx: PluginContext) {
       if (card) {
         const { doc, block, question, answer } = card;
         const ext = doc.records(block.id);
+        const change = (write: () => void) => {
+          const problem = readOnly(ctx, doc);
+          if (problem) {
+            return ctx.ui.notify(problem);
+          }
+          if (guard()) {
+            doc.transact(write);
+            close();
+          }
+        };
         el.append(
           element("h4", question),
           element("p", answer, "hsh-source"),
@@ -421,26 +538,26 @@ export function activate(ctx: PluginContext) {
         );
         controls.append(
           action("Edit question", async () => {
-            if (!doc.canWrite) {
-              return ctx.ui.notify(readOnly(ctx, doc)!);
+            const problem = readOnly(ctx, doc);
+            if (problem) {
+              return ctx.ui.notify(problem);
             }
             const value = (await ctx.ui.input("Question", question))?.trim();
-            if (!value || !guard()) {
+            if (!value) {
               return;
             }
-            doc.transact(() => {
-              ext.set("question", value);
-              ext.delete("cloze");
-              if (card.invalid) {
-                ext.delete("children");
-                ext.delete("answer");
-                ext.delete("answerSource");
-              }
-              if (ext.get("children")) {
-                ext.set("prompt", value);
-              }
-            });
-            close();
+            const { children, answer, answerSource } = readQuestion(ext);
+            const kept = card.invalid ? {} : { children, answer, answerSource };
+            const prompt = kept.children ? value : undefined;
+            const created = entry.created ?? new Date().toISOString();
+            change(() =>
+              writeQuestion(
+                doc,
+                block.id,
+                { ...kept, prompt, question: value },
+                created,
+              ),
+            );
           }),
           action(
             "Go to block",
@@ -466,9 +583,24 @@ export function activate(ctx: PluginContext) {
             ctx.ui.notify("Card due now");
           }),
         );
+        for (const other of otherQuestions(ext)) {
+          el.append(
+            element(
+              "span",
+              "Another card was made from this line at the same time:",
+              "hsh-muted",
+            ),
+            element("p", other.card.question!),
+            action("Use this one", () =>
+              change(() => showQuestion(ext, other.card)),
+            ),
+          );
+        }
       } else {
+        const [name, explanation] = absences[missing!];
         el.append(
-          element("p", absent ? "Not downloaded yet" : "Source block removed"),
+          element("p", name),
+          ...(explanation ? [element("span", explanation, "hsh-muted")] : []),
         );
       }
       const remove = action(
@@ -494,19 +626,9 @@ export function activate(ctx: PluginContext) {
             return;
           }
           removeCard(ctx, key, () =>
-            card?.doc.transact(() => {
-              const ext = card.doc.records(entry.block);
-              for (const field of [
-                "question",
-                "cloze",
-                "children",
-                "prompt",
-                "answer",
-                "answerSource",
-              ]) {
-                ext.delete(field);
-              }
-            }),
+            card?.doc.transact(() =>
+              clearQuestion(card.doc.records(entry.block)),
+            ),
           );
           close();
           ctx.ui.notify("Card removed");
@@ -514,15 +636,19 @@ export function activate(ctx: PluginContext) {
         undefined,
         "hsh-danger",
       );
-      if (absent) {
-        el.append(
-          element(
-            "span",
-            "The note of this card is not on this device. The card appears here once it is.",
-            "hsh-muted",
+      if (missing === "question") {
+        controls.append(
+          action(
+            "Go to block",
+            () => {
+              close();
+              locate(ctx, entry.doc, entry.block);
+            },
+            "link",
           ),
         );
-      } else {
+      }
+      if (missing !== "note") {
         controls.append(remove);
       }
       el.append(controls);
@@ -588,6 +714,17 @@ export function activate(ctx: PluginContext) {
           visibleCards(deck(), docId).sort(([, a], [, b]) => due(a) - due(b));
         body.replaceChildren();
         const ticket = ++revision;
+        if (docId && refused.has(docId)) {
+          redraw = undefined;
+          body.append(
+            element(
+              "p",
+              "You no longer have access to this note, so its cards are not shown.",
+              "hsh-empty",
+            ),
+          );
+          return;
+        }
         if (manage) {
           const search = ctx.ui.controls.field("Find a card", {
             type: "search",
@@ -603,13 +740,16 @@ export function activate(ctx: PluginContext) {
             let count = 0;
             const items = sortedCards();
             for (const [key, entry] of items) {
-              const { card: info, absent } = await read(ws!, entry);
+              const { card: info, missing } = await read(ws!, entry);
               if (ticket !== revision || current !== seq) {
                 return;
               }
+              if (missing === "refused") {
+                continue;
+              }
               const question =
                 info?.question ??
-                (absent ? "Not downloaded yet" : "Missing source");
+                (missing === "line" ? "Missing source" : absences[missing!][0]);
               if (!question.toLowerCase().includes(term)) {
                 continue;
               }
@@ -672,9 +812,12 @@ export function activate(ctx: PluginContext) {
               return;
             }
             const [key, entry] = queue[i];
-            const { card } = await read(ws!, entry);
+            const { card, missing } = await read(ws!, entry);
             if (ticket !== revision) {
               return;
+            }
+            if (missing === "refused") {
+              continue;
             }
             if (!card || card.invalid) {
               skipped++;
@@ -766,7 +909,8 @@ export function activate(ctx: PluginContext) {
             );
             return;
           }
-          const nextDue = visibleCards(deck(), docId).reduce(
+          const left = visibleCards(deck(), docId);
+          const nextDue = left.reduce(
             (earliest, [, card]) => Math.min(earliest, due(card)),
             Infinity,
           );
@@ -775,7 +919,7 @@ export function activate(ctx: PluginContext) {
               "h4",
               position
                 ? "Review complete"
-                : items.length
+                : left.length
                   ? "No cards due"
                   : "Make a card while writing",
             ),

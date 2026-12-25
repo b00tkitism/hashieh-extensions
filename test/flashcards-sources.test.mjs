@@ -82,6 +82,7 @@ function fixture(t) {
   const errors = [];
   const notices = [];
   const note = { ready: false, block: undefined, records: {}, canWrite: true };
+  const badge = {};
   const shared = { canWrite: true };
   const ws = { id: "w", activeDocId: "note" };
   const deck = {
@@ -100,7 +101,9 @@ function fixture(t) {
   };
   activate({
     signal: new AbortController().signal,
-    log: { error: (error) => errors.push(error) },
+    log: Object.fromEntries(
+      ["warn", "error"].map((level) => [level, (...args) => errors.push(args)]),
+    ),
     onDispose: (fn) => cleanups.push(fn),
     commands: {
       register: (id, fn) => commands.set(id, fn),
@@ -126,36 +129,52 @@ function fixture(t) {
         delete: (key) => delete deck[key],
         entries: () => deck,
         onDidChange: () => disposable,
+        whenSynced: async () => {},
       },
+      device: { set() {}, delete() {}, entries: () => ({}) },
     },
     docs: {
       list: () => ["note"],
+      title: () => (note.refused ? undefined : "Note"),
       onDidChangeActive: () => disposable,
       onDidChange(_, fn) {
         listeners.add(fn);
         return { dispose: () => listeners.delete(fn) };
       },
-      get: async () => ({
-        id: "note",
-        ready: note.ready,
-        get canWrite() {
-          return note.canWrite;
-        },
-        transact(change) {
-          if (note.refuses) {
-            throw new Error("Read-only document");
-          }
-          change();
-        },
-        block: () => note.block,
-        parent: () => undefined,
-        textRuns: () => [],
-        records: () => ({
-          get: (key) => note.records[key],
-          set: (key, value) => (note.records[key] = value),
-          entries: () => note.records,
-        }),
-      }),
+      get: async () => {
+        if (note.refused) {
+          throw Object.assign(new Error("No access"), {
+            code: "permission_denied",
+          });
+        }
+        return {
+          id: "note",
+          ready: note.ready,
+          get canWrite() {
+            return note.canWrite;
+          },
+          transact(change) {
+            if (note.refuses) {
+              throw new Error("Read-only document");
+            }
+            change();
+          },
+          blocks: () => (note.block ? [note.block] : []),
+          block: (id) => (note.block?.id === id ? note.block : undefined),
+          parent: () => undefined,
+          textRuns: () => [],
+          records: () => ({
+            get: (key) => note.records[key],
+            set: (key, value) => (note.records[key] = value),
+            delete: (key) => delete note.records[key],
+            entries: () => note.records,
+          }),
+          whenSynced: async () => {},
+          watchSync: () => disposable,
+          onDidChange: () => disposable,
+          onDidChangeWritable: () => disposable,
+        };
+      },
     },
     selection: {
       get: () => ({
@@ -170,7 +189,9 @@ function fixture(t) {
       notify: (text) => notices.push(text),
       injectStyle() {},
       registerBlockMarkers: () => ({ set() {} }),
-      slots: { register() {} },
+      slots: {
+        register: (_, mount) => mount((badge.el = new Element("div"))),
+      },
       controls: Object.fromEntries(
         ["field", "textarea"].map((kind) => [
           kind,
@@ -199,10 +220,11 @@ function fixture(t) {
     deck,
     shared,
     notices,
+    badge,
     run: (id) => commands.get(id)(),
-    emit: () =>
+    emit: (kind = "content", added = ["one"]) =>
       [...listeners].forEach((fn) =>
-        fn({ docId: "note", added: ["one"], changed: [], removed: [] }),
+        fn({ docId: "note", kind, added, changed: [], removed: [] }),
       ),
   };
 }
@@ -289,8 +311,120 @@ test("a new card is refused before the note changes, or saved with its question"
   assert.deepEqual(alerts, ["Read-only document"]);
   untouched();
   note.refuses = false;
+  await run("flashcards.add");
+  const { el } = panels.at(-1);
+  el.find(({ tag }) => tag === "input").value = "Typed while it was allowed?";
+  note.canWrite = false;
+  el.button("Save card").onclick();
+  await settle();
+  assert.match(alerts.at(-1), /only read this note/);
+  // What was typed is still there.
+  assert(panels.some((panel) => panel.el === el));
+  untouched();
+  note.canWrite = true;
   await save();
   assert.equal(note.records.question, "Capital of France?");
   assert.deepEqual(Object.keys(deck), [...saved, "schedule:note:two"]);
   assert.deepEqual(errors, []);
+});
+
+const paris = {
+  id: "one",
+  text: "Paris",
+  flavour: "affine:paragraph",
+  children: [],
+  props: {},
+};
+
+test("a card whose question is not in the note does not look removed", async (t) => {
+  const { panels, note, run, emit } = fixture(t);
+  note.ready = true;
+  note.block = paris;
+  run("flashcards.manage");
+  await settle();
+  panels[0].el.button("Question not here yet").onclick();
+  await settle();
+  assert.doesNotMatch(panels[0].el.textContent, /removed/);
+  assert(panels[0].el.button("Go to block"));
+  // Someone types in the note, and then the question arrives.
+  const [{ el }] = panels;
+  emit();
+  await settle();
+  assert.equal(panels[0].el, el);
+  note.records = { question: "Capital of France?" };
+  emit();
+  await settle();
+  assert.equal(panels.length, 1);
+  assert.match(panels[0].el.textContent, /Capital of France\?/);
+});
+
+test("cards of a note without access are not counted, and the review says why", async (t) => {
+  const { panels, errors, note, badge, run, emit } = fixture(t);
+  await settle();
+  const count = () =>
+    badge.el.find(({ className }) => className === "hsh-due").textContent;
+  note.ready = true;
+  note.block = paris;
+  note.records = { question: "Capital of France?" };
+  assert.equal(count(), "1");
+  run("flashcards.document");
+  await settle();
+  const text = () => panels[0].el.textContent;
+  assert.match(text(), /Capital of France\?/);
+
+  note.refused = true;
+  emit("access", []);
+  await settle();
+  assert.equal(count(), "");
+  assert.match(text(), /no longer have access to this note/);
+  assert.doesNotMatch(text(), /Capital/);
+
+  note.refused = false;
+  emit("access", []);
+  await settle();
+  assert.equal(count(), "1");
+  assert.match(text(), /Capital of France\?/);
+  assert.deepEqual(errors, []);
+});
+
+test("a note that turns out to be refused does not empty the review", async (t) => {
+  const { panels, errors, note, badge, run } = fixture(t);
+  await settle();
+  note.refused = true;
+  run("flashcards.review");
+  await settle();
+  assert.match(panels[0].el.textContent, /Make a card while writing/);
+  assert.equal(
+    badge.el.find(({ className }) => className === "hsh-due").textContent,
+    "",
+  );
+  assert.deepEqual(errors, []);
+});
+
+test("of two cards from one line the other one can be used instead", async (t) => {
+  const { panels, note, deck, run } = fixture(t);
+  note.ready = true;
+  note.block = paris;
+  const card = { doc: "note", block: "one", created: "2026-01-01" };
+  note.records = {
+    question: "Of Anna?",
+    "card:a": { ...card, question: "Of Anna?" },
+    "card:b": { ...card, question: "Of Ben?" },
+  };
+  deck["schedule:note:one"].created = card.created;
+  const open = async () => {
+    run("flashcards.manage");
+    await settle();
+    panels.at(-1).el.button("Of ").onclick();
+    await settle();
+    return panels.at(-1).el;
+  };
+  let el = await open();
+  assert.match(el.textContent, /Another card was made .* Of Ben\?/);
+  el.button("Use this one").onclick();
+  await settle();
+  assert.equal(note.records.question, "Of Ben?");
+  panels.length = 0;
+  el = await open();
+  assert.match(el.textContent, /Another card was made .* Of Anna\?/);
 });
