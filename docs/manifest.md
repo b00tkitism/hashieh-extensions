@@ -28,7 +28,6 @@ Renaming a command after a release breaks plugins that call it with `ctx.command
 These are all the slots. None exists on the Edgeless canvas. Use editor commands, `ctx.canvas` or `ctx.ui.openPanel` there.
 
 ```json
-"activation": ["onSlot:doc.sidebar"],
 "contributes": {
   "slots": [{ "id": "words.panel", "slot": "doc.sidebar", "title": "Words" }]
 }
@@ -41,7 +40,7 @@ ctx.ui.slots.register("doc.sidebar", (el, { docId, workspaceId }) => {
 });
 ```
 
-Registering by slot name gives the mount typed props from `SlotProps`. If you declare several entries for one slot, register each by its `id` and name the slot as a type argument: `register<"doc.sidebar">("words.panel", …)`. The slot stays empty until the plugin is active, so declare `onSlot`, `onDoc` or another event. When a prop changes, the host calls the view's `update` with all props, and the view keeps its state. Without `update`, it disposes the view and mounts it again. `mountReact` and `mountLit` implement `update`. See [the mount types](../packages/api/types/mount.d.ts).
+Registering by slot name gives the mount typed props from `SlotProps`. If you declare several entries for one slot, register each by its `id` and name the slot as a type argument: `register<"doc.sidebar">("words.panel", …)`. The app starts your plugin when it shows a slot that you declared, so an entry in the main sidebar is there from the beginning. When a prop changes, the host calls the view's `update` with all props, and the view keeps its state. Without `update`, it disposes the view and mounts it again. `mountReact` and `mountLit` implement `update`. See [the mount types](../packages/api/types/mount.d.ts).
 
 ## Views
 
@@ -129,7 +128,7 @@ Plugins that a reader has installed also run on published notes, read-only. `ctx
 
 ## Activation
 
-Running a declared command, showing a declared view or calling a [declared AI tool](../AI.md#declare-tools-in-the-manifest) always activates its plugin. Other events are `onStartup`, `onWorkspace`, `onDoc`, `onSlot:<slot name or own slot ID>`, `onBlock:<flavour>`, `onCommand:<command ID>` and `onAITool:<own tool ID>`. To follow a command or block of another plugin, declare that plugin as a dependency. AFFiNE's own names, such as `affine:paragraph`, need no declaration.
+Running a declared command, showing a declared slot or view, or calling a [declared AI tool](../AI.md#declare-tools-in-the-manifest) always activates its plugin. Other events are `onStartup`, `onWorkspace`, `onDoc`, `onSlot:<slot name or own slot ID>`, `onBlock:<flavour>`, `onCommand:<command ID>` and `onAITool:<own tool ID>`. To follow a command or block of another plugin, declare that plugin as a dependency. AFFiNE's own names, such as `affine:paragraph`, need no declaration.
 
 **`activate` has 10 seconds.** A start that takes longer or throws counts as failed, and after three failed starts in a row the plugin stays off until the user enables it. It works on your desk, then fails on a phone with a slow or lost connection, if `activate` waits for a server:
 

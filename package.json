@@ -22,6 +22,7 @@
     "test:shared": "node test/integration/shared-modules.mjs",
     "test:examples": "node test/integration/examples.mjs",
     "test:examples:browser": "node test/integration/examples-browser.mjs",
+    "test:sidebar": "node test/integration/sidebar.mjs",
     "test:templates": "node test/integration/templates.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc -p addons/excalidraw",
     "upgrade": "node scripts/check-upgrade.mjs"

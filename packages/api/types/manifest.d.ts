@@ -172,8 +172,8 @@ export interface Manifest {
    * When to activate. Running a declared command always activates its owner.
    * onSlot takes a slot name or one of this plugin's slot IDs. onCommand and
    * onBlock can name something that a dependency or AFFiNE provides. Showing
-   * a view, or a call of a declared AI tool, starts its plugin without an entry
-   * here. onAITool lets a plugin start with a tool of its own that is called.
+   * a declared slot or view, or a call of a declared AI tool, starts its plugin
+   * without an entry here. onAITool lets a plugin start with a tool of its own that is called.
    */
   activation?: (
     | "onStartup"

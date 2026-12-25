@@ -153,7 +153,7 @@ export async function mountContribution({
   }
   if (!owner) {
     throw new Error(
-      `No plugin has registered a slot or view "${id}". Declare it in the manifest, call register in activate, and for a slot name an activation event such as onSlot.`,
+      `No plugin has registered a slot or view "${id}". Declare it in the manifest and call register in activate.`,
     );
   }
 
