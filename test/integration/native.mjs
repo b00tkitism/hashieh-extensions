@@ -403,7 +403,8 @@ export function activate(context: PluginContext) {
     await page.getByTestId("plugin-settings").first().click();
     const button = page
       .locator(`article[data-plugin="${id}"]`)
-      .getByRole("button", { name: shown(label), exact: true });
+      // "Update" also names the plugin.
+      .getByRole("button", { name: shown(label) });
     await button.click();
     const review = page.locator("dialog").filter({ hasText: approval });
     await Promise.all([
@@ -411,6 +412,10 @@ export function activate(context: PluginContext) {
       review.locator(".ext-accept").click(),
     ]);
     await card.waitFor();
+    // The settings open again after a reload that began there.
+    await page.getByTestId("plugin-settings").first().waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("plugin-settings").first().waitFor({ state: "hidden" });
     assert.equal(await card.getAttribute("data-card"), key);
     assert.equal(await card.innerText(), text);
     console.log(engine.name(), label, key, text);
