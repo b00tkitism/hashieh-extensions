@@ -11,9 +11,6 @@ import {
 import { tagMatches } from "../../shared/tags";
 
 export function activate(ctx: PluginContext) {
-  ctx.commands.present("workbench.inspect", (_, surface) =>
-    surface === "mobile" ? "Block info" : undefined,
-  );
   ctx.ui.injectStyle(
     actionsCSS +
       `
