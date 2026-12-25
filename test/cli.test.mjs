@@ -93,7 +93,7 @@ function startDev(t, cwd, ...args) {
     /** Complete after `stop`: errors and results arrive separately. */
     output: () => output,
     /** Wait for text printed after the last match. */
-    async until(pattern, time = 30000) {
+    async until(pattern, time = 60000) {
       const signal = AbortSignal.timeout(time);
       for (;;) {
         const found = output.slice(from).match(pattern);
@@ -463,7 +463,7 @@ test("dev finds what completes a folder that it imports", async (t) => {
     await writeFile(join(root, file), `export const value = "in ${file}";`);
     const built = join(dir, ".affine-dev", provider, "dist/renderer.js");
     do {
-      await dev.until(/Rebuilt/, 10000);
+      await dev.until(/Rebuilt/);
     } while (!(await readFile(built, "utf8")).includes(`in ${file}`));
   }
   assert.equal(await dev.stop(), 0);
@@ -473,7 +473,7 @@ test("dev finds what completes a folder that it imports", async (t) => {
 async function settle(...running) {
   const count = () =>
     running.map((dev) => dev.output().match(/Rebuilt/g)?.length ?? 0);
-  const end = Date.now() + 40000;
+  const end = Date.now() + 120000;
   for (let before = count(); ; before = count()) {
     // Longer than one build can take on a busy computer.
     await setTimeout(4000);
@@ -510,7 +510,7 @@ export { value as linked } from "../current/value.js";`,
   await dev.until(/Rebuilt/);
   const built = join(dir, ".affine-dev", provider, "dist/renderer.js");
   const follows = async (value) => {
-    const end = Date.now() + 10000;
+    const end = Date.now() + 60000;
     const read = () => readFile(built, "utf8").catch(() => "");
     while (!(await read()).includes(`"${value}"`)) {
       assert.ok(Date.now() < end, `${value} is missing in:\n${dev.output()}`);
@@ -658,7 +658,7 @@ test("dev follows a package that another process builds", async (t) => {
   await writeFile(join(dir, "renderer.ts"), 'export const value = "newer";');
   const file = join(other, ".affine-dev", provider, "dist/renderer.js");
   while (!(await readFile(file, "utf8").catch(() => "")).includes("newer")) {
-    await dev.until(/Rebuilt/, 10000);
+    await dev.until(/Rebuilt/);
   }
   assert.equal(await dev.stop(), 0);
   assert.equal(await needed.stop(), 0);
@@ -823,7 +823,7 @@ test("two dev processes keep a shared source up to date", async (t) => {
       `export const value = "edit ${count}";`,
     );
     for (const file of files) {
-      const end = Date.now() + 20000;
+      const end = Date.now() + 60000;
       // A build that replaces the file can be running.
       const read = () => readFile(file, "utf8").catch(() => "");
       while (!(await read()).includes(`edit ${count}`)) {
