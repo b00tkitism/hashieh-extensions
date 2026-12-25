@@ -111,10 +111,14 @@ test("a test answers permission questions and changes them as in Settings", asyn
   assert.deepEqual(changes, [["storage"]]);
   assert.equal(permissions.has("storage"), false);
 
-  // Kept over a restart, and asked again after an update.
+  // Kept over a restart and an update, and asked again after an update that wants more.
   await editor.restart();
   assert.equal(editor.context.permissions.has("net:nas.example"), true);
-  await editor.install(release({ version: "1.1.0" }));
+  await editor.install(release({ version: "1.1.0", optionalCapabilities: ["storage"] }));
+  assert.equal(editor.context.permissions.has("net:nas.example"), true);
+  await editor.install(
+    release({ version: "1.2.0", optionalCapabilities: ["storage", "comments.read"] }),
+  );
   assert.equal(editor.context.permissions.has("net:nas.example"), false);
 });
 
