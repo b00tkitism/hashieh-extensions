@@ -4,7 +4,7 @@
   "description": "Turn a selection or an outline into a card. Review it when it’s due.",
   "icon": "M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm2-3h10M7 12h10M7 16h6",
   "version": "1.9.0",
-  "changelog": "Both halves of a card, its question in the note and its place in the workspace, now stay together: they are saved together or not at all, and a card that lost one half is completed or removed. Two cards that people made from one line at the same time are no longer mixed. Without the right to write, Flashcards says so before you start. Cards of notes that you may not read are neither counted nor asked, and the review says so.",
+  "changelog": "Both halves of a card, its question in the note and its place in the workspace, now stay together: they are saved together or not at all, and one that is missing is completed. A card stays with its line when that becomes a list or a heading, or is cut and pasted. Nothing that you learned is ever deleted: a card whose question is gone is not asked, and is back as you left it once Undo or an earlier version brings the question back. Two cards that people made from one line at the same time are no longer mixed. Without the right to write, Flashcards says so before you start. Cards of notes that you may not read are neither counted nor asked, and the review says so.",
   "tier": "stable",
   "sdkVersion": "1.0.0",
   "main": "dist/renderer.js",

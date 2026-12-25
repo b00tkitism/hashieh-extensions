@@ -101,6 +101,7 @@ function fixture(t) {
   };
   activate({
     signal: new AbortController().signal,
+    env: { supports: () => false },
     log: Object.fromEntries(
       ["warn", "error"].map((level) => [level, (...args) => errors.push(args)]),
     ),
@@ -127,7 +128,7 @@ function fixture(t) {
           deck[key] = value;
         },
         delete: (key) => delete deck[key],
-        entries: () => deck,
+        entries: () => ({ ...deck }),
         onDidChange: () => disposable,
         whenSynced: async () => {},
       },
@@ -149,7 +150,9 @@ function fixture(t) {
         }
         return {
           id: "note",
-          ready: note.ready,
+          get ready() {
+            return note.ready;
+          },
           get canWrite() {
             return note.canWrite;
           },
@@ -171,7 +174,10 @@ function fixture(t) {
           }),
           whenSynced: async () => {},
           watchSync: () => disposable,
-          onDidChange: () => disposable,
+          onDidChange(fn) {
+            listeners.add(fn);
+            return { dispose: () => listeners.delete(fn) };
+          },
           onDidChangeWritable: () => disposable,
         };
       },
@@ -259,15 +265,40 @@ test("a card whose note has not arrived is kept, and shows up when it does", asy
   assert.deepEqual(errors, []);
 });
 
-test("a card whose block is gone can be removed", async (t) => {
-  const { panels, note, run } = fixture(t);
+test("a card without a question is not shown, and comes back with it", async (t) => {
+  const { panels, errors, note, badge, run, emit } = fixture(t);
+  const count = () =>
+    badge.el.find(({ className }) => className === "hsh-due").textContent;
+  const open = async (id) => {
+    panels.length = 0;
+    run(id);
+    await settle();
+    return panels[0].el.textContent;
+  };
   note.ready = true;
-  run("flashcards.manage");
-  await settle();
-  panels[0].el.button("Missing source").onclick();
-  await settle();
-  assert.match(panels[0].el.textContent, /Source block removed/);
-  assert(panels[0].el.button("Remove card"));
+  // Without the line, without the question, and without a text.
+  for (const [block, records] of [
+    [undefined, {}],
+    [paris, {}],
+    [{ ...paris, text: " " }, { question: "Capital of France?" }],
+  ]) {
+    Object.assign(note, { block, records });
+    emit();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    assert.equal(count(), "");
+    const list = await open("flashcards.manage");
+    assert.match(list, /No matching cards.*1 card without a question is not/);
+    assert.doesNotMatch(await open("flashcards.review"), /Skipped|France/);
+  }
+  Object.assign(note, { block: paris });
+  emit();
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.equal(count(), "1");
+  const list = await open("flashcards.manage");
+  assert.match(list, /Capital of France\?/);
+  assert.doesNotMatch(list, /without a question/);
+  assert.match(await open("flashcards.review"), /Capital of France\?/);
+  assert.deepEqual(errors, []);
 });
 
 test("a new card is refused before the note changes, or saved with its question", async (t) => {
@@ -335,28 +366,6 @@ const paris = {
   children: [],
   props: {},
 };
-
-test("a card whose question is not in the note does not look removed", async (t) => {
-  const { panels, note, run, emit } = fixture(t);
-  note.ready = true;
-  note.block = paris;
-  run("flashcards.manage");
-  await settle();
-  panels[0].el.button("Question not here yet").onclick();
-  await settle();
-  assert.doesNotMatch(panels[0].el.textContent, /removed/);
-  assert(panels[0].el.button("Go to block"));
-  // Someone types in the note, and then the question arrives.
-  const [{ el }] = panels;
-  emit();
-  await settle();
-  assert.equal(panels[0].el, el);
-  note.records = { question: "Capital of France?" };
-  emit();
-  await settle();
-  assert.equal(panels.length, 1);
-  assert.match(panels[0].el.textContent, /Capital of France\?/);
-});
 
 test("cards of a note without access are not counted, and the review says why", async (t) => {
   const { panels, errors, note, badge, run, emit } = fixture(t);
@@ -427,4 +436,14 @@ test("of two cards from one line the other one can be used instead", async (t) =
   panels.length = 0;
   el = await open();
   assert.match(el.textContent, /Another card was made .* Of Anna\?/);
+  el.button("Keep mine").onclick();
+  await settle();
+  assert.equal(note.records.question, "Of Ben?");
+  assert.deepEqual(
+    Object.keys(note.records).filter((name) => name.startsWith("card:")),
+    ["card:b"],
+  );
+  panels.length = 0;
+  el = await open();
+  assert.doesNotMatch(el.textContent, /Another card|Keep mine/);
 });

@@ -281,7 +281,6 @@ for (const reason of ["offline", "unavailable", "permission_denied", "quota"]) {
 for (const change of [
   "source",
   "metadata",
-  "existing schedule",
   "readonly",
   "document",
   "workspace",
@@ -294,12 +293,6 @@ for (const change of [
     if (change === "source") state.block.text = "Changed source";
     if (change === "metadata")
       state.metadata.set("question", "Independent card");
-    if (change === "existing schedule")
-      state.schedules.set("schedule:doc:source", {
-        doc: "doc",
-        block: "source",
-        state: { due: "2030-01-01" },
-      });
     if (change === "readonly") state.doc.canWrite = false;
     if (change === "document")
       state.ctx.workspaces.current.activeDocId = "other";

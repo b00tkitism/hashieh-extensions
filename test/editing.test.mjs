@@ -150,6 +150,7 @@ async function fixture(t, plugin) {
   };
   activate({
     signal: new AbortController().signal,
+    env: { supports: () => false },
     commands: {
       register: (id, fn) => commands.set(id, fn),
       present: (id, fn) => presenters.set(id, fn),
@@ -201,10 +202,9 @@ async function fixture(t, plugin) {
 }
 
 test("flashcard toolbar lookups reuse the badge index until schedules change", async (t) => {
-  const { presenters, workspace, schedules, notifyStorage } = await fixture(
-    t,
-    "flashcards",
-  );
+  const { presenters, metadata, workspace, schedules, notifyStorage } =
+    await fixture(t, "flashcards");
+  metadata.set("question", "Capital of France?");
   const at = { doc: "d", id: "b", selected: "Paris" };
   const add = presenters.get("flashcards.add");
   const edit = presenters.get("flashcards.edit");

@@ -7,14 +7,23 @@ export type Card = {
   state: CardInput;
   /** Not in cards of versions before 1.8. */
   created?: string;
+  /** Made with 1.9 or later, so its question names its card. See halves.ts. */
+  whole?: true;
+  /** Where the card was first, if its text has moved to this line. */
+  first?: string;
+  moved?: string;
 };
-type Deck = Record<string, Card>;
-type Review = { state: CardInput; at: string };
+export type Deck = Record<string, Card>;
+/** `card` is not in reviews of versions before 1.9. */
+type Review = { state: CardInput; at: string; card?: string };
 type Context = {
   storage: { workspace: ObservableStorage; user?: ObservableStorage };
 };
 const prefix = "schedule:";
 const reviews = "review:";
+// Nothing that was learned is ever deleted. An entry that has to make room, for
+// another card or because the user removed the card, is kept under this name.
+const kept = "kept:";
 
 // Everyone in the workspace has the same cards, but learns at their own pace.
 // So the workspace says which cards there are, and each person's reviews are in
@@ -26,6 +35,33 @@ const personal = ({ storage: { user } }: Context) =>
   user?.canWrite ? user : undefined;
 
 export const cardKey = (doc: string, block: string) => `${doc}:${block}`;
+
+/** The same for each line that a card has been in. */
+export const identity = (key: string, { first = key, created = "" }: Card) =>
+  `${first}|${created}`;
+
+function keep(storage: ObservableStorage, key: string, card?: Card) {
+  if (card) {
+    writeEntry(storage, `${kept}${key}:${card.created ?? ""}`, card);
+  }
+}
+
+/** All cards that had to make room, with the line where each was. */
+export function keptEntries(storage: ObservableStorage) {
+  return Object.entries(storage.entries())
+    .filter(([name]) => name.startsWith(kept))
+    .map(([, value]) => value as unknown as Card)
+    .filter((card) => card?.state)
+    .map((card): [string, Card] => [cardKey(card.doc, card.block), card]);
+}
+
+/** Cards that were in this line, the latest one first. */
+export function keptCards(storage: ObservableStorage, key: string) {
+  return keptEntries(storage)
+    .filter(([at]) => at === key)
+    .map(([, card]) => card)
+    .sort((a, b) => ((a.created ?? "") > (b.created ?? "") ? -1 : 1));
+}
 
 /** Which card an entry in the workspace is about, also if it was removed. */
 export function placeOf(name: string) {
@@ -42,16 +78,35 @@ export function scheduleChanged(keys: string[]) {
   );
 }
 
+/** Which card a review is about. Reviews of older versions do not say it. */
+function reviewed(ctx: Context, deck: Deck, key: string, review: Review) {
+  if (review.card !== undefined) {
+    return review.card;
+  }
+  const isOlder = ({ created = "" }: Card) => !(review.at < created);
+  const card =
+    deck[key] && isOlder(deck[key])
+      ? deck[key]
+      : keptCards(ctx.storage.workspace, key).find(isOlder);
+  return card && identity(key, card);
+}
+
 /** The cards of the workspace as this person has learned them. */
 export function openDeck(ctx: Context): Deck {
   const deck = readDeck(ctx.storage.workspace);
+  const latest = new Map<string, Review>();
   for (const [name, value] of Object.entries(personal(ctx)?.entries() ?? {})) {
-    const card = name.startsWith(reviews) && deck[name.slice(reviews.length)];
     const review = value as unknown as Review | null;
-    // A card that was removed and made again starts from the beginning.
-    if (card && review?.state && !(review.at < (card.created ?? ""))) {
-      card.state = review.state;
+    if (!name.startsWith(reviews) || !review?.state) {
+      continue;
     }
+    const card = reviewed(ctx, deck, name.slice(reviews.length), review);
+    if (card !== undefined && !(review.at <= latest.get(card)?.at!)) {
+      latest.set(card, review);
+    }
+  }
+  for (const [key, card] of Object.entries(deck)) {
+    card.state = latest.get(identity(key, card))?.state ?? card.state;
   }
   return deck;
 }
@@ -78,16 +133,18 @@ function together(
   note: () => void,
 ) {
   const storage = ctx.storage.workspace;
-  const before = storage.get(prefix + key);
-  writeSchedule(storage, key, card);
+  const before = storage.entries();
+  replaceCard(storage, key, card);
   try {
     note();
   } catch (error) {
-    if (before === undefined) {
-      storage.delete(prefix + key);
-    } else {
-      storage.set(prefix + key, before);
+    const name = prefix + key;
+    if (name in before) {
+      storage.set(name, before[name]);
     }
+    Object.keys(storage.entries())
+      .filter((name) => !(name in before))
+      .forEach((name) => storage.delete(name));
     throw error;
   }
 }
@@ -99,7 +156,7 @@ export function createCard(
   note: (created: string) => void = () => {},
 ) {
   const created = new Date().toISOString();
-  together(ctx, key, { ...card, created }, () => note(created));
+  together(ctx, key, { ...card, created, whole: true }, () => note(created));
 }
 
 export function saveReview(
@@ -109,21 +166,47 @@ export function saveReview(
   state: CardInput,
 ) {
   const own = personal(ctx);
-  if (own) {
-    const review: Review = { state, at: new Date().toISOString() };
-    own.set(reviews + key, JSON.parse(JSON.stringify(review)) as Json);
-  } else {
-    writeSchedule(ctx.storage.workspace, key, { ...card, state });
+  const { workspace } = ctx.storage;
+  const deck = readDeck(workspace);
+  const id = identity(key, card);
+  if (!own) {
+    for (const [other, entry] of Object.entries({ ...deck, [key]: card })) {
+      if (identity(other, entry) === id) {
+        writeSchedule(workspace, other, { ...entry, state });
+      }
+    }
+    return;
   }
+  const name = reviews + key;
+  const before = own.get(name) as unknown as Review | undefined;
+  const other = before?.state && reviewed(ctx, deck, key, before);
+  if (other && other !== id) {
+    writeEntry(own, reviews + other, { ...before, card: other });
+  }
+  const review: Review = { state, at: new Date().toISOString(), card: id };
+  writeEntry(own, name, review);
 }
 
+/** Undo in the note brings the card back, with everything that was learned. */
 export function removeCard(
   ctx: Context,
   key: string,
   note: () => void = () => {},
 ) {
   together(ctx, key, null, note);
-  personal(ctx)?.delete(reviews + key);
+}
+
+/** What is there now is kept if it is another card. */
+export function replaceCard(
+  storage: ObservableStorage,
+  key: string,
+  card: Card | null,
+) {
+  const before = readDeck(storage)[key];
+  if (before && (!card || identity(key, before) !== identity(key, card))) {
+    keep(storage, key, before);
+  }
+  writeSchedule(storage, key, card);
 }
 
 // Each Y.Map entry merges independently. Read untouched cards from older
@@ -159,6 +242,10 @@ export function writeSchedule(
   card: Card | null,
 ) {
   // Null hides a removed legacy schedule even if an old deck arrives later.
+  writeEntry(storage, prefix + key, card);
+}
+
+function writeEntry(storage: ObservableStorage, name: string, value: unknown) {
   // FSRS uses Date instances; normalize them to the historical JSON format.
-  storage.set(prefix + key, JSON.parse(JSON.stringify(card)) as Json);
+  storage.set(name, JSON.parse(JSON.stringify(value)) as Json);
 }

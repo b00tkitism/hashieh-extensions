@@ -3,7 +3,7 @@ import { createEmptyCard } from "ts-fsrs";
 import { source, target } from "../../shared/blocks";
 import { active } from "../../shared/ui";
 import { clearQuestion, savePair, writeQuestion } from "./halves";
-import { createCard, openDeck, readOnly } from "./schedules";
+import { createCard, readOnly } from "./schedules";
 
 const sourceLimit = 8192;
 const questionLimit = 2000;
@@ -158,7 +158,6 @@ export function registerAIDrafts(ctx: PluginContext) {
       doc.canWrite &&
       doc.block(block.id)?.text === block.text &&
       JSON.stringify(records.entries()) === metadata &&
-      !openDeck(ctx)[key] &&
       !records.get("question") &&
       selectionMatches();
     const problem = readOnly(ctx, doc);

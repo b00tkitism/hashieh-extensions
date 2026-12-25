@@ -110,7 +110,6 @@ test("a card that is made again starts new for every member", async () => {
   }
   removeCard(nora, "d:a");
   assert.deepEqual(openDeck(omid), Object.create(null));
-  assert.deepEqual(nora.storage.user.entries(), {});
   await wait();
   createCard(nora, "d:a", card("a"));
   assert.equal(openDeck(nora)["d:a"].state.reps, 0);
