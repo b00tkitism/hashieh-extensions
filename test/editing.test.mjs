@@ -409,17 +409,20 @@ test("card changes are detected even when the displayed cloze stays the same", a
 });
 
 test("an open card cannot reset a later review or edit or remove a changed source", async (t) => {
-  const { command, click, metadata, workspace, block, notices } = await fixture(
-    t,
-    "flashcards",
-  );
+  const { command, click, find, metadata, workspace, block, notices } =
+    await fixture(t, "flashcards");
   const card = { doc: "d", block: "b", state: { due: "2026-01-01" } };
   const open = () => command("flashcards.edit");
+  const edit = async () => {
+    await click("Edit question");
+    find((el) => el["aria-label"] === "Question").value = "Draft";
+    find((el) => el.tag === "form").requestSubmit();
+  };
   workspace.set("deck", { "d:b": card });
   metadata.set("question", "Original");
   await open();
   metadata.set("question", "Changed");
-  await click("Edit question");
+  await edit();
   assert.equal(metadata.get("question"), "Changed");
   await open();
   card.state.due = "2030-01-01";
@@ -435,9 +438,9 @@ test("an open card cannot reset a later review or edit or remove a changed sourc
   metadata.set("question", "Restored");
   await click("Remove card");
   assert.deepEqual(workspace.get("deck")["d:b"], card);
-  assert.equal(notices.filter((msg) => msg.includes("Card changed")).length, 4);
+  assert.equal(notices.filter((msg) => msg.includes("Card changed")).length, 3);
   await open();
-  await click("Edit question");
+  await edit();
   assert.equal(metadata.get("question"), "Draft");
   await open();
   const other = { ...card, block: "other" };
@@ -447,6 +450,76 @@ test("an open card cannot reset a later review or edit or remove a changed sourc
   assert.equal(workspace.get("schedule:d:b"), null);
   assert.equal(workspace.has("schedule:d:other"), false);
   assert.equal(block.text, "Updated answer");
+});
+
+test("a question stays in its field, with the reason, when the card changed meanwhile", async (t) => {
+  const { command, click, doc, drafts, find, metadata, workspace, ui } =
+    await fixture(t, "flashcards");
+  workspace.set("deck", {
+    "d:b": { doc: "d", block: "b", state: { due: "2026-01-01" } },
+  });
+  metadata.set("question", "Original");
+  const { openPanel } = ui;
+  const titles = [];
+  ui.openPanel = (title, mount, options) => {
+    titles.push(title);
+    let view;
+    openPanel(
+      title,
+      (el, panel) => {
+        el.close = () => {
+          el.closed = true;
+          const { dispose } = view;
+          view = { dispose() {} };
+          dispose();
+        };
+        return (view = mount(el, panel));
+      },
+      options,
+    );
+  };
+  const field = () => find((el) => el["aria-label"] === "Question");
+  const dialog = () => find((el) => el.tag === "dialog");
+  const why = () => find((el) => el.role === "alert").textContent;
+  const submit = () => find((el) => el.tag === "form").requestSubmit();
+
+  await command("flashcards.edit");
+  await click("Edit question");
+  assert.equal(drafts.at(-1), "question:d:b");
+  field().value = "Mine";
+  metadata.set("question", "Theirs");
+  submit();
+  assert.equal(metadata.get("question"), "Theirs");
+  assert.equal(field().value, "Mine");
+  assert.match(why(), /changed or removed elsewhere/);
+  assert.equal(dialog().closed, undefined);
+
+  // Leaving it shows the card as it is now, where the draft can be saved.
+  dialog().close();
+  await new Promise(setImmediate);
+  assert.deepEqual(titles, ["Flashcard", "Edit question", "Flashcard"]);
+  assert(find((el) => el.textContent === "Theirs"));
+  await click("Edit question");
+  field().value = "Mine";
+  doc.canWrite = false;
+  submit();
+  assert.match(why(), /only read this note/);
+  assert.equal(field().value, "Mine");
+  doc.canWrite = true;
+  const { transact } = doc;
+  doc.transact = () => {
+    throw Error("no");
+  };
+  t.mock.method(console, "warn", () => {});
+  submit();
+  assert.match(why(), /could not be saved/);
+  assert.equal(field().value, "Mine");
+  doc.transact = transact;
+  const last = dialog();
+  submit();
+  assert.equal(metadata.get("question"), "Mine");
+  assert.equal(last.closed, true);
+  assert.equal(titles.length, 4, "nothing opens after a save");
 });
 
 test("a PDF dialog protects the selected highlight and merges unrelated edits", async (t) => {

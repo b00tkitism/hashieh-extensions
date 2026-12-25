@@ -504,6 +504,60 @@ export function activate(ctx: PluginContext) {
       latest.invalid === card.invalid
     );
   }
+  /** `save` returns why it did not save. The text then stays in the field. */
+  function editQuestion(
+    question: string,
+    draft: string,
+    save: (question: string) => string | undefined,
+    closed: (saved: boolean) => void,
+  ) {
+    let saved = false;
+    const mount = (el: HTMLElement) => {
+      const form = element("form", "", "hsh-study");
+      const field = ctx.ui.controls.field("Question");
+      field.value = question;
+      field.autofocus = true;
+      const error = element("span", "");
+      error.setAttribute("role", "alert");
+      form.append(
+        field,
+        error,
+        ctx.ui.controls.footer([
+          action("Cancel", () => ctx.ui.dismiss(el)),
+          ctx.ui.controls.button("Save question", {
+            kind: "primary",
+            submit: true,
+          }),
+        ]),
+      );
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        const value = field.value.trim();
+        if (!value) {
+          return field.focus();
+        }
+        try {
+          error.textContent = save(value) ?? "";
+          saved = !error.textContent;
+        } catch (reason) {
+          ctx.log.warn("Could not save the question", reason);
+          error.textContent =
+            "The question could not be saved. Your text stays here. Try again.";
+        }
+        if (saved) {
+          ctx.ui.dismiss(el);
+        }
+      };
+      el.append(form);
+      return {
+        dispose() {
+          el.replaceChildren();
+          closed(saved);
+        },
+      };
+    };
+    ctx.ui.openPanel("Edit question", mount, { draft });
+  }
   async function editCard(key: string) {
     const ws = ctx.workspaces.current;
     const entry = deck()[key];
@@ -543,16 +597,17 @@ export function activate(ctx: PluginContext) {
             }
           });
       const controls = element("div", "", "hsh-controls");
+      const isCurrent = () =>
+        !ctx.signal.aborted &&
+        !stale &&
+        ws.id === ctx.workspaces.current?.id &&
+        unchanged(entry, deck()[key], card);
       const guard = () => {
         if (ctx.signal.aborted || stale) {
           return;
         }
-        const cards = deck();
-        if (
-          ws.id === ctx.workspaces.current?.id &&
-          unchanged(entry, cards[key], card)
-        ) {
-          return cards;
+        if (isCurrent()) {
+          return deck();
         }
         close();
         ctx.ui.notify("Card changed. Reopen it to see the latest version.");
@@ -584,28 +639,46 @@ export function activate(ctx: PluginContext) {
           ),
         );
         controls.append(
-          action("Edit question", async () => {
+          action("Edit question", () => {
             const problem = readOnly(ctx, doc);
             if (problem) {
               return ctx.ui.notify(problem);
             }
-            const draft = `question:${doc.id}:${block.id}`;
-            const value = (
-              await ctx.ui.input("Question", question, { draft })
-            )?.trim();
-            if (!value) {
-              return;
-            }
-            const { children, answer, answerSource } = readQuestion(ext);
-            const kept = card.invalid ? {} : { children, answer, answerSource };
-            const prompt = kept.children ? value : undefined;
-            change(() =>
-              writeQuestion(
-                doc,
-                block.id,
-                { ...kept, prompt, question: value },
-                entry,
-              ),
+            const save = (value: string) => {
+              const problem = readOnly(ctx, doc);
+              if (problem) {
+                return problem;
+              }
+              if (!isCurrent()) {
+                return "The card was changed or removed elsewhere, so your question is not saved. Your text stays here. Close this window to see the card as it is now.";
+              }
+              const { children, answer, answerSource } = readQuestion(ext);
+              const kept = card.invalid
+                ? {}
+                : { children, answer, answerSource };
+              const prompt = kept.children ? value : undefined;
+              doc.transact(() =>
+                writeQuestion(
+                  doc,
+                  block.id,
+                  { ...kept, prompt, question: value },
+                  entry,
+                ),
+              );
+            };
+            editQuestion(
+              question,
+              `question:${doc.id}:${block.id}`,
+              save,
+              (saved) => {
+                if (saved || !isCurrent()) {
+                  close();
+                }
+                // What was typed is a draft of the card that opens now.
+                if (!saved && !isCurrent() && !ctx.signal.aborted) {
+                  editCard(key).catch(ctx.log.error);
+                }
+              },
             );
           }),
           action(
