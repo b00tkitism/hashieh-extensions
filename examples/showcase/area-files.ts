@@ -55,20 +55,18 @@ export const files: Area = {
         "WritableFile.dispose",
       ],
       async run({ ctx, say, signal }) {
-        const limit = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
+        // No time limit: a person may take as long as they like in a dialog.
         const saved = await ctx.files.save("showcase.txt", sample(), {
-          signal: limit,
+          signal,
           onProgress: (done) => ctx.log.info(done),
         });
         say(`Saving: ${saved}.`);
         say(`Sharing: ${await ctx.files.share("showcase.txt", sample())}.`);
-        const file = await ctx.files.openForWrite("showcase-log.txt", {
-          signal: limit,
-        });
+        const file = await ctx.files.openForWrite("showcase-log.txt", { signal });
         if (file === "cancelled" || file === "unsupported") {
           return `Writing to one file: ${file}.`;
         }
-        await file.write(sample(), { signal: limit });
+        await file.write(sample(), { signal });
         const name = file.name;
         file.dispose();
         return name ? `Wrote ${name}.` : cannot("No file was chosen.");

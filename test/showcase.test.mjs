@@ -517,3 +517,49 @@ test("the catalog offers the showcase only when asked", async (t) => {
     }
   }
 });
+
+// The file is saved, and the plugin says that it failed, if a time limit ends
+// while the user still looks for a folder.
+test("no plugin or demo puts a time limit on a dialog", async () => {
+  const dialogs = /\.files\.(save|share|pick|pickDirectory|openForWrite)$/;
+  // Nobody answers this one. Its comment says so.
+  const known = ["examples/showcase/area-network.ts"];
+  const limited = [];
+  for (const folder of ["examples", "plugins", "addons", "shared"]) {
+    for (const name of await readdir(join(sdk, folder), { recursive: true })) {
+      const path = `${folder}/${name}`;
+      if (!/\.tsx?$/.test(name) || /(^|\/)(dist|node_modules)\//.test(name)) {
+        continue;
+      }
+      const text = await readFile(join(sdk, path), "utf8");
+      const source = ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true);
+      const waiting = new Set();
+      (function names(node) {
+        if (
+          ts.isVariableDeclaration(node) &&
+          node.initializer?.getText().includes("AbortSignal.timeout")
+        ) {
+          waiting.add(node.name.getText());
+        }
+        node.forEachChild(names);
+      })(source);
+      (function calls(node) {
+        if (ts.isCallExpression(node)) {
+          const callee = node.expression.getText();
+          const given = node.arguments.map((item) => item.getText()).join();
+          const isLimited =
+            given.includes("AbortSignal.timeout") ||
+            [...waiting].some((name) => new RegExp(`\\b${name}\\b`).test(given));
+          if (
+            isLimited &&
+            (dialogs.test(callee) || callee.endsWith(".auth.authorize"))
+          ) {
+            limited.push(path);
+          }
+        }
+        node.forEachChild(calls);
+      })(source);
+    }
+  }
+  assert.deepEqual(limited, known);
+});

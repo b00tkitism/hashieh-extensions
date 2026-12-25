@@ -64,6 +64,10 @@ export interface WritableFile extends Disposable {
  * Files on this device. Call every method during a user gesture, before any
  * `await`.
  *
+ * A dialog waits for a person. Do not end it with `AbortSignal.timeout`: the
+ * file can be stored although the call then rejects. Pass a signal that aborts
+ * when the user goes elsewhere, such as that of a panel.
+ *
  * `ctx.env.supports("files")` covers the result and options of `save`, and
  * `openForWrite` and `pickDirectory`. For pasted or dropped files, this is not
  * the right place: they belong to the editor.

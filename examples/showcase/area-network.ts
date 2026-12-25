@@ -67,6 +67,8 @@ export const network: Area = {
           const result = await ctx.auth.authorize({
             url: "https://example.com/authorize?client_id=showcase",
             pkce: true,
+            // Only because this page never answers. Give a real sign-in no time
+            // limit: people look for passwords and wait for codes.
             signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
           });
           return describe(result);
