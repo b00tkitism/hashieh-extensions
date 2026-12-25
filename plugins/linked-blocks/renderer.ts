@@ -134,7 +134,7 @@ class LiveBlock {
   renderBlock() {
     if (this.model.flavour === query && this.output.startsWith("#")) {
       return html`<div class="hsh-live" contenteditable="false">
-        <strong>${this.output}</strong>
+        <strong dir="auto">${this.output}</strong>
         ${this.rows.length
           ? this.rows.map(
               (row) =>
@@ -143,7 +143,7 @@ class LiveBlock {
                   class="hsh-action hsh-nav"
                   @click=${() => jump?.(row.id, row.doc)}
                 >
-                  ${row.text}
+                  <span dir="auto">${row.text}</span>
                 </button>`,
             )
           : html`<span> No tagged blocks yet</span>`}
@@ -162,6 +162,7 @@ class Transclusion extends LiveBlock {
   override renderBlock() {
     return html`<div
       class="hsh-synced"
+      dir="auto"
       role="link"
       tabindex="0"
       title="Go to source"
@@ -260,9 +261,9 @@ export function activate(ctx: PluginContext) {
   ctx.ui.injectStyle(
     actionsCSS +
       `
-    linked-inline-reference { cursor:pointer; color:var(--affine-primary-color,#1e96eb); text-decoration:underline;
+    linked-inline-reference { unicode-bidi:plaintext; cursor:pointer; color:var(--affine-primary-color,#1e96eb); text-decoration:underline;
       text-underline-offset:3px; text-decoration-color:var(--affine-divider-color,#8886) }
-    .hsh-synced { cursor:pointer; padding:6px 10px 6px 0; border-radius:6px; position:relative }
+    .hsh-synced { cursor:pointer; padding-block:6px; padding-inline:0 10px; border-radius:6px; position:relative }
     .hsh-synced:focus-visible { outline:2px solid var(--affine-primary-color,#1e96eb) }
     .hsh-synced:is(:hover,:focus-visible)::after { content:"↗"; position:absolute; inset-inline-end:6px; top:4px; color:var(--affine-v2-text-secondary,#777) }
     linked-inline-reference { border-radius:4px; text-decoration-thickness:1px }

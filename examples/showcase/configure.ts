@@ -69,6 +69,7 @@ export function registerCard(host: ConfigureHost) {
       const box = text(el, "div");
       box.dataset.showcaseCard = props.id;
       const title = text(box, "strong");
+      title.dir = "auto"; // the direction of its first letter
       const about = text(box, "small");
       const line = box.appendChild(document.createElement("div"));
       const lines = box.appendChild(document.createElement("div"));

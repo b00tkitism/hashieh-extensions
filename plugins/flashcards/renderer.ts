@@ -57,6 +57,9 @@ const element = (tag: string, value: string, style = "") => {
   const el = document.createElement(tag);
   el.className = style;
   el.textContent = value;
+  if (/^(p|h4)$/.test(tag)) {
+    el.dir = "auto";
+  }
   return el;
 };
 export function activate(ctx: PluginContext) {
@@ -981,7 +984,6 @@ export function activate(ctx: PluginContext) {
               "Show answer",
               () => {
                 const answer = element("p", card.answer, "hsh-answer");
-                answer.dir = "auto";
                 const grades = element("div", "", "hsh-controls hsh-grades");
                 const now = new Date();
                 const options = scheduler.repeat(entry.state, now);
@@ -1030,7 +1032,6 @@ export function activate(ctx: PluginContext) {
             reveal.dataset.reveal = "";
             const prompt = element("div", "", "hsh-review");
             const question = element("h4", card.question);
-            question.dir = "auto";
             prompt.append(question);
             body.replaceChildren(
               ...(queue.length > 1 ? [progress] : []),

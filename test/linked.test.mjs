@@ -356,6 +356,7 @@ test("nested copies distinguish equal IDs in separate notes and stop on a real c
   const synced = mount("transclusion", "shared", "sourceDoc");
   await new Promise(setImmediate);
   assert.equal(synced.el.template.values[2].values[0].trim(), "Nested");
+  assert.match(synced.el.template.strings[0], /dir="auto"/);
   assert.deepEqual(calls, [
     ["shared", "sourceDoc"],
     ["shared", "other"],

@@ -98,6 +98,7 @@ input + .hsh-results { margin-top:12px }
   max-width:min(28vw,130px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--affine-ext-muted)
 }
 .hsh-results button.hsh-action span {
+  text-align:-webkit-match-parent; text-align:match-parent;
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden
 }
 .hsh-hints {

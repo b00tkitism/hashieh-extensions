@@ -166,8 +166,11 @@ export function configure(host: ConfigureHost) {
   be inside a composition.
 - Offsets are UTF-16 units. Do not split a surrogate pair; `applyTextEdits`
   refuses that.
-- Text can be written from right to left. Use logical CSS properties such as
-  `margin-inline-start`.
+- Text can be written from right to left. The app gives each block, title and
+  field the direction of its first letter and stores nothing about it. Do the
+  same in your views: set `dir="auto"` on each element with text that a person
+  wrote, as in the [showcase](showcase.md), and use logical CSS properties such
+  as `margin-inline-start`. An `input` or `textarea` needs nothing.
 - A phone has no hover and little room. Test views at 360 pixels, and give touch
   targets at least 40 pixels.
 

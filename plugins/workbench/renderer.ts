@@ -213,6 +213,7 @@ export function activate(ctx: PluginContext) {
         const out = document.createElement("div");
         const ref = document.createElement("p");
         ref.className = "hsh-preview";
+        ref.dir = "auto";
         ref.textContent = label(block);
         out.className = "hsh-backlinks hsh-results";
         const preview = document.createElement("div");
@@ -251,6 +252,7 @@ export function activate(ctx: PluginContext) {
             const row = document.createElement("div");
             row.className = "hsh-controls";
             const key = document.createElement("span");
+            key.dir = "auto";
             key.textContent = name;
             const text = document.createElement("span");
             text.dir = "auto";
@@ -414,12 +416,15 @@ export function activate(ctx: PluginContext) {
           list.replaceChildren();
           title(
             list,
-            `#${selected} · ${total ?? limit + "+"} ${total === 1 ? "block" : "blocks"}`,
+            // The marks keep the number after a tag from right to left.
+            `\u2068#${selected}\u2069 · ${total ?? limit + "+"} ${total === 1 ? "block" : "blocks"}`,
           );
           for (const row of rows.slice(0, limit)) {
             const text = String(row.text);
             const p = document.createElement("p");
+            p.dir = "auto";
             const doc = document.createElement("small");
+            doc.dir = "auto";
             doc.textContent = documentTitle(row.doc);
             p.append(doc);
             p.tabIndex = 0;
