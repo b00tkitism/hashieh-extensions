@@ -407,13 +407,17 @@ export function activate(ctx: PluginContext) {
         const ticket = ++revision;
         if (selected) {
           const rows = await index.tagged(selected, limit + 1);
+          const total =
+            rows.length > limit
+              ? (await index.tags()).find(({ tag }) => tag === selected)?.blocks
+              : rows.length;
           if (ticket !== revision) {
             return;
           }
           list.replaceChildren();
           title(
             list,
-            `#${selected} · ${rows.length > limit ? limit + "+" : rows.length} ${rows.length === 1 ? "block" : "blocks"}`,
+            `#${selected} · ${total ?? limit + "+"} ${total === 1 ? "block" : "blocks"}`,
           );
           for (const row of rows.slice(0, limit)) {
             const text = String(row.text);

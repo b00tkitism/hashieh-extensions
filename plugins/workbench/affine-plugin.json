@@ -4,7 +4,7 @@
   "description": "Inspect properties and backlinks. Browse and pin tags.",
   "icon": "M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-6 3v4",
   "version": "1.7.1",
-  "changelog": "A property that you typed and did not save is there again when you open it, also after a reload. Use native property fields and tag search with automatic text direction and keyboard focus restoration.",
+  "changelog": "A property that you typed and did not save is there again when you open it, also after a reload. A tag shows how many blocks have it instead of \"50+\". Use native property fields and tag search with automatic text direction and keyboard focus restoration.",
   "tier": "stable",
   "sdkVersion": "1.0.0",
   "main": "dist/renderer.js",
