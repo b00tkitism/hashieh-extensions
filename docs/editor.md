@@ -51,7 +51,10 @@ ctx.editor.registerInputRule({
 
 ### Suggest while typing
 
-The host draws the list and handles keys, touch and screen readers.
+The host draws the list and handles keys, touch and screen readers. Arrows,
+Enter and Tab that come before your answer wait for it, up to 0.2 seconds, and
+then act on the new items. After that the list says that it is loading, and Enter
+starts a new line. So answer quickly, or from what you already know.
 
 ```ts
 ctx.editor.registerCompletion({
