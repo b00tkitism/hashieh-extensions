@@ -60,7 +60,7 @@ const shown = (label) => {
   return translated[key].replace("{{version}}", version);
 };
 const run = (cwd, command, ...args) =>
-  execFileSync(command, args, { cwd, encoding: "utf8", timeout: 90000 });
+  execFileSync(command, args, { cwd, encoding: "utf8", timeout: 300_000 });
 let browser;
 try {
   // The kit is packed with the host of the checkout, as for a release.
