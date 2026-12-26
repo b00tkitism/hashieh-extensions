@@ -2,7 +2,7 @@
 // the packages of this repository and the test kit with the checkout's host.
 import { execFileSync } from "node:child_process";
 import { cp, mkdir, readdir, symlink } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 export const sdk = resolve(import.meta.dirname, "../..");
 
@@ -16,10 +16,10 @@ export async function authorFolder(root, checkout) {
     }
   }
   for (const name of ["api", "internals"]) {
-    await symlink(
-      join(sdk, "packages", name),
-      join(modules, "@affine-ext", name),
-    );
+    await cp(join(sdk, "packages", name), join(modules, "@affine-ext", name), {
+      recursive: true,
+      filter: (path) => basename(path) !== "node_modules",
+    });
   }
   // The SDK itself has no page for tests; the checkout does.
   await symlink(
