@@ -22,6 +22,7 @@ export declare class VLine extends LitElement {
     get vTexts(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/components/v-text").VText[];
     createRenderRoot(): this;
     protected firstUpdated(): void;
+    private readonly _onClick;
     getUpdateComplete(): Promise<boolean>;
     render(): TemplateResult | undefined;
     renderVElements(): TemplateResult<1>;
