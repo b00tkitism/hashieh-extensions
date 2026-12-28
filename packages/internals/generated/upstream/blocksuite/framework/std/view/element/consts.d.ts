@@ -1,5 +1,5 @@
-import type { BlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { BlockService } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
+import type { BlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { BlockService } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
 export declare const modelContext: {
     __context__: BlockModel<object>;
 };

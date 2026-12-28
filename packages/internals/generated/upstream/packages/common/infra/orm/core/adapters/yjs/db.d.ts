@@ -1,6 +1,6 @@
 import type { Doc } from 'yjs';
-import type { DBSchemaBuilder } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/schema";
-import type { DBAdapter, TableAdapter } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/adapters/types";
+import type { DBSchemaBuilder } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/orm/core/schema";
+import type { DBAdapter, TableAdapter } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/orm/core/adapters/types";
 export interface DocProvider {
     getDoc(guid: string): Doc;
 }

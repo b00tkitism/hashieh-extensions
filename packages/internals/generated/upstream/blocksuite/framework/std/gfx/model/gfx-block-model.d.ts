@@ -1,11 +1,11 @@
-import type { IVec, SerializedXYWH, XYWH } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import { Bound, PointLocation } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import type { Constructor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
-import { BlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { EditorHost } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
-import type { GfxCompatibleInterface, PointTestOptions } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
-import type { GfxGroupModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import type { SurfaceBlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/surface-model";
+import type { IVec, SerializedXYWH, XYWH } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import { Bound, PointLocation } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import type { Constructor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
+import { BlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { EditorHost } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
+import type { GfxCompatibleInterface, PointTestOptions } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
+import type { GfxGroupModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import type { SurfaceBlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/surface-model";
 /**
  * The props that a graphics block model should have.
  */

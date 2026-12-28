@@ -1,7 +1,7 @@
-import type { DeltaInsert } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { DeltaInsert } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import { LitElement, type TemplateResult } from 'lit';
 export declare class VLine extends LitElement {
-    get inlineEditor(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor").InlineEditor<{
+    get inlineEditor(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor").InlineEditor<{
         bold?: true | null | undefined;
         italic?: true | null | undefined;
         underline?: true | null | undefined;
@@ -9,7 +9,7 @@ export declare class VLine extends LitElement {
         code?: true | null | undefined;
         link?: string | null | undefined;
     }>;
-    get vElements(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/components/v-element").VElement<{
+    get vElements(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/components/v-element").VElement<{
         bold?: true | null | undefined;
         italic?: true | null | undefined;
         underline?: true | null | undefined;
@@ -19,7 +19,7 @@ export declare class VLine extends LitElement {
     }>[];
     get vTextContent(): string;
     get vTextLength(): number;
-    get vTexts(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/components/v-text").VText[];
+    get vTexts(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/components/v-text").VText[];
     createRenderRoot(): this;
     protected firstUpdated(): void;
     private readonly _onClick;

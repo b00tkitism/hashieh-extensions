@@ -13,8 +13,8 @@
  * Carries the main synchronization logic.
  *
  */
-export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/consts";
-export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/engine";
-export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/impl/index";
-export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/peer";
-export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";
+export * from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/consts";
+export * from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/engine";
+export * from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/impl/index";
+export * from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/peer";
+export * from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";

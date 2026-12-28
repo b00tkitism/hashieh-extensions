@@ -38,7 +38,7 @@ async function dev(
     signal,
     folder: resolve(folder),
     extras: extras.map((path) => resolve(path)),
-    out: resolve(out ?? process.env.AFFINE_PLUGIN_OUTPUT ?? ".affine-dev"),
+    out: resolve(out ?? process.env.HASHIEH_PLUGIN_OUTPUT ?? ".hashieh-dev"),
   };
   if (!serving) {
     return develop(options);
@@ -161,17 +161,21 @@ const commands = {
     options: { out },
     async run(paths, { out = "types" }) {
       if (!paths.length) {
-        throw Error("Name a package, for example: affine-plugin types a.zip");
+        throw Error("Name a package, for example: hashieh-plugin types a.zip");
       }
       await writeTypes(paths, resolve(out));
     },
   },
 };
 
+/** Packages built under the kit's first name import their types from it. */
+const currentNames = (types) =>
+  new TextDecoder().decode(types).replaceAll("@affine-ext/", "@hashieh-ext/");
+
 async function writeTypes(paths, out) {
   const found = paths.flatMap(findPackages).flatMap(({ id, read }) => {
     const types = read().files.get(typesFile);
-    return types ? [{ id, types }] : [];
+    return types ? [{ id, types: currentNames(types) }] : [];
   });
   if (!found.length) {
     throw Error(`No ${typesFile} in ${paths.join(", ")}`);
@@ -230,7 +234,7 @@ export async function main([name = "build", ...args]) {
   }
   if (!Object.hasOwn(commands, name)) {
     throw Error(
-      `Unknown command "${name}". Expected ${[...Object.keys(commands), "doctor"].join(", ")}. See affine-plugin --help`,
+      `Unknown command "${name}". Expected ${[...Object.keys(commands), "doctor"].join(", ")}. See hashieh-plugin --help`,
     );
   }
   const command = commands[name];

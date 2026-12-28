@@ -1,4 +1,4 @@
-import type { DocHandle, PluginContext, PresenceUpdate } from "@affine-ext/api";
+import type { DocHandle, PluginContext, PresenceUpdate } from "@hashieh-ext/api";
 import { boardAt, checkWrite, type Board, type Canvas } from "./canvas";
 import { history, merge, type Saved } from "./history";
 import {

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { createHTTP, createWorkspace } from "@affine-ext/test-kit";
+import { createHTTP, createWorkspace } from "@hashieh-ext/test-kit";
 import { build } from "esbuild";
 
 const checkout = process.argv[2] ?? "../affine";
@@ -25,7 +25,7 @@ async function setup(context) {
     outfile,
     bundle: true,
     format: "esm",
-    alias: { "@affine-ext/api": join(sdk, "packages/api/errors.js") },
+    alias: { "@hashieh-ext/api": join(sdk, "packages/api/errors.js") },
   });
   const { activate } = await import(pathToFileURL(outfile));
 

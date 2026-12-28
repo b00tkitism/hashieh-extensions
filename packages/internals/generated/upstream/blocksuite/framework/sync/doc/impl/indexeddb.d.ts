@@ -1,5 +1,5 @@
 import { type DBSchema, type IDBPDatabase } from 'idb';
-import type { DocSource } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";
+import type { DocSource } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";
 export declare const dbVersion = 1;
 export declare const DEFAULT_DB_NAME = "blocksuite-local";
 type UpdateMessage = {

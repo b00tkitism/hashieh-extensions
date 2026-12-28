@@ -18,10 +18,10 @@ export type ServiceValue =
 /**
  * What a plugin offers to others, by plugin ID. It is empty until a plugin
  * adds itself. Do that in the `exports.d.ts` of your package, which
- * `affine-plugin types` copies into the projects that use it:
+ * `hashieh-plugin types` copies into the projects that use it:
  *
  * ```ts
- * declare module "@affine-ext/api" {
+ * declare module "@hashieh-ext/api" {
  *   interface PluginContracts {
  *     "org.example.index": {
  *       exports: Index;

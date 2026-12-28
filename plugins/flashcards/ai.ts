@@ -1,4 +1,4 @@
-import type { Json, PluginContext } from "@affine-ext/api";
+import type { Json, PluginContext } from "@hashieh-ext/api";
 import { createEmptyCard } from "ts-fsrs";
 import { source, target } from "../../shared/blocks";
 import { active } from "../../shared/ui";

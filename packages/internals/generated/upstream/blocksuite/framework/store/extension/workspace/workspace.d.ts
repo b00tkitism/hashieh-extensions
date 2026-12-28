@@ -1,10 +1,10 @@
-import type { BlobEngine } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/index";
+import type { BlobEngine } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/index";
 import type { Subject } from 'rxjs';
 import type { Awareness } from 'y-protocols/awareness.js';
 import type * as Y from 'yjs';
-import type { IdGenerator } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/utils/id-generator";
-import type { Doc } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/workspace/doc";
-import type { WorkspaceMeta } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/workspace/workspace-meta";
+import type { IdGenerator } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/utils/id-generator";
+import type { Doc } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/workspace/doc";
+import type { WorkspaceMeta } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/workspace/workspace-meta";
 export interface Workspace {
     readonly id: string;
     readonly meta: WorkspaceMeta;

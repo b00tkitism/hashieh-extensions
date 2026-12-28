@@ -1,4 +1,4 @@
-import type { AIToolContext, Block, PluginContext } from "@affine-ext/api";
+import type { AIToolContext, Block, PluginContext } from "@hashieh-ext/api";
 import { isBacklink } from "./backlinks";
 
 const documentLimit = 32;

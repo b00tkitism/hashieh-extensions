@@ -1,4 +1,4 @@
-import type { DocLink, Docs } from "@affine-ext/api";
+import type { DocLink, Docs } from "@hashieh-ext/api";
 
 /**
  * The block that a copied link names. Any site will do, because a server can

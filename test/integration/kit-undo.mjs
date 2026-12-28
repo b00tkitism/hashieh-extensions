@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace } from "@affine-ext/test-kit";
+import { createWorkspace } from "@hashieh-ext/test-kit";
 
 // The kit has the Yjs of npm, without the patch of the app, but its Undo.
 const checkout = process.argv[2] === "-" ? undefined : (process.argv[2] ?? "../affine");

@@ -1,17 +1,17 @@
-import { type ServiceIdentifier } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import { Bound } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import type { PointerEventState } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/event/state/pointer";
-import type { GfxBlockComponent } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
-import { GfxExtension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/extension";
-import { GfxBlockElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model";
-import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import { GfxPrimitiveElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
-import type { GfxElementModelView } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/view/view";
-import { type SupportedEvents } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/event";
-import { type OptionResize, type ResizeHandle, type RotateOption } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/resize/manager";
-import type { RequestElementsCloneContext } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/clone";
-import type { DragInitializationOption } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/drag";
-import type { BoxSelectionContext, RotateConstraint } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/view";
+import { type ServiceIdentifier } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import { Bound } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import type { PointerEventState } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/event/state/pointer";
+import type { GfxBlockComponent } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
+import { GfxExtension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/extension";
+import { GfxBlockElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model";
+import type { GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import { GfxPrimitiveElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
+import type { GfxElementModelView } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/view/view";
+import { type SupportedEvents } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/event";
+import { type OptionResize, type ResizeHandle, type RotateOption } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/resize/manager";
+import type { RequestElementsCloneContext } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/clone";
+import type { DragInitializationOption } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/drag";
+import type { BoxSelectionContext, RotateConstraint } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/view";
 type ExtensionPointerHandler = Exclude<SupportedEvents, 'pointerleave' | 'pointerenter'>;
 export declare const InteractivityIdentifier: ServiceIdentifier<InteractivityManager>;
 export declare class InteractivityManager extends GfxExtension {
@@ -24,8 +24,8 @@ export declare class InteractivityManager extends GfxExtension {
         elements: GfxModel[];
     } | null>;
     unmounted(): void;
-    get interactExtensions(): Map<string, import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").InteractivityExtension>;
-    get keyboard(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/keyboard").KeyboardController;
+    get interactExtensions(): Map<string, import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").InteractivityExtension>;
+    get keyboard(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/keyboard").KeyboardController;
     private _safeExecute;
     /**
      * Dispatch event to extensions and gfx view.
@@ -73,51 +73,51 @@ export declare class InteractivityManager extends GfxExtension {
             model: GfxModel;
             view: GfxElementModelView | GfxBlockComponent;
             handlers: Required<{
-                beforeRotate?: (context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/view").BeforeRotateContext) => void;
-                onRotateStart?(context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
-                    default: (context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext) => void;
-                    model: GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
-                    view: GfxBlockComponent<GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
+                beforeRotate?: (context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/view").BeforeRotateContext) => void;
+                onRotateStart?(context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
+                    default: (context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext) => void;
+                    model: GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
+                    view: GfxBlockComponent<GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
                 }): void;
-                onRotateMove?(context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
+                onRotateMove?(context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
                     newBound: Bound;
                     originalBound: Bound;
                     newRotate: number;
                     originalRotate: number;
                     matrix: DOMMatrix;
                 } & {
-                    default: (context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateMoveContext) => void;
-                    model: GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
-                    view: GfxBlockComponent<GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
+                    default: (context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateMoveContext) => void;
+                    model: GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
+                    view: GfxBlockComponent<GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
                 }): void;
-                onRotateEnd?(context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
-                    default: (context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext) => void;
-                    model: GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
-                    view: GfxBlockComponent<GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
+                onRotateEnd?(context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
+                    default: (context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext) => void;
+                    model: GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
+                    view: GfxBlockComponent<GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
                 }): void;
             }>;
             defaultHandlers: Required<{
-                beforeRotate?: (context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/view").BeforeRotateContext) => void;
-                onRotateStart?(context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
-                    default: (context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext) => void;
-                    model: GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
-                    view: GfxBlockComponent<GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
+                beforeRotate?: (context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/view").BeforeRotateContext) => void;
+                onRotateStart?(context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
+                    default: (context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext) => void;
+                    model: GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
+                    view: GfxBlockComponent<GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
                 }): void;
-                onRotateMove?(context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
+                onRotateMove?(context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
                     newBound: Bound;
                     originalBound: Bound;
                     newRotate: number;
                     originalRotate: number;
                     matrix: DOMMatrix;
                 } & {
-                    default: (context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateMoveContext) => void;
-                    model: GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
-                    view: GfxBlockComponent<GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
+                    default: (context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateMoveContext) => void;
+                    model: GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
+                    view: GfxBlockComponent<GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
                 }): void;
-                onRotateEnd?(context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
-                    default: (context: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext) => void;
-                    model: GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
-                    view: GfxBlockComponent<GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
+                onRotateEnd?(context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext & {
+                    default: (context: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index").RotateStartContext) => void;
+                    model: GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps> | import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
+                    view: GfxBlockComponent<GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>, import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | GfxElementModelView<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxLocalElementModel | GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>, object>;
                 }): void;
             }>;
             constraint: Required<RotateConstraint>;

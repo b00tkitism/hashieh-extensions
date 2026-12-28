@@ -1,5 +1,5 @@
-import type { IVec, IVec3 } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
-import type { StrokeOptions, StrokePoint } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/perfect-freehand/types";
+import type { IVec, IVec3 } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
+import type { StrokeOptions, StrokePoint } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/perfect-freehand/types";
 /**
  * ## getStrokePoints
  * @description Get an array of points as objects with an adjusted point, pressure, vector, distance, and runningLength.

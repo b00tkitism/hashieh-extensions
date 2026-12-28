@@ -1,4 +1,4 @@
-import type { Canvas, DocHandle, PluginContext } from "@affine-ext/api";
+import type { Canvas, DocHandle, PluginContext } from "@hashieh-ext/api";
 
 type Route = "straight" | "orthogonal" | "curve";
 

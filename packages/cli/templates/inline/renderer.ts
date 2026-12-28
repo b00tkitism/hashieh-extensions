@@ -1,4 +1,4 @@
-import type { ConfigureHost, PluginContext, Selection } from "@affine-ext/api";
+import type { ConfigureHost, PluginContext, Selection } from "@hashieh-ext/api";
 
 const TAG = "__ID__.tag";
 

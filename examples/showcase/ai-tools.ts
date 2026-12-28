@@ -1,4 +1,4 @@
-import { defineAITool, type PluginContext } from "@affine-ext/api";
+import { defineAITool, type PluginContext } from "@hashieh-ext/api";
 
 // Actions that AFFiNE chat can use. The manifest declares all of them.
 export const countTool = defineAITool({

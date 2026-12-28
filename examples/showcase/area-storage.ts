@@ -2,7 +2,7 @@ import type {
   LocalCollectionOptions,
   ObservableStorage,
   PluginModule,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 
 import {
   playground,

@@ -1,5 +1,5 @@
-import { AIError, PluginError } from "@affine-ext/api";
-import type { PluginContext } from "@affine-ext/api";
+import { AIError, PluginError } from "@hashieh-ext/api";
+import type { PluginContext } from "@hashieh-ext/api";
 
 import {
   COMMAND,

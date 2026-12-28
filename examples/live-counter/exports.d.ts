@@ -1,4 +1,4 @@
-import type {} from "@affine-ext/api";
+import type {} from "@hashieh-ext/api";
 
 /**
  * What Live counter offers to other plugins. It has to run, so call
@@ -13,7 +13,7 @@ export type LiveCounterEvents = {
   added: { doc: string; block: string; count: number };
 };
 
-declare module "@affine-ext/api" {
+declare module "@hashieh-ext/api" {
   interface PluginContracts {
     "org.example.live-counter": {
       services: LiveCounterServices;

@@ -1,4 +1,4 @@
-import type { TableSchemaBuilder } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/schema";
+import type { TableSchemaBuilder } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/orm/core/schema";
 export interface Key {
     toString(): string;
 }

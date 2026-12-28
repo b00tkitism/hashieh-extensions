@@ -1,4 +1,4 @@
-import type { ConfigureHost, PluginContext, Selection } from "@affine-ext/api";
+import type { ConfigureHost, PluginContext, Selection } from "@hashieh-ext/api";
 
 const CHECK = "__ID__:check";
 

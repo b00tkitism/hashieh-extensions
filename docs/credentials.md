@@ -22,7 +22,7 @@ Give the setting `"format": "secret"` and the host's settings form asks for it i
 Declare `net` for the sign-in and `storage` for the tokens, name the provider in `hosts`, and add `onStartup` to `activation` so that a sign-in can finish after a restart.
 
 ```ts
-import type { AccountSecrets, AuthorizeResult, PluginContext } from "@affine-ext/api";
+import type { AccountSecrets, AuthorizeResult, PluginContext } from "@hashieh-ext/api";
 
 const provider = "https://login.example.org";
 const client = "your-public-client-id";

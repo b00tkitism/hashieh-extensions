@@ -225,7 +225,7 @@ export interface WorkerCallOptions {
 }
 
 /** A standard module worker, with calls for a worker that uses `serveWorker`
- * from "@affine-ext/api/worker". */
+ * from "@hashieh-ext/api/worker". */
 export interface PluginWorker extends Worker, Disposable {
   /**
    * Call a method of the worker. Rejects with what the method threw, with

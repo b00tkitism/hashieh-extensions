@@ -231,17 +231,17 @@ export type FormField = HTMLDivElement & {
  * They follow the theme of the app. The README says what each one is for.
  */
 export type ThemeToken =
-  | "--affine-ext-surface"
-  | "--affine-ext-subtle"
-  | "--affine-ext-text"
-  | "--affine-ext-muted"
-  | "--affine-ext-line"
-  | "--affine-ext-hover"
-  | "--affine-ext-accent"
-  | "--affine-ext-on-accent"
-  | "--affine-ext-danger"
-  | "--affine-ext-radius"
-  | "--affine-ext-font";
+  | "--hashieh-ext-surface"
+  | "--hashieh-ext-subtle"
+  | "--hashieh-ext-text"
+  | "--hashieh-ext-muted"
+  | "--hashieh-ext-line"
+  | "--hashieh-ext-hover"
+  | "--hashieh-ext-accent"
+  | "--hashieh-ext-on-accent"
+  | "--hashieh-ext-danger"
+  | "--hashieh-ext-radius"
+  | "--hashieh-ext-font";
 export interface AppearanceUI {
   appearance(): Appearance;
   onAppearanceChange(callback: (appearance: Appearance) => void): Disposable;

@@ -1,6 +1,6 @@
 import { Subject } from 'rxjs';
-import { LifeCycleWatcher } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
-import type { BlockComponent, WidgetComponent } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/element/index";
+import { LifeCycleWatcher } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
+import type { BlockComponent, WidgetComponent } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/element/index";
 type ViewUpdateMethod = 'delete' | 'add';
 export type ViewUpdatePayload = {
     id: string;
@@ -17,7 +17,7 @@ export declare class ViewStore extends LifeCycleWatcher {
     static readonly key = "viewStore";
     private readonly _blockMap;
     viewUpdated: Subject<ViewUpdatePayload>;
-    get views(): BlockComponent<import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>, import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string>[];
+    get views(): BlockComponent<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>, import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string>[];
     private readonly _fromId;
     private readonly _widgetMap;
     deleteBlock: (node: BlockComponent) => void;

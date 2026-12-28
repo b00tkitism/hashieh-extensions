@@ -1,7 +1,7 @@
-import { DisposableGroup } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
+import { DisposableGroup } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
 import { Subject } from 'rxjs';
-import type { BlockStdScope } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/scope/std-scope";
-import { LifeCycleWatcher } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/extension/lifecycle-watcher";
+import type { BlockStdScope } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/scope/std-scope";
+import { LifeCycleWatcher } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/extension/lifecycle-watcher";
 export declare class EditorLifeCycleExtension extends LifeCycleWatcher {
     readonly std: BlockStdScope;
     static key: string;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
-import { defineAITool } from "@affine-ext/api";
+import { defineAITool } from "@hashieh-ext/api";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -34,8 +34,8 @@ function rejected(code) {
 
 test("the arguments and the result of a tool follow its schemas", () => {
   const good = `
-    import { defineAITool, PluginError } from "@affine-ext/api";
-    import type { AITool, AIToolSchema, FromSchema, PluginContext } from "@affine-ext/api";
+    import { defineAITool, PluginError } from "@hashieh-ext/api";
+    import type { AITool, AIToolSchema, FromSchema, PluginContext } from "@hashieh-ext/api";
     type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
     const same = <A, B>(value: Same<A, B>) => value;
     export const tool = defineAITool({
@@ -144,7 +144,7 @@ test("the arguments and the result of a tool follow its schemas", () => {
   `;
   assert.deepEqual(rejected(good), []);
   const wrong = `
-    import { defineAITool } from "@affine-ext/api";
+    import { defineAITool } from "@hashieh-ext/api";
     const base = { id: "words.find", description: "Find words" } as const;
     const inputSchema = { type: "object", properties: { word: { type: "string", maxLength: 9 } }, required: [], additionalProperties: false } as const;
     const outputSchema = { type: "string", maxLength: 9 } as const;

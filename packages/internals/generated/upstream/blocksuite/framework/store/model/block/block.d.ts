@@ -1,6 +1,6 @@
-import type { Schema } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/schema/index";
-import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/store/store";
-import type { BlockOptions, YBlock } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/types";
+import type { Schema } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/schema/index";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/store/store";
+import type { BlockOptions, YBlock } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/types";
 export type BlockViewType = 'bypass' | 'display' | 'hidden';
 export declare class Block {
     readonly schema: Schema;
@@ -11,7 +11,7 @@ export declare class Block {
     blockViewType: BlockViewType;
     get flavour(): string;
     get id(): string;
-    get model(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model").BlockModel<object>;
+    get model(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model").BlockModel<object>;
     get pop(): ((prop: string) => void) | ((prop: string) => void);
     get stash(): ((prop: string) => void) | ((prop: string) => void);
     get version(): number;

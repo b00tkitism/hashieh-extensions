@@ -1,4 +1,4 @@
-import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import type { GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
 export type ExtensionElementSelectContext = {
     /**
      * The candidate elements for selection.

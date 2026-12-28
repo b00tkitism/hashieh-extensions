@@ -1,7 +1,7 @@
-import { DisposableGroup } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
-import type { BaseTextAttributes, DeltaInsert } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { DisposableGroup } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
+import type { BaseTextAttributes, DeltaInsert } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import { LitElement } from 'lit';
-import type { InlineEditor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
+import type { InlineEditor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
 declare const VElement_base: typeof LitElement;
 export declare class VElement<T extends BaseTextAttributes = BaseTextAttributes> extends VElement_base {
     readonly disposables: DisposableGroup;

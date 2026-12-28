@@ -1,4 +1,4 @@
-import type { AuthorizeResult } from "@affine-ext/api";
+import type { AuthorizeResult } from "@hashieh-ext/api";
 
 import { cannot, show, type Area } from "./common";
 

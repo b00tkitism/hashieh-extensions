@@ -72,7 +72,7 @@ async function load(folder) {
 try {
   const modules = join(root, "node_modules");
   await mkdir(join(modules, ".bin"), { recursive: true });
-  await mkdir(join(modules, "@affine-ext"));
+  await mkdir(join(modules, "@hashieh-ext"));
   const [{ filename }] = JSON.parse(
     run(
       join(sdk, "packages/cli"),
@@ -85,7 +85,7 @@ try {
       root,
     ),
   );
-  const tool = join(modules, "create-affine-plugin");
+  const tool = join(modules, "create-hashieh-plugin");
   await mkdir(tool);
   run(root, "tar", "-xzf", filename, "-C", tool, "--strip-components=1");
   const { bin, dependencies } = JSON.parse(
@@ -107,10 +107,10 @@ try {
     join(sdk, "node_modules/typescript/bin/tsc"),
     join(modules, ".bin/tsc"),
   );
-  await symlink(join(sdk, "packages/api"), join(modules, "@affine-ext/api"));
+  await symlink(join(sdk, "packages/api"), join(modules, "@hashieh-ext/api"));
   await symlink(
     join(sdk, "packages/test-kit"),
-    join(modules, "@affine-ext/test-kit"),
+    join(modules, "@hashieh-ext/test-kit"),
   );
 
   const scripts =
@@ -119,7 +119,7 @@ try {
       run(dir, "npm", "run", "--silent", name, "--", ...args);
   async function create(id, renderer, manifest = {}) {
     const dir = join(root, id.split(".").at(-1));
-    run(root, join(modules, ".bin/create-affine-plugin"), id, dir);
+    run(root, join(modules, ".bin/create-hashieh-plugin"), id, dir);
     const file = join(dir, "affine-plugin.json");
     await writeFile(
       file,
@@ -152,7 +152,7 @@ try {
 
   const visitor = await create(
     consumer,
-    `import type { PluginContext } from "@affine-ext/api";
+    `import type { PluginContext } from "@hashieh-ext/api";
 import type { Greeter } from "./types/${provider}";
 export const activate = (ctx: PluginContext) => {
   const { greet } = ctx.plugins.exports<Greeter>("${provider}");
@@ -161,7 +161,7 @@ export const activate = (ctx: PluginContext) => {
     { dependencies: { [provider]: "^1.0.0" } },
   );
   const zip = join(greeter, "catalog", provider + ".zip");
-  run(visitor, join(modules, ".bin/affine-plugin"), "types", zip);
+  run(visitor, join(modules, ".bin/hashieh-plugin"), "types", zip);
   scripts(visitor)("typecheck");
   scripts(visitor)("doctor", "--with", zip);
   assert.throws(
@@ -170,14 +170,14 @@ export const activate = (ctx: PluginContext) => {
   );
   const dev = spawn(
     process.execPath,
-    [join(modules, ".bin/affine-plugin"), "dev", "--with", zip],
+    [join(modules, ".bin/hashieh-plugin"), "dev", "--with", zip],
     { cwd: visitor, stdio: ["ignore", "pipe", "inherit"] },
   );
   const [message] = await once(dev.stdout, "data");
   dev.kill();
   await once(dev, "close");
   assert.match(String(message), /Rebuilt org\.example\.visitor with/);
-  const both = await load(join(visitor, ".affine-dev"));
+  const both = await load(join(visitor, ".hashieh-dev"));
   assert.deepEqual([...both.keys()].sort(), [provider, consumer]);
   assert.equal(both.get(consumer).exports.text, "Hello visitor");
   console.log("dev --with: both plugins are active, and one calls the other");

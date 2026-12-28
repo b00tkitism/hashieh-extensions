@@ -1,4 +1,4 @@
-import type { ServiceIdentifier, ServiceIdentifierValue, ServiceVariant, Type } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/types";
+import type { ServiceIdentifier, ServiceIdentifierValue, ServiceVariant, Type } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/types";
 /**
  * create a ServiceIdentifier.
  *

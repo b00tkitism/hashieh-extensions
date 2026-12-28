@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace, releaseFromDirectory } from "@affine-ext/test-kit";
+import { createWorkspace, releaseFromDirectory } from "@hashieh-ext/test-kit";
 
 test("the overview counts tagged notes, also after off and on", async (t) => {
   const lab = await createWorkspace({

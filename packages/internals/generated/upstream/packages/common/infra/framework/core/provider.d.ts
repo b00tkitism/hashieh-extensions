@@ -1,9 +1,9 @@
-import type { Component } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/component";
-import type { Entity } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/entity";
-import type { Scope } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/scope";
-import { EventBus, type FrameworkEvent } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/event";
-import type { Framework } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/framework";
-import type { ComponentVariant, FrameworkScopeStack, GeneralIdentifier, IdentifierValue } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/types";
+import type { Component } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/components/component";
+import type { Entity } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/components/entity";
+import type { Scope } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/components/scope";
+import { EventBus, type FrameworkEvent } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/event";
+import type { Framework } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/framework";
+import type { ComponentVariant, FrameworkScopeStack, GeneralIdentifier, IdentifierValue } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/types";
 export interface ResolveOptions {
     sameScope?: boolean;
     optional?: boolean;

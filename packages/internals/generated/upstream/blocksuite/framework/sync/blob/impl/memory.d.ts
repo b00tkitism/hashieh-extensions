@@ -1,4 +1,4 @@
-import type { BlobSource } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/blob/source";
+import type { BlobSource } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/blob/source";
 export declare class MemoryBlobSource implements BlobSource {
     readonly map: Map<string, Blob>;
     name: string;

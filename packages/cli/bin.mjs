@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { run } from "./run.mjs";
 
-const usage = `Usage: affine-plugin <command> [options]
+const usage = `Usage: hashieh-plugin <command> [options]
 
   build [folder]              Compile a plugin into its dist folder
   dev [folder]                Rebuild a catalog for testing after each change
@@ -17,7 +17,7 @@ const usage = `Usage: affine-plugin <command> [options]
   sign [catalog...]           Sign the releases in a catalog with --key
 
 Options
-  --out <folder>              Where to write. Default: .affine-dev for dev,
+  --out <folder>              Where to write. Default: .hashieh-dev for dev,
                               types for types and catalog for the others
   --with <package>            Add a plugin that this one needs: its source
                               folder, a ZIP, an unpacked package or a catalog.
@@ -43,7 +43,7 @@ Options
 
 Folders default to the current one.`;
 
-await run("affine-plugin", usage, async () => {
+await run("hashieh-plugin", usage, async () => {
   const { main } = await import("./commands.mjs");
   return main;
 });

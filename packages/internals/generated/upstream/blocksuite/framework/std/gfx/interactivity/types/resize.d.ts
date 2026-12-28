@@ -1,6 +1,6 @@
-import type { IBound, IPoint, IVec } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import type { ResizeHandle } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/resize/manager";
+import type { IBound, IPoint, IVec } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import type { GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import type { ResizeHandle } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/resize/manager";
 export type ExtensionElementResizeContext = {
     elements: GfxModel[];
 };

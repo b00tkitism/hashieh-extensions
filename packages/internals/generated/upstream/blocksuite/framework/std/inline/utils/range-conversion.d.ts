@@ -1,5 +1,5 @@
 import type * as Y from 'yjs';
-import type { InlineRange } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
+import type { InlineRange } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
 /**
  * calculate the inline range from dom selection for **this Editor**
  * there are three cases when the inline range of this Editor is not null:

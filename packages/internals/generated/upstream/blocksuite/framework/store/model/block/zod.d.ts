@@ -1,8 +1,8 @@
 import type * as Y from 'yjs';
 import { z } from 'zod';
-import { Boxed, Text } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/index";
-import type { BaseBlockTransformer } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/base";
-import type { BlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
+import { Boxed, Text } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/index";
+import type { BaseBlockTransformer } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/base";
+import type { BlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
 export type RoleType = 'root' | 'content' | string;
 export interface InternalPrimitives {
     Text: (input?: Y.Text | string) => Text;

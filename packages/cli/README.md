@@ -1,9 +1,9 @@
-# create-affine-plugin
+# create-hashieh-plugin
 
 The tools for writing an AFFiNE plugin. Requires Node 22.18 or newer.
 
 ```sh
-npm create affine-plugin org.example.words words
+npm create hashieh-plugin org.example.words words
 cd words
 npm install
 npm run doctor
@@ -12,13 +12,13 @@ npm test
 npm run dev -- --serve
 ```
 
-`create-affine-plugin <id> [folder] --template <name>` starts from one of
+`create-hashieh-plugin <id> [folder] --template <name>` starts from one of
 `command` (the default), `react`, `lit`, `block`, `inline`, `view`, `ai` or
 `internals`. Each template has a test that runs the built plugin against the
 real extension host.
 
-`affine-plugin` checks, builds, packs, signs and publishes. Run
-`affine-plugin --help` for the commands, and see `docs/command-line.md` and
+`hashieh-plugin` checks, builds, packs, signs and publishes. Run
+`hashieh-plugin --help` for the commands, and see `docs/command-line.md` and
 `docs/publishing.md` in the SDK repository.
 
 | Command | Does |
@@ -31,5 +31,5 @@ real extension host.
 | `types` | Copies the types that other plugins publish for their exports |
 | `keygen`, `sign` | Signs releases |
 
-`import { sharedModules } from "create-affine-plugin/shared-modules.mjs"` gives
+`import { sharedModules } from "create-hashieh-plugin/shared-modules.mjs"` gives
 the libraries that the app supplies, for a build of your own.

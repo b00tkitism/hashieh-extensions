@@ -1,4 +1,4 @@
-import type { Disposable, DocHandle, PluginContext } from "@affine-ext/api";
+import type { Disposable, DocHandle, PluginContext } from "@hashieh-ext/api";
 import {
   checkWrite,
   needsRepair,

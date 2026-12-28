@@ -1,4 +1,4 @@
-import type { Disposable, PluginContext } from "@affine-ext/api";
+import type { Disposable, PluginContext } from "@hashieh-ext/api";
 import {
   boardAt,
   listBoards,

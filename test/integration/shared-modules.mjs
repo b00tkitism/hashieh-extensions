@@ -49,7 +49,7 @@ const plugins = {
       contributes: { blockFlavours: [stable + ":card"] },
     },
     source: `
-import { type ConfigureHost, mountLit, mountReact, type PluginContext } from "@affine-ext/api";
+import { type ConfigureHost, mountLit, mountReact, type PluginContext } from "@hashieh-ext/api";
 import { LitElement, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -91,7 +91,7 @@ export function activate(ctx: PluginContext) {
       contributes: { blockFlavours: [internals + ":card"] },
     },
     source: `
-import type { InternalsConfigureHost, InternalsContext } from "@affine-ext/internals";
+import type { InternalsConfigureHost, InternalsContext } from "@hashieh-ext/internals";
 import { KeymapExtension } from "@blocksuite/affine/std";
 import { BaseTool, GfxControllerIdentifier } from "@blocksuite/affine/std/gfx";
 import { Service } from "@toeverything/infra";
@@ -166,11 +166,11 @@ export function activate(ctx: InternalsContext) {
 const root = await mkdtemp(join(tmpdir(), "affine-libraries-"));
 let browser;
 try {
-  await mkdir(join(root, "node_modules/@affine-ext"), { recursive: true });
+  await mkdir(join(root, "node_modules/@hashieh-ext"), { recursive: true });
   for (const name of ["api", "internals"]) {
     await symlink(
       resolve(import.meta.dirname, "../../packages", name),
-      join(root, "node_modules/@affine-ext", name),
+      join(root, "node_modules/@hashieh-ext", name),
     );
   }
   const catalog = join(root, "catalog");

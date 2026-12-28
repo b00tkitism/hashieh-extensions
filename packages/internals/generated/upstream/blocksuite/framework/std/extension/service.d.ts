@@ -1,8 +1,8 @@
-import type { Container } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import { DisposableGroup } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
-import { Extension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { EventName, UIEventHandler } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
-import type { BlockStdScope } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
+import type { Container } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import { DisposableGroup } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
+import { Extension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { EventName, UIEventHandler } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
+import type { BlockStdScope } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
 /**
  * @deprecated
  * BlockService is deprecated. You should reconsider where to put your feature.
@@ -19,11 +19,11 @@ export declare abstract class BlockService extends Extension {
     static flavour: string;
     readonly disposables: DisposableGroup;
     readonly flavour: string;
-    get collection(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").Workspace;
-    get doc(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").Store;
-    get host(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").EditorHost;
-    get selectionManager(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").StoreSelectionExtension;
-    get uiEventDispatcher(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").UIEventDispatcher;
+    get collection(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").Workspace;
+    get doc(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").Store;
+    get host(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").EditorHost;
+    get selectionManager(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").StoreSelectionExtension;
+    get uiEventDispatcher(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").UIEventDispatcher;
     constructor(std: BlockStdScope, flavourProvider: {
         flavour: string;
     });

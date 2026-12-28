@@ -1,4 +1,4 @@
-import { AsyncLock } from "@affine-ext/internals/generated/upstream/packages/common/infra/utils/index";
+import { AsyncLock } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/utils/index";
 export interface ByteKV extends ByteKVBehavior {
     transaction<T>(cb: (transaction: ByteKVBehavior) => Promise<T>): Promise<T>;
 }

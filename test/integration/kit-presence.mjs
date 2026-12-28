@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { createWorkspace } from "@affine-ext/test-kit";
+import { createWorkspace } from "@hashieh-ext/test-kit";
 import { build } from "esbuild";
 
 const checkout = process.argv[2] ?? "../affine";
@@ -35,7 +35,7 @@ async function setup(t) {
         bundle: true,
         format: "esm",
         alias: {
-          "@affine-ext/api": resolve(example, "../../packages/api/errors.js"),
+          "@hashieh-ext/api": resolve(example, "../../packages/api/errors.js"),
         },
       });
       const { openCounter } = await import(pathToFileURL(outfile));

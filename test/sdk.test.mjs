@@ -595,9 +595,9 @@ test("the stable starter pins a compatible SDK and validates passive dependencie
   const pkg = JSON.parse(await readFile(join(dir, "package.json")));
   const sdk = JSON.parse(await readFile("packages/api/package.json"));
   assert.equal(manifest.sdkVersion, sdk.version);
-  assert.equal(pkg.devDependencies["@affine-ext/api"], manifest.sdkVersion);
+  assert.equal(pkg.devDependencies["@hashieh-ext/api"], manifest.sdkVersion);
   assert.equal(
-    pkg.devDependencies["create-affine-plugin"],
+    pkg.devDependencies["create-hashieh-plugin"],
     manifest.sdkVersion,
   );
   const optionalDependencies = { "org.example.provider": "^2" };
@@ -979,7 +979,7 @@ test("the development watcher refuses a production catalog before its first rebu
         [resolve("packages/cli/build.mjs"), "dev"],
         {
           cwd: dir,
-          env: { ...process.env, AFFINE_PLUGIN_OUTPUT: out },
+          env: { ...process.env, HASHIEH_PLUGIN_OUTPUT: out },
           stdio: "pipe",
           timeout: 10000,
         },
@@ -1215,7 +1215,7 @@ test(
   { timeout: 30000 },
   async (t) => {
     const dir = await create(t);
-    const bin = join(dir, "affine-plugin");
+    const bin = join(dir, "hashieh-plugin");
     await symlink(resolve("packages/cli/bin.mjs"), bin);
     const child = spawn(process.execPath, [bin, "dev"], {
       cwd: dir,
@@ -1225,7 +1225,7 @@ test(
     const revision = async () => {
       const [message] = await once(child.stdout, "data");
       assert.match(message.toString(), /Rebuilt org.example.template/);
-      return JSON.parse(await readFile(join(dir, ".affine-dev/revision.json")))
+      return JSON.parse(await readFile(join(dir, ".hashieh-dev/revision.json")))
         .time;
     };
     const initial = await revision();
@@ -1235,7 +1235,7 @@ test(
     );
     assert((await revision()) > initial);
     const mod = await import(
-      join(dir, ".affine-dev/org.example.template/dist/renderer.js")
+      join(dir, ".hashieh-dev/org.example.template/dist/renderer.js")
     );
     assert.equal(mod.activate(), 12345);
     child.kill();

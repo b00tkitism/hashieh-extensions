@@ -1,13 +1,13 @@
-import type { IBound } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import { GfxExtension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/extension";
-import { GfxBlockElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model";
-import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import { GfxPrimitiveElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
-import { GfxLocalElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/local-element-model";
+import type { IBound } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import { GfxExtension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/extension";
+import { GfxBlockElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model";
+import type { GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import { GfxPrimitiveElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
+import { GfxLocalElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/local-element-model";
 export declare const DEFAULT_GRID_SIZE = 3000;
 declare const typeFilters: {
-    block: (model: GfxModel | GfxLocalElementModel) => model is GfxBlockElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>;
-    canvas: (model: GfxModel | GfxLocalElementModel) => model is GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
+    block: (model: GfxModel | GfxLocalElementModel) => model is GfxBlockElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").GfxCompatibleProps>;
+    canvas: (model: GfxModel | GfxLocalElementModel) => model is GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps>;
     local: (model: GfxModel | GfxLocalElementModel) => model is GfxLocalElementModel;
 };
 export type BuiltInFilterModelMap = {

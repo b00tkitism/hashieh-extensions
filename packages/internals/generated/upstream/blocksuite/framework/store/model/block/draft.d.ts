@@ -1,5 +1,5 @@
-import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/store/index";
-import type { BlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/store/index";
+import type { BlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
 type PropsInDraft = 'version' | 'flavour' | 'role' | 'id' | 'keys' | 'text';
 type ModelProps<Model> = Model extends BlockModel<infer U> ? U : never;
 declare const draftModelSymbol: unique symbol;

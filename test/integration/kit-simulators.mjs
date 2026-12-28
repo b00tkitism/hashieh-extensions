@@ -6,7 +6,7 @@ import {
   createHTTP,
   createWorkspace,
   expectNoLeaks,
-} from "@affine-ext/test-kit";
+} from "@hashieh-ext/test-kit";
 
 const checkout =
   process.argv[2] === "-" ? undefined : (process.argv[2] ?? "../affine");

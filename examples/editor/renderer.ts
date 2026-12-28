@@ -1,5 +1,5 @@
 // One example for each job in an editor. See docs/editor.md.
-import type { ConfigureHost, PluginContext, Selection } from "@affine-ext/api";
+import type { ConfigureHost, PluginContext, Selection } from "@hashieh-ext/api";
 
 const BOX = "org.example.editor:box";
 const EMOJI = [
@@ -22,7 +22,7 @@ export function configure(host: ConfigureHost) {
     mount(el, block) {
       const box = el.appendChild(document.createElement("div"));
       box.style.cssText =
-        "border-left:3px solid var(--affine-ext-accent);padding-left:8px";
+        "border-left:3px solid var(--hashieh-ext-accent);padding-left:8px";
       const title = box.appendChild(document.createElement("strong"));
       const lines = box.appendChild(document.createElement("div"));
       const slots = [block.renderText(title), block.renderChildren(lines)];

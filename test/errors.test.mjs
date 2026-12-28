@@ -57,7 +57,7 @@ test("a plugin can throw and extend the SDK classes", () => {
 test("importing only the errors bundles no React", async () => {
   const { outputFiles } = await build({
     stdin: {
-      contents: `import { PluginError } from "@affine-ext/api";
+      contents: `import { PluginError } from "@hashieh-ext/api";
         export const check = error => error instanceof PluginError;`,
       resolveDir: import.meta.dirname,
     },

@@ -1,7 +1,7 @@
 // The browser profiles of the kit, with real Chromium input.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { openBrowser, profiles } from "@affine-ext/test-kit/browser";
+import { openBrowser, profiles } from "@hashieh-ext/test-kit/browser";
 import { keys, listenToKeys } from "./kit-keys.mjs";
 import { compare } from "./kit-compare.mjs";
 

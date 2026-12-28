@@ -1,4 +1,4 @@
-import { BaseExtensionProvider, type Context, type Empty } from "@affine-ext/internals/generated/upstream/blocksuite/affine/ext-loader/base-provider";
+import { BaseExtensionProvider, type Context, type Empty } from "@hashieh-ext/internals/generated/upstream/blocksuite/affine/ext-loader/base-provider";
 /**
  * A specialized extension provider for store-related functionality.
  * Extends the base provider with store-specific scope and configuration.

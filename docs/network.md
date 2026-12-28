@@ -43,7 +43,7 @@ The run's signal aborts when the workspace closes. Pass it to every request, and
 If a service answers 429 or 503, pass its `Retry-After` on. The schedule does not run again earlier:
 
 ```ts
-import { PluginError } from "@affine-ext/api";
+import { PluginError } from "@hashieh-ext/api";
 
 const seconds = Number(response.headers.get("retry-after")) || 60;
 throw new PluginError("busy", "The service is busy", {
@@ -81,7 +81,7 @@ Entering or removing a token needs the same lock. Abort the sync that is running
 ## Sockets
 
 ```ts
-import { PluginError, type PluginContext } from "@affine-ext/api";
+import { PluginError, type PluginContext } from "@hashieh-ext/api";
 
 async function listen(ctx: PluginContext, url: string) {
   for (let failures = 0; !ctx.signal.aborted; failures++) {

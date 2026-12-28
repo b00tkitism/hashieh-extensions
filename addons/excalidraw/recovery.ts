@@ -3,7 +3,7 @@ import type {
   Disposable,
   DocHandle,
   PluginContext,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 import {
   boardAt,
   needsRepair,

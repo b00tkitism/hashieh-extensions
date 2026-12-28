@@ -1,4 +1,4 @@
-import type { PluginContext, Disposable } from "@affine-ext/api";
+import type { PluginContext, Disposable } from "@hashieh-ext/api";
 import {
   colors,
   highlights,

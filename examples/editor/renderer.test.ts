@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace, releaseFromDirectory } from "@affine-ext/test-kit";
+import { createWorkspace, releaseFromDirectory } from "@hashieh-ext/test-kit";
 
 test("the callout takes lines, and one Undo removes it", async (t) => {
   const lab = await createWorkspace({ dom: true, paragraphs: { first: "" } });

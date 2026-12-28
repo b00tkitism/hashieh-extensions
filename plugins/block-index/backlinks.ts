@@ -1,4 +1,4 @@
-import type { Block, DocHandle } from "@affine-ext/api";
+import type { Block, DocHandle } from "@hashieh-ext/api";
 import { inlineReferences, textRuns } from "../../shared/references";
 
 export function isBacklink(

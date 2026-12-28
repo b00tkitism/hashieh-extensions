@@ -1,4 +1,4 @@
-import type { LocalChange, PluginContext } from "@affine-ext/api";
+import type { LocalChange, PluginContext } from "@hashieh-ext/api";
 
 type Metadata = {
   id: string;

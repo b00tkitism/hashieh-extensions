@@ -1,4 +1,4 @@
-// The templates of create-affine-plugin. test/integration/templates.mjs also
+// The templates of create-hashieh-plugin. test/integration/templates.mjs also
 // typechecks and runs them in the test kit, with a checkout.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -59,10 +59,10 @@ for (const name of names) {
       assert.doesNotMatch(await readFile(join(dir, file), "utf8"), /__ID__/);
     }
     // What `npm install` would give. The app supplies React and Lit.
-    await mkdir(join(tmp, "node_modules/@affine-ext"), { recursive: true });
+    await mkdir(join(tmp, "node_modules/@hashieh-ext"), { recursive: true });
     await symlink(
       resolve("packages/api"),
-      join(tmp, "node_modules/@affine-ext/api"),
+      join(tmp, "node_modules/@hashieh-ext/api"),
     );
     await compile(dir);
     assert((await readdir(join(dir, "dist"))).includes("renderer.js"));
@@ -75,10 +75,10 @@ test("the block template writes the tick that the user made", async (t) => {
   t.after(() => rm(tmp, { force: true, recursive: true }));
   const dir = join(tmp, "block");
   create(dir, "org.example.sample", "--template", "block");
-  await mkdir(join(tmp, "node_modules/@affine-ext"), { recursive: true });
+  await mkdir(join(tmp, "node_modules/@hashieh-ext"), { recursive: true });
   await symlink(
     resolve("packages/api"),
-    join(tmp, "node_modules/@affine-ext/api"),
+    join(tmp, "node_modules/@hashieh-ext/api"),
   );
   await compile(dir);
   const plugin = await import(

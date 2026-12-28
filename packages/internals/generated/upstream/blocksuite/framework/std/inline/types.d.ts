@@ -1,6 +1,6 @@
-import type { BaseTextAttributes, DeltaInsert } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { BaseTextAttributes, DeltaInsert } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import type { TemplateResult } from 'lit';
-import type { InlineEditor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
+import type { InlineEditor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
 export type AttributeRenderer<TextAttributes extends BaseTextAttributes = BaseTextAttributes> = (props: {
     editor: InlineEditor<TextAttributes>;
     delta: DeltaInsert<TextAttributes>;

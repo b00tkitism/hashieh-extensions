@@ -1,4 +1,4 @@
-import type { ServiceIdentifierValue } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/types";
+import type { ServiceIdentifierValue } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/types";
 export declare class RecursionLimitError extends Error {
     constructor();
 }

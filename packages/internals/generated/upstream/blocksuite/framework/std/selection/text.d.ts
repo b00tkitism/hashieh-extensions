@@ -1,4 +1,4 @@
-import { BaseSelection } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { BaseSelection } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 export type TextRangePoint = {
     blockId: string;
     index: number;
@@ -27,4 +27,4 @@ export declare class TextSelection extends BaseSelection {
     isInSameBlock(): boolean;
     toJSON(): Record<string, unknown>;
 }
-export declare const TextSelectionExtension: import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").ExtensionType;
+export declare const TextSelectionExtension: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").ExtensionType;

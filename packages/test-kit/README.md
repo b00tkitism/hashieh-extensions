@@ -1,15 +1,15 @@
-# @affine-ext/test-kit
+# @hashieh-ext/test-kit
 
 Test an AFFiNE plugin in Node 22.18+ against the real extension host. The
 package brings that host, the app's note store and the shared modules of
 plugins, so you need no AFFiNE checkout. Keep it in `devDependencies`; its
-export is Node-only. A new plugin from `create-affine-plugin` has a
+export is Node-only. A new plugin from `create-hashieh-plugin` has a
 `renderer.test.ts` that uses it: `npm test` builds the plugin and runs it.
 
 ```js
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace } from "@affine-ext/test-kit";
+import { createWorkspace } from "@hashieh-ext/test-kit";
 
 test("offline changes arrive after reconnect", async (t) => {
   const lab = await createWorkspace({
@@ -18,7 +18,7 @@ test("offline changes arrive after reconnect", async (t) => {
   t.after(() => lab.dispose());
   const a = await lab.editor("A");
   const b = await lab.editor("B");
-  /** @type {import("@affine-ext/test-kit").TestRelease} */
+  /** @type {import("@hashieh-ext/test-kit").TestRelease} */
   const release = {
     manifest: {
       id: "org.example.notes",
@@ -56,12 +56,12 @@ any revision change or restart.
 
 ## Built plugins
 
-`releaseFromDirectory(folder)` reads a plugin after `affine-plugin build`, or a
+`releaseFromDirectory(folder)` reads a plugin after `hashieh-plugin build`, or a
 packed one, with its settings schema, texts, assets and workers. Its own
 `dist/renderer.js` runs, with the same Yjs, Lit, React and Signals as the host:
 
 ```js
-import { createWorkspace, releaseFromDirectory } from "@affine-ext/test-kit";
+import { createWorkspace, releaseFromDirectory } from "@hashieh-ext/test-kit";
 
 const lab = await createWorkspace();
 const editor = await lab.editor("A");
@@ -299,12 +299,12 @@ Nothing is drawn or laid out, `dom: true` and `canvas: true` included. Use
 browser tests for rendering, sizes and focus, real storage quotas, module
 loading and synchronization with a server.
 
-`@affine-ext/test-kit/browser` gives Chromium as a desktop, a phone or a tablet,
+`@hashieh-ext/test-kit/browser` gives Chromium as a desktop, a phone or a tablet,
 with trusted input from a mouse, a finger or a pen, for your own views or a
 running AFFiNE. It needs `playwright-core` and Chromium:
 
 ```js
-import { openBrowser } from "@affine-ext/test-kit/browser";
+import { openBrowser } from "@hashieh-ext/test-kit/browser";
 
 const { page, pointer, close } = await openBrowser({ profile: "tablet" });
 await page.setContent(html);
@@ -392,7 +392,7 @@ To run the same view in a real page, give its function to the browser. It must
 not use anything from outside itself; bundle it first if it does:
 
 ```js
-import { openBrowser } from "@affine-ext/test-kit/browser";
+import { openBrowser } from "@hashieh-ext/test-kit/browser";
 
 const mount = (element) => {
   element.innerHTML = "<button>Save</button>"; // your view
@@ -404,7 +404,7 @@ await page.getByRole("button", { name: "Save" }).click();
 await close();
 ```
 
-For the whole plugin, run `affine-plugin dev --serve`, open your AFFiNE with
+For the whole plugin, run `hashieh-plugin dev --serve`, open your AFFiNE with
 `page.goto`, and add the plugin there as a user does.
 
 ## Services
@@ -549,7 +549,7 @@ performs permission checks, bounds, cancellation and stream collection. Only the
 provider is substituted. AI-enabled labs use a synthetic signed-in account.
 
 ```js
-import { createAI, createWorkspace } from "@affine-ext/test-kit";
+import { createAI, createWorkspace } from "@hashieh-ext/test-kit";
 const ai = createAI();
 const lab = await createWorkspace({ ai });
 ai.enqueue({ chunks: ["Draft ", "answer"] });

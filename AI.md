@@ -8,7 +8,7 @@ not something those tests can tell.
 
 Start from [`examples/assistant`](examples/assistant/renderer.ts): a panel with a
 streamed answer, Stop and a message for every error, a tool that reads and one that
-proposes an edit. `create-affine-plugin --template ai` makes a smaller start.
+proposes an edit. `create-hashieh-plugin --template ai` makes a smaller start.
 
 ## Where it works
 
@@ -140,7 +140,7 @@ answer schema. It needs a server that supports it: check `availability().chat`.
 `generate` and `stream` remain for text and work with older servers too.
 
 ```ts
-import type { AIMessage, AIToolCall } from "@affine-ext/api";
+import type { AIMessage, AIToolCall } from "@hashieh-ext/api";
 
 async function answer(question: string) {
   const messages: AIMessage[] = [{ role: "user", content: question }];
@@ -231,7 +231,7 @@ So write the `description` of your plugin and the titles of its commands for
 people. You need no tool of your own for that.
 
 ```ts
-import { defineAITool, PluginError, type PluginContext } from "@affine-ext/api";
+import { defineAITool, PluginError, type PluginContext } from "@hashieh-ext/api";
 
 export const findCards = defineAITool({
   id: "flashcards.find",
@@ -481,7 +481,7 @@ two concurrent actions per plugin and four per host. Schemas are limited to eigh
 levels, 128 nodes and 16 KiB. Arrays require `maxItems` no greater than 100. A
 description has up to 400 characters. A plan that a tool proposes holds up to 8
 notes, 32 operations and 64 KiB; `ctx.ai.review` takes 50 notes, 500 operations and
-512 KiB. `aiLimits` of `@affine-ext/api` has all of these numbers.
+512 KiB. `aiLimits` of `@hashieh-ext/api` has all of these numbers.
 
 For content that will leave the device, call
 `await ctx.docs.canRead(workspace, docId, { signal })` before reading and again
@@ -498,7 +498,7 @@ normal local reads only leave out notes that the server already refused. Use
 be a supported `AIEditPlan`. Such tools stay hidden in hosts without the trusted
 proposal manager. Leave `outputSchema` out of a proposal: the host knows what a plan
 looks like. A schema that fits no plan, such as an object without `summary`, is refused
-with `invalid_schema` when the tool is registered, and `affine-plugin doctor` finds it
+with `invalid_schema` when the tool is registered, and `hashieh-plugin doctor` finds it
 before. Model output never grants approval; do not implement writes in a
 read tool.
 
@@ -565,7 +565,7 @@ change depends on: with `{ text }` alone, a person can still tick the checkbox o
 block meanwhile. `text.replace` always needs the exact old text.
 
 ```ts
-import type { AIEditPlan } from "@affine-ext/api";
+import type { AIEditPlan } from "@hashieh-ext/api";
 
 const plan: AIEditPlan = {
   summary: "Replace one word in the current document.",
@@ -678,7 +678,7 @@ not known.
 `editor: "edgeless"` on a tool that only makes sense beside a canvas:
 
 ```ts
-import type { AIEditPlan } from "@affine-ext/api";
+import type { AIEditPlan } from "@hashieh-ext/api";
 
 const diagram: AIEditPlan = {
   summary: "Connect the two proposed steps.",

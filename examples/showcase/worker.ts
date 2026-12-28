@@ -1,4 +1,4 @@
-import { serveWorker } from "@affine-ext/api/worker";
+import { serveWorker } from "@hashieh-ext/api/worker";
 
 serveWorker({
   async add([numbers]: [number[]], { progress, signal, transfer }) {

@@ -1,4 +1,4 @@
-import type { PluginContext, ServiceMethods } from "@affine-ext/api";
+import type { PluginContext, ServiceMethods } from "@hashieh-ext/api";
 
 import { openCounter } from "./counter";
 import type { LiveCounterEvents, LiveCounterServices } from "./exports";

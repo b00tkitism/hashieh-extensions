@@ -1,4 +1,4 @@
-import type { IdentifierValue } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/types";
+import type { IdentifierValue } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/types";
 export declare class RecursionLimitError extends Error {
     constructor();
 }

@@ -1,4 +1,4 @@
-import type { DocHandle } from "@affine-ext/api";
+import type { DocHandle } from "@hashieh-ext/api";
 
 export const colors = {
   Yellow: "#ffdc00",

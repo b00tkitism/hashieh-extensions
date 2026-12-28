@@ -1,4 +1,4 @@
-import type { DeleteQuery, FindQuery, InsertQuery, ObserveQuery, Select, TableAdapter, TableAdapterOptions, UpdateQuery } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/adapters/types";
+import type { DeleteQuery, FindQuery, InsertQuery, ObserveQuery, Select, TableAdapter, TableAdapterOptions, UpdateQuery } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/orm/core/adapters/types";
 export declare class MemoryTableAdapter implements TableAdapter {
     private readonly tableName;
     private readonly data;

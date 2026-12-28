@@ -1,4 +1,4 @@
-import { aiLimits, type PluginContext } from "@affine-ext/api";
+import { aiLimits, type PluginContext } from "@hashieh-ext/api";
 
 import {
   countTool,

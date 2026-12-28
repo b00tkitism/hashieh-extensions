@@ -1,5 +1,5 @@
-import type { Doc, GetStoreOptions, RemoveStoreOptions } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/index";
-import { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/store/index";
+import type { Doc, GetStoreOptions, RemoveStoreOptions } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/index";
+import { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/store/index";
 export declare class StoreContainer {
     readonly doc: Doc;
     private readonly _storeMap;

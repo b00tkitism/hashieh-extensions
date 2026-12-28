@@ -1,8 +1,8 @@
-import type { BaseTextAttributes } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { BaseTextAttributes } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import * as Y from 'yjs';
-import type { VLine } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/components/v-line";
-import type { InlineEditor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
-import type { InlineRange, TextPoint } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
+import type { VLine } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/components/v-line";
+import type { InlineEditor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
+import type { InlineRange, TextPoint } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
 export declare class RangeService<TextAttributes extends BaseTextAttributes> {
     readonly editor: InlineEditor<TextAttributes>;
     private _lastEndRelativePosition;

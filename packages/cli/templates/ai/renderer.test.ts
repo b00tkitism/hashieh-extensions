@@ -5,7 +5,7 @@ import {
   createAI,
   createWorkspace,
   releaseFromDirectory,
-} from "@affine-ext/test-kit";
+} from "@hashieh-ext/test-kit";
 
 test("Explain streams an answer, and chat can count the lines", async (t) => {
   const ai = createAI();

@@ -1,1 +1,1 @@
-export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/index";
+export * from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/index";

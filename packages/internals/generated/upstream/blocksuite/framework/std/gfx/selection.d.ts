@@ -1,11 +1,11 @@
-import { DisposableGroup } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
-import { type IPoint } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import { DisposableGroup } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
+import { type IPoint } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
 import { Subject } from 'rxjs';
-import { CursorSelection, SurfaceSelection } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/selection/index";
-import type { GfxController } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/controller";
-import { GfxExtension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/extension";
-import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import { GfxGroupLikeElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
+import { CursorSelection, SurfaceSelection } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/selection/index";
+import type { GfxController } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/controller";
+import { GfxExtension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/extension";
+import type { GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import { GfxGroupLikeElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
 export interface SurfaceSelectionState {
     /**
      * The selected elements. Could be blocks or canvas elements
@@ -41,7 +41,7 @@ export declare class GfxSelectionManager extends GfxExtension {
         cursorUpdated: Subject<CursorSelection>;
         remoteCursorUpdated: Subject<void>;
     };
-    get activeGroup(): GfxGroupLikeElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps> | null;
+    get activeGroup(): GfxGroupLikeElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").BaseElementProps> | null;
     get cursorSelection(): CursorSelection | null;
     get editing(): boolean;
     get empty(): boolean;
@@ -51,12 +51,12 @@ export declare class GfxSelectionManager extends GfxExtension {
     get remoteCursorSelectionMap(): Map<number, CursorSelection>;
     get remoteSelectedSet(): Set<string>;
     get remoteSurfaceSelectionsMap(): Map<number, SurfaceSelection[]>;
-    get selectedBound(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index").Bound;
+    get selectedBound(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index").Bound;
     get selectedElements(): GfxModel[];
     get selectedIds(): string[];
     get selectedSet(): Set<string>;
-    get stdSelection(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").StoreSelectionExtension;
-    get surfaceModel(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").SurfaceBlockModel | null;
+    get stdSelection(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").StoreSelectionExtension;
+    get surfaceModel(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").SurfaceBlockModel | null;
     get surfaceSelections(): SurfaceSelection[];
     static extendGfx(gfx: GfxController): void;
     clear(): void;

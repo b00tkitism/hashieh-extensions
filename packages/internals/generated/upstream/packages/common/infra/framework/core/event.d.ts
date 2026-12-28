@@ -1,5 +1,5 @@
-import type { FrameworkProvider } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/index";
-import type { Service } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/service";
+import type { FrameworkProvider } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/index";
+import type { Service } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/components/service";
 export interface FrameworkEvent<T> {
     id: string;
     _type: T;
@@ -20,6 +20,6 @@ interface EventHandler {
     event: FrameworkEvent<any>;
     handler: (payload: any) => void;
 }
-export declare const EventHandler: import("@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/types").Identifier<EventHandler> & ((variant: import("@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/types").ComponentVariant) => import("@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/types").Identifier<EventHandler>);
+export declare const EventHandler: import("@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/types").Identifier<EventHandler> & ((variant: import("@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/types").ComponentVariant) => import("@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/types").Identifier<EventHandler>);
 export declare const OnEvent: <E extends FrameworkEvent<any>, C extends abstract new (...args: any) => any, I = InstanceType<C>>(e: E, pick: I extends Service ? (i: I) => (e: FrameworkEventType<E>) => void : never) => (target: C) => C;
 export {};

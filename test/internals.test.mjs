@@ -26,8 +26,8 @@ const manifest = {
   contributes: { inlineAttributes: ["internalsMention"] },
 };
 const renderer = `
-import type { ConfigureHost, InternalsContext } from "@affine-ext/internals";
-import { PluginError, type PluginErrorCode } from "@affine-ext/api";
+import type { ConfigureHost, InternalsContext } from "@hashieh-ext/internals";
+import { PluginError, type PluginErrorCode } from "@hashieh-ext/api";
 import { Service } from "@toeverything/infra";
 import { LifeCycleWatcher } from "@blocksuite/affine/std";
 import { BaseTool } from "@blocksuite/affine/std/gfx";
@@ -98,7 +98,7 @@ test(
         throw new Error(`${command} failed\n${error.stdout}\n${error.stderr}`);
       }
     };
-    await mkdir(join(modules, "@affine-ext"), { recursive: true });
+    await mkdir(join(modules, "@hashieh-ext"), { recursive: true });
     for (const name of ["api", "internals"]) {
       const [{ filename }] = JSON.parse(
         run(resolve("packages", name), "npm", [
@@ -111,22 +111,22 @@ test(
         ]),
       );
       run(root, "tar", ["-xzf", filename]);
-      run(root, "mv", ["package", join(modules, "@affine-ext", name)]);
+      run(root, "mv", ["package", join(modules, "@hashieh-ext", name)]);
     }
     // Third-party packages come from the lockfile, without a network install.
     for (const name of await readdir("node_modules")) {
-      if (!name.startsWith(".") && name !== "@affine-ext") {
+      if (!name.startsWith(".") && name !== "@hashieh-ext") {
         await symlink(resolve("node_modules", name), join(modules, name));
       }
     }
     const nested = resolve("packages/internals/node_modules");
     for (const name of await readdir(nested).catch(() => [])) {
-      await mkdir(join(modules, "@affine-ext/internals/node_modules"), {
+      await mkdir(join(modules, "@hashieh-ext/internals/node_modules"), {
         recursive: true,
       });
       await symlink(
         join(nested, name),
-        join(modules, "@affine-ext/internals/node_modules", name),
+        join(modules, "@hashieh-ext/internals/node_modules", name),
       );
     }
     const plugin = join(root, "plugin");

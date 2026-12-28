@@ -1,4 +1,4 @@
-import type { GfxPrimitiveElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
+import type { GfxPrimitiveElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
 /**
  * A decorator to mark the property as a local property.
  *

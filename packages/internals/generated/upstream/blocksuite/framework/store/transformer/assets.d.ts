@@ -1,5 +1,5 @@
-import type { BlockProps } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
-import type { BlobCRUD } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/type";
+import type { BlockProps } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
+import type { BlobCRUD } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/type";
 type AssetsManagerConfig = {
     blob: BlobCRUD;
 };

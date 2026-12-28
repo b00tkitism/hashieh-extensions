@@ -1,5 +1,5 @@
-import type { AttributeRenderer, InlineEditor, InlineRange } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/index";
-import type { BaseTextAttributes, DeltaInsert } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { AttributeRenderer, InlineEditor, InlineRange } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/index";
+import type { BaseTextAttributes, DeltaInsert } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import type * as Y from 'yjs';
 import type { AnyZodObject, KeySchema, ZodEffects, ZodRecord } from 'zod';
 export type InlineSpecs<TextAttributes extends BaseTextAttributes = BaseTextAttributes> = {

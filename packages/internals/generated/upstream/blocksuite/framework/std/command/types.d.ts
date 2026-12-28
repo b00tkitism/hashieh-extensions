@@ -1,5 +1,5 @@
-import type { BlockStdScope } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/scope/std-scope";
-import type { cmdSymbol } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/command/consts";
+import type { BlockStdScope } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/scope/std-scope";
+import type { cmdSymbol } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/command/consts";
 export interface InitCommandCtx {
     std: BlockStdScope;
 }

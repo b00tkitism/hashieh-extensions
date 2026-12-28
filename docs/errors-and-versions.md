@@ -5,7 +5,7 @@
 The host reports failures as `PluginError`. Branch on `code`. Message text is for people and can change in any release.
 
 ```ts
-import { PluginError, type LocalCollection } from "@affine-ext/api";
+import { PluginError, type LocalCollection } from "@hashieh-ext/api";
 
 export async function save(items: LocalCollection, next: string) {
   const current = await items.get("draft");
@@ -63,7 +63,7 @@ Some rejections are not a `PluginError`:
 - `net.fetch` rejects with the error of a stream that you send as the body.
 - A call that TypeScript rejects can also fail with the browser's own error, such as a `TypeError`.
 
-In Node tests without React, import the classes from `@affine-ext/api/errors`.
+In Node tests without React, import the classes from `@hashieh-ext/api/errors`.
 
 `ctx.log` is the browser console with the plugin's ID before each message.
 

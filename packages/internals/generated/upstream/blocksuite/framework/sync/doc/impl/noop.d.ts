@@ -1,4 +1,4 @@
-import type { DocSource } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";
+import type { DocSource } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";
 export declare class NoopDocSource implements DocSource {
     name: string;
     pull(_docId: string, _data: Uint8Array): null;

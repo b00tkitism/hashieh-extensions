@@ -1,8 +1,8 @@
-import { BlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
-import { type DraftModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/draft";
-import { type InternalPrimitives } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/zod";
-import type { AssetsManager } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/assets";
-import type { BlockSnapshot } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/type";
+import { BlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
+import { type DraftModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/draft";
+import { type InternalPrimitives } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/zod";
+import type { AssetsManager } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/assets";
+import type { BlockSnapshot } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/type";
 export type BlockSnapshotLeaf = Pick<BlockSnapshot, 'id' | 'flavour' | 'props' | 'version'>;
 export type FromSnapshotPayload = {
     json: BlockSnapshotLeaf;

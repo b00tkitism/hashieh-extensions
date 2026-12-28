@@ -1,4 +1,4 @@
-import type { ExtensionType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { ExtensionType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import { type ZodSchema } from 'zod';
 /**
  * An empty object type used as a default for extension provider options

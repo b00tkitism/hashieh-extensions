@@ -16,7 +16,7 @@ import {
   createWorkspace,
   expectNoLeaks,
   releaseFromDirectory,
-} from "@affine-ext/test-kit";
+} from "@hashieh-ext/test-kit";
 
 import { packagePlugin } from "../../packages/cli/build.mjs";
 

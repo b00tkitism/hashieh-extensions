@@ -1,4 +1,4 @@
-import type { PluginContext } from "@affine-ext/api";
+import type { PluginContext } from "@hashieh-ext/api";
 
 export function activate(ctx: PluginContext) {
   // A page of its own, with an address: Reload, Back and copied links work.

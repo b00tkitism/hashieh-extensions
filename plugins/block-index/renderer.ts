@@ -7,7 +7,7 @@ import type {
   SearchHit,
   TaskControl,
   Workspace,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 import { blockLink } from "../../shared/links";
 import { inlineReferences } from "../../shared/references";
 import { tagMatches } from "../../shared/tags";

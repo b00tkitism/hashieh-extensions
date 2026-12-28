@@ -1,9 +1,9 @@
-import { defineElement, mountLit, mountReact } from "@affine-ext/api";
+import { defineElement, mountLit, mountReact } from "@hashieh-ext/api";
 import type {
   ControlAction,
   MountedView,
   ViewProps,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 import { createElement } from "react";
 
 import { home } from "./panel";
@@ -465,7 +465,7 @@ export const panels: Area = {
           const list = document.createElement("ul");
           list.setAttribute("aria-label", column);
           list.style.cssText =
-            "flex:1; min-height:44px; margin:0; padding:4px; list-style:none; border:1px solid var(--affine-ext-line)";
+            "flex:1; min-height:44px; margin:0; padding:4px; list-style:none; border:1px solid var(--hashieh-ext-line)";
           lists.set(column, list);
           board.append(list);
           t.keep(
@@ -607,7 +607,7 @@ export const panels: Area = {
         // The variables follow the theme of the app.
         keep(
           ctx.ui.injectStyle(
-            ".ba-show-marked { background: var(--affine-ext-subtle) }",
+            ".ba-show-marked { background: var(--hashieh-ext-subtle) }",
           ),
         );
         return `Theme ${look.theme}, language ${look.locale}, direction ${look.direction}, less motion: ${look.reducedMotion}, touch: ${look.coarsePointer}.`;

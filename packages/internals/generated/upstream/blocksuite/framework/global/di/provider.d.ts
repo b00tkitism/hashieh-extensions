@@ -1,5 +1,5 @@
-import type { Container } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/container";
-import type { GeneralServiceIdentifier, ServiceIdentifierValue, ServiceVariant } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/types";
+import type { Container } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/container";
+import type { GeneralServiceIdentifier, ServiceIdentifierValue, ServiceVariant } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/types";
 export interface ResolveOptions {
     sameScope?: boolean;
     optional?: boolean;

@@ -1,11 +1,11 @@
-import { BlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
-import { type DraftModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/draft";
-import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/store/store";
-import type { Schema } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/schema/schema";
-import { AssetsManager } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/assets";
-import type { TransformerMiddleware } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/middleware";
-import { Slice } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/slice";
-import type { BlobCRUD, BlockSnapshot, DocCRUD, DocSnapshot, SliceSnapshot } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/type";
+import { BlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
+import { type DraftModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/draft";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/store/store";
+import type { Schema } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/schema/schema";
+import { AssetsManager } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/assets";
+import type { TransformerMiddleware } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/middleware";
+import { Slice } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/slice";
+import type { BlobCRUD, BlockSnapshot, DocCRUD, DocSnapshot, SliceSnapshot } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/type";
 export type TransformerOptions = {
     schema: Schema;
     blobCRUD: BlobCRUD;
@@ -32,7 +32,7 @@ export declare class Transformer {
     snapshotToDoc: (snapshot: DocSnapshot, options?: {
         replaceExisting?: boolean;
     }) => Promise<Store | undefined>;
-    snapshotToModelData: (snapshot: BlockSnapshot) => Promise<import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/base").SnapshotNode<object> | undefined>;
+    snapshotToModelData: (snapshot: BlockSnapshot) => Promise<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/base").SnapshotNode<object> | undefined>;
     snapshotToSlice: (snapshot: SliceSnapshot, doc: Store, parent?: string, index?: number) => Promise<Slice | undefined>;
     walk: (snapshot: DocSnapshot, callback: (block: BlockSnapshot) => void) => void;
     get adapterConfigs(): Map<string, string>;

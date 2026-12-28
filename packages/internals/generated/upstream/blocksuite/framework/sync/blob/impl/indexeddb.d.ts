@@ -1,4 +1,4 @@
-import type { BlobSource } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/blob/source";
+import type { BlobSource } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/blob/source";
 export declare class IndexedDBBlobSource implements BlobSource {
     readonly name: string;
     readonly mimeTypeStore: import("idb-keyval").UseStore;

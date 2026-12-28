@@ -1,7 +1,7 @@
-import { type Container } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/store/index";
-import { Extension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/extension";
-export declare const StoreExtensionIdentifier: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<StoreExtension> & (<U extends StoreExtension = StoreExtension>(variant: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
+import { type Container } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/store/index";
+import { Extension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/extension";
+export declare const StoreExtensionIdentifier: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<StoreExtension> & (<U extends StoreExtension = StoreExtension>(variant: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
 export declare const storeExtensionSymbol: unique symbol;
 /**
  * Store extensions are used to extend the store.

@@ -1,4 +1,4 @@
-import type { Block, BlockViewType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/index";
+import type { Block, BlockViewType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/index";
 export type QueryMatch = {
     id?: string;
     flavour?: string;

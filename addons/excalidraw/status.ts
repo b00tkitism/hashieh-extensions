@@ -1,4 +1,4 @@
-import type { Delivery } from "@affine-ext/api";
+import type { Delivery } from "@hashieh-ext/api";
 
 /** What the header says about shared edits. Null while they are on their way. */
 export function deliveryStatus({

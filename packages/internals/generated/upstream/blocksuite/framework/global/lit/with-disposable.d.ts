@@ -1,6 +1,6 @@
 import type { LitElement } from 'lit';
-import { DisposableGroup } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
-import type { Constructor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/utils/types";
+import { DisposableGroup } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
+import type { Constructor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/utils/types";
 export declare class DisposableClass {
     protected _disposables: DisposableGroup;
     readonly disposables: DisposableGroup;

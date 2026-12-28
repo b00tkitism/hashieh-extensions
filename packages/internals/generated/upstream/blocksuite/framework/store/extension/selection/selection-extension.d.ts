@@ -1,7 +1,7 @@
 import { Subject } from 'rxjs';
-import { StoreExtension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/store-extension";
-import type { BaseSelection } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/selection/base";
-import type { SelectionConstructor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/selection/types";
+import { StoreExtension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/store-extension";
+import type { BaseSelection } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/selection/base";
+import type { SelectionConstructor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/selection/types";
 export declare class StoreSelectionExtension extends StoreExtension {
     static readonly key = "selection";
     private readonly _id;

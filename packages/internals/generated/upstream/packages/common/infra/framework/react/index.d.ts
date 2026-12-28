@@ -1,6 +1,6 @@
 import React from 'react';
-import type { FrameworkProvider, Scope, Service } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/index";
-import type { GeneralIdentifier, IdentifierType, Type } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/types";
+import type { FrameworkProvider, Scope, Service } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/index";
+import type { GeneralIdentifier, IdentifierType, Type } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/types";
 export declare const FrameworkProviderContext: React.Context<FrameworkProvider>;
 export declare function useFramework(): FrameworkProvider;
 export declare function useService<T>(identifier: GeneralIdentifier<T>): T;

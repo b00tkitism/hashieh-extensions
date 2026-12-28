@@ -1,4 +1,4 @@
-import { type IVec } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
+import { type IVec } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
 export declare class Polyline {
     static len(points: IVec[]): number;
     static lenAtPoint(points: IVec[], point: IVec): number;

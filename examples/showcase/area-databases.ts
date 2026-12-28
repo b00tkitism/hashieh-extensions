@@ -1,4 +1,4 @@
-import type { Database, DocHandle, NewDatabase } from "@affine-ext/api";
+import type { Database, DocHandle, NewDatabase } from "@hashieh-ext/api";
 
 import {
   change,

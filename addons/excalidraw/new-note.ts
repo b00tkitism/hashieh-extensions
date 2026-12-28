@@ -1,4 +1,4 @@
-import type { PluginContext } from "@affine-ext/api";
+import type { PluginContext } from "@hashieh-ext/api";
 
 /** The user can go elsewhere before the note is there. */
 const arrivalMs = 15_000;

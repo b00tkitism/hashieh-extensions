@@ -1,17 +1,17 @@
-import { type Container } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import { Extension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { GfxController } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/controller";
-import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import type { GfxInteractivityContext, SupportedEvents } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/event";
-import type { ExtensionElementsCloneContext } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/clone";
-import type { DragExtensionInitializeContext, ExtensionDragEndContext, ExtensionDragMoveContext, ExtensionDragStartContext } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/drag";
-import type { ExtensionElementResizeContext, ExtensionElementResizeEndContext, ExtensionElementResizeMoveContext, ExtensionElementResizeStartContext } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/resize";
-import type { ExtensionElementSelectContext } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/select";
-export declare const InteractivityExtensionIdentifier: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<InteractivityExtension> & (<U extends InteractivityExtension = InteractivityExtension>(variant: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
+import { type Container } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import { Extension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { GfxController } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/controller";
+import type { GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import type { GfxInteractivityContext, SupportedEvents } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/event";
+import type { ExtensionElementsCloneContext } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/clone";
+import type { DragExtensionInitializeContext, ExtensionDragEndContext, ExtensionDragMoveContext, ExtensionDragStartContext } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/drag";
+import type { ExtensionElementResizeContext, ExtensionElementResizeEndContext, ExtensionElementResizeMoveContext, ExtensionElementResizeStartContext } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/resize";
+import type { ExtensionElementSelectContext } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/types/select";
+export declare const InteractivityExtensionIdentifier: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<InteractivityExtension> & (<U extends InteractivityExtension = InteractivityExtension>(variant: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
 export declare class InteractivityExtension extends Extension {
     protected readonly gfx: GfxController;
     static key: string;
-    get std(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockStdScope;
+    get std(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockStdScope;
     event: Omit<InteractivityEventAPI, 'emit'>;
     action: Omit<InteractivityActionAPI, 'emit'>;
     constructor(gfx: GfxController);

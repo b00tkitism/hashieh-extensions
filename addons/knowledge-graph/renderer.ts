@@ -1,4 +1,4 @@
-import type { Disposable, PluginContext } from "@affine-ext/api";
+import type { Disposable, PluginContext } from "@hashieh-ext/api";
 import { filter, watchGraph, type Graph } from "./model";
 import { graphView } from "./view";
 

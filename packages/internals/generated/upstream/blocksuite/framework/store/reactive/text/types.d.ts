@@ -1,5 +1,5 @@
 import type * as Y from 'yjs';
-import type { BaseTextAttributes } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/text/attributes";
+import type { BaseTextAttributes } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/text/attributes";
 export interface OptionalAttributes {
     attributes?: Record<string, any>;
 }

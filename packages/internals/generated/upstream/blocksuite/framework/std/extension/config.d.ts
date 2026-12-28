@@ -1,5 +1,5 @@
-import type { ServiceIdentifier } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import type { ExtensionType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { ServiceIdentifier } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import type { ExtensionType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 export interface ConfigFactory<Config extends Record<string, any>> {
     (config: Config): ExtensionType;
     identifier: ServiceIdentifier<Config>;

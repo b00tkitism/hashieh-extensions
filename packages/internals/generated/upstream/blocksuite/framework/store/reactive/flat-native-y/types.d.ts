@@ -1,6 +1,6 @@
 import type { Subject } from 'rxjs';
 import type { Map as YMap } from 'yjs';
-import type { UnRecord } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/types";
+import type { UnRecord } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/types";
 export type OnChange = (key: string, isLocal: boolean) => void;
 export type Transform = (key: string, value: unknown, origin: unknown) => unknown;
 export type CreateProxyOptions = {

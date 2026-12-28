@@ -1,5 +1,5 @@
 import { Signal } from '@preact/signals-core';
-import type { BlockStdScope } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/scope/std-scope";
+import type { BlockStdScope } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/scope/std-scope";
 export declare class KeyboardController {
     readonly std: BlockStdScope;
     private readonly _disposable;

@@ -1,9 +1,9 @@
-import { type ServiceIdentifier } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import { type BaseTextAttributes, type DeltaInsert, type ExtensionType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { type ServiceIdentifier } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import { type BaseTextAttributes, type DeltaInsert, type ExtensionType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import { z } from 'zod';
-import type { BlockStdScope } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
-import type { AttributeRenderer } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
-import type { InlineMarkdownMatch, InlineSpecs } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/extensions/type";
+import type { BlockStdScope } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
+import type { AttributeRenderer } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
+import type { InlineMarkdownMatch, InlineSpecs } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/extensions/type";
 export declare class InlineManager<TextAttributes extends BaseTextAttributes> {
     readonly std: BlockStdScope;
     readonly enableMarkdown: boolean;

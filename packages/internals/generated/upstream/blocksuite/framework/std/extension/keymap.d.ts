@@ -1,6 +1,6 @@
-import type { ExtensionType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { EventOptions, UIEventHandler } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
-import type { BlockStdScope } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
+import type { ExtensionType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { EventOptions, UIEventHandler } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
+import type { BlockStdScope } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
 /**
  * Create a keymap extension.
  *

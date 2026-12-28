@@ -1,6 +1,6 @@
-import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import { type GfxCompatibleInterface, type GfxGroupCompatibleInterface } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
-import type { GfxGroupModel, GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { type GfxCompatibleInterface, type GfxGroupCompatibleInterface } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
+import type { GfxGroupModel, GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
 /**
  * Get the top elements from the list of elements, which are in some tree structures.
  *

@@ -1,4 +1,4 @@
-import { Bound, type IVec, PointLocation } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
+import { Bound, type IVec, PointLocation } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
 export type BezierCurveParameters = [
     start: IVec,
     control1: IVec,

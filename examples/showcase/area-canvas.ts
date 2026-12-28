@@ -3,7 +3,7 @@ import type {
   CanvasPointerEvent,
   CanvasToolSpec,
   DocHandle,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 
 import {
   cannot,

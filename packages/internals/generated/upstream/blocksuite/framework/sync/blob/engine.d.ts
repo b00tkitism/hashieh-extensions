@@ -1,5 +1,5 @@
-import { type Logger } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
-import type { BlobSource } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/blob/source";
+import { type Logger } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
+import type { BlobSource } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/blob/source";
 export interface BlobStatus {
     isStorageOverCapacity: boolean;
 }
@@ -22,7 +22,7 @@ export declare class BlobEngine {
     list(): Promise<string[]>;
     set(value: Blob): Promise<string>;
     set(key: string, value: Blob): Promise<string>;
-    blobState$(key: string): import("rxjs").Observable<import("@affine-ext/internals/generated/upstream/blocksuite/framework/sync/blob/source").BlobState> | null;
+    blobState$(key: string): import("rxjs").Observable<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/blob/source").BlobState> | null;
     upload(key: string): Promise<boolean> | null;
     start(): void;
     stop(): void;

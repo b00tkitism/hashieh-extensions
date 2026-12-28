@@ -1,4 +1,4 @@
-import type { Key, TableOptions } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/types";
+import type { Key, TableOptions } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/orm/core/types";
 export interface TableAdapterOptions extends TableOptions {
     keyField: string;
 }

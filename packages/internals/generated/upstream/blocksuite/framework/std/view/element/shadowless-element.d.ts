@@ -1,4 +1,4 @@
-import type { Constructor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
+import type { Constructor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
 import type { CSSResultGroup, CSSResultOrNative } from 'lit';
 import { LitElement } from 'lit';
 export declare class ShadowlessElement extends LitElement {

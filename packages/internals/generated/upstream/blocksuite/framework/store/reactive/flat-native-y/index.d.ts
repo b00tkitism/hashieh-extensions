@@ -1,8 +1,8 @@
 import type { Subject } from 'rxjs';
 import { type Map as YMap } from 'yjs';
-import { BaseReactiveYData } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/base-reactive-data";
-import type { ProxyOptions, UnRecord } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/types";
-import type { OnChange } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/flat-native-y/types";
+import { BaseReactiveYData } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/base-reactive-data";
+import type { ProxyOptions, UnRecord } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/types";
+import type { OnChange } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/flat-native-y/types";
 export declare class ReactiveFlatYMap extends BaseReactiveYData<UnRecord, YMap<unknown>> {
     protected readonly _ySource: YMap<unknown>;
     private readonly _onDispose;

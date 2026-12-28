@@ -1,4 +1,4 @@
-import type { PointerEventState, UIEventState } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
+import type { PointerEventState, UIEventState } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
 export type SupportedEvents = 'click' | 'dblclick' | 'pointerdown' | 'pointerenter' | 'pointerleave' | 'pointermove' | 'pointerup' | 'dragstart' | 'dragmove' | 'dragend';
 export type GfxInteractivityContext<EventState extends UIEventState = PointerEventState, RawEvent extends Event = EventState['event']> = {
     event: EventState;

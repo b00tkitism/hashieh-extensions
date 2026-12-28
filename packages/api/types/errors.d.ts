@@ -53,7 +53,7 @@ export type PluginErrorCode =
  * stopped it, normally a DOMException named "AbortError". That includes work
  * interrupted because its workspace closed or the plugin stopped.
  *
- * In Node tests without React, import from "@affine-ext/api/errors".
+ * In Node tests without React, import from "@hashieh-ext/api/errors".
  */
 export class PluginError extends Error {
   constructor(

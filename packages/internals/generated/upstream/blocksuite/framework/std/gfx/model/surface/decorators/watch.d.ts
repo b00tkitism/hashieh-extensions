@@ -1,4 +1,4 @@
-import type { GfxPrimitiveElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
+import type { GfxPrimitiveElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
 type WatchFn<T extends GfxPrimitiveElementModel = GfxPrimitiveElementModel> = (oldValue: unknown, instance: T, local: boolean) => void;
 /**
  * The watch decorator is used to watch the property change of the element.

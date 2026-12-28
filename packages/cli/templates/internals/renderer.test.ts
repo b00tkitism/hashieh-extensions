@@ -1,7 +1,7 @@
 // Runs the built plugin against the real extension host, without the app.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace, releaseFromDirectory } from "@affine-ext/test-kit";
+import { createWorkspace, releaseFromDirectory } from "@hashieh-ext/test-kit";
 
 // Somebody who adds a tag while the plugin runs.
 const writer = {

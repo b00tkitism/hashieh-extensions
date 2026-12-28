@@ -1,9 +1,9 @@
-import type { Logger } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
+import type { Logger } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
 import { Subject } from 'rxjs';
 import type { Doc } from 'yjs';
-import { PriorityAsyncQueue, SharedPriorityTarget } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/utils/async-queue";
-import { DocPeerStep } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/consts";
-import type { DocSource } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";
+import { PriorityAsyncQueue, SharedPriorityTarget } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/utils/async-queue";
+import { DocPeerStep } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/consts";
+import type { DocSource } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";
 export interface DocPeerStatus {
     step: DocPeerStep;
     totalDocs: number;

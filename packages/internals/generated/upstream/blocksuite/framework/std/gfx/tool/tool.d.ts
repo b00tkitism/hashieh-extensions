@@ -1,9 +1,9 @@
-import { type Container } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import { DisposableGroup } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
-import { Extension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { PointerEventState } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
-import type { GfxController } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/controller";
-import type { ToolEventTarget } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/tool/tool-controller";
+import { type Container } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import { DisposableGroup } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
+import { Extension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { PointerEventState } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
+import type { GfxController } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/controller";
+import type { ToolEventTarget } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/tool/tool-controller";
 export declare abstract class BaseTool<Option = Record<string, unknown>> extends Extension {
     readonly gfx: GfxController;
     static toolName: string;
@@ -16,9 +16,9 @@ export declare abstract class BaseTool<Option = Record<string, unknown>> extends
     protected readonly disposable: DisposableGroup;
     get active(): boolean;
     get allowDragWithRightButton(): boolean;
-    get controller(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/tool/tool-controller").ToolController;
-    get doc(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").Store;
-    get std(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockStdScope;
+    get controller(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/tool/tool-controller").ToolController;
+    get doc(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").Store;
+    get std(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockStdScope;
     get toolName(): string;
     constructor(gfx: GfxController);
     static setup(di: Container): void;
@@ -51,7 +51,7 @@ export declare abstract class BaseTool<Option = Record<string, unknown>> extends
      */
     unmounted(): void;
 }
-export declare const ToolIdentifier: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<BaseTool<Record<string, unknown>>> & (<U extends BaseTool<Record<string, unknown>> = BaseTool<Record<string, unknown>>>(variant: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
+export declare const ToolIdentifier: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<BaseTool<Record<string, unknown>>> & (<U extends BaseTool<Record<string, unknown>> = BaseTool<Record<string, unknown>>>(variant: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
 export type ToolType<T extends BaseTool = BaseTool> = {
     new (gfx: GfxController): T;
     toolName: string;

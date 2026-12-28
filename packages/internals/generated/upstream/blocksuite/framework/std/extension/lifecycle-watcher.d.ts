@@ -1,6 +1,6 @@
-import type { Container } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import { Extension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { BlockStdScope } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
+import type { Container } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import { Extension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { BlockStdScope } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
 /**
  * A life cycle watcher is an extension that watches the life cycle of the editor.
  * It is used to perform actions when the editor is created, mounted, rendered, or unmounted.

@@ -6,7 +6,7 @@ import {
   type PresenceSession,
   type PresenceUpdate,
   PluginError,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 
 export type CounterView = {
   count: number;

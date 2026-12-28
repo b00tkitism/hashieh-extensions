@@ -16,7 +16,7 @@ import type {
   Reference,
   SearchHit,
   SemanticSearchHit,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 
 /** Answers one `stream`, `generate` or `chat`. */
 export interface TestAIResponse {
@@ -211,7 +211,7 @@ export interface TestRelease {
   files?: Record<string, string | Uint8Array>;
 }
 /**
- * The built plugin in a folder, after `affine-plugin build`, or in a packed
+ * The built plugin in a folder, after `hashieh-plugin build`, or in a packed
  * one: its manifest and every file of the package.
  */
 export function releaseFromDirectory(directory: string): Promise<

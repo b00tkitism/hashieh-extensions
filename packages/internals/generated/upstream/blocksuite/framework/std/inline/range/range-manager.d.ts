@@ -1,7 +1,7 @@
-import { LifeCycleWatcher } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
-import { TextSelection } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/selection/index";
-import type { BlockComponent } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/element/block-component";
-import { RangeBinding } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/range/range-binding";
+import { LifeCycleWatcher } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
+import { TextSelection } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/selection/index";
+import type { BlockComponent } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/element/block-component";
+import { RangeBinding } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/range/range-binding";
 /**
  * CRUD for Range and TextSelection
  */
@@ -13,8 +13,8 @@ export declare class RangeManager extends LifeCycleWatcher {
     get isReversed(): boolean;
     private _isRangeSyncExcluded;
     clear(): void;
-    getClosestBlock(node: Node): BlockComponent<import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>, import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | null;
-    getClosestInlineEditor(node: Node): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor").InlineEditor<{
+    getClosestBlock(node: Node): BlockComponent<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>, import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockService, string> | null;
+    getClosestInlineEditor(node: Node): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor").InlineEditor<{
         bold?: true | null | undefined;
         italic?: true | null | undefined;
         underline?: true | null | undefined;
@@ -41,7 +41,7 @@ export declare class RangeManager extends LifeCycleWatcher {
         mode?: 'all' | 'flat' | 'highest';
     }): BlockComponent[];
     mounted(): void;
-    queryInlineEditorByPath(path: string): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor").InlineEditor<{
+    queryInlineEditorByPath(path: string): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor").InlineEditor<{
         bold?: true | null | undefined;
         italic?: true | null | undefined;
         underline?: true | null | undefined;

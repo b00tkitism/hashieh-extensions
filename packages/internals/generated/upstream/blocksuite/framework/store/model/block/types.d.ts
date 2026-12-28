@@ -1,6 +1,6 @@
 import type * as Y from 'yjs';
-import type { BlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
-import type { Block } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/index";
+import type { BlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
+import type { Block } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/index";
 export type YBlock = Y.Map<unknown> & {
     get(prop: 'sys:id' | 'sys:flavour'): string;
     get(prop: 'sys:children'): Y.Array<string>;

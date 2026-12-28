@@ -3,7 +3,7 @@ import {
   type Disposable,
   type PluginContext,
   type SlotProps,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 import { html, LitElement } from "lit";
 
 type Props = SlotProps["doc.sidebar"] & { ctx: PluginContext };

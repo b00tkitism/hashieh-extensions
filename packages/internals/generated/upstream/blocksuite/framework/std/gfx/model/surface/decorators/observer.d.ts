@@ -1,5 +1,5 @@
 import type * as Y from 'yjs';
-import type { GfxPrimitiveElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
+import type { GfxPrimitiveElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
 type ObserveFn<E extends Y.YEvent<any> = Y.YEvent<any>, T extends GfxPrimitiveElementModel = GfxPrimitiveElementModel> = (
 /**
  * The event object of the Y.Map or Y.Array, the `null` value means the observer is initializing.

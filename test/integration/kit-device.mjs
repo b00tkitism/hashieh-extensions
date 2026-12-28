@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
-import { createWorkspace } from "@affine-ext/test-kit";
+import { createWorkspace } from "@hashieh-ext/test-kit";
 
 const checkout =
   process.argv[2] === "-" ? undefined : (process.argv[2] ?? "../affine");

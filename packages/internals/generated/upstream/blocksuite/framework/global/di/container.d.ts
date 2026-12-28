@@ -1,5 +1,5 @@
-import type { ServiceProvider } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/provider";
-import type { GeneralServiceIdentifier, ServiceFactory, ServiceIdentifier, ServiceIdentifierType, ServiceIdentifierValue, ServiceScope, ServiceVariant, Type, TypesToDeps } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/types";
+import type { ServiceProvider } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/provider";
+import type { GeneralServiceIdentifier, ServiceFactory, ServiceIdentifier, ServiceIdentifierType, ServiceIdentifierValue, ServiceScope, ServiceVariant, Type, TypesToDeps } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/types";
 /**
  * A container of services.
  *

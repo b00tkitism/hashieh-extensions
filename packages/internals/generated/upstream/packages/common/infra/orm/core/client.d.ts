@@ -1,6 +1,6 @@
-import { type DBAdapter, type Hook } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/adapters/index";
-import type { DBSchemaBuilder } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/schema";
-import { type CreateEntityInput, Table, type TableMap } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/table";
+import { type DBAdapter, type Hook } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/orm/core/adapters/index";
+import type { DBSchemaBuilder } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/orm/core/schema";
+import { type CreateEntityInput, Table, type TableMap } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/orm/core/table";
 export declare class ORMClient {
     protected readonly db: DBSchemaBuilder;
     protected readonly adapter: DBAdapter;

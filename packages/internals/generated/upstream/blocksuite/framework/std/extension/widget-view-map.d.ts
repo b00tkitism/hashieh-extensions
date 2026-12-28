@@ -1,5 +1,5 @@
-import type { ExtensionType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { WidgetViewType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/spec/type";
+import type { ExtensionType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { WidgetViewType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/spec/type";
 /**
  * Create a widget view extension.
  *

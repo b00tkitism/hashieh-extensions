@@ -1,4 +1,4 @@
-import { type IVec } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/vec";
+import { type IVec } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/vec";
 /**
  * PointLocation is an implementation of IVec with in/out vectors and tangent.
  * This is useful when dealing with path.

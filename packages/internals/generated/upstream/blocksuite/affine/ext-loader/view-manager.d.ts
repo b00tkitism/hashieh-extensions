@@ -1,10 +1,10 @@
-import type { ExtensionType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import { ExtensionManager } from "@affine-ext/internals/generated/upstream/blocksuite/affine/ext-loader/manager";
-import type { ViewScope } from "@affine-ext/internals/generated/upstream/blocksuite/affine/ext-loader/view-provider";
+import type { ExtensionType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { ExtensionManager } from "@hashieh-ext/internals/generated/upstream/blocksuite/affine/ext-loader/manager";
+import type { ViewScope } from "@hashieh-ext/internals/generated/upstream/blocksuite/affine/ext-loader/view-provider";
 /**
  * Identifier for the ViewExtensionManager that can be used for dependency injection.
  */
-export declare const ViewExtensionManagerIdentifier: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<ViewExtensionManager> & (<U extends ViewExtensionManager = ViewExtensionManager>(variant: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
+export declare const ViewExtensionManagerIdentifier: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<ViewExtensionManager> & (<U extends ViewExtensionManager = ViewExtensionManager>(variant: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
 /**
  * A specialized extension manager for view-related extensions.
  * Extends the base ExtensionManager to provide view-specific functionality.

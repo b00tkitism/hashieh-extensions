@@ -1,4 +1,4 @@
-import type { InlineRange, TextPoint } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
+import type { InlineRange, TextPoint } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
 /**
  * A token is a run of several characters that is shown as one object. Its
  * renderer keeps the text in a hidden `v-text` in an element with

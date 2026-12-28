@@ -2,7 +2,7 @@
 // runs beside activate leaves the plugin running, with no failed start.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createHTTP, createWorkspace } from "@affine-ext/test-kit";
+import { createHTTP, createWorkspace } from "@hashieh-ext/test-kit";
 
 const checkout =
   process.argv[2] === "-" ? undefined : (process.argv[2] ?? "../affine");

@@ -1,5 +1,5 @@
-import { Bound, type IBound } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/bound";
-import { type IVec } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/vec";
+import { Bound, type IBound } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/bound";
+import { type IVec } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/vec";
 export declare function getPointsFromBoundWithRotation(bounds: IBound, getPoints?: (bounds: IBound) => IVec[], resPadding?: [number, number]): IVec[];
 export declare function getQuadBoundWithRotation(bounds: IBound): DOMRect;
 export declare function getBoundWithRotation(bound: IBound): IBound;

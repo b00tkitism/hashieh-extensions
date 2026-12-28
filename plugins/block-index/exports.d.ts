@@ -1,4 +1,4 @@
-import type { Block, Disposable } from "@affine-ext/api";
+import type { Block, Disposable } from "@hashieh-ext/api";
 
 /** A block and the ID of its note. */
 export type IndexedBlock = Block & { doc: string };

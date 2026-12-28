@@ -1,4 +1,4 @@
-import { BaseExtensionProvider, type Context, type Empty } from "@affine-ext/internals/generated/upstream/blocksuite/affine/ext-loader/base-provider";
+import { BaseExtensionProvider, type Context, type Empty } from "@hashieh-ext/internals/generated/upstream/blocksuite/affine/ext-loader/base-provider";
 /**
  * Available view scopes for view-related extensions.
  * Defines the different types of views where extensions can be applied.

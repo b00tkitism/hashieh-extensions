@@ -1,7 +1,7 @@
-import type { Bound } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import { type EditorHost, ShadowlessElement } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
-import { GfxBlockElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model";
-import { Viewport } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/viewport";
+import type { Bound } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import { type EditorHost, ShadowlessElement } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
+import { GfxBlockElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model";
+import { Viewport } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/viewport";
 /**
  * A wrapper around `requestConnectedFrame` that only calls at most once in one frame
  */
@@ -30,7 +30,7 @@ export declare function getLowZoomGestureActiveModels<T extends {
     nearbyActiveBlockLimit: number;
     nearbyDistanceRatio: number;
 }): Set<T>;
-declare const GfxViewportElement_base: typeof ShadowlessElement & import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/utils/index").Constructor<import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/lit/index").DisposableClass>;
+declare const GfxViewportElement_base: typeof ShadowlessElement & import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/utils/index").Constructor<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/lit/index").DisposableClass>;
 export declare class GfxViewportElement extends GfxViewportElement_base {
     private static readonly VIEWPORT_REFRESH_PIXEL_THRESHOLD;
     private static readonly VIEWPORT_REFRESH_MAX_INTERVAL;

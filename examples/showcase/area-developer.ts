@@ -1,4 +1,4 @@
-import { AIError, PluginError } from "@affine-ext/api";
+import { AIError, PluginError } from "@hashieh-ext/api";
 
 import { migrateSettings } from "./area-storage";
 import {

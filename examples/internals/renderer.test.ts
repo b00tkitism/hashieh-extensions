@@ -3,7 +3,7 @@
 // accepted during configure, and the command copes without an editor.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace, releaseFromDirectory } from "@affine-ext/test-kit";
+import { createWorkspace, releaseFromDirectory } from "@hashieh-ext/test-kit";
 
 test("the plugin starts with its schema, also after off and on", async (t) => {
   const lab = await createWorkspace({ dom: true });

@@ -1,6 +1,6 @@
-import type { BaseTextAttributes, DeltaInsert } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { InlineEditor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
-import type { DeltaEntry, InlineRange } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
+import type { BaseTextAttributes, DeltaInsert } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { InlineEditor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
+import type { DeltaEntry, InlineRange } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
 export declare class DeltaService<TextAttributes extends BaseTextAttributes> {
     readonly editor: InlineEditor<TextAttributes>;
     /**

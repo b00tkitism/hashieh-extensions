@@ -22,7 +22,7 @@ globalThis.postMessage = (message, transfer = []) => {
   sent.push(structuredClone(message, { transfer }));
   notify();
 };
-const { serveWorker } = await import("@affine-ext/api/worker");
+const { serveWorker } = await import("@hashieh-ext/api/worker");
 
 function receive(data) {
   let stopped = false;

@@ -1,4 +1,4 @@
-import type { Constructor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
+import type { Constructor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
 import type { LitElement } from 'lit';
 type ValidatorFunction = (value: unknown) => boolean;
 export declare const PropTypes: {

@@ -1,9 +1,9 @@
-import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { Layer } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/layer";
-import { type GfxBlockElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model";
-import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import { GfxLocalElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/local-element-model";
-import type { SurfaceBlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/surface-model";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { Layer } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/layer";
+import { type GfxBlockElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/gfx-block-model";
+import type { GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import { GfxLocalElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/local-element-model";
+import type { SurfaceBlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/surface-model";
 export declare function getLayerEndZIndex(layers: Layer[], layerIndex: number): number;
 export declare function updateLayersZIndex(layers: Layer[], startIdx: number): void;
 export declare function getElementIndex(indexable: GfxModel): string;

@@ -8,15 +8,15 @@ export const sdk = resolve(import.meta.dirname, "../..");
 
 export async function authorFolder(root, checkout) {
   const modules = join(root, "node_modules");
-  await mkdir(join(modules, "@affine-ext"), { recursive: true });
+  await mkdir(join(modules, "@hashieh-ext"), { recursive: true });
   await mkdir(join(modules, ".bin"));
   for (const name of await readdir(join(sdk, "node_modules"))) {
-    if (!name.startsWith(".") && !["@affine-ext", "happy-dom"].includes(name)) {
+    if (!name.startsWith(".") && !["@hashieh-ext", "happy-dom"].includes(name)) {
       await symlink(join(sdk, "node_modules", name), join(modules, name));
     }
   }
   for (const name of ["api", "internals"]) {
-    await cp(join(sdk, "packages", name), join(modules, "@affine-ext", name), {
+    await cp(join(sdk, "packages", name), join(modules, "@hashieh-ext", name), {
       recursive: true,
       filter: (path) => basename(path) !== "node_modules",
     });
@@ -26,7 +26,7 @@ export async function authorFolder(root, checkout) {
     join(checkout, "node_modules/happy-dom"),
     join(modules, "happy-dom"),
   );
-  const kit = join(modules, "@affine-ext/test-kit");
+  const kit = join(modules, "@hashieh-ext/test-kit");
   await cp(join(sdk, "packages/test-kit"), kit, {
     recursive: true,
     filter: (path) => !path.endsWith("dist") && !path.endsWith("node_modules"),

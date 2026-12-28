@@ -1,9 +1,9 @@
-import { type GfxBlockComponent } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
-import type { GfxController } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/controller";
-import { GfxExtension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/extension";
-import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import type { GfxLocalElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/local-element-model";
-import { GfxElementModelView } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/view/view";
+import { type GfxBlockComponent } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
+import type { GfxController } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/controller";
+import { GfxExtension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/extension";
+import type { GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import type { GfxLocalElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/local-element-model";
+import { GfxElementModelView } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/view/view";
 export declare class ViewManager extends GfxExtension {
     static key: string;
     private readonly _disposable;

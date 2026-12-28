@@ -1,4 +1,4 @@
-import type { PluginContext } from "@affine-ext/api";
+import type { PluginContext } from "@hashieh-ext/api";
 import type { BlockIndex } from "../block-index/renderer";
 import { hints, navigateResults, result } from "../../shared/actions";
 import { blockLink } from "../../shared/links";

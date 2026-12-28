@@ -4,7 +4,7 @@ A plugin is a folder with a manifest, `affine-plugin.json`, and TypeScript that
 runs inside the app on web, desktop, Android and iOS.
 
 ```sh
-create-affine-plugin org.example.words words --template command
+create-hashieh-plugin org.example.words words --template command
 cd words
 npm install
 npm test
@@ -16,7 +16,7 @@ npm run dev -- --serve
 extension host.
 
 ```ts
-import type { PluginContext } from "@affine-ext/api";
+import type { PluginContext } from "@hashieh-ext/api";
 
 export function activate(ctx: PluginContext) {
   ctx.commands.register("words.hello", () => ctx.ui.notify("Hello"));
@@ -67,7 +67,7 @@ app draws the page. Read them with `ctx.settings.get` and follow changes with
 
 **Styles.** `style.css` and CSS that you import apply while the plugin runs, to
 the whole page, so prefix your class names or use a CSS module. Use the
-`--affine-ext-*` variables, which follow the theme. See
+`--hashieh-ext-*` variables, which follow the theme. See
 [Files in a plugin](command-line.md#files-in-a-plugin) and the README.
 
 **Workers.** Put code that would block the app into `worker.ts` and start it with

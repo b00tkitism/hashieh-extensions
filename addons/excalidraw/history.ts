@@ -1,4 +1,4 @@
-import type { DocHandle, Json } from "@affine-ext/api";
+import type { DocHandle, Json } from "@hashieh-ext/api";
 import {
   maxBytes,
   maxElements,

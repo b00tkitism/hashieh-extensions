@@ -15,13 +15,13 @@ import {
   maxReleases,
   readBounded,
   readIndexedPackage,
-} from "create-affine-plugin/catalog.mjs";
+} from "create-hashieh-plugin/catalog.mjs";
 import {
   changelogText,
   clients,
   conflictsBetween,
   findConflicts,
-} from "create-affine-plugin/manifest.mjs";
+} from "create-hashieh-plugin/manifest.mjs";
 import semver from "semver";
 
 const here = import.meta.dirname;

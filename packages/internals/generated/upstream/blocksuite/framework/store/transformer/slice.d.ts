@@ -1,6 +1,6 @@
-import { BlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
-import { type DraftModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/draft";
-import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/store/store";
+import { BlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/block-model";
+import { type DraftModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/draft";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/store/store";
 type SliceData = {
     content: DraftModel[];
     workspaceId: string;

@@ -16,7 +16,7 @@
     {
       "name": "every field",
       "set": {
-        "$schema": "./node_modules/@affine-ext/api/affine-plugin.schema.json",
+        "$schema": "./node_modules/@hashieh-ext/api/affine-plugin.schema.json",
         "description": "Counts words.",
         "changelog": [
           {

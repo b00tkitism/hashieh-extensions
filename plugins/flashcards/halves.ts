@@ -6,7 +6,7 @@ import type {
   PluginContext,
   Transfer,
   Workspace,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 import { createEmptyCard } from "ts-fsrs";
 import { errorText } from "../../shared/ui";
 import type { Cloze } from "./content";

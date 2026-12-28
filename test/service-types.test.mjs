@@ -23,19 +23,19 @@ test("the types in a package check what other plugins ask of it", async (t) => {
     "--out",
     join(dir, "types"),
   ]);
-  await mkdir(join(dir, "node_modules/@affine-ext"), { recursive: true });
+  await mkdir(join(dir, "node_modules/@hashieh-ext"), { recursive: true });
   await symlink(
     resolve("packages/api"),
-    join(dir, "node_modules/@affine-ext/api"),
+    join(dir, "node_modules/@hashieh-ext/api"),
   );
-  const source = `import type { Commands, DocsTarget, Json, PluginContext, Selection, ServiceMethods, ServiceValue } from "@affine-ext/api";
+  const source = `import type { Commands, DocsTarget, Json, PluginContext, Selection, ServiceMethods, ServiceValue } from "@hashieh-ext/api";
 import "./types/org.example.live-counter";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const same = <A, B>(_: Equal<A, B>) => {};
 const other = "org.example.live-counter";
 
-declare module "@affine-ext/api" {
+declare module "@hashieh-ext/api" {
   interface PluginContracts {
     "org.example.required": {
       exports: { find(id: string): string };

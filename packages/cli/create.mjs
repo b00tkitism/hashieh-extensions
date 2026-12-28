@@ -6,7 +6,7 @@ import { run } from "./run.mjs";
 
 const templates = new URL("./templates/", import.meta.url);
 
-const usage = `Usage: create-affine-plugin <org.example.name> [folder] [--template <name>]
+const usage = `Usage: create-hashieh-plugin <org.example.name> [folder] [--template <name>]
 
 Create a plugin with a test. The folder defaults to the ID and must not exist
 yet. Templates:
@@ -19,7 +19,7 @@ yet. Templates:
   ai         An AI answer in a panel with Stop, and a tool for chat
   internals  AFFiNE's own services, for one AFFiNE version`;
 
-await run("create-affine-plugin", usage, async () => {
+await run("create-hashieh-plugin", usage, async () => {
   const { validId } = await import("./manifest.mjs");
   return async (args) => {
     const { values, positionals } = parseArgs({
@@ -55,10 +55,10 @@ async function create(id, folder, name) {
       { flag: "wx" },
     );
   const dependencies = {
-    "@affine-ext/api": "1.0.0",
-    "@affine-ext/test-kit": "1.0.0",
+    "@hashieh-ext/api": "1.0.0",
+    "@hashieh-ext/test-kit": "1.0.0",
     "@types/node": "^22.18.0",
-    "create-affine-plugin": "1.0.0",
+    "create-hashieh-plugin": "1.0.0",
     "happy-dom": "^21.0.0",
     typescript: "^5.9.3",
     ...template.devDependencies,
@@ -69,13 +69,13 @@ async function create(id, folder, name) {
     private: true,
     type: "module",
     scripts: {
-      build: "affine-plugin build",
-      dev: "affine-plugin dev",
-      doctor: "affine-plugin doctor",
+      build: "hashieh-plugin build",
+      dev: "hashieh-plugin dev",
+      doctor: "hashieh-plugin doctor",
       typecheck: "tsc && tsc -p tsconfig.test.json",
-      test: "affine-plugin build && node --test",
-      pack: "affine-plugin pack",
-      release: "affine-plugin catalog --out release",
+      test: "hashieh-plugin build && node --test",
+      pack: "hashieh-plugin pack",
+      release: "hashieh-plugin catalog --out release",
     },
     devDependencies: Object.fromEntries(
       Object.entries(dependencies).sort(([a], [b]) => (a < b ? -1 : 1)),
@@ -88,7 +88,7 @@ async function create(id, folder, name) {
       "dist/",
       "catalog/",
       "release/",
-      ".affine-dev/",
+      ".hashieh-dev/",
       ".dist-lock/",
       ".build-lock/",
       "",
@@ -117,7 +117,7 @@ async function create(id, folder, name) {
   });
   const { tier = "stable", ...manifest } = template.manifest;
   await write("affine-plugin.json", {
-    $schema: "./node_modules/@affine-ext/api/affine-plugin.schema.json",
+    $schema: "./node_modules/@hashieh-ext/api/affine-plugin.schema.json",
     id,
     name: id,
     version: "1.0.0",

@@ -1,7 +1,7 @@
-import { type BaseTextAttributes } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { type BaseTextAttributes } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import type { z, ZodTypeDef } from 'zod';
-import type { InlineEditor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
-import type { AttributeRenderer, InlineRange } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
+import type { InlineEditor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
+import type { AttributeRenderer, InlineRange } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
 export declare class AttributeService<TextAttributes extends BaseTextAttributes> {
     readonly editor: InlineEditor<TextAttributes>;
     private _attributeRenderer;

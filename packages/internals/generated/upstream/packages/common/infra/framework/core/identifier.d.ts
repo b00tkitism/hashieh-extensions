@@ -1,5 +1,5 @@
-import type { Component } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/component";
-import type { ComponentVariant, Identifier, IdentifierValue, Type } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/types";
+import type { Component } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/components/component";
+import type { ComponentVariant, Identifier, IdentifierValue, Type } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/types";
 /**
  * create a Identifier.
  *

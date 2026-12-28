@@ -1,9 +1,9 @@
-import type { ExtensionType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import { ExtensionManager } from "@affine-ext/internals/generated/upstream/blocksuite/affine/ext-loader/manager";
+import type { ExtensionType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { ExtensionManager } from "@hashieh-ext/internals/generated/upstream/blocksuite/affine/ext-loader/manager";
 /**
  * Identifier for the StoreExtensionManager that can be used for dependency injection.
  */
-export declare const StoreExtensionManagerIdentifier: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<StoreExtensionManager> & (<U extends StoreExtensionManager = StoreExtensionManager>(variant: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
+export declare const StoreExtensionManagerIdentifier: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<StoreExtensionManager> & (<U extends StoreExtensionManager = StoreExtensionManager>(variant: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
 /**
  * A specialized extension manager for store-related extensions.
  * Extends the base ExtensionManager to provide store-specific functionality.

@@ -1,5 +1,5 @@
-import type { IVec } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
-import type { StrokeOptions, StrokePoint } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/perfect-freehand/types";
+import type { IVec } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
+import type { StrokeOptions, StrokePoint } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/perfect-freehand/types";
 /**
  * ## getStrokeOutlinePoints
  * @description Get an array of points (as `[x, y]`) representing the outline of a stroke.

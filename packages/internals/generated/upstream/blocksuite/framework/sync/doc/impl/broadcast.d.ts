@@ -1,4 +1,4 @@
-import type { DocSource } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";
+import type { DocSource } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";
 export declare class BroadcastChannelDocSource implements DocSource {
     readonly channelName: string;
     private readonly _onMessage;

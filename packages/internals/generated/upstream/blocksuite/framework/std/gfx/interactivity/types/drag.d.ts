@@ -1,7 +1,7 @@
-import type { Bound } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import type { GfxBlockComponent } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
-import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import type { GfxElementModelView } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/view/view";
+import type { Bound } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import type { GfxBlockComponent } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
+import type { GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import type { GfxElementModelView } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/view/view";
 export type DragInitializationOption = {
     movingElements: GfxModel[];
     event: PointerEvent | MouseEvent;

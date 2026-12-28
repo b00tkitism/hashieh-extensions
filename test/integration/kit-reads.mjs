@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { createWorkspace } from "@affine-ext/test-kit";
+import { createWorkspace } from "@hashieh-ext/test-kit";
 
 const checkout = process.argv[2] ?? "../affine";
 

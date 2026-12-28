@@ -1,7 +1,7 @@
 import { Subject } from 'rxjs';
 import * as Y from 'yjs';
-import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
-import { StoreExtension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/store-extension";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
+import { StoreExtension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/store-extension";
 /** The key in `stackItem.meta` for what is taken back before Undo or Redo. */
 export declare const derivedStep = "derived-step";
 export declare class HistoryExtension extends StoreExtension {

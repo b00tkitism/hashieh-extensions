@@ -1,4 +1,4 @@
-import { UIEventState } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/event/base";
+import { UIEventState } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/event/base";
 type DndEventStateOptions = {
     event: DragEvent;
 };

@@ -1,5 +1,5 @@
-import type { SerializedXYWH, XYWH } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/xywh";
-import { type IVec } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/vec";
+import type { SerializedXYWH, XYWH } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/xywh";
+import { type IVec } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/vec";
 export declare function getIBoundFromPoints(points: IVec[], rotation?: number): IBound & {
     maxX: number;
     maxY: number;

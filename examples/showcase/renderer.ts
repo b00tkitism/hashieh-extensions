@@ -1,4 +1,4 @@
-import type { ConfigureHost, PluginContext } from "@affine-ext/api";
+import type { ConfigureHost, PluginContext } from "@hashieh-ext/api";
 
 import { areas } from "./areas";
 import { registerTools } from "./ai-tools";

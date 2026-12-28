@@ -86,9 +86,9 @@ async function inKit(root) {
   );
   const packed = createRequire(join(root, "package.json"));
   const { createWorkspace, createAI, releaseFromDirectory } = await import(
-    pathToFileURL(join(root, "node_modules/@affine-ext/test-kit/index.mjs"))
+    pathToFileURL(join(root, "node_modules/@hashieh-ext/test-kit/index.mjs"))
   );
-  assert(packed.resolve("@affine-ext/api"));
+  assert(packed.resolve("@hashieh-ext/api"));
   // The plugins as they ship, with their schemas, texts, assets and workers.
   // The live counter is the other plugin that a demo works with.
   const built = join(root, "catalog");

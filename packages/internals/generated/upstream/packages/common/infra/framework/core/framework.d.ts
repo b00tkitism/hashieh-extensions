@@ -1,9 +1,9 @@
-import type { Entity } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/entity";
-import type { Scope } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/scope";
-import type { Service } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/service";
-import type { Store } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/components/store";
-import type { FrameworkProvider } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/provider";
-import type { ComponentFactory, ComponentVariant, FrameworkScopeStack, GeneralIdentifier, Identifier, IdentifierType, IdentifierValue, Type, TypesToDeps } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/types";
+import type { Entity } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/components/entity";
+import type { Scope } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/components/scope";
+import type { Service } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/components/service";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/components/store";
+import type { FrameworkProvider } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/provider";
+import type { ComponentFactory, ComponentVariant, FrameworkScopeStack, GeneralIdentifier, Identifier, IdentifierType, IdentifierValue, Type, TypesToDeps } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/types";
 export declare class Framework {
     private readonly components;
     /**

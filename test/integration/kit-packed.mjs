@@ -60,7 +60,7 @@ try {
       dependencies: {
         ...Object.fromEntries(
           [...tarballs].map(([name, path]) => [
-            name === "cli" ? "create-affine-plugin" : "@affine-ext/" + name,
+            name === "cli" ? "create-hashieh-plugin" : "@hashieh-ext/" + name,
             "file:" + path,
           ]),
         ),
@@ -101,8 +101,8 @@ try {
   await writeFile(
     join(author, "types.ts"),
     `
-import { createAI, createHTTP, createWorkspace, type TestTool, type TestReview } from '@affine-ext/test-kit';
-import type { AIEditPlan, Json } from '@affine-ext/api';
+import { createAI, createHTTP, createWorkspace, type TestTool, type TestReview } from '@hashieh-ext/test-kit';
+import type { AIEditPlan, Json } from '@hashieh-ext/api';
 export async function author(checkout: string, plan: AIEditPlan, input: Json) {
   const http = createHTTP();
   http.enqueue({ url: 'https://api.example.org/', method: 'GET', status: 429, headers: { 'retry-after': '1' }, body: { ok: false }, wait: Promise.resolve() });
@@ -141,7 +141,7 @@ export async function author(checkout: string, plan: AIEditPlan, input: Json) {
     "types.ts",
   ]);
   // The host in the package is the one of the release.
-  const installed = join(author, "node_modules/@affine-ext/test-kit");
+  const installed = join(author, "node_modules/@hashieh-ext/test-kit");
   for (const [file, hash] of Object.entries(host.sha256)) {
     const bytes = await readFile(join(installed, "dist", file));
     assert.equal(createHash("sha256").update(bytes).digest("hex"), hash, file);
@@ -152,8 +152,8 @@ export async function author(checkout: string, plan: AIEditPlan, input: Json) {
   for (const name of ["example.test.mjs", ...checks]) {
     process.stdout.write(run(author, process.execPath, [join(author, name), "-"]));
   }
-  // What create-affine-plugin makes passes its own tests, without a checkout.
-  run(author, join(author, "node_modules/.bin/create-affine-plugin"), [
+  // What create-hashieh-plugin makes passes its own tests, without a checkout.
+  run(author, join(author, "node_modules/.bin/create-hashieh-plugin"), [
     "org.example.hello",
     "hello",
   ]);
@@ -171,7 +171,7 @@ export async function author(checkout: string, plan: AIEditPlan, input: Json) {
     run(folder, process.execPath, [require.resolve("typescript/bin/tsc"), "-p", config]);
   async function plugin(id, renderer, manifest = {}) {
     const folder = join(author, id.split(".").at(-1));
-    run(author, join(bins, "create-affine-plugin"), [id, folder]);
+    run(author, join(bins, "create-hashieh-plugin"), [id, folder]);
     const file = join(folder, "affine-plugin.json");
     const own = JSON.parse(await readFile(file, "utf8"));
     const write = (changes) =>
@@ -182,7 +182,7 @@ export async function author(checkout: string, plan: AIEditPlan, input: Json) {
   }
   const greeter = await plugin(
     provider,
-    `import type { PluginContext } from "@affine-ext/api";
+    `import type { PluginContext } from "@hashieh-ext/api";
 import type { Greeter } from "./exports";
 export function activate(ctx: PluginContext): Greeter {
   let greeted = 0;
@@ -203,7 +203,7 @@ export function activate(ctx: PluginContext): Greeter {
   const releases = join(author, "releases");
   for (const version of ["1.0.0", "1.1.0", "2.0.0"]) {
     await greeter.write({ version });
-    run(greeter.folder, join(bins, "affine-plugin"), ["pack"]);
+    run(greeter.folder, join(bins, "hashieh-plugin"), ["pack"]);
     await mkdir(join(releases, version), { recursive: true });
     await copyFile(
       join(greeter.folder, "catalog", provider + ".zip"),
@@ -213,7 +213,7 @@ export function activate(ctx: PluginContext): Greeter {
   await rm(greeter.folder, { recursive: true });
   const visitor = await plugin(
     consumer,
-    `import type { PluginContext } from "@affine-ext/api";
+    `import type { PluginContext } from "@hashieh-ext/api";
 import type { Greeter } from "./types/${provider}";
 export function activate(ctx: PluginContext) {
   const id = "${provider}";
@@ -229,12 +229,12 @@ export function activate(ctx: PluginContext) {
     { dependencies: { [provider]: "^1.0.0" } },
   );
   const first = join(releases, "1.0.0", provider + ".zip");
-  run(visitor.folder, join(bins, "affine-plugin"), ["types", first]);
+  run(visitor.folder, join(bins, "hashieh-plugin"), ["types", first]);
   tsc(visitor.folder);
-  run(visitor.folder, join(bins, "affine-plugin"), ["doctor", "--with", first]);
+  run(visitor.folder, join(bins, "hashieh-plugin"), ["doctor", "--with", first]);
   // One catalog of both, as a server offers them, for each provider.
   for (const version of ["1.0.0", "1.1.0", "2.0.0"]) {
-    run(visitor.folder, join(bins, "affine-plugin"), [
+    run(visitor.folder, join(bins, "hashieh-plugin"), [
       "catalog",
       ".",
       join(releases, version, provider + ".zip"),
@@ -246,7 +246,7 @@ export function activate(ctx: PluginContext) {
     join(visitor.folder, "together.test.mjs"),
     `import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace, expectNoLeaks, releaseFromDirectory } from "@affine-ext/test-kit";
+import { createWorkspace, expectNoLeaks, releaseFromDirectory } from "@hashieh-ext/test-kit";
 
 const read = (version, id) => releaseFromDirectory(${JSON.stringify(releases)} + "/" + version + "/catalog/" + id);
 const provider = "${provider}";

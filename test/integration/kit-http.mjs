@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createHTTP, createWorkspace } from "@affine-ext/test-kit";
+import { createHTTP, createWorkspace } from "@hashieh-ext/test-kit";
 
 // "-" tests the host that the installed package brings.
 const checkout =

@@ -1,7 +1,7 @@
 import { Observable } from 'rxjs';
-import type { DBAdapter } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/adapters/index";
-import type { DBSchemaBuilder, DocumentTableSchemaBuilder, FieldSchemaBuilder, TableSchema, TableSchemaBuilder } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/schema";
-import type { TableOptions } from "@affine-ext/internals/generated/upstream/packages/common/infra/orm/core/types";
+import type { DBAdapter } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/orm/core/adapters/index";
+import type { DBSchemaBuilder, DocumentTableSchemaBuilder, FieldSchemaBuilder, TableSchema, TableSchemaBuilder } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/orm/core/schema";
+import type { TableOptions } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/orm/core/types";
 type Pretty<T> = T extends any ? {
     -readonly [P in keyof T]: T[P];
 } : never;

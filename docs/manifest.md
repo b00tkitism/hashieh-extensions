@@ -3,10 +3,10 @@
 `affine-plugin.json` tells the host what a plugin is and where it appears. [`Manifest`](../packages/api/types/manifest.d.ts) documents every field. For completion and checks in your editor, start the file with:
 
 ```json
-{ "$schema": "./node_modules/@affine-ext/api/affine-plugin.schema.json" }
+{ "$schema": "./node_modules/@hashieh-ext/api/affine-plugin.schema.json" }
 ```
 
-Unknown fields are errors at every level, in the CLI and in the host. Run `affine-plugin doctor` to see all problems at once. It also reads the settings and locale files the manifest names, checks activation events and shortcuts, and warns when a declared command or slot does not occur in the source. It never runs your code.
+Unknown fields are errors at every level, in the CLI and in the host. Run `hashieh-plugin doctor` to see all problems at once. It also reads the settings and locale files the manifest names, checks activation events and shortcuts, and warns when a declared command or slot does not occur in the source. It never runs your code.
 
 ## IDs
 
@@ -96,7 +96,7 @@ A command is offered for one block at a time, unless it sets `multiple`. Its han
 `commands.present` shows the state of a command, or a menu of choices. The handler gets the ID of the choice as its second argument. Presenters only work in an active plugin, so add `onDoc` to `activation`:
 
 ```ts
-import type { Selection } from "@affine-ext/api";
+import type { Selection } from "@hashieh-ext/api";
 
 ctx.commands.present("words.color", (targets) => ({
   active: targets.some((at) => colorOf(at)),
@@ -118,7 +118,7 @@ ctx.commands.register("words.color", (targets, choice) => {
 ```
 
 ```ts
-import type { DocsTarget } from "@affine-ext/api";
+import type { DocsTarget } from "@hashieh-ext/api";
 
 ctx.commands.register("words.report", async (arg) => {
   const target = arg as DocsTarget | undefined;
@@ -141,7 +141,7 @@ Running a declared command, showing a declared slot or view, or calling a [decla
 **`activate` has 10 seconds.** A start that takes longer or throws counts as failed, and after three failed starts in a row the plugin stays off until the user enables it. It works on your desk, then fails on a phone with a slow or lost connection, if `activate` waits for a server:
 
 ```ts
-import type { PluginContext } from "@affine-ext/api";
+import type { PluginContext } from "@hashieh-ext/api";
 
 export async function activate(ctx: PluginContext) {
   await login(ctx); // Wrong: offline, the plugin never starts.
@@ -153,7 +153,7 @@ export async function activate(ctx: PluginContext) {
 Register first, and start the network work without waiting for it:
 
 ```ts
-import type { PluginContext } from "@affine-ext/api";
+import type { PluginContext } from "@hashieh-ext/api";
 
 export function activate(ctx: PluginContext) {
   ctx.commands.register("words.sync", () => firstSync(ctx));
@@ -179,7 +179,7 @@ A shortcut works only in a note if its command declares `editor.write`, `editor.
 
 On macOS, Option with a letter, digit or punctuation key types another character. A shortcut such as `Alt+KeyY` needs Command as well there, in either scope, and the palette shows it so. Write `$mod+Alt+KeyY` to have one combination everywhere. Name punctuation keys by their code, such as `$mod+Alt+Slash`.
 
-One press runs one command. AFFiNE's own shortcuts come first, then those the user chose, then the plugin that was there first. A shortcut that lost does nothing. The command list in **Settings → Plugins** names the conflict there, and lets the user choose other keys or none. To stay clear of AFFiNE's shortcuts, avoid `$mod` with a single letter, and `$mod+Shift` or `$mod+Alt` with a digit. `affine-plugin doctor` warns about keys that AFFiNE, a browser or the system already uses. If you change the default in an update, keys that the user chose stay.
+One press runs one command. AFFiNE's own shortcuts come first, then those the user chose, then the plugin that was there first. A shortcut that lost does nothing. The command list in **Settings → Plugins** names the conflict there, and lets the user choose other keys or none. To stay clear of AFFiNE's shortcuts, avoid `$mod` with a single letter, and `$mod+Shift` or `$mod+Alt` with a digit. `hashieh-plugin doctor` warns about keys that AFFiNE, a browser or the system already uses. If you change the default in an update, keys that the user chose stay.
 
 ## Permissions
 
@@ -217,7 +217,7 @@ A new version never replaces the approved one by itself. In **Settings → Plugi
 `ctx.plugin.activationReason` tells you why the plugin starts: `install`, `update`, `rollback` or `startup`. After an update or a rollback, `ctx.plugin.previousVersion` is the version that ran before:
 
 ```ts
-import type { PluginContext } from "@affine-ext/api";
+import type { PluginContext } from "@hashieh-ext/api";
 
 export function activate(ctx: PluginContext) {
   if (ctx.plugin.activationReason === "update") showNews(ctx);
@@ -233,7 +233,7 @@ Raise `settingsVersion` in the manifest, which is 1 by default, only when an old
 ```
 
 ```ts
-import type { PluginModule } from "@affine-ext/api";
+import type { PluginModule } from "@hashieh-ext/api";
 
 export const migrateSettings: PluginModule["migrateSettings"] = (values, previousSettingsVersion) =>
   typeof values.size === "string" ? { ...values, size: Number(values.size) } : values;

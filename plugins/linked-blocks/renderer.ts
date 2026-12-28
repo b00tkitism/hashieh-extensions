@@ -6,7 +6,7 @@ import type {
   DocHandle,
   InlineProps,
   PluginContext,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 import { html, render } from "lit";
 import type { BlockIndex } from "../block-index/renderer";
 import { tagMatches } from "../../shared/tags";

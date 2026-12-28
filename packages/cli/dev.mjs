@@ -15,7 +15,7 @@ import { tokenFile } from "./serve.mjs";
 import { isInside, watchSources } from "./watch.mjs";
 
 const generated =
-  /^(?:dist|catalog|node_modules|\.git|\.affine-dev|\.dist-lock)(?:[\\/]|$)|(?:^|[\\/])\.build-lock(?:[\\/]|$)/;
+  /^(?:dist|catalog|node_modules|\.git|\.hashieh-dev|\.dist-lock)(?:[\\/]|$)|(?:^|[\\/])\.build-lock(?:[\\/]|$)/;
 
 function checkSource(path) {
   if (!existsSync(join(path, "affine-plugin.json"))) {

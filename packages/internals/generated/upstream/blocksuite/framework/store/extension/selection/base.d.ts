@@ -1,4 +1,4 @@
-import type { SelectionConstructor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/selection/types";
+import type { SelectionConstructor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/selection/types";
 export type BaseSelectionOptions = {
     blockId: string;
 };

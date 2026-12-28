@@ -1,1 +1,1 @@
-export * from "@affine-ext/internals/generated/upstream/blocksuite/affine/ext-loader/index";
+export * from "@hashieh-ext/internals/generated/upstream/blocksuite/affine/ext-loader/index";

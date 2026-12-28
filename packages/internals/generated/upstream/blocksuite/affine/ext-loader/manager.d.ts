@@ -1,5 +1,5 @@
-import type { ExtensionType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { BaseExtensionProvider, Empty } from "@affine-ext/internals/generated/upstream/blocksuite/affine/ext-loader/base-provider";
+import type { ExtensionType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { BaseExtensionProvider, Empty } from "@hashieh-ext/internals/generated/upstream/blocksuite/affine/ext-loader/base-provider";
 /**
  * A manager class that handles the registration and configuration of extensions
  * for different scopes. It manages extension providers and their instances,

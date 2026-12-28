@@ -1,12 +1,12 @@
-import { type Constructor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
-import type { Boxed } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import { BlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { type Constructor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
+import type { Boxed } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { BlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import { Subject } from 'rxjs';
 import * as Y from 'yjs';
-import { type GfxGroupCompatibleInterface } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
-import type { GfxGroupModel, GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import { type GfxPrimitiveElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
-import type { GfxLocalElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/local-element-model";
+import { type GfxGroupCompatibleInterface } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
+import type { GfxGroupModel, GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import { type GfxPrimitiveElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
+import type { GfxLocalElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/local-element-model";
 /**
  * Used for text field
  */
@@ -45,7 +45,7 @@ export declare class SurfaceBlockModel extends BlockModel<SurfaceBlockProps> {
         unmount: () => void;
         model: GfxPrimitiveElementModel;
     }>;
-    protected _elementTypeMap: Map<string, GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model").BaseElementProps>[]>;
+    protected _elementTypeMap: Map<string, GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model").BaseElementProps>[]>;
     protected _groupLikeModels: Map<string, GfxGroupModel>;
     protected _parentGroupMap: Map<string, string>;
     protected _groupChildIdsMap: Map<string, string[]>;
@@ -71,7 +71,7 @@ export declare class SurfaceBlockModel extends BlockModel<SurfaceBlockProps> {
         oldValues: Record<string, unknown>;
     }>;
     private readonly _isEmpty$;
-    get elementModels(): GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model").BaseElementProps>[];
+    get elementModels(): GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model").BaseElementProps>[];
     get elements(): Boxed<Y.Map<Y.Map<unknown>>>;
     get localElementModels(): Set<GfxLocalElementModel>;
     get registeredElementTypes(): string[];
@@ -89,7 +89,7 @@ export declare class SurfaceBlockModel extends BlockModel<SurfaceBlockProps> {
     private _watchChildrenChange;
     protected _extendElement(ctorMap: Record<string, Constructor<GfxPrimitiveElementModel, ConstructorParameters<typeof GfxPrimitiveElementModel>>>): void;
     protected _init(): void;
-    getConstructor(type: string): Constructor<GfxPrimitiveElementModel<import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model").BaseElementProps>, [options: {
+    getConstructor(type: string): Constructor<GfxPrimitiveElementModel<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model").BaseElementProps>, [options: {
         id: string;
         yMap: Y.Map<unknown>;
         model: SurfaceBlockModel;

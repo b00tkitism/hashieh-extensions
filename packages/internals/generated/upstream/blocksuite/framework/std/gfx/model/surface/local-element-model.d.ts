@@ -1,9 +1,9 @@
-import type { IVec, SerializedXYWH, XYWH } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import { Bound, PointLocation } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import type { EditorHost } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
-import type { GfxCompatibleInterface, PointTestOptions } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
-import type { GfxGroupModel, GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import type { SurfaceBlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/surface-model";
+import type { IVec, SerializedXYWH, XYWH } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import { Bound, PointLocation } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import type { EditorHost } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
+import type { GfxCompatibleInterface, PointTestOptions } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
+import type { GfxGroupModel, GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import type { SurfaceBlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/surface-model";
 export declare function prop<V, T extends GfxLocalElementModel>(): (_target: ClassAccessorDecoratorTarget<T, V>, context: ClassAccessorDecoratorContext) => ClassAccessorDecoratorResult<T, V>;
 export declare abstract class GfxLocalElementModel implements GfxCompatibleInterface {
     private readonly _mutex;

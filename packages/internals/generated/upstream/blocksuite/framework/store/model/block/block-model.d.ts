@@ -1,9 +1,9 @@
 import { type Signal } from '@preact/signals-core';
 import { Subject } from 'rxjs';
-import type { Text } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/index";
-import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/store/store";
-import type { YBlock } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/types";
-import type { BlockSchemaType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/zod";
+import type { Text } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/index";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/store/store";
+import type { YBlock } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/types";
+import type { BlockSchemaType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/zod";
 type SignaledProps<Props> = Props & {
     [P in keyof Props & string as `${P}$`]: Signal<Props[P]>;
 };

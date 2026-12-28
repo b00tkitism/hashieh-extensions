@@ -1,5 +1,5 @@
-import { PluginError } from "@affine-ext/api";
-import type { Disposable, PluginContext } from "@affine-ext/api";
+import { PluginError } from "@hashieh-ext/api";
+import type { Disposable, PluginContext } from "@hashieh-ext/api";
 
 import { areas } from "./areas";
 import {

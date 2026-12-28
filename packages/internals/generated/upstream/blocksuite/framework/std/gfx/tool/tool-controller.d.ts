@@ -1,10 +1,10 @@
-import type { ServiceIdentifier } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import type { IBound, IPoint } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import type { ServiceIdentifier } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import type { IBound, IPoint } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
 import { Signal } from '@preact/signals-core';
-import type { PointerEventState } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
-import type { GfxController } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/controller";
-import { GfxExtension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/extension";
-import { type BaseTool, type ToolOptions, type ToolOptionWithType, type ToolType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/tool/tool";
+import type { PointerEventState } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
+import type { GfxController } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/controller";
+import { GfxExtension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/extension";
+import { type BaseTool, type ToolOptions, type ToolOptionWithType, type ToolType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/tool/tool";
 type BuiltInHookEvent<T> = {
     data: T;
     preventDefault(): void;

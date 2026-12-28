@@ -1,4 +1,4 @@
-import type { LiveData } from "@affine-ext/internals/generated/upstream/packages/common/infra/livedata/livedata";
+import type { LiveData } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/livedata/livedata";
 /**
  * subscribe LiveData and return the value.
  */

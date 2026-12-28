@@ -1,9 +1,9 @@
-import { DisposableGroup } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
-import { LifeCycleWatcher } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
-import type { BlockStdScope } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
-import { EditorHost } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
-import { type UIEventHandler, UIEventStateContext } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/event/base";
-import { KeyboardControl } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/event/control/keyboard";
+import { DisposableGroup } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
+import { LifeCycleWatcher } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
+import type { BlockStdScope } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
+import { EditorHost } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
+import { type UIEventHandler, UIEventStateContext } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/event/base";
+import { KeyboardControl } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/event/control/keyboard";
 declare const eventNames: readonly ["click", "doubleClick", "tripleClick", "pointerDown", "pointerMove", "pointerUp", "pointerOut", "dragStart", "dragMove", "dragEnd", "pinch", "pan", "keyDown", "keyUp", "keyPress", "selectionChange", "compositionStart", "compositionUpdate", "compositionEnd", "cut", "copy", "paste", "nativeDragStart", "nativeDragMove", "nativeDragEnd", "nativeDrop", "nativeDragOver", "nativeDragLeave", "beforeInput", "blur", "focus", "contextMenu", "wheel"];
 export type EventName = (typeof eventNames)[number];
 export type EventOptions = {

@@ -17,7 +17,7 @@ export interface WorkerCall {
  * workers/*.ts:
  *
  * ```ts
- * import { serveWorker } from "@affine-ext/api/worker";
+ * import { serveWorker } from "@hashieh-ext/api/worker";
  *
  * serveWorker({
  *   async count([texts]: [string[]], { signal, progress }) {

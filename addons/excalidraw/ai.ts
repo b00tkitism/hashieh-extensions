@@ -1,5 +1,5 @@
-import { PluginError } from "@affine-ext/api";
-import type { AIEditOperation, AIToolSchema, PluginContext } from "@affine-ext/api";
+import { PluginError } from "@hashieh-ext/api";
+import type { AIEditOperation, AIToolSchema, PluginContext } from "@hashieh-ext/api";
 
 const text = (maxLength: number): AIToolSchema => ({ type: "string", maxLength });
 const object = (

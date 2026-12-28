@@ -20,7 +20,7 @@ async function readPublished() {
     info = JSON.parse(await readFile(join(published, "host.json"), "utf8"));
   } catch (cause) {
     throw new Error(
-      "This copy of @affine-ext/test-kit has no host. Install a released package, or pass checkout to createWorkspace.",
+      "This copy of @hashieh-ext/test-kit has no host. Install a released package, or pass checkout to createWorkspace.",
       { cause },
     );
   }
@@ -29,7 +29,7 @@ async function readPublished() {
     scripts[name] = await readFile(join(published, name));
     if (digest(scripts[name]) !== hash) {
       throw new Error(
-        `@affine-ext/test-kit: dist/${name} is damaged. Install the package again.`,
+        `@hashieh-ext/test-kit: dist/${name} is damaged. Install the package again.`,
       );
     }
   }

@@ -1,11 +1,11 @@
-# @affine-ext/internals
+# @hashieh-ext/internals
 
 Types of AFFiNE's own editor and services, for plugins of the `internals` tier.
 The package holds types only. Its version is the AFFiNE version that they were
 taken from.
 
 ```ts
-import type { InternalsConfigureHost } from "@affine-ext/internals";
+import type { InternalsConfigureHost } from "@hashieh-ext/internals";
 
 export function configure(host: InternalsConfigureHost) {
   // Stable adapters such as host.registerBlock, and the objects behind them.
@@ -21,10 +21,10 @@ code:
   also outside your own blocks.
 - People see "internals" before they install, and may refuse.
 
-`create-affine-plugin <id> --template internals` starts such a plugin with a
+`create-hashieh-plugin <id> --template internals` starts such a plugin with a
 test. `docs/editor.md` in the SDK repository says what the stable tier can do,
 what needs this one and what is not possible. `docs/shared-modules.md` lists the
-modules that `affine-plugin build` takes from the app.
+modules that `hashieh-plugin build` takes from the app.
 
 `generated/` contains declarations made from AFFiNE's source, under the licence
 in `generated/LICENSE`.

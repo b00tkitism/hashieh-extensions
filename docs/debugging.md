@@ -27,7 +27,7 @@ simulated AI provider and a page to mount slots and views in.
 ```ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace, releaseFromDirectory } from "@affine-ext/test-kit";
+import { createWorkspace, releaseFromDirectory } from "@hashieh-ext/test-kit";
 
 test("the command greets", async (t) => {
   const lab = await createWorkspace();

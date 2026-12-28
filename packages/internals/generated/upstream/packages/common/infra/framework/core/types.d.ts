@@ -1,4 +1,4 @@
-import type { FrameworkProvider } from "@affine-ext/internals/generated/upstream/packages/common/infra/framework/core/provider";
+import type { FrameworkProvider } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/framework/core/provider";
 export type Type<T = any> = abstract new (...args: any) => T;
 export type ComponentFactory<T = any> = (provider: FrameworkProvider) => T;
 export type ComponentVariant = string;

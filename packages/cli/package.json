@@ -1,10 +1,10 @@
 {
-  "name": "create-affine-plugin",
+  "name": "create-hashieh-plugin",
   "version": "1.0.0",
   "description": "Create, check, build and publish AFFiNE plugins",
   "bin": {
-    "affine-plugin": "./bin.mjs",
-    "create-affine-plugin": "./create.mjs"
+    "hashieh-plugin": "./bin.mjs",
+    "create-hashieh-plugin": "./create.mjs"
   },
   "type": "module",
   "engines": {

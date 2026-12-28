@@ -1,4 +1,4 @@
-import { type BlockSchemaType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/zod";
+import { type BlockSchemaType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/zod";
 /**
  * Represents a schema manager for block flavours and their relationships.
  * Provides methods to register, validate, and query block schemas.
@@ -18,10 +18,10 @@ export declare class Schema {
             lazyDefaults?: boolean | undefined;
             mirror?: string | undefined;
             frames?: ("children" | "text")[] | undefined;
-            props?: ((args_0: import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
-            toModel?: ((...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
+            props?: ((args_0: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
+            toModel?: ((...args: unknown[]) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
         };
-        transformer?: ((args_0: Map<string, unknown>, ...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BaseBlockTransformer<object>) | undefined;
+        transformer?: ((args_0: Map<string, unknown>, ...args: unknown[]) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").BaseBlockTransformer<object>) | undefined;
     }>;
     private readonly _unknownSchemas;
     /**
@@ -51,10 +51,10 @@ export declare class Schema {
             lazyDefaults?: boolean | undefined;
             mirror?: string | undefined;
             frames?: ("children" | "text")[] | undefined;
-            props?: ((args_0: import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
-            toModel?: ((...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
+            props?: ((args_0: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
+            toModel?: ((...args: unknown[]) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
         };
-        transformer?: ((args_0: Map<string, unknown>, ...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BaseBlockTransformer<object>) | undefined;
+        transformer?: ((args_0: Map<string, unknown>, ...args: unknown[]) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").BaseBlockTransformer<object>) | undefined;
     } | undefined;
     /**
      * Whether a flavour belongs to a plugin that registered no schema here. Its
@@ -77,10 +77,10 @@ export declare class Schema {
             lazyDefaults?: boolean | undefined;
             mirror?: string | undefined;
             frames?: ("children" | "text")[] | undefined;
-            props?: ((args_0: import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
-            toModel?: ((...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
+            props?: ((args_0: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").InternalPrimitives, ...args: unknown[]) => Record<string, any>) | undefined;
+            toModel?: ((...args: unknown[]) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").BlockModel<object>) | undefined;
         };
-        transformer?: ((args_0: Map<string, unknown>, ...args: unknown[]) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").BaseBlockTransformer<object>) | undefined;
+        transformer?: ((args_0: Map<string, unknown>, ...args: unknown[]) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").BaseBlockTransformer<object>) | undefined;
     } | undefined;
     /**
      * Validates the schema relationship for a given flavour, parent, and children.

@@ -158,7 +158,7 @@ test("dev --serve keeps its address and says why it cannot start", async (t) => 
   const first = await start(t, dir, "--port", "0", "--host", "localhost");
   const { port } = new URL(first.url);
   assert.match(first.url, /^http:\/\/localhost:/);
-  const saved = join(dir, ".affine-dev/.serve-token");
+  const saved = join(dir, ".hashieh-dev/.serve-token");
   assert.equal((await stat(saved)).mode & 0o077, 0);
 
   const taken = spawnSync(

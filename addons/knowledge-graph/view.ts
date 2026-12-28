@@ -1,4 +1,4 @@
-import type { PluginContext } from "@affine-ext/api";
+import type { PluginContext } from "@hashieh-ext/api";
 import type { Edge, Note } from "./model";
 
 type XY = { x: number; y: number };
@@ -43,7 +43,7 @@ export function graphView(
     g.clearRect(0, 0, width, height);
     const style = getComputedStyle(canvas);
     const accent =
-      style.getPropertyValue("--affine-ext-accent").trim() || "#1e96eb";
+      style.getPropertyValue("--hashieh-ext-accent").trim() || "#1e96eb";
     const text = style.color;
     const focus = hover ?? points.find((n) => n.note.id === current);
     const around = new Set<Point>();

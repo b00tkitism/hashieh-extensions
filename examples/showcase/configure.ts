@@ -2,7 +2,7 @@ import type {
   ConfigureHost,
   Disposable,
   MountedView,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 
 // What has to exist before a note opens: new kinds of blocks, text tokens,
 // link previews, file viewers and database columns and views. configure() in

@@ -90,7 +90,7 @@ function* mentioned(value) {
 }
 
 /**
- * A built plugin: its folder after `affine-plugin build`, or a packed one. Its
+ * A built plugin: its folder after `hashieh-plugin build`, or a packed one. Its
  * real code runs, with the shared modules of the host.
  */
 export async function releaseFromDirectory(directory) {

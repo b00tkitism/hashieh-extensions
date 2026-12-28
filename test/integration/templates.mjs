@@ -1,4 +1,4 @@
-// Every template of create-affine-plugin, as a new author uses it: scaffold,
+// Every template of create-hashieh-plugin, as a new author uses it: scaffold,
 // doctor, typecheck, build, test, catalog, and load what the catalog holds.
 //
 //   node test/integration/templates.mjs ../affine [name...]
@@ -15,7 +15,7 @@ const root = await mkdtemp(join(tmpdir(), "affine-templates-"));
 try {
   await authorFolder(root, resolve(checkout));
   const { createWorkspace, releaseFromDirectory } = await import(
-    pathToFileURL(join(root, "node_modules/@affine-ext/test-kit/index.mjs"))
+    pathToFileURL(join(root, "node_modules/@hashieh-ext/test-kit/index.mjs"))
   );
   const names = await readdir(join(sdk, "packages/cli/templates"));
   for (const name of only.length ? only : names.sort()) {

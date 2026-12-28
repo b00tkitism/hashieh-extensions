@@ -1,4 +1,4 @@
-import type { Appearance, PluginContext } from "@affine-ext/api";
+import type { Appearance, PluginContext } from "@hashieh-ext/api";
 
 const paths = {
   board:

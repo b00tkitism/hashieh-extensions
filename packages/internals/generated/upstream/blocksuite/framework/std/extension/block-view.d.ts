@@ -1,5 +1,5 @@
-import type { ExtensionType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { BlockViewType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/spec/type";
+import type { ExtensionType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { BlockViewType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/spec/type";
 /**
  * Create a block view extension.
  *

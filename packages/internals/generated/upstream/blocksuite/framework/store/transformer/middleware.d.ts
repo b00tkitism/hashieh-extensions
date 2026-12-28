@@ -1,8 +1,8 @@
 import type { Subject } from 'rxjs';
-import type { BlockModel, DraftModel, Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
-import type { AssetsManager } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/assets";
-import type { Slice } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/slice";
-import type { BlockSnapshot, CollectionInfoSnapshot, DocCRUD, DocSnapshot, SliceSnapshot } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/type";
+import type { BlockModel, DraftModel, Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
+import type { AssetsManager } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/assets";
+import type { Slice } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/slice";
+import type { BlockSnapshot, CollectionInfoSnapshot, DocCRUD, DocSnapshot, SliceSnapshot } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/type";
 export type BeforeImportBlockPayload = {
     snapshot: BlockSnapshot;
     type: 'block';

@@ -1,4 +1,4 @@
-import { AIError, type PluginContext } from "@affine-ext/api";
+import { AIError, type PluginContext } from "@hashieh-ext/api";
 
 const noArguments = {
   type: "object",

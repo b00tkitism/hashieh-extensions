@@ -1,5 +1,5 @@
-import type { BaseTextAttributes } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { InlineEditor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
+import type { BaseTextAttributes } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { InlineEditor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
 type AndroidIMEInputType = 'deleteContentBackward' | 'deleteContentForward';
 type AndroidIMEInputDetail = {
     inputType?: AndroidIMEInputType;

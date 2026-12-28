@@ -1,4 +1,4 @@
-import type { IVec } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
+import type { IVec } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
 /**
  * The options object for `getStroke` or `getStrokePoints`.
  * @param points An array of points (as `[x, y, pressure]` or `{x, y, pressure}`). Pressure is optional in both cases.

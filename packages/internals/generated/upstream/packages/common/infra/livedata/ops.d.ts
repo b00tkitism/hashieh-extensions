@@ -1,5 +1,5 @@
 import { Observable, type ObservableInput, type ObservedValueOf, type OperatorFunction } from 'rxjs';
-import type { LiveData } from "@affine-ext/internals/generated/upstream/packages/common/infra/livedata/livedata";
+import type { LiveData } from "@hashieh-ext/internals/generated/upstream/packages/common/infra/livedata/livedata";
 /**
  * An operator that maps the value to the `LiveData`.
  */

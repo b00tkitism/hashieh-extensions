@@ -3,7 +3,7 @@ import {
   type ObservableStorage,
   PluginError,
   type PluginContext,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 
 export type Task = {
   id: string;

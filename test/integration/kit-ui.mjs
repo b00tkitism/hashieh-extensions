@@ -2,7 +2,7 @@
 // panels with, and ctx.clipboard and ctx.files use that page.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace } from "@affine-ext/test-kit";
+import { createWorkspace } from "@hashieh-ext/test-kit";
 import { keys, listenToKeys } from "./kit-keys.mjs";
 
 const checkout =

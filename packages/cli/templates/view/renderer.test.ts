@@ -1,7 +1,7 @@
 // Runs the built plugin against the real extension host, without the app.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace, releaseFromDirectory } from "@affine-ext/test-kit";
+import { createWorkspace, releaseFromDirectory } from "@hashieh-ext/test-kit";
 
 test("the view lists the notes and filters them", async (t) => {
   const lab = await createWorkspace({

@@ -3,7 +3,7 @@ import type {
   ConfigureHost as StableConfigureHost,
   Disposable,
   PluginContext,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 import type { SharedModules } from "./generated/modules";
 import type { CoreScopes, CoreServices } from "./services";
 export type { SharedModules };

@@ -1,14 +1,14 @@
-import { type ServiceProvider } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import { DisposableGroup } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
+import { type ServiceProvider } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import { DisposableGroup } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
 import { Subject } from 'rxjs';
 import * as Y from 'yjs';
-import type { ExtensionType } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/extension";
-import { type Doc, HistoryExtension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/index";
-import { Schema } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/schema/index";
-import type { TransformerMiddleware } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/middleware";
-import { Transformer } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/transformer";
-import { Block, type BlockModel, type BlockProps, type BlockSysProps, type PropsOfModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/block/index";
-import { type Query } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/store/query";
+import type { ExtensionType } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/extension";
+import { type Doc, HistoryExtension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/index";
+import { Schema } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/schema/index";
+import type { TransformerMiddleware } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/middleware";
+import { Transformer } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/transformer";
+import { Block, type BlockModel, type BlockProps, type BlockSysProps, type PropsOfModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/block/index";
+import { type Query } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/store/query";
 export type StoreOptions = {
     doc: Doc;
     id?: string;
@@ -195,7 +195,7 @@ export declare class Store {
     /**
      * Get the {@link AwarenessStore} instance for current store
      */
-    get awarenessStore(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").AwarenessStore;
+    get awarenessStore(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").AwarenessStore;
     /**
      * Get the di provider for current store.
      *
@@ -205,7 +205,7 @@ export declare class Store {
     /**
      * Get the {@link BlobEngine} instance for current store.
      */
-    get blobSync(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/sync/index").BlobEngine;
+    get blobSync(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/index").BlobEngine;
     /**
      * Get the {@link Doc} instance for current store.
      */
@@ -310,7 +310,7 @@ export declare class Store {
     /**
      * Get the {@link Workspace} instance for current store.
      */
-    get workspace(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").Workspace;
+    get workspace(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").Workspace;
     /**
      * Get the {@link Y.UndoManager} instance for current store.
      *
@@ -340,7 +340,7 @@ export declare class Store {
      *
      * @internal
      */
-    get meta(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").DocMeta | undefined;
+    get meta(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").DocMeta | undefined;
     /**
      * Check if the store is readonly.
      *
@@ -642,7 +642,7 @@ export declare class Store {
      *
      * @category Extension
      */
-    get get(): <T>(identifier: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").GeneralServiceIdentifier<T>, options?: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ResolveOptions) => T;
+    get get(): <T>(identifier: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").GeneralServiceIdentifier<T>, options?: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ResolveOptions) => T;
     /**
      * Optional get an extension instance from the store.
      * The major difference between `get` and `getOptional` is that `getOptional` will not throw an error if the extension is not found.
@@ -656,7 +656,7 @@ export declare class Store {
      *
      * @category Extension
      */
-    get getOptional(): <T>(identifier: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").GeneralServiceIdentifier<T>, options?: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ResolveOptions) => T | null;
+    get getOptional(): <T>(identifier: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").GeneralServiceIdentifier<T>, options?: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ResolveOptions) => T | null;
     /**
      * Initializes and loads the store
      * @param initFn - Optional initialization function

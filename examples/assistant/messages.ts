@@ -1,4 +1,4 @@
-import type { AIErrorCode } from "@affine-ext/api";
+import type { AIErrorCode } from "@hashieh-ext/api";
 
 /**
  * What a person can do about each failure. The type makes the compiler name a

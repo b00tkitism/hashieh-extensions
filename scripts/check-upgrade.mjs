@@ -207,7 +207,7 @@ const output = (file) =>
     .replaceAll(sep, "/")
     .replace("/dist/", "/")
     .replace(/\.d\.ts$/, "");
-const local = "@affine-ext/internals/generated/upstream/";
+const local = "@hashieh-ext/internals/generated/upstream/";
 const contents = [];
 for (const src of upstream) {
   if (!src.isDeclarationFile) {

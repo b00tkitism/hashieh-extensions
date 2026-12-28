@@ -1,5 +1,5 @@
-import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import { TextSelection } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/selection/index";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { TextSelection } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/selection/index";
 /**
  * The transformer config with the `PastePlace` of a paste that does not follow
  * the selection.

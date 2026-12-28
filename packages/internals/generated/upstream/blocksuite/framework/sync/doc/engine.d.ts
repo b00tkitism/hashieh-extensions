@@ -1,10 +1,10 @@
-import type { Logger } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
+import type { Logger } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/utils/index";
 import { Subject } from 'rxjs';
 import type { Doc } from 'yjs';
-import { SharedPriorityTarget } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/utils/async-queue";
-import { DocEngineStep } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/consts";
-import { type DocPeerStatus, SyncPeer } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/peer";
-import type { DocSource } from "@affine-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";
+import { SharedPriorityTarget } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/utils/async-queue";
+import { DocEngineStep } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/consts";
+import { type DocPeerStatus, SyncPeer } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/peer";
+import type { DocSource } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/sync/doc/source";
 export interface DocEngineStatus {
     step: DocEngineStep;
     main: DocPeerStatus | null;

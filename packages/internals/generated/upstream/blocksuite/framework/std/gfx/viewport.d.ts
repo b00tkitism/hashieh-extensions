@@ -1,6 +1,6 @@
-import { Bound, type IPoint, type IVec } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import { Bound, type IPoint, type IVec } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
 import { BehaviorSubject, Subject } from 'rxjs';
-import type { GfxViewportElement } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index";
+import type { GfxViewportElement } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index";
 export declare const ZOOM_MAX = 6;
 export declare const ZOOM_MIN = 0.1;
 export declare const ZOOM_STEP = 0.25;

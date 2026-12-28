@@ -1,14 +1,14 @@
-import { type Container } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import { DisposableGroup } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
-import { type Bound, type IVec } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import type { Extension } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { PointerEventState } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
-import type { EditorHost } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
-import type { GfxController } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index";
-import type { BoxSelectionContext, DragEndContext, DragMoveContext, DragStartContext, GfxViewTransformInterface } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index";
-import type { GfxElementGeometry, PointTestOptions } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
-import { GfxPrimitiveElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
-import type { GfxLocalElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/local-element-model";
+import { type Container } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import { DisposableGroup } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
+import { type Bound, type IVec } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import type { Extension } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { PointerEventState } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
+import type { EditorHost } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
+import type { GfxController } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index";
+import type { BoxSelectionContext, DragEndContext, DragMoveContext, DragStartContext, GfxViewTransformInterface } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/index";
+import type { GfxElementGeometry, PointTestOptions } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
+import { GfxPrimitiveElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
+import type { GfxLocalElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/local-element-model";
 export type EventsHandlerMap = {
     click: PointerEventState;
     dblclick: PointerEventState;
@@ -22,7 +22,7 @@ export type EventsHandlerMap = {
     dragend: PointerEventState;
 };
 export type SupportedEvent = keyof EventsHandlerMap;
-export declare const GfxElementModelViewExtIdentifier: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<typeof GfxElementModelView> & (<U extends typeof GfxElementModelView = typeof GfxElementModelView>(variant: import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
+export declare const GfxElementModelViewExtIdentifier: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<typeof GfxElementModelView> & (<U extends typeof GfxElementModelView = typeof GfxElementModelView>(variant: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceVariant) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index").ServiceIdentifier<U>);
 export declare class GfxElementModelView<T extends GfxLocalElementModel | GfxPrimitiveElementModel = GfxPrimitiveElementModel | GfxLocalElementModel, RendererContext = object> implements GfxElementGeometry, Extension, GfxViewTransformInterface {
     readonly gfx: GfxController;
     static type: string;
@@ -32,9 +32,9 @@ export declare class GfxElementModelView<T extends GfxLocalElementModel | GfxPri
     readonly model: T;
     get isConnected(): boolean;
     get rotate(): number;
-    get surface(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").SurfaceBlockModel;
+    get surface(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index").SurfaceBlockModel;
     get type(): string;
-    get std(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockStdScope;
+    get std(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").BlockStdScope;
     constructor(model: T, gfx: GfxController);
     static setup(di: Container): void;
     containsBound(bounds: Bound): boolean;
@@ -45,9 +45,9 @@ export declare class GfxElementModelView<T extends GfxLocalElementModel | GfxPri
      * @returns Whether the event view has any handlers for the event.
      */
     dispatch<K extends keyof EventsHandlerMap>(event: K, evt: EventsHandlerMap[K]): boolean;
-    getLineIntersections(start: IVec, end: IVec): import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index").PointLocation[] | null;
+    getLineIntersections(start: IVec, end: IVec): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index").PointLocation[] | null;
     getNearestPoint(point: IVec): IVec;
-    getRelativePointLocation(relativePoint: IVec): import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index").PointLocation;
+    getRelativePointLocation(relativePoint: IVec): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index").PointLocation;
     includesPoint(x: number, y: number, _: PointTestOptions, __: EditorHost): boolean;
     intersectsBound(bound: Bound): boolean;
     off<K extends keyof EventsHandlerMap>(event: K, callback: (evt: EventsHandlerMap[K]) => void): void;

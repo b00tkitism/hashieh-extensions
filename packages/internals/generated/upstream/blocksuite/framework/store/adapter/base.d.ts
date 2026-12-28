@@ -1,9 +1,9 @@
-import type { ServiceProvider } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import { BlockModel, type DraftModel, type Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
-import type { AssetsManager } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/assets";
-import type { Slice, Transformer } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/index";
-import type { BlockSnapshot, DocSnapshot, SliceSnapshot } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/type";
-import { ASTWalkerContext } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/adapter/context";
+import type { ServiceProvider } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import { BlockModel, type DraftModel, type Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
+import type { AssetsManager } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/assets";
+import type { Slice, Transformer } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/index";
+import type { BlockSnapshot, DocSnapshot, SliceSnapshot } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/type";
+import { ASTWalkerContext } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/adapter/context";
 export type FromDocSnapshotPayload = {
     snapshot: DocSnapshot;
     assets?: AssetsManager;

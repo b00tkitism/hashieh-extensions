@@ -1,1 +1,1 @@
-export * from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/scope/std-scope";
+export * from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/scope/std-scope";

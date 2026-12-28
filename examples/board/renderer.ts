@@ -1,7 +1,7 @@
 // A board of the notes by a "Status" property. It shows how to read and change
 // note metadata, keep saved views for everyone, follow changes from anywhere,
 // offer only what the user may do, and clean up.
-import type { PluginContext, ViewProps } from "@affine-ext/api";
+import type { PluginContext, ViewProps } from "@hashieh-ext/api";
 
 export const STATUSES = ["", "To do", "Doing", "Done"];
 const VIEW = "org.example.board.board";

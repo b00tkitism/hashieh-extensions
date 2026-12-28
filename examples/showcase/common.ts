@@ -1,11 +1,11 @@
-import { PluginError } from "@affine-ext/api";
+import { PluginError } from "@hashieh-ext/api";
 import type {
   Disposable,
   DocHandle,
   Permission,
   PluginContext,
   Workspace,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 
 export const PLUGIN = "org.affine.showcase";
 export const PLAYGROUND = "Showcase playground";

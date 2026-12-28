@@ -1,9 +1,9 @@
 import { type ElementGetFeedbackArgs } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import type { DropTargetRecord } from '@atlaskit/pragmatic-drag-and-drop/types';
 import { type Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge';
-import type { ServiceIdentifier } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
-import { LifeCycleWatcher } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/extension/lifecycle-watcher";
-import type { ElementDragEventBaseArgs, ElementDragEventMap, ElementDropEventMap, ElementDropTargetFeedbackArgs, ElementMonitorFeedbackArgs, OriginalAutoScrollOption, OriginalDraggableOption } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/extension/dnd/types";
+import type { ServiceIdentifier } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import { LifeCycleWatcher } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/extension/lifecycle-watcher";
+import type { ElementDragEventBaseArgs, ElementDragEventMap, ElementDropEventMap, ElementDropTargetFeedbackArgs, ElementMonitorFeedbackArgs, OriginalAutoScrollOption, OriginalDraggableOption } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/extension/dnd/types";
 export type DragEntity = {
     type: string;
 };

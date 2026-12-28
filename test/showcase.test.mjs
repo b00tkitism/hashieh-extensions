@@ -59,8 +59,8 @@ function load(apiDir, files) {
       module: ts.ModuleKind.ESNext,
       moduleResolution: ts.ModuleResolutionKind.Bundler,
       paths: {
-        "@affine-ext/api": [join(apiDir, "index.d.ts")],
-        "@affine-ext/api/worker": [join(apiDir, "worker.d.ts")],
+        "@hashieh-ext/api": [join(apiDir, "index.d.ts")],
+        "@hashieh-ext/api/worker": [join(apiDir, "worker.d.ts")],
       },
     },
   );

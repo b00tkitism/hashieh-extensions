@@ -1,22 +1,22 @@
 # Create, test and publish a plugin
 
-`create-affine-plugin` contains two commands. Both need Node 22.18 or newer and say so on an older one. `affine-plugin --help` lists every option.
+`create-hashieh-plugin` contains two commands. Both need Node 22.18 or newer and say so on an older one. `hashieh-plugin --help` lists every option.
 
 ```sh
-create-affine-plugin org.example.hello hello
+create-hashieh-plugin org.example.hello hello
 cd hello
 npm install
 npm run dev
 ```
 
-| Script              | Command                               | Result                                                                                                   |
-| ------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `npm run dev`       | `affine-plugin dev`                   | `.affine-dev/`, a catalog for testing that follows your changes                                          |
-| `npm run release`   | `affine-plugin catalog --out release` | `release/`, a catalog to publish                                                                         |
-| `npm run pack`      | `affine-plugin pack`                  | `catalog/`, your plugin as a ZIP and as files. It has no `index.json`, so the app cannot install from it |
-| `npm run build`     | `affine-plugin build`                 | `dist/` only                                                                                             |
-| `npm run doctor`    | `affine-plugin doctor`                | Problems with the manifest, its files and its dependencies                                               |
-| `npm run typecheck` | `tsc`                                 | Type errors. The other commands do not check types                                                       |
+| Script              | Command                                | Result                                                                                                   |
+| ------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `npm run dev`       | `hashieh-plugin dev`                   | `.hashieh-dev/`, a catalog for testing that follows your changes                                         |
+| `npm run release`   | `hashieh-plugin catalog --out release` | `release/`, a catalog to publish                                                                         |
+| `npm run pack`      | `hashieh-plugin pack`                  | `catalog/`, your plugin as a ZIP and as files. It has no `index.json`, so the app cannot install from it |
+| `npm run build`     | `hashieh-plugin build`                 | `dist/` only                                                                                             |
+| `npm run doctor`    | `hashieh-plugin doctor`                | Problems with the manifest, its files and its dependencies                                               |
+| `npm run typecheck` | `tsc`                                  | Type errors. The other commands do not check types                                                       |
 
 `dev`, `pack`, `catalog` and `all` take `--out <folder>`.
 
@@ -46,13 +46,13 @@ declare module "*.module.css" {
 ## Publish a catalog
 
 ```sh
-affine-plugin catalog --out release
-affine-plugin catalog plugins/one other.zip old-release --out release
+hashieh-plugin catalog --out release
+hashieh-plugin catalog plugins/one other.zip old-release --out release
 ```
 
 The app installs from a folder with an `index.json`. `catalog` writes one from any mix of plugin folders, ZIPs, unpacked packages and other catalogs. It checks every package and keeps the bytes of ZIPs that already exist. The new catalog replaces the previous one in that folder, including plugins that you no longer name. Catalogs that contain the same package can be joined, but two different copies of a plugin are an error.
 
-It warns when a required plugin is missing or when two plugins define the same command. That is no error, because a marketplace can join several catalogs. `affine-plugin all` does the same for every folder in `./plugins`.
+It warns when a required plugin is missing or when two plugins define the same command. That is no error, because a marketplace can join several catalogs. `hashieh-plugin all` does the same for every folder in `./plugins`.
 
 **Raise the version with every release.** Users approve exact files, so the app asks about changed files under the same version too, and then says that only the files differ. `catalog` warns when a plugin differs from the one in the catalog that it replaces but has no higher version. `all` stops there, unless you pass `--allow-same-version`.
 
@@ -71,7 +71,7 @@ Serve the contents over HTTPS and allow cross-origin requests without credential
 A catalog holds one release of each plugin unless you keep more:
 
 ```sh
-affine-plugin catalog --out release --keep 3
+hashieh-plugin catalog --out release --keep 3
 ```
 
 `--keep` moves the releases of the catalog that is replaced to `release/releases/<id>/<version>/` and lists them in the entry, at most five per plugin. Once a catalog lists some, `catalog` and `all` keep up to five without the option; `--keep 0` drops them. Each client runs the newest release that fits its AFFiNE version, its platform and its SDK, so clients of different versions can share one address. Publishing a lower version than the previous one drops the newer releases, which takes them back. A revoked release is not kept, and a plugin that you no longer name loses its releases with it.
@@ -85,12 +85,12 @@ A static server must serve the whole folder, `releases/` included. It cannot ser
 Signing lets the app notice when an update does not come from the holder of the same key, for example after someone else took over the server.
 
 ```sh
-affine-plugin keygen ~/keys/publisher.pem   # once; prints "publisherKey"
-affine-plugin catalog --out release         # with publisherKey in the manifest
-affine-plugin sign release --key ~/keys/publisher.pem
+hashieh-plugin keygen ~/keys/publisher.pem   # once; prints "publisherKey"
+hashieh-plugin catalog --out release         # with publisherKey in the manifest
+hashieh-plugin sign release --key ~/keys/publisher.pem
 ```
 
-`sign` adds a signature to each release whose manifest names your key. A rebuild of the same bytes keeps it; a new release must be signed again before you upload the folder. The CLI never stores the key. Set `AFFINE_PLUGIN_KEY_PASSPHRASE` to protect a new key with a passphrase, or to use one that has it. Ed25519 keys from `openssl genpkey -algorithm ed25519` work too.
+`sign` adds a signature to each release whose manifest names your key. A rebuild of the same bytes keeps it; a new release must be signed again before you upload the folder. The CLI never stores the key. Set `HASHIEH_PLUGIN_KEY_PASSPHRASE` to protect a new key with a passphrase, or to use one that has it. Ed25519 keys from `openssl genpkey -algorithm ed25519` work too.
 
 A signature covers the plugin ID, the version and the SHA-256 of every file. It does not say who you are: the app shows it only as "the same key as before". If you lose the key or change it, every user has to trust the new one by hand, and until then the release they approved keeps running.
 
@@ -112,11 +112,11 @@ npm run dev -- --serve
 
 AFFiNE asks again when a build wants a capability, host, AI action or dependency that you did not confirm. **Don't ask again** in that dialog refuses it until a build asks for something else, or, for a new plugin, until you connect again. The build that you approved runs until the app loads again; then the installed version runs, or the plugin is off if there is none. If the refused build was already waiting when the app loaded, the app reloads at once to bring the installed version back. Closing the dialog decides nothing. AFFiNE replaces a plugin in place if it has no `configure`, block, inline token or running dependent, and reloads the page otherwise. A build that fails leaves the last good one running. While the mode is on, a banner offers **Leave developer mode**, which brings the installed version of the plugin back. The developer build shares that version's settings, secrets and stored data, so use another profile if you must not change them.
 
-The server listens on this computer only. `--port` chooses another port and `--port 0` a free one; `--host` takes `127.0.0.1`, `::1` or `localhost`. The random part of the address stops other web pages from reading your source code. It is kept in `.affine-dev/.serve-token`, so that the address stays the same.
+The server listens on this computer only. `--port` chooses another port and `--port 0` a free one; `--host` takes `127.0.0.1`, `::1` or `localhost`. The random part of the address stops other web pages from reading your source code. It is kept in `.hashieh-dev/.serve-token`, so that the address stays the same.
 
 - **Browser:** it may ask whether the AFFiNE site may reach your local network. Allow it and choose **Connect** again. Safari may refuse plain HTTP from a secure page.
 - **Android:** run `adb reverse tcp:8791 tcp:8791` with the device connected, and paste the same address on the device.
-- **Other devices**, including iOS: serve `.affine-dev/` over HTTPS and connect it like a catalog. Reload the app and approve the change after each build.
+- **Other devices**, including iOS: serve `.hashieh-dev/` over HTTPS and connect it like a catalog. Reload the app and approve the change after each build.
 
 Developer mode needs a host that has it. The desktop, Android and browser behaviour above has not been verified on devices.
 
@@ -134,9 +134,9 @@ You can run `dev` in several plugins that share a source folder. Builds of the s
 You need the other plugin's package, not its source. Download its ZIP, or point to a catalog on your disk.
 
 ```sh
-affine-plugin types block-index.zip
-affine-plugin doctor --with block-index.zip
-affine-plugin dev --with block-index.zip
+hashieh-plugin types block-index.zip
+hashieh-plugin doctor --with block-index.zip
+hashieh-plugin dev --with block-index.zip
 ```
 
 - `types` copies the `exports.d.ts` of a package to `types/<plugin ID>.d.ts`:
@@ -149,10 +149,10 @@ affine-plugin dev --with block-index.zip
 - `doctor --with` finds dependencies in the package. `--catalog` is another name for the same option.
 - `dev --with` adds the package to the catalog for testing, because the app reads one catalog at a time. Repeat the option for more packages. With the source folder of another plugin, `dev` follows its changes too. With a catalog, all of its plugins are added, except an older copy of your own. If a plugin is given more than once, its source folder counts first, and then the copy that you name first. `doctor` chooses the same way.
 
-To publish types for your own exports, write `exports.d.ts` next to the manifest. It is published alone: import types from `@affine-ext/api`, but not from your other files. Use it in `activate` so that TypeScript compares the two:
+To publish types for your own exports, write `exports.d.ts` next to the manifest. It is published alone: import types from `@hashieh-ext/api`, but not from your other files. Use it in `activate` so that TypeScript compares the two:
 
 ```ts
-import type { PluginContext } from "@affine-ext/api";
+import type { PluginContext } from "@hashieh-ext/api";
 import type { Greeter } from "./exports";
 
 export function activate(ctx: PluginContext): Greeter {
@@ -165,7 +165,7 @@ To have calls of `plugins.invoke`, `plugins.call`, `plugins.exports` and `plugin
 ```ts
 import type { Greeter } from "./exports";
 
-declare module "@affine-ext/api" {
+declare module "@hashieh-ext/api" {
   interface PluginContracts {
     "org.example.provider": {
       exports: Greeter;
@@ -180,4 +180,4 @@ A project that uses it imports the file once, with `import "./types/org.example.
 
 ## In a build script
 
-`create-affine-plugin/build.mjs` exports `compile(folder, options)`, `packagePlugin(folder, out, options)` and `packageCatalog(paths, out, options)`. The options are `sourcemap`, `development`, which makes the readable builds of `dev`, and `signal`, an `AbortSignal` that stops a build before it replaces anything.
+`create-hashieh-plugin/build.mjs` exports `compile(folder, options)`, `packagePlugin(folder, out, options)` and `packageCatalog(paths, out, options)`. The options are `sourcemap`, `development`, which makes the readable builds of `dev`, and `signal`, an `AbortSignal` that stops a build before it replaces anything.

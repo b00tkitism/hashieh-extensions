@@ -5,7 +5,7 @@ HTTPS server can serve.
 
 ## Before every release
 
-1. `npm test`, then `affine-plugin doctor --platform android` if you list mobile.
+1. `npm test`, then `hashieh-plugin doctor --platform android` if you list mobile.
 2. Raise `version` in `affine-plugin.json`. Users approve exact files, so changed
    files under the same version are asked about again, and `all` refuses them.
 3. Keep `sdkVersion` at `"1.0.0"`, and check newer features with
@@ -18,8 +18,8 @@ HTTPS server can serve.
 ## The catalog
 
 ```sh
-affine-plugin catalog --out release
-affine-plugin catalog --out release --keep 3   # offer earlier releases too
+hashieh-plugin catalog --out release
+hashieh-plugin catalog --out release --keep 3   # offer earlier releases too
 ```
 
 Serve `release/` over HTTPS with cross-origin requests allowed, without
@@ -30,8 +30,8 @@ how to **withdraw** a release with `revoked`, and how to **sign** releases so th
 the app notices an update that does not come from you:
 
 ```sh
-affine-plugin keygen ~/keys/publisher.pem
-affine-plugin sign release --key ~/keys/publisher.pem
+hashieh-plugin keygen ~/keys/publisher.pem
+hashieh-plugin sign release --key ~/keys/publisher.pem
 ```
 
 Keep the key outside the repository and keep a copy: users must accept a new one
@@ -48,7 +48,7 @@ by hand.
 
 ## The SDK packages
 
-`@affine-ext/api`, `cli`, `internals` and `test-kit` are not published. Each
+`@hashieh-ext/api`, `cli`, `internals` and `test-kit` are not published. Each
 refuses `npm publish` while it lacks a licence, a repository address or a README
 (`scripts/publish-check.mjs`). Both the licence and the address are decisions of
 the owner of the SDK.

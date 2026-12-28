@@ -4,7 +4,7 @@ import type {
   CanvasPoint,
   DocHandle,
   PluginContext,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 import { readScene, type Drawing } from "./scene";
 import { history, type prepareRevision } from "./history";
 

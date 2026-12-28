@@ -1,5 +1,5 @@
-import { EditorHost } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
-import type { RangeManager } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/range/range-manager";
+import { EditorHost } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
+import type { RangeManager } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/range/range-manager";
 /**
  * Two-way binding between native range and text selection
  *
@@ -42,6 +42,6 @@ export declare class RangeBinding {
     leaveCaret(change: () => void): void;
     get host(): EditorHost;
     get rangeManager(): RangeManager;
-    get selectionManager(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").StoreSelectionExtension;
+    get selectionManager(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").StoreSelectionExtension;
     constructor(manager: RangeManager);
 }

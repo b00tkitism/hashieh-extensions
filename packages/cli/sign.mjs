@@ -19,7 +19,7 @@ import {
 } from "./catalog.mjs";
 import { publishOutput } from "./output.mjs";
 
-const passphrase = () => process.env.AFFINE_PLUGIN_KEY_PASSPHRASE;
+const passphrase = () => process.env.HASHIEH_PLUGIN_KEY_PASSPHRASE;
 
 /** The raw public key in base64, as `publisherKey` in a manifest has it. */
 export function publisherKey(key) {
@@ -37,7 +37,7 @@ function readKey(file) {
   } catch (error) {
     // The message must not quote anything from the file.
     throw Error(
-      `Cannot read a private key from ${file}. Set AFFINE_PLUGIN_KEY_PASSPHRASE if it has a passphrase (${error.code ?? "unreadable"})`,
+      `Cannot read a private key from ${file}. Set HASHIEH_PLUGIN_KEY_PASSPHRASE if it has a passphrase (${error.code ?? "unreadable"})`,
     );
   }
   if (key.asymmetricKeyType !== "ed25519") {
@@ -69,7 +69,7 @@ function catalogFolder(path) {
   }
   if (!statSync(join(path, "index.json"), { throwIfNoEntry: false })) {
     throw Error(
-      `${path} is not a catalog. Build one with affine-plugin catalog first`,
+      `${path} is not a catalog. Build one with hashieh-plugin catalog first`,
     );
   }
   return path;

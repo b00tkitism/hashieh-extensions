@@ -1,4 +1,4 @@
-import { BaseSelection } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { BaseSelection } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 export declare class SurfaceSelection extends BaseSelection {
     static group: string;
     static type: string;
@@ -12,4 +12,4 @@ export declare class SurfaceSelection extends BaseSelection {
     isEmpty(): boolean;
     toJSON(): Record<string, unknown>;
 }
-export declare const SurfaceSelectionExtension: import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").ExtensionType;
+export declare const SurfaceSelectionExtension: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").ExtensionType;

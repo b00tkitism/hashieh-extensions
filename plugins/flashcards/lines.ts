@@ -1,4 +1,4 @@
-import type { DocHandle, PluginContext, Workspace } from "@affine-ext/api";
+import type { DocHandle, PluginContext, Workspace } from "@hashieh-ext/api";
 import type { Question } from "./halves";
 import {
   cardKey,

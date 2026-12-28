@@ -1,6 +1,6 @@
 # Libraries that the app supplies
 
-A renderer runs in the same page as AFFiNE. React, Lit, Yjs and a few other libraries must exist once in that page: a second React breaks hooks, a second Lit never updates, and a second Yjs stops documents from syncing. `affine-plugin build` therefore takes these imports from the app, also when a library in `node_modules` makes them. Everything else goes into your bundle.
+A renderer runs in the same page as AFFiNE. React, Lit, Yjs and a few other libraries must exist once in that page: a second React breaks hooks, a second Lit never updates, and a second Yjs stops documents from syncing. `hashieh-plugin build` therefore takes these imports from the app, also when a library in `node_modules` makes them. Everything else goes into your bundle.
 
 ## What you can import
 
@@ -30,14 +30,14 @@ React component libraries work, including those that use portals. Portals mount 
 
 **Workers** run apart from the page. They bundle every library, in any version.
 
-`import { sharedModules } from "create-affine-plugin/shared-modules.mjs"` gives the same table to a build of your own: a frozen object from import path to range. Read each module from `globalThis.__AFFINE_EXT__.modules[path]`.
+`import { sharedModules } from "create-hashieh-plugin/shared-modules.mjs"` gives the same table to a build of your own: a frozen object from import path to range. Read each module from `globalThis.__AFFINE_EXT__.modules[path]`.
 
 ## The internals tier
 
 `configure` receives the stable adapters and the raw ones together. Register blocks with `registerBlock` and keep editing them through document handles, and add the rest with BlockSuite's own classes:
 
 ```ts
-import type { InternalsConfigureHost } from "@affine-ext/internals";
+import type { InternalsConfigureHost } from "@hashieh-ext/internals";
 import { KeymapExtension } from "@blocksuite/affine/std";
 import { BaseTool, GfxControllerIdentifier } from "@blocksuite/affine/std/gfx";
 
@@ -70,7 +70,7 @@ export function configure(host: InternalsConfigureHost) {
 `services` holds the classes of `DocsService`, `TagService`, `WorkspacePropertyService`, `JournalService`, `CollectionService`, `OrganizeService` and `WorkbenchService`. A class is the key that finds the running service:
 
 ```ts
-import type { InternalsContext } from "@affine-ext/internals";
+import type { InternalsContext } from "@hashieh-ext/internals";
 
 export function activate(ctx: InternalsContext) {
   ctx.commands.register("stamps.file", () => {
@@ -93,7 +93,7 @@ import type {
   DocsService,
   InternalsConfigureHost,
   InternalsContext,
-} from "@affine-ext/internals";
+} from "@hashieh-ext/internals";
 import { Service } from "@toeverything/infra";
 
 class Stamps extends Service {

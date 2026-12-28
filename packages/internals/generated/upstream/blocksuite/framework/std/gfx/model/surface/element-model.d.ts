@@ -1,12 +1,12 @@
-import { DisposableGroup } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
-import { Bound, type IVec, PointLocation, type SerializedXYWH, type XYWH } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import { DisposableGroup } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
+import { Bound, type IVec, PointLocation, type SerializedXYWH, type XYWH } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
 import { Subject } from 'rxjs';
 import * as Y from 'yjs';
-import type { EditorHost } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
-import type { GfxCompatibleInterface, GfxGroupCompatibleInterface, PointTestOptions } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
-import { gfxGroupCompatibleSymbol } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
-import type { GfxGroupModel, GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import type { SurfaceBlockModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/surface-model";
+import type { EditorHost } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/index";
+import type { GfxCompatibleInterface, GfxGroupCompatibleInterface, PointTestOptions } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
+import { gfxGroupCompatibleSymbol } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/base";
+import type { GfxGroupModel, GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import type { SurfaceBlockModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/surface-model";
 export type BaseElementProps = {
     index: string;
     seed: number;

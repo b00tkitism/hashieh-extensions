@@ -1,6 +1,6 @@
 import { Array as YArray, Map as YMap } from 'yjs';
-import { BaseReactiveYData } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/base-reactive-data";
-import type { ProxyOptions, UnRecord } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/types";
+import { BaseReactiveYData } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/base-reactive-data";
+import type { ProxyOptions, UnRecord } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/types";
 export declare class ReactiveYArray extends BaseReactiveYData<unknown[], YArray<unknown>> {
     protected readonly _source: unknown[];
     protected readonly _ySource: YArray<unknown>;

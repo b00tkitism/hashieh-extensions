@@ -1,7 +1,7 @@
 import { type Signal } from '@preact/signals-core';
 import * as Y from 'yjs';
-import type { BaseTextAttributes } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/text/attributes";
-import type { DeltaInsert, DeltaOperation, OnTextChange } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/text/types";
+import type { BaseTextAttributes } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/text/attributes";
+import type { DeltaInsert, DeltaOperation, OnTextChange } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/text/types";
 /**
  * Text is an abstraction of Y.Text.
  * It provides useful methods to manipulate the text content.

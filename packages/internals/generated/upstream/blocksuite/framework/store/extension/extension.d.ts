@@ -1,4 +1,4 @@
-import type { Container } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
+import type { Container } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/index";
 /**
  * # Understanding Extensions
  *

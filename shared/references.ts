@@ -1,4 +1,4 @@
-import type { DocHandle, TextRun } from "@affine-ext/api";
+import type { DocHandle, TextRun } from "@hashieh-ext/api";
 
 export function textRuns(
   handle: Pick<DocHandle, "textRuns">,

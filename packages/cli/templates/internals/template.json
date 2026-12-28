@@ -16,7 +16,7 @@
     }
   },
   "devDependencies": {
-    "@affine-ext/internals": "0.27.5"
+    "@hashieh-ext/internals": "0.27.5"
   },
   "tsconfig": {
     "skipLibCheck": true,

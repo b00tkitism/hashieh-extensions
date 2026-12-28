@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createWorkspace, releaseFromDirectory } from "@affine-ext/test-kit";
+import { createWorkspace, releaseFromDirectory } from "@hashieh-ext/test-kit";
 
 const checkout =
   process.argv[2] === "-" ? undefined : (process.argv[2] ?? "../affine");
@@ -36,7 +36,7 @@ const files = {
   "locales/en.json": JSON.stringify({ name: "Built" }),
   "assets/hello.txt": "Hello from a file",
   "renderer.ts": `
-import { PluginError } from "@affine-ext/api";
+import { PluginError } from "@hashieh-ext/api";
 import { html, LitElement } from "lit";
 import * as Y from "yjs";
 

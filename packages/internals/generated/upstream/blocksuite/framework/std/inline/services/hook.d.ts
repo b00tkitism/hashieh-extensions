@@ -1,6 +1,6 @@
-import type { BaseTextAttributes } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
-import type { InlineEditor } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
-import type { InlineRange } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
+import type { BaseTextAttributes } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import type { InlineEditor } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/inline-editor";
+import type { InlineRange } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
 export interface BeforeinputHookCtx<TextAttributes extends BaseTextAttributes> {
     inlineEditor: InlineEditor<TextAttributes>;
     raw: InputEvent;

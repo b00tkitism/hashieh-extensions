@@ -6,7 +6,7 @@ import {
   type PluginContext,
   type Selection,
   type ViewProps,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 
 import { messages } from "./messages";
 

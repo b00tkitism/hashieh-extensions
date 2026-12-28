@@ -4,7 +4,7 @@ import type {
   DocsTarget,
   PluginContext,
   Selection,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 
 import {
   openPlayground,

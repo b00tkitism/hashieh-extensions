@@ -6,7 +6,7 @@ import ts from "typescript";
 // Several changes touch context.d.ts at once, and one of them once put an older
 // `plugin` back. The declarations still compiled, but not the plugins that
 // follow docs/manifest.md.
-const source = `import type { PluginContext, PluginInfo } from "@affine-ext/api";
+const source = `import type { PluginContext, PluginInfo } from "@hashieh-ext/api";
 export function activate(ctx: PluginContext) {
   const info: PluginInfo = ctx.plugin;
   const { activationReason, previousVersion } = ctx.plugin;
@@ -26,7 +26,7 @@ test("a plugin can read why it starts from the published types", () => {
     types: [],
     strict: true,
     noEmit: true,
-    paths: { "@affine-ext/api": [resolve("packages/api/index.d.ts")] },
+    paths: { "@hashieh-ext/api": [resolve("packages/api/index.d.ts")] },
   };
   const host = ts.createCompilerHost(options);
   const { fileExists, readFile, getSourceFile } = host;

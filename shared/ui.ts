@@ -1,4 +1,4 @@
-import type { PluginContext, DocHandle } from "@affine-ext/api";
+import type { PluginContext, DocHandle } from "@hashieh-ext/api";
 /** Text for people. String(error) puts the class name first. */
 export const errorText = (error: unknown) =>
   (error instanceof Error && error.message) || String(error);

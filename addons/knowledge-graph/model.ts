@@ -4,7 +4,7 @@ import type {
   PluginContext,
   Reference,
   Workspace,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 import { tagMatches } from "../../shared/tags";
 import { inlineReferences, textRuns } from "../../shared/references";
 

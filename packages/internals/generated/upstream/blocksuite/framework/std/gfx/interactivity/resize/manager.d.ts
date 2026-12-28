@@ -1,6 +1,6 @@
-import { Bound, type IBound, type IPoint, type IVec } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import type { GfxController } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index";
-import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import { Bound, type IBound, type IPoint, type IVec } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import type { GfxController } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/index";
+import type { GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
 export type ResizeHandle = 'top-left' | 'top' | 'top-right' | 'right' | 'bottom-right' | 'bottom' | 'bottom-left' | 'left';
 export declare const DEFAULT_HANDLES: ResizeHandle[];
 export interface OptionResize {
@@ -74,7 +74,7 @@ export type RotateOption = {
 };
 export declare class ResizeController {
     private readonly gfx;
-    get host(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/index").EditorHost;
+    get host(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/index").EditorHost;
     constructor(option: {
         gfx: GfxController;
     });

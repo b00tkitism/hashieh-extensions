@@ -1,5 +1,5 @@
-import { LifeCycleWatcher } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
-import type { Chain, Command, InitCommandCtx } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/command/types";
+import { LifeCycleWatcher } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
+import type { Chain, Command, InitCommandCtx } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/command/types";
 /**
  * Command manager to manage all commands
  *

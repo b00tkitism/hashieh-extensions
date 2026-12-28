@@ -1,6 +1,6 @@
 // The internals tier reaches AFFiNE's own services. They change with AFFiNE, so
 // affine-plugin.json names the versions in engines.affine.
-import type { InternalsContext } from "@affine-ext/internals";
+import type { InternalsContext } from "@hashieh-ext/internals";
 
 export function activate(ctx: InternalsContext) {
   ctx.commands.register("__ID__.tags", () => {

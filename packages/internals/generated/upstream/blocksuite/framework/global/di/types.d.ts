@@ -1,4 +1,4 @@
-import type { ServiceProvider } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/di/provider";
+import type { ServiceProvider } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/di/provider";
 export type Type<T = any> = abstract new (...args: any) => T;
 export type ServiceFactory<T = any> = (provider: ServiceProvider) => T;
 export type ServiceVariant = string;

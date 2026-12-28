@@ -1,4 +1,4 @@
-import type { BaseSelection } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/selection/base";
+import type { BaseSelection } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/selection/base";
 export interface SelectionConstructor<T extends BaseSelection = BaseSelection> {
     type: string;
     group: string;

@@ -27,8 +27,8 @@ const guides = [
   ),
 ].filter((name) => name.endsWith(".md"));
 
-const api = (name) => `import("@affine-ext/api").${name}`;
-const kit = (name) => `import("@affine-ext/test-kit").${name}`;
+const api = (name) => `import("@hashieh-ext/api").${name}`;
+const kit = (name) => `import("@hashieh-ext/test-kit").${name}`;
 const ambient = Object.entries({
   ctx: api("PluginContext"),
   host: api("ConfigureHost"),
@@ -68,9 +68,9 @@ const ambient = Object.entries({
   optionalProvider: kit("TestRelease"),
   blobs: `${api("PluginContext")}["storage"]["blobs"]`,
   assert: 'typeof import("node:assert/strict")',
-  createWorkspace: 'typeof import("@affine-ext/test-kit").createWorkspace',
-  createHTTP: 'typeof import("@affine-ext/test-kit").createHTTP',
-  expectNoLeaks: 'typeof import("@affine-ext/test-kit").expectNoLeaks',
+  createWorkspace: 'typeof import("@hashieh-ext/test-kit").createWorkspace',
+  createHTTP: 'typeof import("@hashieh-ext/test-kit").createHTTP',
+  expectNoLeaks: 'typeof import("@hashieh-ext/test-kit").expectNoLeaks',
 })
   .map(([name, type]) => `declare const ${name}: ${type};`)
   .concat(
@@ -213,7 +213,7 @@ test("every code snippet in the guides compiles", () => {
 
 // The folder that a guide goes into has to be the one its command creates.
 test("the scaffold commands of the guides work as written", (t) => {
-  const create = /^(?:create-affine-plugin|npm create affine-plugin) (.+)$/;
+  const create = /^(?:create-hashieh-plugin|npm create hashieh-plugin) (.+)$/;
   let checked = 0;
   for (const name of guides) {
     const text = readFileSync(join(sdk, name), "utf8");

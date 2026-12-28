@@ -2,7 +2,7 @@ import {
   mountReact,
   type PluginContext,
   type SlotProps,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 import { useEffect, useState } from "react";
 
 type Props = SlotProps["doc.sidebar"] & { ctx: PluginContext };

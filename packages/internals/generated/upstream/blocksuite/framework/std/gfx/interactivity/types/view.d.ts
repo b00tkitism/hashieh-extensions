@@ -1,8 +1,8 @@
-import type { Bound, IBound, IPoint } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
-import type { GfxBlockComponent } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/element/gfx-block-component";
-import type { GfxModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
-import type { GfxElementModelView } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/view/view";
-import type { ResizeHandle } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/resize/manager";
+import type { Bound, IBound, IPoint } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/index";
+import type { GfxBlockComponent } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/element/gfx-block-component";
+import type { GfxModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/model";
+import type { GfxElementModelView } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/view/view";
+import type { ResizeHandle } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/interactivity/resize/manager";
 export type DragStartContext = {
     /**
      * The elements that are being dragged

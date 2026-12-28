@@ -1,12 +1,12 @@
-import { type BlockModel, type BlockViewType, Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { type BlockModel, type BlockViewType, Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import { type TemplateResult } from 'lit';
-import type { EventName, UIEventHandler } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
-import type { BlockService } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
-import type { BlockStdScope } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
-import { blockComponentSymbol } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/element/consts";
-import { ShadowlessElement } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/element/shadowless-element";
-import type { WidgetComponent } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/element/widget-component";
-declare const BlockComponent_base: typeof ShadowlessElement & import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/utils/index").Constructor<import("@affine-ext/internals/generated/upstream/blocksuite/framework/global/lit/index").DisposableClass>;
+import type { EventName, UIEventHandler } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/event/index";
+import type { BlockService } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/extension/index";
+import type { BlockStdScope } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/scope/index";
+import { blockComponentSymbol } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/element/consts";
+import { ShadowlessElement } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/element/shadowless-element";
+import type { WidgetComponent } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/element/widget-component";
+declare const BlockComponent_base: typeof ShadowlessElement & import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/utils/index").Constructor<import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/lit/index").DisposableClass>;
 export declare class BlockComponent<Model extends BlockModel = BlockModel, Service extends BlockService = BlockService, WidgetName extends string = string> extends BlockComponent_base {
     accessor std: BlockStdScope;
     selected$: import("@preact/signals-core").ReadonlySignal<boolean>;
@@ -18,13 +18,13 @@ export declare class BlockComponent<Model extends BlockModel = BlockModel, Servi
     get blockId(): string;
     get childBlocks(): BlockComponent<BlockModel<object>, BlockService, string>[];
     get flavour(): string;
-    get host(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/view/element/lit-host").EditorHost;
+    get host(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/view/element/lit-host").EditorHost;
     get isVersionMismatch(): boolean;
     get model(): Model;
     get parentComponent(): BlockComponent | null;
     get renderChildren(): (model: BlockModel, filter?: (model: BlockModel) => boolean) => TemplateResult;
     get rootComponent(): BlockComponent | null;
-    get selection(): import("@affine-ext/internals/generated/upstream/blocksuite/framework/store/index").StoreSelectionExtension;
+    get selection(): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").StoreSelectionExtension;
     get service(): Service;
     get topContenteditableElement(): BlockComponent | null;
     get widgetComponents(): Partial<Record<WidgetName, WidgetComponent>>;

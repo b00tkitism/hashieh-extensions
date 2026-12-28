@@ -1,6 +1,6 @@
-import type { Bound, IBound } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/bound";
-import { PointLocation } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/point-location";
-import { type IVec } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/vec";
+import type { Bound, IBound } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/bound";
+import { PointLocation } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/point-location";
+import { type IVec } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/vec";
 export declare const EPSILON = 1e-12;
 export declare const MACHINE_EPSILON = 1.12e-16;
 export declare const PI2: number;

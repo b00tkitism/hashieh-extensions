@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 // The classes and variables that the host gives its own elements are private
 // and can change with any release. Shipped plugins and examples, which authors
-// copy, use ctx.ui.controls and the --affine-ext-* variables instead.
+// copy, use ctx.ui.controls and the --hashieh-ext-* variables instead.
 const root = resolve(import.meta.dirname, "..");
 const privateNames =
   /(?<![\w-])(?:ext-(?:accept|actions|button|close|content|danger|empty|field|footer|heading|layout|menu|message|options|picker|toolbar|view)(?![\w-])|affine-ext-(?:panel|sheet)|--ext-[a-z])/g;

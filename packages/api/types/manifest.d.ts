@@ -98,7 +98,7 @@ export interface AIToolDeclaration {
 
 /**
  * The contents of affine-plugin.json. Unknown fields are errors at every
- * level. `affine-plugin doctor` reports every problem, and names each field
+ * level. `hashieh-plugin doctor` reports every problem, and names each field
  * that is accepted before a host acts on it. Those are marked "No effect yet".
  *
  * Command, slot, view and AI tool IDs start with the plugin ID or its last
@@ -108,7 +108,7 @@ export interface AIToolDeclaration {
  * ID to rule that out.
  */
 export interface Manifest {
-  /** For editors: "./node_modules/@affine-ext/api/affine-plugin.schema.json". */
+  /** For editors: "./node_modules/@hashieh-ext/api/affine-plugin.schema.json". */
   $schema?: string;
   id: string;
   name: string;
@@ -134,7 +134,7 @@ export interface Manifest {
   license?: string;
   /**
    * Raw 32-byte Ed25519 public key in base64. Sign releases with
-   * `affine-plugin sign`. Once a user approves a signed release, the app
+   * `hashieh-plugin sign`. Once a user approves a signed release, the app
    * expects later ones to be signed with this key. It does not prove who you
    * are. A key without a signature has no effect.
    */

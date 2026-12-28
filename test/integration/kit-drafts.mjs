@@ -2,7 +2,7 @@
 // local storage of the host: at a commit and at the last write of the writer.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkspace } from "@affine-ext/test-kit";
+import { createWorkspace } from "@hashieh-ext/test-kit";
 
 import { autosave, drafts } from "../../addons/excalidraw/drafts.ts";
 

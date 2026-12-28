@@ -6,7 +6,7 @@ import {
   type Disposable,
   type PluginContext,
   type ViewProps,
-} from "@affine-ext/api";
+} from "@hashieh-ext/api";
 import { LitElement } from "lit";
 import { html, unsafeStatic } from "lit/static-html.js";
 

@@ -4,7 +4,7 @@ import {
   createAI,
   createWorkspace,
   releaseFromDirectory,
-} from "@affine-ext/test-kit";
+} from "@hashieh-ext/test-kit";
 
 const id = "org.example.assistant";
 

@@ -1,4 +1,4 @@
-import type { LocalChange, LocalCollection, PluginContext } from "@affine-ext/api";
+import type { LocalChange, LocalCollection, PluginContext } from "@hashieh-ext/api";
 
 /** Which blocks a note has, and by tag or reference which ones match. */
 export type Summary = { ids: string[]; matches: Map<string, string[]> };

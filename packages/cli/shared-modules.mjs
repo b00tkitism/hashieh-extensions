@@ -4,7 +4,7 @@ import semver from "semver";
 
 // One copy of each of these runs in the app. SDK 1.0.0 promises a version in
 // this range. A host outside it needs a new SDK version. check-upgrade.mjs
-// compares them with the host, and the tests with the peers of @affine-ext/api.
+// compares them with the host, and the tests with the peers of @hashieh-ext/api.
 const packages = {
   react: "^19.2.0",
   "react-dom": "^19.2.0",

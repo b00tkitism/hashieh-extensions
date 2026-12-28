@@ -1,4 +1,4 @@
-import type { GfxPrimitiveElementModel } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
+import type { GfxPrimitiveElementModel } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/gfx/model/surface/element-model";
 export declare function getDerivedProps(prop: string | symbol, propValue: unknown, receiver: GfxPrimitiveElementModel): Record<string, unknown> | null;
 export declare function updateDerivedProps(derivedProps: Record<string, unknown> | null, receiver: GfxPrimitiveElementModel): void;
 /**

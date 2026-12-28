@@ -36,7 +36,7 @@ async function workspace(t) {
   return root;
 }
 function run(cwd, ...args) {
-  const { AFFINE_PLUGIN_OUTPUT: _, ...env } = process.env;
+  const { HASHIEH_PLUGIN_OUTPUT: _, ...env } = process.env;
   const result = spawnSync(process.execPath, args, {
     cwd,
     env,
@@ -176,10 +176,10 @@ test("a new plugin can run dev, pack and release in any order", async (t) => {
   const { scripts } = JSON.parse(await readFile(join(dir, "package.json")));
   const script = (name) => {
     const [command, ...args] = scripts[name].split(" ");
-    assert.equal(command, "affine-plugin");
+    assert.equal(command, "hashieh-plugin");
     return succeed(plugin(dir, ...args));
   };
-  assert.equal(scripts.dev, "affine-plugin dev");
+  assert.equal(scripts.dev, "hashieh-plugin dev");
   for (let round = 0; round < 2; round++) {
     const dev = startDev(t, dir);
     await dev.until(/Rebuilt org\.example\.provider/);
@@ -189,7 +189,7 @@ test("a new plugin can run dev, pack and release in any order", async (t) => {
     script("doctor");
   }
   assert.deepEqual(await listed(join(dir, "release")), [provider]);
-  assert.deepEqual(await listed(join(dir, ".affine-dev")), [provider]);
+  assert.deepEqual(await listed(join(dir, ".hashieh-dev")), [provider]);
   assert.deepEqual((await readdir(join(dir, "catalog"))).sort(), [
     provider,
     provider + ".zip",
@@ -202,8 +202,8 @@ test("a new plugin can run dev, pack and release in any order", async (t) => {
     assert.equal(ignored.includes(name + "/"), !source, name);
   }
   // The message names a way out that works.
-  fail(plugin(dir, "pack", "--out", ".affine-dev"), /development.*--out/);
-  fail(plugin(dir, "catalog", "--out", ".affine-dev"), /development.*--out/);
+  fail(plugin(dir, "pack", "--out", ".hashieh-dev"), /development.*--out/);
+  fail(plugin(dir, "catalog", "--out", ".hashieh-dev"), /development.*--out/);
   fail(plugin(dir, "dev", "--out", "release"), /separate development/);
 });
 
@@ -300,11 +300,11 @@ test("dev serves a plugin together with what it requires", async (t) => {
   const needed =
     /org\.example\.consumer requires org\.example\.provider@\^1; missing[^]*--with/;
   fail(plugin(other, "dev"), needed);
-  await assert.rejects(listed(join(other, ".affine-dev")), { code: "ENOENT" });
+  await assert.rejects(listed(join(other, ".hashieh-dev")), { code: "ENOENT" });
   const zip = join(dir, "catalog", provider + ".zip");
   const packed = startDev(t, other, "--with", zip);
   await packed.until(/Rebuilt org\.example\.consumer with org\.example\.prov/);
-  const feed = join(other, ".affine-dev");
+  const feed = join(other, ".hashieh-dev");
   assert.deepEqual(await listed(feed), [consumer, provider]);
   await writeFile(join(other, "renderer.ts"), "export const version = 2;");
   await packed.until(/Rebuilt org\.example\.consumer with/);
@@ -356,7 +356,7 @@ test("dev waits for a fix when the first build fails", async (t) => {
   await dev.until(/shared\.ts[^]*value = ;[^]*Waiting for changes/);
   const built = async () => {
     await dev.until(/Rebuilt/);
-    const file = join(dir, ".affine-dev", provider, "dist/renderer.js");
+    const file = join(dir, ".hashieh-dev", provider, "dist/renderer.js");
     return readFile(file, "utf8");
   };
   // Files outside the plugin's folder count, before and after a success.
@@ -382,7 +382,7 @@ test("dev finds an imported file that was missing or incomplete", async (t) => {
     );
   const built = async () => {
     await dev.until(/Rebuilt/);
-    const file = join(dir, ".affine-dev", provider, "dist/renderer.js");
+    const file = join(dir, ".hashieh-dev", provider, "dist/renderer.js");
     return readFile(file, "utf8");
   };
   await writeFile(join(root, "ext.ts"), "export const other = 1;");
@@ -413,7 +413,7 @@ test("dev finds an imported file that was missing or incomplete", async (t) => {
   await dev.until(/Rebuilt/);
   assert.match(
     await readFile(
-      join(dir, ".affine-dev", provider, "dist/style.css"),
+      join(dir, ".hashieh-dev", provider, "dist/style.css"),
       "utf8",
     ),
     /\.look/,
@@ -431,7 +431,7 @@ test("dev ends when changing the source cannot help", async (t) => {
   await writeFile(join(dir, "dist"), "a file");
   fail(plugin(dir, "dev"), /dist must be a directory/);
   await rm(join(dir, "dist"));
-  await mkdir(join(dir, ".affine-dev/.build-lock"), { recursive: true });
+  await mkdir(join(dir, ".hashieh-dev/.build-lock"), { recursive: true });
   fail(plugin(dir, "dev"), /already in progress or recovery needed/);
 });
 
@@ -461,7 +461,7 @@ test("dev finds what completes a folder that it imports", async (t) => {
     await dev.until(/Could not resolve/);
     await mkdir(dirname(join(root, file)), { recursive: true });
     await writeFile(join(root, file), `export const value = "in ${file}";`);
-    const built = join(dir, ".affine-dev", provider, "dist/renderer.js");
+    const built = join(dir, ".hashieh-dev", provider, "dist/renderer.js");
     do {
       await dev.until(/Rebuilt/);
     } while (!(await readFile(built, "utf8")).includes(`in ${file}`));
@@ -508,7 +508,7 @@ export { value as linked } from "../current/value.js";`,
   );
   const dev = startDev(t, dir);
   await dev.until(/Rebuilt/);
-  const built = join(dir, ".affine-dev", provider, "dist/renderer.js");
+  const built = join(dir, ".hashieh-dev", provider, "dist/renderer.js");
   const follows = async (value) => {
     const end = Date.now() + 60000;
     const read = () => readFile(built, "utf8").catch(() => "");
@@ -570,7 +570,7 @@ export { value as linked } from "../current/value.js";`,
   // The plugin itself. Its old place stays free for the new folder.
   await cp(dir, join(root, "provider-next"), {
     recursive: true,
-    filter: (path) => !path.includes(".affine-dev"),
+    filter: (path) => !path.includes(".hashieh-dev"),
   });
   await rename(dir, join(root, "provider-old"));
   await dev.until(/Missing affine-plugin\.json/);
@@ -656,7 +656,7 @@ test("dev follows a package that another process builds", async (t) => {
   const dev = startDev(t, other, "--with", feed);
   await dev.until(/Rebuilt org\.example\.consumer with/);
   await writeFile(join(dir, "renderer.ts"), 'export const value = "newer";');
-  const file = join(other, ".affine-dev", provider, "dist/renderer.js");
+  const file = join(other, ".hashieh-dev", provider, "dist/renderer.js");
   while (!(await readFile(file, "utf8").catch(() => "")).includes("newer")) {
     await dev.until(/Rebuilt/);
   }
@@ -688,7 +688,7 @@ test("dev waits while another build uses the same source", async (t) => {
   const root = await workspace(t);
   const dir = await scaffold(root, provider);
   const other = await scaffold(root, consumer);
-  const file = join(other, ".affine-dev", provider, "dist/renderer.js");
+  const file = join(other, ".hashieh-dev", provider, "dist/renderer.js");
   const lock = join(dir, ".dist-lock");
   let release = await holdLock(dir, ".dist-lock");
   const dev = startDev(t, other, "--with", "../provider");
@@ -717,7 +717,7 @@ test("dev waits while another build uses the same source", async (t) => {
   await dev.until(/Waiting for another build/);
   assert.equal(await dev.stop(), 0);
   assert.ok(
-    !(await readdir(join(other, ".affine-dev"))).includes(".build-lock"),
+    !(await readdir(join(other, ".hashieh-dev"))).includes(".build-lock"),
   );
   await release();
 });
@@ -774,7 +774,7 @@ test("a command that is stopped leaves no lock", async (t) => {
     child.stderr.on("data", (text) => (output += text)).resume();
     // The same end as without a lock, for a script that runs more commands.
     assert.deepEqual(await ended, [null, signal], output);
-    assert.doesNotMatch(output, /affine-plugin:/);
+    assert.doesNotMatch(output, /hashieh-plugin:/);
     assert.deepEqual(args.includes(out) ? await readdir(out) : [], []);
   }
   await release();
@@ -815,7 +815,7 @@ test("two dev processes keep a shared source up to date", async (t) => {
     await dev.until(/Rebuilt/);
   }
   const files = [dir, other].map((folder) =>
-    join(folder, ".affine-dev", provider, "dist/renderer.js"),
+    join(folder, ".hashieh-dev", provider, "dist/renderer.js"),
   );
   for (let count = 1; count <= 6; count++) {
     await writeFile(
@@ -878,7 +878,7 @@ test("catalogs that share a dependency can be used together", async (t) => {
     dependencies: Object.fromEntries(ids.map((id) => [id, "^1"])),
   });
   const both = ["--with", "../with-x", "--with", "../with-y"];
-  const feed = join(dir, ".affine-dev");
+  const feed = join(dir, ".hashieh-dev");
   const start = async (...args) => {
     const dev = startDev(t, dir, ...args);
     await dev.until(/Rebuilt/);
@@ -1148,7 +1148,7 @@ test("exports.d.ts may mention files but not import them", async (t) => {
     `/** import type { X } from "./types/${provider}"; */\nexport type X = string;`,
     '// import "./types"\nexport type X = "./a" | \'from "./b"\' | `from "./c"`;',
     'export type X = { from: "./a"; import: ".." };',
-    '/// <reference types="node" />\nimport type { Json } from "@affine-ext/api";\nexport type X = Json;',
+    '/// <reference types="node" />\nimport type { Json } from "@hashieh-ext/api";\nexport type X = Json;',
     'export type X = string;\n/* /// <reference path="./other.d.ts" /> */',
   ]) {
     await pack(text);
@@ -1329,7 +1329,7 @@ test("doctor and types need only the package of a dependency", async (t) => {
   await change(other, { dependencies: { [provider]: "^1" } });
   await writeFile(
     join(dir, "exports.d.ts"),
-    'import type { Json } from "@affine-ext/api";\nexport type Greeter = { greet(name: string): Json };\n',
+    'import type { Json } from "@hashieh-ext/api";\nexport type Greeter = { greet(name: string): Json };\n',
   );
   succeed(plugin(dir, "catalog"));
   await rm(join(dir, "catalog/revision.json"), { force: true });
@@ -1360,7 +1360,7 @@ test("doctor and types need only the package of a dependency", async (t) => {
   assert.match(await readFile(types, "utf8"), /Greeter/);
   await writeFile(
     join(other, "renderer.ts"),
-    `import type { PluginContext } from "@affine-ext/api";
+    `import type { PluginContext } from "@hashieh-ext/api";
 import type { Greeter } from "./types/${provider}";
 export const activate = (ctx: PluginContext) =>
   ctx.plugins.exports<Greeter>("${provider}").greet("text");
@@ -1368,10 +1368,10 @@ export const activate = (ctx: PluginContext) =>
 export const wrong = (greeter: Greeter) => greeter.greet(1);
 `,
   );
-  await mkdir(join(other, "node_modules/@affine-ext"), { recursive: true });
+  await mkdir(join(other, "node_modules/@hashieh-ext"), { recursive: true });
   await symlink(
     resolve("packages/api"),
-    join(other, "node_modules/@affine-ext/api"),
+    join(other, "node_modules/@hashieh-ext/api"),
   );
   const checked = run(other, resolve("node_modules/typescript/bin/tsc"));
   assert.equal(checked.stdout, "");

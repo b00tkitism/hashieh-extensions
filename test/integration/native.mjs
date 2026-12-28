@@ -150,7 +150,7 @@ try {
   await writeFile(join(root, "kit.mjs"), kit);
   console.log(run(root, process.execPath, "kit.mjs", checkout));
   const guide = await readFile(
-    join(root, "node_modules/@affine-ext/test-kit/README.md"),
+    join(root, "node_modules/@hashieh-ext/test-kit/README.md"),
     "utf8",
   );
   const example = guide.match(/```js\n([\s\S]*?)\n```/)?.[1];
@@ -161,7 +161,7 @@ try {
   await cp(join(sdk, "examples/diagram"), join(root, "plugins/diagram"), {
     recursive: true,
   });
-  run(root, join(bin, "create-affine-plugin"), id, "plugins/counter");
+  run(root, join(bin, "create-hashieh-plugin"), id, "plugins/counter");
   const dir = join(root, "plugins/counter");
   // What the scaffold generates passes, without a checkout.
   console.log(run(dir, "npm", "test"));
@@ -191,8 +191,8 @@ try {
     await writeFile(
       join(dir, "renderer.ts"),
       `
-import type {ConfigureHost, PluginContext, Selection} from "@affine-ext/api";
-import type {TestEditor} from "@affine-ext/test-kit";
+import type {ConfigureHost, PluginContext, Selection} from "@hashieh-ext/api";
+import type {TestEditor} from "@hashieh-ext/test-kit";
 const flavour = "${id}:card";
 let ctx: PluginContext;
 export function configure(host: ConfigureHost) {
@@ -244,12 +244,12 @@ export function activate(context: PluginContext) {
     run(dir, join(bin, "tsc"));
     run(
       root,
-      join(bin, "affine-plugin"),
+      join(bin, "hashieh-plugin"),
       "doctor",
       "plugins/diagram",
       "plugins/counter",
     );
-    run(root, join(bin, "affine-plugin"), "all");
+    run(root, join(bin, "hashieh-plugin"), "all");
     const catalog = join(root, "revision-" + version);
     await rename(join(root, "catalog"), catalog);
     const entries = JSON.parse(await readFile(join(catalog, "index.json")));

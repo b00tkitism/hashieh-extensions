@@ -2,7 +2,7 @@
 
 ## What each tier can do
 
-| Job                                                                                   | Stable tier (`@affine-ext/api`)                                                              |
+| Job                                                                                   | Stable tier (`@hashieh-ext/api`)                                                             |
 | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Commands in the slash menu, the selection toolbar and the bar over the phone keyboard | `ctx.commands` with `editor.surfaces`                                                        |
 | Read and change blocks and text, with Undo                                            | `ctx.docs` handles and `transact`                                                            |
@@ -17,7 +17,7 @@
 | Buttons beside blocks                                                                 | `ctx.ui.registerBlockMarkers`                                                                |
 | Canvas tools, elements and presentations                                              | `ctx.canvas`                                                                                 |
 
-**Only the internals tier** (`@affine-ext/internals`): a BlockSuite schema and
+**Only the internals tier** (`@hashieh-ext/internals`): a BlockSuite schema and
 view of your own, BlockSuite extensions such as a keymap or a lifecycle watcher,
 and AFFiNE's services. See [the risks](#the-internals-tier).
 
@@ -127,7 +127,7 @@ Blocks are registered in `configure`. The text of the block is what clients
 without the plugin show, so keep it meaningful.
 
 ```ts
-import type { ConfigureHost } from "@affine-ext/api";
+import type { ConfigureHost } from "@hashieh-ext/api";
 
 export function configure(host: ConfigureHost) {
   host.registerBlock<{ tone: string }>({
@@ -177,7 +177,7 @@ export function configure(host: ConfigureHost) {
 ## The internals tier
 
 [`examples/internals`](../examples/internals/renderer.ts) registers a schema, a
-Lit view and a service of its own, which only reads AFFiNE's services. `create-affine-plugin <id> --template internals` starts a smaller one.
+Lit view and a service of its own, which only reads AFFiNE's services. `create-hashieh-plugin <id> --template internals` starts a smaller one.
 
 Before you choose it:
 

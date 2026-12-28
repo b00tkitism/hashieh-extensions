@@ -4,13 +4,13 @@
 // affine-plugin.json names the versions in engines.affine. Prefer
 // registerBlock of the stable tier where it is enough: a block made with it
 // survives AFFiNE updates, and clients without the plugin show it better.
-import { defineElement, type Selection } from "@affine-ext/api";
+import { defineElement, type Selection } from "@hashieh-ext/api";
 import type {
   DocsService,
   InternalsConfigureHost,
   InternalsContext,
   TagService,
-} from "@affine-ext/internals";
+} from "@hashieh-ext/internals";
 import {
   BlockComponent,
   BlockViewExtension,

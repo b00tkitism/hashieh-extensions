@@ -1,17 +1,17 @@
-import { DisposableGroup } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
-import type { BaseTextAttributes, DeltaInsert } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/index";
+import { DisposableGroup } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/disposable/index";
+import type { BaseTextAttributes, DeltaInsert } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index";
 import { type Signal } from '@preact/signals-core';
 import { type TemplateResult } from 'lit';
 import { Subject } from 'rxjs';
 import type * as Y from 'yjs';
-import type { VLine } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/components/v-line";
-import { InlineHookService } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/services/hook";
-import { AttributeService, DeltaService, EventService, RangeService } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/services/index";
-import { RenderService } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/services/render";
-import { InlineTextService } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/services/text";
-import type { InlineRange } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
-import { nativePointToTextPoint, textPointToDomPoint } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/utils/index";
-import { getTextNodesFromElement } from "@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/utils/text";
+import type { VLine } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/components/v-line";
+import { InlineHookService } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/services/hook";
+import { AttributeService, DeltaService, EventService, RangeService } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/services/index";
+import { RenderService } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/services/render";
+import { InlineTextService } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/services/text";
+import type { InlineRange } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/types";
+import { nativePointToTextPoint, textPointToDomPoint } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/utils/index";
+import { getTextNodesFromElement } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/utils/text";
 export type InlineRootElement<T extends BaseTextAttributes = BaseTextAttributes> = HTMLElement & {
     inlineEditor: InlineEditor<T>;
 };
@@ -30,7 +30,7 @@ export declare class InlineEditor<TextAttributes extends BaseTextAttributes = Ba
     getFormat: (inlineRange: InlineRange, loose?: boolean) => TextAttributes;
     normalizeAttributes: (textAttributes?: TextAttributes | undefined) => TextAttributes | undefined;
     resetMarks: () => void;
-    setAttributeRenderer: (renderer: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/types").AttributeRenderer<TextAttributes>) => void;
+    setAttributeRenderer: (renderer: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/types").AttributeRenderer<TextAttributes>) => void;
     setAttributeSchema: (schema: import("zod").ZodType<TextAttributes, import("zod").ZodTypeDef, unknown>) => void;
     setMarks: (marks: TextAttributes) => void;
     get marks(): TextAttributes | null;
@@ -47,7 +47,7 @@ export declare class InlineEditor<TextAttributes extends BaseTextAttributes = Ba
     setText: (text: string, attributes?: TextAttributes) => void;
     readonly deltaService: DeltaService<TextAttributes>;
     getDeltaByRangeIndex: (rangeIndex: number) => DeltaInsert<TextAttributes> | null;
-    getDeltasByInlineRange: (inlineRange: InlineRange) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/types").DeltaEntry<TextAttributes>[];
+    getDeltasByInlineRange: (inlineRange: InlineRange) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/types").DeltaEntry<TextAttributes>[];
     mapDeltasInInlineRange: <Result>(inlineRange: InlineRange, callback: (delta: DeltaInsert<TextAttributes>, rangeIndex: number, deltaIndex: number) => Result) => Result[];
     get embedDeltas(): DeltaInsert<TextAttributes>[];
     readonly rangeService: RangeService<TextAttributes>;
@@ -69,7 +69,7 @@ export declare class InlineEditor<TextAttributes extends BaseTextAttributes = Ba
     } | null;
     getNativeRange: () => Range | null;
     getNativeSelection: () => Selection | null;
-    getTextPoint: (rangeIndex: InlineRange['index']) => import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/types").TextPoint | null;
+    getTextPoint: (rangeIndex: InlineRange['index']) => import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/types").TextPoint | null;
     get lastStartRelativePosition(): Y.RelativePosition | null;
     get lastEndRelativePosition(): Y.RelativePosition | null;
     readonly eventService: EventService<TextAttributes>;
@@ -81,8 +81,8 @@ export declare class InlineEditor<TextAttributes extends BaseTextAttributes = Ba
     get rendering(): boolean;
     readonly hooksService: InlineHookService<TextAttributes>;
     get hooks(): {
-        beforeinput?: ((props: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/index").BeforeinputHookCtx<TextAttributes>) => void) | undefined;
-        compositionEnd?: ((props: import("@affine-ext/internals/generated/upstream/blocksuite/framework/std/inline/index").CompositionEndHookCtx<TextAttributes>) => void) | undefined;
+        beforeinput?: ((props: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/index").BeforeinputHookCtx<TextAttributes>) => void) | undefined;
+        compositionEnd?: ((props: import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/std/inline/index").CompositionEndHookCtx<TextAttributes>) => void) | undefined;
     };
     private _eventSource;
     get eventSource(): HTMLElement | null;

@@ -1,5 +1,5 @@
-import type { IVec, IVec3 } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
-import type { StrokeOptions } from "@affine-ext/internals/generated/upstream/blocksuite/framework/global/gfx/perfect-freehand/types";
+import type { IVec, IVec3 } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/model/index";
+import type { StrokeOptions } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/global/gfx/perfect-freehand/types";
 /**
  * ## getStroke
  * @description Get an array of points describing a polygon that surrounds the input points.

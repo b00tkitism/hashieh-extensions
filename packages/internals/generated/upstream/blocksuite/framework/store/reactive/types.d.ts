@@ -1,5 +1,5 @@
 import type { Array as YArray, Map as YMap, Text as YText, Transaction } from 'yjs';
-import type { Text } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/reactive/text/index";
+import type { Text } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/reactive/text/index";
 export type UnRecord = Record<string, unknown>;
 export type Native2Y<T> = T extends Record<string, infer U> ? YMap<U> : T extends Array<infer U> ? YArray<U> : T;
 export type TransformOptions = {

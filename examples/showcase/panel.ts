@@ -1,4 +1,4 @@
-import type { Mount, PluginContext, ViewProps } from "@affine-ext/api";
+import type { Mount, PluginContext, ViewProps } from "@hashieh-ext/api";
 
 import { areas } from "./areas";
 import type { Demo } from "./common";

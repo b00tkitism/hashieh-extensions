@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { DocMeta, DocsPropertiesMeta } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/extension/index";
-import type { Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
+import type { DocMeta, DocsPropertiesMeta } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/extension/index";
+import type { Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
 export type BlockSnapshot = {
     type: 'block';
     id: string;

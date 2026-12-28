@@ -1,4 +1,4 @@
-import type { Block, DocHandle, Json, PluginContext } from "@affine-ext/api";
+import type { Block, DocHandle, Json, PluginContext } from "@hashieh-ext/api";
 import { choose } from "./ui";
 
 export type Target = {

@@ -1,6 +1,6 @@
 import type { Doc } from 'yjs';
-import type { BlockModel, Store } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
-import type { BlockSnapshot, DocSnapshot, TransformerMiddleware } from "@affine-ext/internals/generated/upstream/blocksuite/framework/store/transformer/index";
+import type { BlockModel, Store } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/model/index";
+import type { BlockSnapshot, DocSnapshot, TransformerMiddleware } from "@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/transformer/index";
 export declare const transferHooks: {
     beforeDelete: Set<(doc: Doc | null, id: string) => void>;
     beforeReplace: Set<(doc: Doc, oldId: string, newId: string, joined: boolean) => void>;
