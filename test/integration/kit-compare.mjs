@@ -234,12 +234,46 @@ async function openChromium(t) {
 export async function compare(t) {
   const [kit, chromium] = await Promise.all([openKit(t), openChromium(t)]);
   const different = [];
+  const describeDiff = (title, own, real) => {
+    if (
+      Array.isArray(own) &&
+      Array.isArray(real) &&
+      own.length === real.length &&
+      JSON.stringify(own).length > 300
+    ) {
+      const diffs = [];
+      const walk = (a, b, path) => {
+        if (isDeepStrictEqual(a, b)) return;
+        if (
+          Array.isArray(a) &&
+          Array.isArray(b) &&
+          a.length === b.length &&
+          a.some((v) => Array.isArray(v))
+        ) {
+          for (let i = 0; i < a.length; i++) {
+            walk(a[i], b[i], `${path}[${i}]`);
+          }
+          return;
+        }
+        diffs.push(
+          `  ${path}\n    kit      ${JSON.stringify(a)}\n    Chromium ${JSON.stringify(b)}`,
+        );
+      };
+      walk(own, real, title);
+      if (diffs.length) {
+        const shown = diffs.slice(0, 12);
+        if (diffs.length > shown.length) {
+          shown.push(`  ...and ${diffs.length - shown.length} more`);
+        }
+        return `${title} (${diffs.length} differing entries)\n${shown.join("\n")}`;
+      }
+    }
+    return `${title}\n  kit      ${JSON.stringify(own)}\n  Chromium ${JSON.stringify(real)}`;
+  };
   const check = (title, own, real) => {
     // Not by `assert`, which needs gigabytes to describe a long difference.
     if (isDeepStrictEqual(own, real)) return;
-    different.push(
-      `${title}\n  kit      ${JSON.stringify(own)}\n  Chromium ${JSON.stringify(real)}`,
-    );
+    different.push(describeDiff(title, own, real));
   };
   for (const kind of ["lists", "fields", "flows"]) {
     for (const [index, page] of pages[kind].entries()) {

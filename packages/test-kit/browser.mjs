@@ -106,7 +106,7 @@ export async function pointer(
  */
 export async function openBrowser({
   profile = "desktop",
-  executablePath = process.env.CHROME_BIN,
+  executablePath = process.env.CHROME_BIN || undefined,
   ...context
 } = {}) {
   const chosen = typeof profile === "string" ? profiles[profile] : profile;
