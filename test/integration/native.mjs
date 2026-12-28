@@ -21,6 +21,9 @@ import { pathToFileURL } from "node:url";
 const checkout = resolve(process.argv[2] ?? "../affine");
 const sdk = resolve(import.meta.dirname, "../..");
 const dist = join(checkout, "packages/frontend/apps/web/dist");
+const { version } = JSON.parse(
+  await readFile(join(checkout, "packages/frontend/apps/web/package.json"), "utf8"),
+);
 const { savedApproval } = await import(
   pathToFileURL(
     join(checkout, "packages/frontend/plugin-host/test/catalog-fixture.mjs"),
@@ -267,6 +270,17 @@ export function activate(context: PluginContext) {
     viewport: { width: 1440, height: 920 },
   });
   const errors = [];
+  const configStatuses = [];
+  page.on("response", (response) => {
+    const request = response.request();
+    if (
+      request.url() === site + "/graphql" &&
+      request.method() === "POST" &&
+      request.postDataJSON()?.operationName === "serverConfig"
+    ) {
+      configStatuses.push(response.status());
+    }
+  });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (e) => {
     if (e.type() === "error" && !/404|INTERNAL_SERVER_ERROR/.test(e.text())) {
@@ -305,6 +319,33 @@ export function activate(context: PluginContext) {
     }
     if (pathname === "/api/auth/session") {
       return route.fulfill({ json: {} });
+    }
+    // A missing config triggers retries during navigation. WebKit reports
+    // cancelled requests from the previous page as access control errors.
+    if (
+      origin === site &&
+      pathname === "/graphql" &&
+      route.request().method() === "POST" &&
+      route.request().postDataJSON()?.operationName === "serverConfig"
+    ) {
+      return route.fulfill({
+        json: {
+          data: {
+            serverConfig: {
+              version,
+              baseUrl: site,
+              name: "Example",
+              type: "Selfhosted",
+              initialized: true,
+              features: ["LocalWorkspace"],
+              calendarProviders: [],
+              credentialsRequirement: {
+                password: { minLength: 8, maxLength: 32 },
+              },
+            },
+          },
+        },
+      });
     }
     if (pathname.startsWith("/api/") || pathname === "/graphql") {
       return route.fulfill({ status: 404 });
@@ -644,6 +685,8 @@ export function activate(context: PluginContext) {
     await page.locator(".ext-menu,.ext-picker,.ext-layout").count(),
     0,
   );
+  assert(configStatuses.length > 0, "The app did not ask for its server configuration");
+  assert.deepEqual(configStatuses, configStatuses.map(() => 200));
   assert.deepEqual(errors, []);
   console.log(
     "Field conversion, rollback, native controls, diagram, populated frame, Undo, Redo and persistence passed. Zero page errors.",
