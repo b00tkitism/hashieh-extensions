@@ -11,6 +11,9 @@ import { pathToFileURL } from "node:url";
 
 const checkout = resolve(process.argv[2] ?? "../affine");
 const dist = join(checkout, "packages/frontend/apps/web/dist");
+const { version } = JSON.parse(
+  await readFile(join(checkout, "packages/frontend/apps/web/package.json"), "utf8"),
+);
 const release = resolve(import.meta.dirname, "../../marketplace/catalog");
 const { savedApproval } = await import(
   pathToFileURL(
@@ -57,6 +60,33 @@ try {
     const { origin, pathname } = new URL(route.request().url());
     if (origin !== feed && origin !== site) return route.abort();
     if (pathname === "/api/auth/session") return route.fulfill({ json: {} });
+    // A missing config triggers retries during navigation. WebKit reports
+    // cancelled requests from the previous page as access control errors.
+    if (
+      origin === site &&
+      pathname === "/graphql" &&
+      route.request().method() === "POST" &&
+      route.request().postDataJSON()?.operationName === "serverConfig"
+    ) {
+      return route.fulfill({
+        json: {
+          data: {
+            serverConfig: {
+              version,
+              baseUrl: site,
+              name: "Example",
+              type: "Selfhosted",
+              initialized: true,
+              features: ["LocalWorkspace"],
+              calendarProviders: [],
+              credentialsRequirement: {
+                password: { minLength: 8, maxLength: 32 },
+              },
+            },
+          },
+        },
+      });
+    }
     if (pathname.startsWith("/api/") || pathname === "/graphql") {
       return route.fulfill({ status: 404 });
     }
