@@ -12,12 +12,12 @@ declare global {
 }
 export declare class EventService<TextAttributes extends BaseTextAttributes> {
     readonly editor: InlineEditor<TextAttributes>;
-    private _compositionInlineRange;
-    private _isComposing;
+    private _composition;
     private _pendingAndroidInput;
     private readonly _dispatchAndroidBoundaryKeydown;
     private readonly _finishAndroidComposingSession;
     private readonly _finishAndroidBeforeInput;
+    private readonly _getTargetInlineRange;
     private readonly _getClosestInlineRoot;
     private readonly _isRangeCompletelyInRoot;
     private readonly _onBeforeInput;
@@ -25,7 +25,11 @@ export declare class EventService<TextAttributes extends BaseTextAttributes> {
     private readonly _applyBeforeInput;
     private readonly _onAndroidIMEInput;
     private readonly _onClick;
+    private readonly _ownsCompositionEvent;
+    private readonly _clearComposition;
+    private readonly _compositionCaret;
     private readonly _onCompositionEnd;
+    private readonly _commitComposition;
     private readonly _onCompositionStart;
     private readonly _onCompositionUpdate;
     private readonly _onKeyDown;

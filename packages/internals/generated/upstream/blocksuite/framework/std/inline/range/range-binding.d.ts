@@ -18,8 +18,18 @@ export declare class RangeBinding {
     private readonly _onBeforeInput;
     private readonly _onCompositionEnd;
     private readonly _onCompositionStart;
+    private _hasNonTextSelection;
+    /**
+     * The browser reports a selection change asynchronously, so a key can arrive
+     * before `selectionchange`. Key handlers must see the caret the key acts on.
+     */
+    private readonly _onKeyDown;
     private readonly _onNativeSelectionChanged;
+    private _syncNativeSelection;
     private readonly _onStdSelectionChanged;
+    private _pendingModelSyncs;
+    /** The native selection that the text selection was last synced with. */
+    private _syncedNativeSelection;
     private _prevTextSelection;
     /** What is selected, in terms of the characters around it. */
     private _ends;
