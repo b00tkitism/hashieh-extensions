@@ -1,3 +1,6 @@
+import type { WorkspaceLifecycle } from "./workspace-lifecycle.js";
+import type { WorkspaceLimits } from "./workspace-limits.js";
+import type { WorkspaceProfiles } from "./workspace-profile.js";
 import type { DocAccess, DocWriteAccess } from "./access.js";
 import type { DocBlocks } from "./blocks.js";
 import type { CanvasContent, CanvasImage } from "./canvas.js";
@@ -47,7 +50,7 @@ export interface Docs
  * they fail with "closed", because the app has not loaded its notes. Work for a
  * workspace therefore stops when the user leaves it; go on in `onDidOpen`.
  */
-export interface Workspaces {
+export interface Workspaces extends WorkspaceProfiles, WorkspaceLimits, WorkspaceLifecycle {
   /** The open workspace. */
   readonly current?: WorkspaceInfo;
   /** All of them, for example for a choice. Only one has `open`. */
@@ -82,6 +85,7 @@ export interface DocHandle
     DocRecords,
     DocTexts,
     DocDelivery,
+    Disposable,
     DocWriteAccess {
   id: string;
   /**

@@ -1,12 +1,15 @@
 # The SDK showcase
 
-`examples/showcase` is a plugin that lists every feature of the plugin SDK in
+`examples/showcase` is a plugin that lists the features of SDK 1.0.0 in
 plain words. Each entry has a **Try it** button that really does it and shows
 the result, or says why it cannot run here (no AI provider, no internet, no
 second person, a phone or a desktop only). It changes only a note called
 "Showcase playground" that it makes itself, and **Clean up everything** removes
-what it made. The SDK cannot delete notes for good, so those end up in the
-trash.
+what it made by moving those notes to Trash.
+
+The separate [SDK 1.1.0 test consumer](../test/fixtures/capability-consumer.ts)
+covers [roles, settings, grants, invitation links, public links and confirmed deletion](access.md). The showcase does
+not request these permissions.
 
 It is an example. It is never installed by default. It is a plugin of the stable
 tier, so it shows `@hashieh-ext/api` only. The internals tier has its own example,

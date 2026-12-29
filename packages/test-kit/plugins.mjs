@@ -12,6 +12,7 @@ import { createChannels, createTimers, loadHost } from "./runtime.mjs";
 import { createPages, openPage } from "./mount.mjs";
 import { noWorker, threadWorker } from "./workers.mjs";
 import { createTools } from "./tools.mjs";
+import { noteReview } from "./note-review.mjs";
 
 function memory() {
   const entries = new Map();
@@ -147,11 +148,40 @@ export async function createProfile({ build, platform, peer }) {
   });
   const host = loadHost(build, platform, globals);
   const { Host, accountStorage } = host;
+  const unsupported = new Set(peer.unsupported);
+  if (!peer.page || peer.worker !== "threads" || !build.isolated)
+    unsupported.add("isolated-execution");
+  let isolatedDecision;
+  const isolatedRuntime = {
+    worker() {
+      if (unsupported.has("isolated-execution"))
+        throw new Error('Use dom: true and worker: "threads" for isolated commands');
+      const url = URL.createObjectURL(new Blob([build.isolated]));
+      try {
+        return new globals.Worker(url, { name: "isolated-program" });
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    },
+    async review({ owner, command, output, write, signal }) {
+      if (!isolatedDecision || isolatedDecision.id !== owner.extensionId ||
+          isolatedDecision.command !== command.id || signal.aborted) return false;
+      const ask = isolatedDecision.review;
+      const proposal = structuredClone({
+        id: owner.extensionId, packageDigest: owner.packageDigest, command: command.id, output, write,
+      });
+      return (await ask(proposal)) === true && !signal.aborted;
+    },
+  };
 
   const tools = createTools(peer, host.prepareAIEdit);
+  const reviews = noteReview();
   const storage = accountStorage();
   storage.setAccount(peer.account);
-  storage.setItem(host.trustedServerKey, server);
+  const catalogSettings = ["web", "mobile"].includes(peer.clientPlatform)
+    ? storage
+    : localStorage;
+  catalogSettings.setItem(host.trustedServerKey, server);
   let runtime;
   let bridge;
   /** What each running plugin got, by ID. */
@@ -172,7 +202,7 @@ export async function createProfile({ build, platform, peer }) {
     return entry;
   };
   const installedIds = () =>
-    [...catalog.keys()].filter((id) => running.has(id));
+    [...catalog.keys()].filter((id) => running.get(id)?.context);
   /** The plugin that `rollback()` without an ID is about. */
   const revised = () => {
     peer.check();
@@ -218,7 +248,7 @@ export async function createProfile({ build, platform, peer }) {
     },
     set(permission, allowed, id) {
       peer.check();
-      const entry = entryOf(id ?? installedIds()[0]);
+      const entry = entryOf(id ?? [...catalog.keys()].find((key) => running.has(key)));
       runtime.grants.set(entry, [permission], allowed);
     },
   };
@@ -248,6 +278,20 @@ export async function createProfile({ build, platform, peer }) {
 
   const contexts = new Map();
 
+  // Simulate older clients for feature detection without changing the host's
+  // shared feature table, the live 'shared' getter or any other editor.
+  function visibleContext(context) {
+    if (!peer.unsupported.size) return context;
+    const env = Object.getOwnPropertyDescriptors(context.env);
+    env.supports.value = (feature) =>
+      !peer.unsupported.has(feature) && context.env.supports(feature);
+    const descriptors = Object.getOwnPropertyDescriptors(context);
+    descriptors.env.value = Object.freeze(
+      Object.create(Object.getPrototypeOf(context.env), env),
+    );
+    return Object.create(Object.getPrototypeOf(context), descriptors);
+  }
+
   function loader(source) {
     const { id } = source.manifest;
     return async (signal) => {
@@ -270,7 +314,8 @@ export async function createProfile({ build, platform, peer }) {
       return {
         ...bound("configure"),
         ...bound("migrateSettings"),
-        activate(context) {
+        activate(original) {
+          const context = visibleContext(original);
           contexts.set(id, context);
           return instance.activate?.(context);
         },
@@ -281,23 +326,31 @@ export async function createProfile({ build, platform, peer }) {
   /** `saved`: as when the app starts without a connection. */
   async function discover(saved) {
     const errors = [];
-    const found = await host.discoverSources("web", storage, errors, {
-      version: peer.version,
-    });
+    const found = await host.discoverSources(
+      peer.clientPlatform,
+      storage,
+      errors,
+      {
+        version: peer.version,
+        featureOverrides: { unsupported },
+      },
+    );
     peer.check();
     // Offline, the app says that the catalog is the saved one and goes on.
     if ((errors.length && !saved) || !found.sources.length) {
       throw new Error(errors.join("; ") || "No cached release");
     }
     for (const source of found.sources) {
-      source.load = loader(source);
+      if (source.manifest.tier !== "isolated") source.load = loader(source);
     }
     return found;
   }
 
   function createHost(selected) {
     const next = new Host({
-      platform: "web",
+      platform: peer.clientPlatform,
+      unsupportedFeatures: unsupported,
+      isolatedRuntime,
       version: peer.version,
       storage,
       modules: peer.modules,
@@ -322,6 +375,15 @@ export async function createProfile({ build, platform, peer }) {
         return answer;
       },
       ...tools.options,
+      reviewNoteScope: reviews.options,
+      ...(peer.reviewChange && {
+        async confirmChange({ signal, ...proposal }) {
+          signal.throwIfAborted();
+          const answer = await peer.reviewChange(structuredClone(proposal));
+          signal.throwIfAborted();
+          return answer === true;
+        },
+      }),
       setEnabled: (...args) => host.setSourceEnabled(storage, ...args),
     });
     // Nothing draws tabs or pages here. Keep what a view was opened with, for
@@ -350,7 +412,7 @@ export async function createProfile({ build, platform, peer }) {
       if (entry.reason) continue;
       try {
         const exports = await runtime.activate(id);
-        if (contexts.has(id)) {
+        if (contexts.has(id) || entry.manifest.tier === "isolated") {
           active.set(id, { context: contexts.get(id), exports });
         }
       } catch (error) {
@@ -368,6 +430,8 @@ export async function createProfile({ build, platform, peer }) {
     handle = undefined;
     if (id !== undefined) {
       const { context } = running.get(id);
+      // A scoped renderer has no implicit note handle, even after approval.
+      if ("scopedNotes" in context) return;
       try {
         handle = await context.docs.current();
       } catch (error) {
@@ -516,12 +580,13 @@ export async function createProfile({ build, platform, peer }) {
     }
     for (const release of next) {
       if (options.corrupt) {
-        release.files[renderer] = Buffer.concat([
-          release.files[renderer],
+        const file = release.create ? renderer : "dist/program.json";
+        release.files[file] = Buffer.concat([
+          release.files[file],
           Buffer.from(" changed"),
         ]);
       }
-      factories.set(release.hash, release.create);
+      if (release.create) factories.set(release.hash, release.create);
       catalog.set(release.id, release);
     }
     // What a server lists is not installed until the user says so.
@@ -570,6 +635,17 @@ export async function createProfile({ build, platform, peer }) {
     }
   }
 
+  function rendererContext(id, scoped = false) {
+    if (entryOf(id).manifest.tier === "isolated")
+      throw new Error("An isolated program has no in-page context");
+    const { context } = record(id);
+    if ("scopedNotes" in context && !scoped)
+      throw new Error("Use scopedContext for a notes.scoped release");
+    if (scoped && !("scopedNotes" in context))
+      throw new Error("Expected a notes.scoped release");
+    return context;
+  }
+
   function plugin(id) {
     peer.check();
     if (!catalog.has(id)) {
@@ -589,7 +665,28 @@ export async function createProfile({ build, platform, peer }) {
         return entryOf(id).reason;
       },
       get context() {
-        return record(id).context;
+        return rendererContext(id);
+      },
+      get scopedContext() {
+        return rendererContext(id, true);
+      },
+      reviewNotes(review) {
+        const context = rendererContext(id, true);
+        if (!peer.page) throw new Error("Use dom: true to review notes");
+        return reviews.register(id, context.signal, review);
+      },
+      async runIsolated(command, review) {
+        const entry = entryOf(id);
+        if (entry.manifest.tier !== "isolated" ||
+            runtime.commandOwner(command) !== entry || typeof review !== "function")
+          throw new Error("Expected an installed isolated command and a review callback");
+        if (isolatedDecision) throw new Error("An isolated command is pending");
+        isolatedDecision = { id, command, review };
+        try {
+          await runtime.execute(command);
+        } finally {
+          isolatedDecision = undefined;
+        }
       },
       get exports() {
         return record(id).exports;
@@ -633,10 +730,13 @@ export async function createProfile({ build, platform, peer }) {
       return bridge;
     },
     get context() {
-      return record(first()).context;
+      return rendererContext(first());
+    },
+    get scopedContext() {
+      return rendererContext(first(), true);
     },
     get doc() {
-      first();
+      rendererContext(first());
       if (handle?.error) throw handle.error;
       return handle;
     },

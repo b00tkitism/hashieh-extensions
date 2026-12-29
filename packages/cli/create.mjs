@@ -2,6 +2,7 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { parseArgs } from "node:util";
+import { sdkVersion } from "./manifest.mjs";
 import { run } from "./run.mjs";
 
 const templates = new URL("./templates/", import.meta.url);
@@ -55,10 +56,10 @@ async function create(id, folder, name) {
       { flag: "wx" },
     );
   const dependencies = {
-    "@hashieh-ext/api": "1.0.0",
-    "@hashieh-ext/test-kit": "1.0.0",
+    "@hashieh-ext/api": sdkVersion,
+    "@hashieh-ext/test-kit": sdkVersion,
     "@types/node": "^22.18.0",
-    "create-hashieh-plugin": "1.0.0",
+    "create-hashieh-plugin": sdkVersion,
     "happy-dom": "^21.0.0",
     typescript: "^5.9.3",
     ...template.devDependencies,
@@ -121,7 +122,7 @@ async function create(id, folder, name) {
     id,
     name: id,
     version: "1.0.0",
-    sdkVersion: "1.0.0",
+    sdkVersion,
     tier,
     platforms: ["web", "desktop", "mobile"],
     main: "dist/renderer.js",

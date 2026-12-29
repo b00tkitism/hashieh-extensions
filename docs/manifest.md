@@ -132,7 +132,7 @@ Without `docs.multiple`, the command is left out when several notes are selected
 
 ## Published pages
 
-Plugins that a reader has installed also run on published notes, read-only. `ctx.docs.open` leads to another published note there. Other readers see the fallback text of custom blocks. `ctx.env.shared` tells the two apart. See [the context types](../packages/api/types/context.d.ts).
+A renderer the reader has approved can display a custom block on a published note. Other readers see the block's fallback text. When `ctx.env.shared` is true, render from the read-only note. The workspace's private files, collections and settings are unavailable. `ctx.docs.open` leads to another published note. See [the context types](../packages/api/types/context.d.ts) and [workspace policy](workspace-extension-policy.md).
 
 ## Activation
 
@@ -184,6 +184,8 @@ One press runs one command. AFFiNE's own shortcuts come first, then those the us
 ## Permissions
 
 `capabilities` lists what the plugin cannot work without. The user sees a description of each before installing. Every plugin can read the notes stored on the device, and the prompt says so.
+
+SDK 1.1.0 adds [separate permissions](access.md). Use `notes.read` for the [accessible note catalog](access.md#wait-for-the-available-notes). `access.read` covers workspace roles and policy. Member roles also need `members.read`. Use `grants.read` with `members.read` to inspect note access. Add `grants.manage` to request direct role changes. `docs.delete` together with `workspace.write` lets the plugin request a fresh confirmation for one trashed note. `links.read` reads publication state. Add `links.publish` to request publication, display changes or revocation and `links.copy` to ask the host to copy a public URL. For note history, combine `history.read` with `members.read`. Add `history.restore` and `workspace.write` to request a confirmed restore. For pending membership, combine `membership.read` and `members.read`. Add `membership.invite` to request email invitations or `membership.manage` for approvals, dismissals, removals and role changes. For workspace invitation links, `invites.read` shows link status. Add `invites.manage` for creation, replacement and revocation or `invites.copy` for a clipboard request. Use `inbox.read` for notification titles, sender IDs, counts and navigation in the active workspace. Add `inbox.write` to mark individual notifications read. Native mentions require `mentions.notify` and `members.read` in addition to the relevant write permission. Comment mentions also need `comments.read`. The host asks before notifying anyone. Each request still requires the corresponding account rights.
 
 `optionalCapabilities` lists what only some people need. Those start switched off. Ask when the user chooses such a feature:
 

@@ -33,6 +33,7 @@ Every member of the API is documented beside its type in
 | Manifest, IDs, slots and their props, views, menus, activation, shortcuts, permissions, translations, updates | [manifest.md](manifest.md)                          |
 | Text, keys, completions, pastes, decorations, blocks and inline tokens; mobile and input methods              | [editor.md](editor.md)                              |
 | AI generation, chat tools, reviewed edits, server support, errors by code                                     | [AI.md](../AI.md)                                   |
+| Reading roles and settings, reviewing grants, invitation links, public links or permanent deletion                                                   | [access.md](access.md)                              |
 | Network access, sockets, webhooks, retries                                                                    | [network.md](network.md)                            |
 | Keys, tokens and signing people in                                                                            | [credentials.md](credentials.md)                    |
 | Errors, failed starts, versions and `env.supports`                                                            | [errors-and-versions.md](errors-and-versions.md)    |
@@ -43,7 +44,8 @@ Every member of the API is documented beside its type in
 | The test kit                                                                                                  | [packages/test-kit](../packages/test-kit/README.md) |
 
 The [examples](../README.md#examples) are small plugins to copy, and the
-[showcase](showcase.md) tries every feature of the SDK.
+[showcase](showcase.md) demonstrates SDK 1.0.0. The [access fixture](../test/fixtures/capability-consumer.ts)
+uses the new public API in a disposable workspace.
 
 ## Limits to know first
 

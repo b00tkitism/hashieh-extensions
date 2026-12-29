@@ -103,12 +103,12 @@ function writeNotes(platform, specs, server) {
   return rest;
 }
 
-const copy = (from, to, origin) =>
-  Y.applyUpdate(
-    to,
-    Y.encodeStateAsUpdate(from, Y.encodeStateVector(to)),
-    origin,
-  );
+const copy = (from, to, origin, copies = 1) => {
+  // A repeated packet has exactly the same bytes, including deletions.
+  // Recomputing a diff for each copy would just send an empty update.
+  const packet = Y.encodeStateAsUpdate(from, Y.encodeStateVector(to));
+  for (let i = 0; i < copies; i++) Y.applyUpdate(to, packet, origin);
+};
 
 const pages = new WeakMap();
 let labs = 0;
@@ -198,6 +198,9 @@ export async function createWorkspace(options = {}) {
     throw error;
   }
   const peers = new Set();
+  // Keep the implicit IDs short for presence and distinct from every
+  // explicit account, even when a display name equals a real test ID.
+  const implicitIds = new Map();
   let closed = false;
 
   // Presence, as the server passes it between the editors that are online.
@@ -238,7 +241,7 @@ export async function createWorkspace(options = {}) {
     awareness.on("destroy", () => {
       if (peer.awareness.get(id) === awareness) peer.awareness.delete(id);
     });
-    awareness.setLocalStateField("user", { id: peer.name, name: peer.name });
+    awareness.setLocalStateField("user", { id: peer.userId, name: peer.name });
     if (!peer.online) return;
     for (const other of peers) {
       if (other === peer || !other.online) continue;
@@ -272,7 +275,9 @@ export async function createWorkspace(options = {}) {
     }
   }
 
-  async function sync() {
+  async function sync({ copies = 1 } = {}) {
+    if (!Number.isInteger(copies) || copies < 1 || copies > 16)
+      throw new RangeError("Give 1 to 16 copies per packet");
     // Allow the host to arm barriers after the local transaction.
     await Promise.resolve();
     if (closed) {
@@ -283,20 +288,21 @@ export async function createWorkspace(options = {}) {
       ({ device }) =>
         !device.localProblem() && !device.refused.server && !device.syncFailure,
     );
-    for (const { device, name } of accepted) {
-      copy(device.root, server.root, server);
-      copy(device.user, server.users.get(name), server);
+    for (const { device, subject } of accepted) {
+      copy(device.root, server.root, server, copies);
+      copy(device.user, server.users.get(subject), server, copies);
       for (const [id, { doc }] of device.stored) {
         if (!server.docs.has(id)) server.docs.set(id, new Y.Doc({ guid: id }));
-        copy(doc, server.docs.get(id), server);
+        copy(doc, server.docs.get(id), server, copies);
       }
       device.blobs.sync();
     }
-    for (const { device, name } of online) {
-      copy(server.root, device.root, server);
-      copy(server.users.get(name), device.user, server);
+    for (const { device, subject } of online) {
+      copy(server.root, device.root, server, copies);
+      copy(server.users.get(subject), device.user, server, copies);
       for (const [id, doc] of server.docs) {
-        if (!device.held.has(id)) copy(doc, device.entry(id).doc, server);
+        if (!device.held.has(id))
+          copy(doc, device.entry(id).doc, server, copies);
       }
     }
     for (const { device } of accepted) {
@@ -308,11 +314,40 @@ export async function createWorkspace(options = {}) {
     }
   }
 
-  async function editor(name) {
+  async function editor(
+    name,
+    { account, platform: clientPlatform = "web", unsupported = [], reviewChange } = {},
+  ) {
     if (closed) throw new Error("Test workspace disposed");
-    // Editors with the same name are tabs of one account.
-    if (!server.users.has(name))
-      server.users.set(name, new Y.Doc({ guid: "userdata" }));
+    if (
+      account !== undefined &&
+      (typeof account !== "string" ||
+        !/^[a-zA-Z0-9._-]{1,128}$/.test(account) ||
+        account === "local")
+    )
+      throw new Error("Invalid test account ID");
+    if (
+      !["web", "mobile", "desktop", "android", "ios"].includes(clientPlatform)
+    )
+      throw new Error("Unknown test client platform");
+    if (
+      !Array.isArray(unsupported) ||
+      Array.from(unsupported).some(
+        (feature) => typeof feature !== "string" || !feature.trim(),
+      )
+    )
+      throw new Error("Invalid unsupported feature names");
+    if (reviewChange !== undefined && typeof reviewChange !== "function")
+      throw new Error("reviewChange must be a function");
+    // Same-name editors continue to share private data by default. Explicit
+    // account IDs occupy a separate namespace, independent of display names.
+    const subject = JSON.stringify(
+      account === undefined ? ["name", name] : ["account", account],
+    );
+    if (!server.users.has(subject))
+      server.users.set(subject, new Y.Doc({ guid: "userdata" }));
+    if (account === undefined && !implicitIds.has(name))
+      implicitIds.set(name, "implicit:" + implicitIds.size);
     const device = createDevice(server);
     const body = page?.window.document.createElement("div");
     if (body) page.window.document.body.append(body);
@@ -330,7 +365,12 @@ export async function createWorkspace(options = {}) {
       http,
       search: search.host,
       worker,
-      account: ai ? "test-account" : "local",
+      account: account ?? (ai ? "test-account" : "local"),
+      subject,
+      userId: account ?? implicitIds.get(name),
+      clientPlatform,
+      unsupported: new Set(unsupported),
+      reviewChange,
       onlineListeners: new Set(),
       awareness: new Map(),
       get online() {
@@ -355,7 +395,7 @@ export async function createWorkspace(options = {}) {
       });
       // The note list arrives once the app's collection is there to see it.
       copy(server.root, device.root, server);
-      copy(server.users.get(name), device.user, server);
+      copy(server.users.get(subject), device.user, server);
       for (const [id, doc] of server.docs) {
         const state = specs.get(id)?.state;
         if (state === "missing" || state === "partial") {
@@ -403,6 +443,7 @@ export async function createWorkspace(options = {}) {
     server.root.destroy();
     server.docs.forEach((doc) => doc.destroy());
     server.users.forEach((doc) => doc.destroy());
+    implicitIds.clear();
     shares.release();
     shared?.release();
   }

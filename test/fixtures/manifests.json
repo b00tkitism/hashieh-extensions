@@ -10,12 +10,783 @@
   },
   "cases": [
     {
+      "name": "an isolated package runs only declared commands",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "requiredFeatures": ["isolated-execution"],
+        "tier": "isolated",
+        "main": "dist/program.json",
+        "contributes": {"commands":[{"id":"org.example.words.count","title":"Count"}]},
+        "capabilities": ["storage"]
+      }
+    },
+    {
+      "name": "an isolated package cannot declare a renderer",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "requiredFeatures": ["isolated-execution"],
+        "tier": "isolated",
+        "main": "dist/renderer.js",
+        "contributes": {"commands":[{"id":"org.example.words.count","title":"Count"}]}
+      },
+      "issue": "main"
+    },
+    {
+      "name": "an isolated package cannot request access to notes",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "requiredFeatures": ["isolated-execution"],
+        "tier": "isolated",
+        "main": "dist/program.json",
+        "contributes": {"commands":[{"id":"org.example.words.count","title":"Count"}]},
+        "capabilities": ["notes.read"]
+      },
+      "issue": "capabilities"
+    },
+    {
+      "name": "an isolated package requires feature support",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "requiredFeatures": ["rich-tables"],
+        "tier": "isolated",
+        "main": "dist/program.json",
+        "contributes": {"commands":[{"id":"org.example.words.count","title":"Count"}]}
+      },
+      "issue": "requiredFeatures"
+    },
+    {
+      "name": "an isolated package cannot activate on document open",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "requiredFeatures": ["isolated-execution"],
+        "tier": "isolated",
+        "main": "dist/program.json",
+        "contributes": {"commands":[{"id":"org.example.words.count","title":"Count"}]},
+        "activation": ["onDoc"]
+      },
+      "issue": "tier"
+    },
+    {
+      "name": "an isolated package must contribute a command",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "requiredFeatures": ["isolated-execution"],
+        "tier": "isolated",
+        "main": "dist/program.json",
+        "contributes": {"commands":[]}
+      },
+      "issue": "contributes"
+    },
+    {
+      "name": "a renderer cannot use an isolated program as main",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "requiredFeatures": ["isolated-execution"],
+        "tier": "stable",
+        "main": "dist/program.json",
+        "contributes": {"commands":[{"id":"org.example.words.count","title":"Count"}]}
+      },
+      "issue": "main"
+    },
+    {"name":"explicit cross-workspace read uses a narrow note approval","set":{"sdkVersion":"1.1.0","requiredFeatures":["scoped-notes","cross-workspace-notes"],"activation":["onWorkspace"],"capabilities":["notes.read","notes.scoped","workspaces.cross"],"contributes":{"commands":[{"id":"org.example.words.choose","title":"Choose notes"}]}}},
+    {"name":"cross-workspace copy can declare a native import","set":{"sdkVersion":"1.1.0","requiredFeatures":["scoped-notes","cross-workspace-notes"],"activation":["onWorkspace"],"capabilities":["notes.read","notes.scoped","workspaces.cross","workspace.write","storage","notes.export","notes.import"],"contributes":{"commands":[{"id":"org.example.words.choose","title":"Choose notes"}]}}},
+    {"name":"cross-workspace reads cannot use the broad API","set":{"sdkVersion":"1.1.0","requiredFeatures":["scoped-notes","cross-workspace-notes"],"activation":["onWorkspace"],"capabilities":["notes.read","workspaces.cross"],"contributes":{"commands":[{"id":"org.example.words.choose","title":"Choose notes"}]}},"issue":"capabilities"},
+    {"name":"cross-workspace reads need a feature floor","set":{"sdkVersion":"1.1.0","requiredFeatures":["scoped-notes"],"activation":["onWorkspace"],"capabilities":["notes.read","notes.scoped","workspaces.cross"],"contributes":{"commands":[{"id":"org.example.words.choose","title":"Choose notes"}]}},"issue":"requiredFeatures"},
+    {"name":"cross-workspace reads cannot be optional","set":{"sdkVersion":"1.1.0","optionalCapabilities":["workspaces.cross"]},"issue":"optionalCapabilities"},
+    {"name":"narrow native import requires a second workspace","set":{"sdkVersion":"1.1.0","requiredFeatures":["scoped-notes","cross-workspace-notes"],"activation":["onWorkspace"],"capabilities":["notes.read","notes.scoped","notes.import"],"contributes":{"commands":[{"id":"org.example.words.choose","title":"Choose notes"}]}},"issue":"capabilities"},
+    {"name":"explicit scoped commands use a separate activation API","set":{"sdkVersion":"1.1.0","requiredFeatures":["scoped-notes"],"activation":["onWorkspace"],"capabilities":["notes.read","notes.scoped"],"contributes":{"commands":[{"id":"org.example.words.choose","title":"Choose notes"}]}}},
+    {"name":"scoped access cannot silently become optional","set":{"sdkVersion":"1.1.0","optionalCapabilities":["notes.scoped"]},"issue":"optionalCapabilities"},
+    {"name":"scoped access requires an explicit feature floor","set":{"sdkVersion":"1.1.0","requiredFeatures":["future-api-2"],"activation":["onWorkspace"],"capabilities":["notes.read","notes.scoped"],"contributes":{"commands":[{"id":"org.example.words.choose","title":"Choose notes"}]}},"issue":"requiredFeatures"},
+    {"name":"scoped access cannot join the general command or dependency graph","set":{"sdkVersion":"1.1.0","requiredFeatures":["scoped-notes"],"activation":["onWorkspace"],"capabilities":["notes.read","notes.scoped"],"contributes":{"commands":[{"id":"org.example.words.choose","title":"Choose notes"}]},"dependencies":{"org.example.base":"^1.0.0"}},"issue":"dependencies"},
+    {"name":"scoped access excludes broad active permissions","set":{"sdkVersion":"1.1.0","requiredFeatures":["scoped-notes"],"activation":["onWorkspace"],"capabilities":["notes.read","notes.scoped","net"],"contributes":{"commands":[{"id":"org.example.words.choose","title":"Choose notes"}]}},"issue":"capabilities"},
+    {"name":"scoped access cannot receive a menu document selection","set":{"sdkVersion":"1.1.0","requiredFeatures":["scoped-notes"],"activation":["onWorkspace"],"capabilities":["notes.read","notes.scoped"],"contributes":{"commands":[{"id":"org.example.words.choose","title":"Choose notes","menus":["doc.menu"]}]}},"issue":"contributes"},
+    {
+      "name": "declared features may belong to a newer host",
+      "set": { "sdkVersion": "1.1.0", "requiredFeatures": ["rich-tables", "future-api-2"] }
+    },
+    {
+      "name": "required features need the current SDK",
+      "set": { "requiredFeatures": ["rich-tables"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "required features reject duplicate declarations",
+      "set": { "sdkVersion": "1.1.0", "requiredFeatures": ["tasks", "tasks"] },
+      "issue": "requiredFeatures"
+    },
+    {
+      "name": "a feature name cannot be a grant or formatted markup",
+      "set": { "sdkVersion": "1.1.0", "requiredFeatures": ["notes.read"] },
+      "issue": "requiredFeatures.0"
+    },
+    {
+      "name": "required features reject empty arrays",
+      "set": { "sdkVersion": "1.1.0", "requiredFeatures": [] },
+      "issue": "requiredFeatures"
+    },
+    {
+      "name": "read permissions and ask to delete with the matching contract",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "capabilities": ["access.read", "members.read", "workspace.write"],
+        "optionalCapabilities": ["docs.delete"]
+      }
+    },
+    {
+      "name": "publication grants for the matching contract",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "capabilities": ["links.read"],
+        "optionalCapabilities": ["links.publish", "links.copy"]
+      }
+    },
+    {
+      "name": "links.read needs the new SDK",
+      "set": { "capabilities": ["links.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "links.copy needs the new SDK",
+      "set": { "optionalCapabilities": ["links.copy"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "links.publish needs the new SDK",
+      "set": { "optionalCapabilities": ["links.publish"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "document grant permissions for the matching contract",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "capabilities": ["members.read", "grants.read"],
+        "optionalCapabilities": ["grants.manage"]
+      }
+    },
+    {
+      "name": "reading grants needs the new SDK",
+      "set": { "capabilities": ["grants.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "managing grants needs the new SDK",
+      "set": { "optionalCapabilities": ["grants.manage"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "invitation link permissions for the matching contract",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "capabilities": ["invites.read"],
+        "optionalCapabilities": ["invites.manage", "invites.copy"]
+      }
+    },
+    {
+      "name": "invites.read needs the new SDK",
+      "set": { "capabilities": ["invites.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "invites.manage needs the new SDK",
+      "set": { "optionalCapabilities": ["invites.manage"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "invites.copy needs the new SDK",
+      "set": { "optionalCapabilities": ["invites.copy"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "membership permissions for the matching contract",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "capabilities": ["membership.read"],
+        "optionalCapabilities": ["membership.invite", "membership.manage"]
+      }
+    },
+    {
+      "name": "membership.read needs the new SDK",
+      "set": { "capabilities": ["membership.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "membership.invite needs the new SDK",
+      "set": { "optionalCapabilities": ["membership.invite"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "membership.manage needs the new SDK",
+      "set": { "optionalCapabilities": ["membership.manage"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "page history for the matching contract",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "capabilities": ["history.read"],
+        "optionalCapabilities": ["history.restore"]
+      }
+    },
+    {
+      "name": "history.read needs the new SDK",
+      "set": { "capabilities": ["history.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "history.restore needs the new SDK",
+      "set": { "optionalCapabilities": ["history.restore"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "mentions.notify needs the new SDK",
+      "set": { "optionalCapabilities": ["mentions.notify"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "mentions.notify with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["mentions.notify"] }
+    },
+    {
+      "name": "inbox.read needs the new SDK",
+      "set": { "optionalCapabilities": ["inbox.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "inbox.read with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["inbox.read"] }
+    },
+    {
+      "name": "inbox.write needs the new SDK",
+      "set": { "optionalCapabilities": ["inbox.write"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "inbox.write with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["inbox.write"] }
+    },
+    {
+      "name": "notes.read needs the new SDK",
+      "set": { "optionalCapabilities": ["notes.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "notes.read with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["notes.read"] }
+    },
+    {
+      "name": "favorites.write needs the new SDK",
+      "set": { "optionalCapabilities": ["favorites.write"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "favorites.write with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["favorites.write"] }
+    },
+    {
+      "name": "templates.manage needs the new SDK",
+      "set": { "optionalCapabilities": ["templates.manage"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "templates.manage with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["templates.manage"] }
+    },
+    {
+      "name": "templates.read needs the new SDK",
+      "set": { "optionalCapabilities": ["templates.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "templates.read with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["templates.read"] }
+    },
+    {
+      "name": "appearance.manage needs the new SDK",
+      "set": { "optionalCapabilities": ["appearance.manage"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "appearance.manage with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["appearance.manage"] }
+    },
+    {
+      "name": "appearance.read needs the new SDK",
+      "set": { "optionalCapabilities": ["appearance.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "appearance.read with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["appearance.read"] }
+    },
+    {
+      "name": "search.provide needs the new SDK",
+      "set": { "optionalCapabilities": ["search.provide"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "search.provide with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["search.provide"] }
+    },
+    {
+      "name": "embeds.external needs the new SDK",
+      "set": { "optionalCapabilities": ["embeds.external"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "embeds.external with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["embeds.external"] }
+    },
+    {
+      "name": "editor.suggest needs the new SDK",
+      "set": { "optionalCapabilities": ["editor.suggest"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "editor.suggest with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["editor.suggest"] }
+    },
+    {
+      "name": "editor.observe needs the new SDK",
+      "set": { "optionalCapabilities": ["editor.observe"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "editor.observe with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["editor.observe"] }
+    },
+    {
+      "name": "canvas.export needs the new SDK",
+      "set": { "optionalCapabilities": ["canvas.export"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "canvas.export with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["canvas.export"] }
+    },
+    {
+      "name": "pdf.read needs the new SDK",
+      "set": { "optionalCapabilities": ["pdf.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "pdf.read with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["pdf.read"] }
+    },
+    {
+      "name": "clipboard.copy needs the new SDK",
+      "set": { "optionalCapabilities": ["clipboard.copy"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "clipboard.copy with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["clipboard.copy"] }
+    },
+    {
+      "name": "notes.export needs the new SDK",
+      "set": { "optionalCapabilities": ["notes.export"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "notes.export with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["notes.export"] }
+    },
+    {
+      "name": "notes.import needs the new SDK",
+      "set": { "optionalCapabilities": ["notes.import"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "notes.import with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["notes.import"] }
+    },
+    {
+      "name": "workbench.read needs the new SDK",
+      "set": { "optionalCapabilities": ["workbench.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "workbench.read with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["workbench.read"] }
+    },
+    {
+      "name": "workbench.navigate needs the new SDK",
+      "set": { "optionalCapabilities": ["workbench.navigate"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "workbench.navigate with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["workbench.navigate"] }
+    },
+    {
+      "name": "workbench.manage needs the new SDK",
+      "set": { "optionalCapabilities": ["workbench.manage"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "workbench.manage with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["workbench.manage"] }
+    },
+    {
+      "name": "settings.open needs the new SDK",
+      "set": { "optionalCapabilities": ["settings.open"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "settings.open with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["settings.open"] }
+    },
+    {
+      "name": "workspaces.open needs the new SDK",
+      "set": { "optionalCapabilities": ["workspaces.open"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "workspaces.open with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["workspaces.open"] }
+    },
+    {
+      "name": "workspaces.create needs the new SDK",
+      "set": { "optionalCapabilities": ["workspaces.create"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "workspaces.create with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["workspaces.create"] }
+    },
+    {
+      "name": "sync.read needs the new SDK",
+      "set": { "optionalCapabilities": ["sync.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "sync.read with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["sync.read"] }
+    },
+    {
+      "name": "sync.retry needs the new SDK",
+      "set": { "optionalCapabilities": ["sync.retry"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "sync.retry with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["sync.retry"] }
+    },
+    {
+      "name": "workspaces.profile needs the new SDK",
+      "set": { "optionalCapabilities": ["workspaces.profile"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "workspaces.profile with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["workspaces.profile"] }
+    },
+    {
+      "name": "storage.limits needs the new SDK",
+      "set": { "optionalCapabilities": ["storage.limits"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "storage.limits with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["storage.limits"] }
+    },
+    {
+      "name": "workspaces.export needs the new SDK",
+      "set": { "optionalCapabilities": ["workspaces.export"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "workspaces.export with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["workspaces.export"] }
+    },
+    {
+      "name": "workspaces.import needs the new SDK",
+      "set": { "optionalCapabilities": ["workspaces.import"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "workspaces.import with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["workspaces.import"] }
+    },
+    {
+      "name": "calendar.read needs the new SDK",
+      "set": { "optionalCapabilities": ["calendar.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "calendar.read with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["calendar.read"] }
+    },
+    {
+      "name": "shortcuts.system needs the new SDK",
+      "set": { "optionalCapabilities": ["shortcuts.system"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "shortcuts.system with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["shortcuts.system"] }
+    },
+    {
+      "name": "integrations.read needs the new SDK",
+      "set": { "optionalCapabilities": ["integrations.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "integrations.read with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["integrations.read"] }
+    },
+    {
+      "name": "integrations.sync needs the new SDK",
+      "set": { "optionalCapabilities": ["integrations.sync"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "integrations.sync with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["integrations.sync"] }
+    },
+    {
+      "name": "native.actions needs the new SDK",
+      "set": { "optionalCapabilities": ["native.actions"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "native.actions with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["native.actions"] }
+    },
+    {
+      "name": "files.shared needs the new SDK",
+      "set": { "optionalCapabilities": ["files.shared"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "files.shared with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["files.shared"] }
+    },
+    {
+      "name": "files.directory needs the new SDK",
+      "set": { "optionalCapabilities": ["files.directory"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "files.directory with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["files.directory"] }
+    },
+    {
+      "name": "ai.conversations needs the new SDK",
+      "set": { "optionalCapabilities": ["ai.conversations"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "ai.conversations with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["ai.conversations"] }
+    },
+    {
+      "name": "ai.interface needs the new SDK",
+      "set": { "optionalCapabilities": ["ai.interface"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "ai.interface with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["ai.interface"] }
+    },
+    {
+      "name": "records.read needs the new SDK",
+      "set": { "optionalCapabilities": ["records.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.read with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.read"] }
+    },
+    {
+      "name": "records.export needs the new SDK",
+      "set": { "optionalCapabilities": ["records.export"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.export with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.export"] }
+    },
+    {
+      "name": "records.write needs the new SDK",
+      "set": { "optionalCapabilities": ["records.write"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.write with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.write"] }
+    },
+    {
+      "name": "records.manage needs the new SDK",
+      "set": { "optionalCapabilities": ["records.manage"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.manage with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.manage"] }
+    },
+    {
+      "name": "records.authorize needs the new SDK",
+      "set": { "optionalCapabilities": ["records.authorize"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.authorize with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.authorize"] }
+    },
+    {
+      "name": "records.files.read needs the new SDK",
+      "set": { "optionalCapabilities": ["records.files.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.files.read with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.files.read"] }
+    },
+    {
+      "name": "records.files.write needs the new SDK",
+      "set": { "optionalCapabilities": ["records.files.write"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.files.write with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.files.write"] }
+    },
+    {
+      "name": "storage.export needs the new SDK",
+      "set": { "optionalCapabilities": ["storage.export"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "storage.export with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["storage.export"] }
+    },
+    {
+      "name": "storage.import needs the new SDK",
+      "set": { "optionalCapabilities": ["storage.import"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "storage.import with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["storage.import"] }
+    },
+    {
+      "name": "records.history needs the new SDK",
+      "set": { "optionalCapabilities": ["records.history"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.history with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.history"] }
+    },
+    {
+      "name": "records.share needs the new SDK",
+      "set": { "optionalCapabilities": ["records.share"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.share with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.share"] }
+    },
+    {
+      "name": "records.delete needs the new SDK",
+      "set": { "optionalCapabilities": ["records.delete"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.delete with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.delete"] }
+    },
+    {
+      "name": "records.drafts needs the new SDK",
+      "set": { "optionalCapabilities": ["records.drafts"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.drafts with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.drafts"] }
+    },
+    {
+      "name": "records.sync needs the new SDK",
+      "set": { "optionalCapabilities": ["records.sync"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.sync with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.sync"] }
+    },
+    {
+      "name": "records.approve needs the new SDK",
+      "set": { "optionalCapabilities": ["records.approve"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.approve with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.approve"] }
+    },
+    {
+      "name": "records.jobs needs the new SDK",
+      "set": { "optionalCapabilities": ["records.jobs"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.jobs with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.jobs"] }
+    },
+    {
+      "name": "records.connections needs the new SDK",
+      "set": { "optionalCapabilities": ["records.connections"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.connections with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.connections"] }
+    },
+    {
+      "name": "records.notify needs the new SDK",
+      "set": { "optionalCapabilities": ["records.notify"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.notify with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.notify"] }
+    },
+    {
+      "name": "records.submissions needs the new SDK",
+      "set": { "optionalCapabilities": ["records.submissions"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.submissions with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.submissions"] }
+    },
+    {
+      "name": "editor.fields needs the new SDK",
+      "set": { "optionalCapabilities": ["editor.fields"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "editor.fields with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["editor.fields"] }
+    },
+    {
+      "name": "new role data needs the new SDK",
+      "set": { "capabilities": ["access.read"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "optional deletion also needs the new SDK",
+      "set": { "optionalCapabilities": ["docs.delete"] },
+      "issue": "sdkVersion"
+    },
+    {
       "name": "the smallest manifest",
       "set": {}
     },
     {
       "name": "every field",
       "set": {
+        "sdkVersion": "1.1.0",
+        "requiredFeatures": ["document-catalog"],
         "$schema": "./node_modules/@hashieh-ext/api/affine-plugin.schema.json",
         "description": "Counts words.",
         "changelog": [

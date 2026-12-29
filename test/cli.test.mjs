@@ -23,6 +23,7 @@ import { pathToFileURL } from "node:url";
 import { unzipSync, zipSync } from "fflate";
 import { compile, packagePlugin } from "../packages/cli/build.mjs";
 import { findPackages } from "../packages/cli/catalog.mjs";
+import { sdkVersion } from "../packages/cli/manifest.mjs";
 import { publishOutput } from "../packages/cli/output.mjs";
 
 const cli = resolve("packages/cli/bin.mjs");
@@ -153,7 +154,7 @@ test("help, version and mistakes are answered without a stack", async (t) => {
   const root = await workspace(t);
   assert.match(succeed(plugin(root, "--help")).stdout, /catalog .*zip/);
   assert.match(succeed(plugin(root, "dev", "-h")).stdout, /--with/);
-  assert.equal(succeed(plugin(root, "--version")).stdout, "1.0.0\n");
+  assert.equal(succeed(plugin(root, "--version")).stdout, sdkVersion + "\n");
   assert.match(succeed(run(root, creator, "--help")).stdout, /Usage/);
   fail(plugin(root, "publish"), /Unknown command "publish".*catalog/);
   fail(plugin(root, "build", "--outt", "x"), /--outt/);
@@ -168,6 +169,24 @@ test("help, version and mistakes are answered without a stack", async (t) => {
   await writeFile(join(dir, "renderer.ts"), "export const broken = ;");
   // The author's line, not only its number.
   fail(plugin(dir, "build"), /Build failed[^]*renderer\.ts[^]*broken = ;/);
+});
+
+test("the internals starter pins the app types and the SDK together", async (t) => {
+  const root = await workspace(t);
+  succeed(run(root, creator, provider, "types", "--template", "internals"));
+  const file = (name) => readFile(join(root, "types", name)).then(JSON.parse);
+  const pkg = JSON.parse(await readFile("packages/internals/package.json"));
+  const { engines, sdkVersion: requested } = await file("affine-plugin.json");
+  const { devDependencies } = await file("package.json");
+  assert.equal(engines.affine[0], "~");
+  assert.equal(requested, sdkVersion);
+  assert.equal(pkg.version, engines.affine.slice(1) + "-sdk." + sdkVersion);
+  assert.equal(devDependencies[pkg.name], pkg.version);
+  assert.equal(
+    devDependencies["@hashieh-ext/api"],
+    pkg.dependencies["@hashieh-ext/api"],
+  );
+  assert.equal(pkg.dependencies["@hashieh-ext/api"], sdkVersion);
 });
 
 test("a new plugin can run dev, pack and release in any order", async (t) => {

@@ -20,7 +20,7 @@ ENV HOST=0.0.0.0 PORT=8789 MARKET_DATA=/data
 COPY --from=build /src/node_modules/semver/ node_modules/semver/
 COPY --from=build /src/node_modules/zod/ node_modules/zod/
 COPY --from=build /src/node_modules/fflate/ node_modules/fflate/
-COPY --from=build /src/packages/cli/catalog.mjs /src/packages/cli/manifest.mjs node_modules/create-hashieh-plugin/
+COPY --from=build /src/packages/cli/catalog.mjs /src/packages/cli/manifest.mjs /src/packages/cli/isolated.mjs node_modules/create-hashieh-plugin/
 COPY --from=build /src/marketplace/catalog/ catalog/
 COPY marketplace/server.mjs ./
 COPY marketplace/public/ public/

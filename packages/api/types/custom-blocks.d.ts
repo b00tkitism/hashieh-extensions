@@ -1,3 +1,4 @@
+import type { RecordType } from "./structured-records.js";
 import type { Disposable, Json } from "./common.js";
 import type { DatabaseColumnSpec, DatabaseViewSpec } from "./database.js";
 import type { Mount } from "./mount.js";
@@ -89,6 +90,8 @@ export interface FileViewerProps {
 }
 /** Only available inside synchronous configure(). Views may mount before activation. */
 export interface ConfigureHost {
+  /** Declare a stable type synchronously. Workspace installation is a separate, authorized action. */
+  registerRecordType(spec: RecordType): void;
   /**
    * Adds a block type. The host gives each block what native blocks have: a
    * click or an arrow key selects it, Backspace, Delete, cut, copy, paste,

@@ -18,6 +18,158 @@ export type Capability =
   | "ai.generate"
   /** Offer tools to AFFiNE chat. */
   | "ai.tools"
+  /** Read workspace settings, roles and permitted actions. Seeing other members also requires members.read. */
+  | "access.read"
+  /** Ask to permanently delete a note in Trash. Each deletion requires your confirmation. */
+  | "docs.delete"
+  /** Read publication status and list published notes in the current workspace. */
+  | "links.read"
+  /** Ask you to publish a note, change its public display mode or revoke its link. */
+  | "links.publish"
+  /** Ask you to copy a published note link to the clipboard. */
+  | "links.copy"
+  /** Read who can use a note, their document permissions and the applicable defaults. */
+  | "grants.read"
+  /** Ask you to grant, change or remove direct access to one note. */
+  | "grants.manage"
+  /** See whether a workspace invitation link is active and when it expires. */
+  | "invites.read"
+  /** Ask you to create, replace or revoke a workspace invitation link. */
+  | "invites.manage"
+  /** Ask you to copy a workspace invitation link to the clipboard. */
+  | "invites.copy"
+  /** Read pending workspace invitations and requests to join, including names, roles and dates. */
+  | "membership.read"
+  /** Ask you to confirm each invitation before sending it to one email address. */
+  | "membership.invite"
+  /** Ask you each time before approving or declining a request, cancelling an invitation, removing a member or changing a role. */
+  | "membership.manage"
+  /** See earlier content and its authors, open read-only previews and compare versions. */
+  | "history.read"
+  /** Ask you each time before restoring an earlier note for everyone with access. */
+  | "history.restore"
+  /** Ask for your approval each time it receives a file showing all or part of a whiteboard, including frame and group contents. */
+  | "canvas.export"
+  /** Read the current page, region and selected text in an open PDF, with separate write permission required for annotations. */
+  | "pdf.read"
+  /** Ask each time to copy blocks or your selection to the system clipboard, including formatting, references and attached files. */
+  | "clipboard.copy"
+  /** Ask each time to print a page or save a PDF, image or archive to a destination you choose on this device. */
+  | "notes.export"
+  /** Ask for your approval each time it creates notes in this workspace from an archive you select. */
+  | "notes.import"
+  /** See which workspace panels are open and how views are arranged. */
+  | "workbench.read"
+  /** Open workspace pages and show or hide sidebars. */
+  | "workbench.navigate"
+  /** Focus, move, split or resize workspace views and ask before closing them. */
+  | "workbench.manage"
+  /** Open approved app settings and show sections for this extension’s own preferences. */
+  | "settings.open"
+  /** Request a workspace choice and ask before switching to it. */
+  | "workspaces.open"
+  /** Ask you to create an empty workspace on this device or a server you choose. */
+  | "workspaces.create"
+  /** Read connection, pending changes and delivery status for this workspace and authorized notes. */
+  | "sync.read"
+  /** Ask you before retrying an approved note save or refreshing workspace synchronization. */
+  | "sync.retry"
+  /** Read the current workspace name, icon, ownership and effective settings. */
+  | "workspaces.profile"
+  /** Read storage usage, capacity and attachment limits for your account and the current workspace. */
+  | "storage.limits"
+  /** Ask each time to save a full local backup, including files, trash and extension records, to a destination you choose. */
+  | "workspaces.export"
+  /** Ask you to choose and approve each backup import or archive recovery into a new local workspace. */
+  | "workspaces.import"
+  /** Read enabled calendar names and busy times while keeping event names, guests and locations private. */
+  | "calendar.read"
+  /** Ask you to approve each new or changed keyboard shortcut that runs a command from any app while this workspace stays open. */
+  | "shortcuts.system"
+  /** Check whether a supported service is connected to this workspace while keeping credentials in the app. */
+  | "integrations.read"
+  /** Ask to retrieve material from a connected service for you to review and select before any notes change. */
+  | "integrations.sync"
+  /** Request approval for each app link, shortcut, tray command or badge, with confirmation before links and launcher shortcuts run. */
+  | "native.actions"
+  /** Ask you to approve access to one file you sent to the app through the Android share sheet. */
+  | "files.shared"
+  /** Read and watch files in a folder you choose across sessions until you turn off access and the app forgets the extension’s saved folders. */
+  | "files.directory"
+  /** Read chat text you select and approve, reopen that chat and learn when it opens, closes or changes. */
+  | "ai.conversations"
+  /** Offer context, draft text and previews in chat so you can choose what to add and what to send. */
+  | "ai.interface"
+  /** Read records of this extension that you can access in the open workspace. */
+  | "records.read"
+  /** Export this extension’s records, references and files from the open workspace after your approval. */
+  | "records.export"
+  /** Create and edit records of this extension within your workspace permissions. */
+  | "records.write"
+  /** Set the fields and validation rules for this extension in the current workspace. */
+  | "records.manage"
+  /** Review and change access to this extension’s shared records with a workspace administrator’s confirmation. */
+  | "records.authorize"
+  /** Read files attached to the record fields you can view. */
+  | "records.files.read"
+  /** Save files for attachment to records you are allowed to edit. */
+  | "records.files.write"
+  /** Save selected data owned by this extension to an archive after your approval. */
+  | "storage.export"
+  /** Ask to restore missing entries from a selected archive to this extension. */
+  | "storage.import"
+  /** Read permitted earlier record values and the accounts that changed them. */
+  | "records.history"
+  /** Share or remove approved record views for people with access. */
+  | "records.share"
+  /** Remove approved records and their attached files after you review each deletion. */
+  | "records.delete"
+  /** Keep pending record edits for this account on this device until you review or discard them. */
+  | "records.drafts"
+  /** Save reviewed synchronization positions and link authorized records to external identifiers. */
+  | "records.sync"
+  /** Propose record changes or review requests from other members and confirm each decision here. */
+  | "records.approve"
+  /** Review scheduled actions that can read or change records while all your devices are offline. */
+  | "records.jobs"
+  /** Review connections to services approved for this workspace and choose which record fields they can use. */
+  | "records.connections"
+  /** Allow reviewed record alerts for members who choose to receive them. */
+  | "records.notify"
+  /** Review and manage external submission endpoints that create records on your behalf. */
+  | "records.submissions"
+  /** Read title, table cell and database cell text as you type to suggest changes that still require write permission. */
+  | "editor.fields"
+  /** See which notes are open in editors and previews, their view modes and which one has focus. */
+  | "editor.observe"
+  /** Read potentially private mention and link searches as you type and suggest items to insert. */
+  | "editor.suggest"
+  /** Ask you to review the address and approve each new or changed website preview. */
+  | "embeds.external"
+  /** See what you type in global search and offer results, previews, filters and actions. */
+  | "search.provide"
+  /** See your personal display settings across all your workspaces. */
+  | "appearance.read"
+  /** Ask before changing personal display settings across all your workspaces. */
+  | "appearance.manage"
+  /** See your personal template selections and automatic use in this workspace. */
+  | "templates.read"
+  /** Ask you before changing your personal page or journal template settings. */
+  | "templates.manage"
+  /** Add, remove and reorder items in your personal favorites. */
+  | "favorites.write"
+  /** Allow only approved notes and actions for up to 15 minutes or until you switch this permission off. */
+  | "notes.scoped"
+  /** Read only notes you choose in another workspace for up to 15 minutes and ask before copying a note or its files here. */
+  | "workspaces.cross"
+  /** Read the titles, tags, properties and favorite status of notes available to you. */
+  | "notes.read"
+  /** Ask you before inserting a mention and notifying a member in a note or comment. */
+  | "mentions.notify"
+  /** Read notifications and unread counts for the active account in this workspace. */
+  | "inbox.read"
+  /** Mark individual notifications as read on all your devices. */
+  | "inbox.write"
   /** See the names and pictures of the other members of a workspace. */
   | "members.read"
   /** Read the comments on notes. */
@@ -140,7 +292,10 @@ export interface Manifest {
    */
   publisherKey?: string;
   version: string;
-  sdkVersion: "1.0.0";
+  sdkVersion: "1.0.0" | "1.1.0";
+  /** SDK 1.1.0. Required host API features, distinct from permissions.
+   * Clients missing any keep the release off and preserve shared content. */
+  requiredFeatures?: string[];
   /**
    * The format of the saved settings, 1 by default. Versions of the plugin with
    * the same number share their settings. Raise it only when an older version
@@ -150,8 +305,9 @@ export interface Manifest {
    */
   settingsVersion?: number;
   engines?: { affine: string };
-  tier: "stable" | "internals";
-  main: "dist/renderer.js";
+  /** The isolated tier only accepts a typed JSON program. See IsolatedManifest. */
+  tier: "stable" | "internals" | "isolated";
+  main: "dist/renderer.js" | "dist/program.json";
   platforms: Platform[];
   /** The plugin does not work without these. */
   capabilities?: Capability[];

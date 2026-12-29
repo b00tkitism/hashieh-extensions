@@ -1,7 +1,7 @@
 import semver from "semver";
 import { z } from "zod";
 
-export const sdkVersion = "1.0.0";
+export const sdkVersion = "1.1.0";
 
 // Match the host's manifest contract without importing an AFFiNE checkout.
 // Validate the parsed input but keep the author's original bytes for the ZIP.
@@ -115,6 +115,82 @@ const capability = oneOf("capability", [
   "net",
   "ai.generate",
   "ai.tools",
+  "access.read",
+  "docs.delete",
+  "links.read",
+  "links.publish",
+  "links.copy",
+  "grants.read",
+  "grants.manage",
+  "invites.read",
+  "invites.manage",
+  "invites.copy",
+  "membership.read",
+  "membership.invite",
+  "membership.manage",
+  "history.read",
+  "history.restore",
+  "canvas.export",
+  "pdf.read",
+  "clipboard.copy",
+  "notes.export",
+  "notes.import",
+  "workbench.read",
+  "workbench.navigate",
+  "workbench.manage",
+  "settings.open",
+  "workspaces.open",
+  "workspaces.create",
+  "sync.read",
+  "sync.retry",
+  "workspaces.profile",
+  "storage.limits",
+  "workspaces.export",
+  "workspaces.import",
+  "calendar.read",
+  "shortcuts.system",
+  "integrations.read",
+  "integrations.sync",
+  "native.actions",
+  "files.shared",
+  "files.directory",
+  "ai.conversations",
+  "ai.interface",
+  "records.read",
+  "records.export",
+  "records.write",
+  "records.manage",
+  "records.authorize",
+  "records.files.read",
+  "records.files.write",
+  "storage.export",
+  "storage.import",
+  "records.history",
+  "records.share",
+  "records.delete",
+  "records.drafts",
+  "records.sync",
+  "records.approve",
+  "records.jobs",
+  "records.connections",
+  "records.notify",
+  "records.submissions",
+  "editor.fields",
+  "editor.observe",
+  "editor.suggest",
+  "embeds.external",
+  "search.provide",
+  "appearance.read",
+  "appearance.manage",
+  "templates.read",
+  "templates.manage",
+  "favorites.write",
+  "notes.scoped",
+  "workspaces.cross",
+  "notes.read",
+  "mentions.notify",
+  "inbox.read",
+  "inbox.write",
   "members.read",
   "comments.read",
   "comments.write",
@@ -374,11 +450,17 @@ const schema = object({
     )
     .optional(),
   version: z.string().refine(isVersion, "Invalid version"),
-  sdkVersion: z.literal(sdkVersion),
+  sdkVersion: z.enum(["1.0.0", sdkVersion]),
+  requiredFeatures: z
+    .array(z.string().max(64).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/))
+    .min(1)
+    .max(128)
+    .refine(isUnique, "Duplicate required feature")
+    .optional(),
   settingsVersion: z.number().int().positive().optional(),
   engines: object({ affine: range }).optional(),
-  tier: oneOf("tier", ["stable", "internals"]),
-  main: z.literal("dist/renderer.js"),
+  tier: oneOf("tier", ["stable", "internals", "isolated"]),
+  main: z.enum(["dist/renderer.js", "dist/program.json"]),
   activation: z
     .array(
       z
@@ -449,6 +531,145 @@ function relations(input, report) {
   const contributes = fields(input.contributes);
   const capabilities = strings(input.capabilities);
   const optional = strings(input.optionalCapabilities);
+  if ((input.tier === "isolated") !== (input.main === "dist/program.json"))
+    report(["main"], "Isolated packages use dist/program.json and never a renderer");
+  if (input.tier === "isolated") {
+    if (input.sdkVersion !== "1.1.0")
+      report(["sdkVersion"], "Isolated programs require SDK 1.1.0");
+    if (!strings(input.requiredFeatures).includes("isolated-execution"))
+      report(["requiredFeatures"], "Declare isolated-execution");
+    if (capabilities.length > 1 || capabilities.some(key => key !== "storage"))
+      report(["capabilities"], "An isolated program can request only private storage");
+    if (strings(input.activation).length || input.hosts || input.icon || input.locales ||
+        input.lazyAssets || input.settingsVersion !== undefined ||
+        Object.keys(fields(input.dependencies)).length || input.optionalDependencies ||
+        input.optionalCapabilities)
+      report(["tier"], "An isolated program only runs its declared commands");
+    const { commands } = contributes;
+    if (!Array.isArray(commands) || !commands.length || commands.length > 16 ||
+        contributes.settings ||
+        ["views","slots","aiTools","inlineAttributes","blockFlavours"].some(name => contributes[name]?.length) ||
+        commands.some(command => !isObject(command) || command.id?.length > 200 ||
+          typeof command.title !== "string" ||
+          /[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(command.title) ||
+          Object.keys(command).some(name => name !== "id" && name !== "title")))
+      report(["contributes"], "Declare one to sixteen commands with id and title only");
+  }
+  if (input.sdkVersion === "1.0.0" && input.requiredFeatures !== undefined) {
+    report(["sdkVersion"], "Required features need SDK 1.1.0");
+  }
+  if (optional.includes("workspaces.cross"))
+    report(["optionalCapabilities"], "Choose cross-workspace access explicitly");
+  if (capabilities.includes("workspaces.cross")) {
+    if (!capabilities.includes("notes.scoped"))
+      report(["capabilities"], "Cross-workspace access requires scoped notes");
+    if (!strings(input.requiredFeatures).includes("cross-workspace-notes"))
+      report(["requiredFeatures"], "Declare cross-workspace-notes");
+  }
+  if (optional.includes("notes.scoped"))
+    report(["optionalCapabilities"], "A scoped package must always require notes.scoped");
+  if (capabilities.includes("notes.scoped")) {
+    const allowed = new Set(["notes.scoped","notes.read","workspace.write","storage","notes.export","links.read","links.publish","members.read","grants.read","grants.manage"]);
+    if (capabilities.includes("workspaces.cross")) {
+      allowed.add("workspaces.cross");
+      allowed.add("notes.import");
+    }
+    if (input.tier !== "stable") report(["tier"], "Only stable packages may use scoped notes");
+    if (input.sdkVersion !== "1.1.0") report(["sdkVersion"], "Scoped notes require SDK 1.1.0");
+    if (!strings(input.requiredFeatures).includes("scoped-notes"))
+      report(["requiredFeatures"], "Declare scoped-notes");
+    if (!capabilities.includes("notes.read") || capabilities.some(key => !allowed.has(key)))
+      report(["capabilities"], "Scoped notes require notes.read and only support note actions");
+    if (input.optionalCapabilities)
+      report(["optionalCapabilities"], "All scoped data permissions must be explicit");
+    if (Object.keys(fields(input.dependencies)).length || input.optionalDependencies)
+      report(["dependencies"], "Scoped packages cannot use dependencies");
+    if (strings(input.activation).some(name => name !== "onWorkspace" && !name.startsWith("onCommand:")))
+      report(["activation"], "Activate on a workspace or a declared command");
+    const { commands } = contributes;
+    if (input.settingsVersion !== undefined || !Array.isArray(commands) || !commands.length || commands.length > 16 ||
+        contributes.settings ||
+        ["views","slots","aiTools","inlineAttributes","blockFlavours"].some(name => contributes[name]?.length) ||
+        commands.some(command => !isObject(command) || command.id?.length > 200 ||
+          typeof command.title !== "string" ||
+          /[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(command.title) ||
+          Object.keys(command).some(name => name !== "id" && name !== "title")))
+      report(["contributes"], "Declare one to sixteen commands with id and title only");
+  }
+  if (
+    input.sdkVersion === "1.0.0" &&
+    [...capabilities, ...optional].some(
+      (permission) =>
+        permission === "access.read" ||
+        permission === "docs.delete" ||
+        permission.startsWith("links.") ||
+        permission.startsWith("grants.") ||
+        permission.startsWith("invites.") ||
+        permission.startsWith("membership.") ||
+        permission === "mentions.notify" ||
+        permission === "inbox.read" ||
+        permission === "inbox.write" ||
+        permission === "notes.read" ||
+        permission === "favorites.write" ||
+        permission === "templates.manage" ||
+        permission === "templates.read" ||
+        permission === "appearance.manage" ||
+        permission === "appearance.read" ||
+        permission === "search.provide" ||
+        permission === "embeds.external" ||
+        permission === "editor.suggest" ||
+        permission === "editor.observe" ||
+        permission === "canvas.export" ||
+        permission === "pdf.read" ||
+        permission === "clipboard.copy" ||
+        permission === "notes.export" ||
+        permission === "notes.import" ||
+        permission === "workbench.read" ||
+        permission === "workbench.navigate" ||
+        permission === "workbench.manage" ||
+        permission === "settings.open" ||
+        permission === "workspaces.open" ||
+        permission === "workspaces.create" ||
+        permission === "sync.read" ||
+        permission === "sync.retry" ||
+        permission === "workspaces.profile" ||
+        permission === "storage.limits" ||
+        permission === "workspaces.export" ||
+        permission === "workspaces.import" ||
+        permission === "calendar.read" ||
+        permission === "shortcuts.system" ||
+        permission === "integrations.read" ||
+        permission === "integrations.sync" ||
+        permission === "native.actions" ||
+        permission === "files.shared" ||
+        permission === "files.directory" ||
+        permission === "ai.conversations" ||
+        permission === "ai.interface" ||
+        permission === "records.read" ||
+        permission === "records.export" ||
+        permission === "records.write" ||
+        permission === "records.manage" ||
+        permission === "records.authorize" ||
+        permission === "records.files.read" ||
+        permission === "records.files.write" ||
+        permission === "storage.export" ||
+        permission === "storage.import" ||
+        permission === "records.history" ||
+        permission === "records.share" ||
+        permission === "records.delete" ||
+        permission === "records.drafts" ||
+        permission === "records.sync" ||
+        permission === "records.approve" ||
+        permission === "records.jobs" ||
+        permission === "records.connections" ||
+        permission === "records.notify" ||
+        permission === "records.submissions" ||
+        permission === "editor.fields" ||
+        permission.startsWith("history."),
+    )
+  ) {
+    report(["sdkVersion"], "These permissions require SDK 1.1.0");
+  }
   if (input.tier === "internals" && !input.engines) {
     report(["engines"], "Internals require engines.affine");
   }

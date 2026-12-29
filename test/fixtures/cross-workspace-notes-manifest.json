@@ -1,0 +1,37 @@
+{
+  "id": "org.example.scoped-notes",
+  "name": "Scoped notes example",
+  "version": "1.0.0",
+  "sdkVersion": "1.1.0",
+  "tier": "stable",
+  "requiredFeatures": [
+    "scoped-notes",
+    "cross-workspace-notes"
+  ],
+  "main": "dist/renderer.js",
+  "platforms": [
+    "desktop",
+    "mobile",
+    "web"
+  ],
+  "activation": [
+    "onWorkspace"
+  ],
+  "capabilities": [
+    "notes.scoped",
+    "notes.read",
+    "workspaces.cross",
+    "workspace.write",
+    "notes.export",
+    "notes.import",
+    "storage"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "org.example.scoped-notes.approve",
+        "title": "Choose notes"
+      }
+    ]
+  }
+}

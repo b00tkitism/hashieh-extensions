@@ -326,11 +326,23 @@ if (bump) {
   }
   const manifest = "packages/internals/package.json";
   const m = JSON.parse(await readFile(manifest));
-  if (m.version !== pkg.version) {
+  const version = `${pkg.version}-sdk.${sdkVersion}`;
+  if (m.version !== version) {
     await writeFile(
       manifest,
-      JSON.stringify({ ...m, version: pkg.version }, null, 2) + "\n",
+      JSON.stringify({ ...m, version }, null, 2) + "\n",
     );
+  }
+  const starter = "packages/cli/templates/internals/template.json";
+  const template = JSON.parse(await readFile(starter));
+  const engine = `~${pkg.version}`;
+  if (
+    template.devDependencies[m.name] !== version ||
+    template.manifest.engines.affine !== engine
+  ) {
+    template.devDependencies[m.name] = version;
+    template.manifest.engines.affine = engine;
+    await writeFile(starter, JSON.stringify(template, null, 2) + "\n");
   }
 }
 console.log(

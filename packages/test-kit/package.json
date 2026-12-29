@@ -1,6 +1,6 @@
 {
   "name": "@hashieh-ext/test-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Test AFFiNE plugins in Node against the real extension host",
   "type": "module",
   "exports": {
@@ -15,7 +15,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@hashieh-ext/api": "1.0.0",
+    "@hashieh-ext/api": "1.1.0",
     "dom-accessibility-api": "0.7.1",
     "fake-indexeddb": "6.2.4",
     "yjs": "13.6.21"

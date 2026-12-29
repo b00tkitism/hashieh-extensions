@@ -1,4 +1,90 @@
 import type { Disposable, Workspace } from "./common.js";
+import type { User } from "./organisation.js";
+
+export type WorkspaceRole = "owner" | "admin" | "collaborator" | "external";
+
+export type WorkspaceAction =
+  | "read"
+  | "readMembers"
+  | "manageMembers"
+  | "manageAdministrators"
+  | "manageFiles"
+  | "uploadFiles"
+  | "useAI"
+  | "createDoc"
+  | "deleteWorkspace"
+  | "readOrganization"
+  | "manageBilling"
+  | "preview"
+  | "createProperties"
+  | "deleteProperties"
+  | "readProperties"
+  | "updateProperties"
+  | "readSettings"
+  | "updateSettings"
+  | "sync"
+  | "transferOwnership";
+
+export interface MemberRole extends User {
+  role: WorkspaceRole;
+}
+
+/** The workspace switches after server defaults, independent of anyone's
+ * plan, provider availability, individual permissions or extension grants. */
+export interface WorkspacePolicy {
+  publicSharing: boolean;
+  ai: boolean;
+  urlPreview: boolean;
+}
+
+/**
+ * Current cloud workspace only. Check supports("workspace-policy") for policy
+ * methods and supports("workspace-roles") for role methods.
+ * No stored answers, offline fallback or implicit permission to perform an
+ * action. The server checks rights for each request. Clear any displayed
+ * data on access loss, workspace change or disposal.
+ */
+export interface AccessControl {
+  /** Requires access.read and permission to read settings. Reads online. */
+  policy(
+    ws: Workspace,
+    options?: { signal?: AbortSignal },
+  ): Promise<WorkspacePolicy>;
+  /** Invalidation only. Refresh even after reconnects or access changes.
+   * The same disposal rules apply as for onDidChangeRoles. */
+  onDidChangePolicy(ws: Workspace, fn: () => void): Disposable;
+  /** Opens the owner's native workspace settings. Never changes a switch.
+   * Requires access.read plus the current owner's settings permissions.
+   * Resolves on opening. If settings are already open, rejects with busy. */
+  openPolicySettings(
+    ws: Workspace,
+    options?: { signal?: AbortSignal },
+  ): Promise<void>;
+  /** Requires access.read. Only actions explicitly allowed by the server. */
+  workspace(
+    ws: Workspace,
+    options?: { signal?: AbortSignal },
+  ): Promise<{
+    role: WorkspaceRole;
+    allowed: WorkspaceAction[];
+  }>;
+  /**
+   * Requires access.read, members.read and permission to see members.
+   * One page of joined members. No email, invitation or total count.
+   * Limit 1–100, default 50. Use nextOffset until it is absent.
+   * Restart pagination when membership changes because offsets can shift.
+   */
+  members(
+    ws: Workspace,
+    options?: { offset?: number; limit?: number; signal?: AbortSignal },
+  ): Promise<{ items: MemberRole[]; nextOffset?: number }>;
+  /**
+   * Same grants as members. Invalidation only, including after reconnects.
+   * Read again to learn what changed. Stops on account or workspace change,
+   * revocation, terminal connection failure or plugin disposal.
+   */
+  onDidChangeRoles(ws: Workspace, fn: () => void): Disposable;
+}
 
 /**
  * What the current account may do with a note.

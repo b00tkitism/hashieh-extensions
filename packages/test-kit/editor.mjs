@@ -102,7 +102,7 @@ export function createEditor({ peer, client, view, server, connectivity }) {
       await client.evict(() => {
         // Only what the server has can be loaded again.
         view.reset(server.root);
-        device.evict(server.users.get(peer.name));
+        device.evict(server.users.get(peer.subject));
       });
     },
     /** Bytes that notes, files and plugin databases take on this device. */
@@ -122,9 +122,14 @@ export function createEditor({ peer, client, view, server, connectivity }) {
 
   return {
     name: peer.name,
+    account: peer.account,
+    platform: peer.clientPlatform,
     dispose: () => peer.dispose(),
     get context() {
       return client.context;
+    },
+    get scopedContext() {
+      return client.scopedContext;
     },
     get doc() {
       return client.doc;

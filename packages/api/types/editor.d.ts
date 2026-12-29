@@ -1,6 +1,10 @@
 import type { Selection } from "./commands.js";
-import type { Disposable } from "./common.js";
+import type { Disposable, WorkspaceInfo } from "./common.js";
 import type { DocHandle } from "./docs.js";
+import type { EditingContextOptions } from "./editing-contexts.js";
+import type { EditorInstance, EditorUpdate } from "./editor-instances.js";
+import type { EditorSuggestionGroup } from "./editor-suggestions.js";
+import type { NativeBlockExtra } from "./native-block-extras.js";
 
 export type DecorationTone =
   | "accent"
@@ -74,6 +78,17 @@ export interface EditorUI {
   registerBlockMarkers(
     command: string,
   ): Disposable & { set(docId: string, blockIds: string[]): void };
+  /**
+   * Show plain text, badges and buttons around native page blocks. Requires
+   * notes.read and, if any action has editor.write, workspace.write. One set of
+   * up to 128 distinct blocks per note. Dispose it before replacing it.
+   * Check env.supports("native-block-extras").
+   */
+  registerBlockExtras(
+    workspace: WorkspaceInfo,
+    docId: string,
+    extras: readonly NativeBlockExtra[],
+  ): Promise<Disposable>;
 }
 
 /** Text in a block, in UTF-16 units. */
@@ -204,14 +219,29 @@ type TransferAnswer =
   | Promise<TransferEdit | undefined | void>;
 
 /**
- * Input in the notes, in pages and on canvases. Titles, panels and fields
- * inside blocks are not included. Everything ends when the plugin stops.
- * Available with `env.supports("editor-input")`.
- *
- * All but `onKeyDown` and `setInputMode` need the capability "workspace.write"
- * and do nothing in a note that the user cannot edit.
+ * Input in pages and on canvases. Everything ends when the extension stops.
+ * The original editor-input hooks cover note content. Their write operations
+ * require workspace.write. See the separate feature checks below for fields,
+ * editor events and grouped suggestions.
  */
 export interface Editor {
+  /** Apply helpers to the chosen native title and cell fields. */
+  registerEditingContext(options: EditingContextOptions): Disposable;
+  /** Requires editor-lifecycle, editor.observe and notes.read. Up to 128
+   * mounted editors in this window. Cloud workspaces need live access. */
+  instances(
+    ws: WorkspaceInfo, options?: { signal?: AbortSignal },
+  ): Promise<EditorInstance[]>;
+  /** Same permissions as instances(). Sends an initial snapshot and coalesces
+   * related changes. Stop on disposal, aborted signal, grant or account change. */
+  watchInstances(
+    ws: WorkspaceInfo,
+    listener: (event: EditorUpdate) => void,
+    options?: { signal?: AbortSignal },
+  ): Disposable;
+  /** Check env.supports("editor-suggestions"). Needs editor.suggest,
+   * notes.read and workspace.write. The host owns the picker and its triggers. */
+  registerSuggestionGroup(group: EditorSuggestionGroup): Disposable;
   /**
    * Called for a key in a note before the editor and the app use it. Return
    * `true` to use the key up, at once and not from a promise. Then neither other

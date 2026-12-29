@@ -81,6 +81,12 @@ export interface TagService {
 }
 
 export type WorkspacePropertyType =
+  | "person"
+  | "select"
+  | "multiSelect"
+  | "dateRange"
+  | "duration"
+  | "url"
   | "tags"
   | "text"
   | "number"

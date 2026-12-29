@@ -10,6 +10,27 @@ export type TextStyle = {
   code?: boolean;
   link?: string | null;
 };
+/** Native page blocks added by the "native-blocks" feature. */
+export type CalloutColor =
+  | "default" | "red" | "orange" | "yellow" | "green"
+  | "teal" | "blue" | "purple" | "grey";
+export type NativePageBlock =
+  | {
+      flavour: "affine:callout";
+      /** Convenience for a first child paragraph. Edit that child afterwards.
+       * With no text or children the callout starts with an empty paragraph. */
+      text?: string;
+      props?: {
+        icon?: { type: "emoji"; unicode: string };
+        backgroundColorName?: CalloutColor;
+      };
+    }
+  | {
+      flavour: "affine:latex";
+      /** A nonblank equation up to 10,000 UTF-16 units. */
+      props: { latex: string };
+    };
+
 type CardStyle = "vertical" | "horizontal" | "list" | "cube";
 /**
  * Blocks that a plugin can put into a note. Those from "affine:divider" on need
@@ -21,6 +42,7 @@ type CardStyle = "vertical" | "horizontal" | "list" | "cube";
  * Notes and things on the canvas must exist, or this throws "not_found".
  */
 export type NewBlock =
+  | NativePageBlock
   | ({ text?: string } & (
       | {
           flavour: "affine:paragraph";
@@ -104,9 +126,11 @@ export type NewBlock =
       props?: NewDatabase;
     };
 type PropsOf<T> = T extends { props?: infer P } ? Partial<NonNullable<P>> : never;
-export type BlockPatch = PropsOf<
-  Exclude<NewBlock, { flavour: "affine:database" }>
+type ExistingBlockPatch = PropsOf<
+  Exclude<NewBlock, NativePageBlock | { flavour: "affine:database" }>
 >;
+export type NativeBlockPatch = PropsOf<NativePageBlock>;
+export type BlockPatch = ExistingBlockPatch | NativeBlockPatch;
 export interface TextRun {
   insert: Json;
   attributes?: Record<string, Json>;
@@ -196,7 +220,11 @@ export interface DocBlocks {
    */
   insertBlock(parent: string, block: NewBlock, before?: string): string;
   /** Changes the given props. The others stay as they are. */
-  updateBlock(id: string, patch: BlockPatch): void;
+  updateBlock(id: string, patch: ExistingBlockPatch): void;
+  /** Callouts and equations require `native-blocks`. Pass the unmodified
+   * block snapshot you read. Only fields in the patch are compared. A change
+   * there throws `stale`, leaving the block untouched. */
+  updateBlock(id: string, patch: NativeBlockPatch, expected: Block): void;
   /**
    * The rows, columns and views of a block with the flavour "affine:database".
    * Needs `env.supports("databases")`.

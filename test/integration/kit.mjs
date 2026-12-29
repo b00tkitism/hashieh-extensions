@@ -18,6 +18,7 @@ import "./kit-reads.mjs";
 import "./kit-storage.mjs";
 import "./kit-session.mjs";
 import "./kit-simulators.mjs";
+import "./kit-scenarios.mjs";
 import "./kit-tasks.mjs";
 import "./kit-tools.mjs";
 import "./kit-undo.mjs";

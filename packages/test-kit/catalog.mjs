@@ -22,7 +22,13 @@ function toBytes(file, contents) {
  * A release as the fixture server lists and serves it. Built code reads the
  * shared modules of the host from the global named `shared`.
  */
-export function publish({ manifest, create, files = {} }, shared) {
+export function publish({ manifest, create, createScoped, files = {} }, shared) {
+  const scoped = manifest.capabilities?.includes("notes.scoped");
+  if (createScoped && (!scoped || create))
+    throw new Error("createScoped() requires notes.scoped and no create()");
+  if (create && scoped)
+    throw new Error("Use createScoped() for a notes.scoped release");
+  const factory = createScoped ?? create;
   const served = {
     [manifestFile]: Buffer.from(JSON.stringify(manifest)),
   };
@@ -34,7 +40,11 @@ export function publish({ manifest, create, files = {} }, shared) {
     }
     served[file] = toBytes(file, contents);
   }
-  if (create) {
+  const isolated = manifest.tier === "isolated";
+  if (isolated) {
+    if (factory || !served["dist/program.json"] || Object.keys(served).length !== 2)
+      throw new Error("An isolated release only accepts files['dist/program.json']");
+  } else if (factory) {
     // Unique, so that the host's integrity check names this factory.
     served[renderer] = Buffer.from(`// Test fixture ${crypto.randomUUID()}`);
   } else if (!served[renderer]) {
@@ -42,6 +52,7 @@ export function publish({ manifest, create, files = {} }, shared) {
   }
   const entry = {
     id: manifest.id,
+    ...(manifest.requiredFeatures && { requiredFeatures: manifest.requiredFeatures }),
     files: Object.fromEntries(
       Object.entries(served).map(([file, bytes]) => [file, digest(bytes)]),
     ),
@@ -50,8 +61,8 @@ export function publish({ manifest, create, files = {} }, shared) {
     id: manifest.id,
     entry,
     files: served,
-    hash: entry.files[renderer],
-    create: create ?? importer(served[renderer], shared),
+    hash: entry.files[manifest.main],
+    create: isolated ? undefined : factory ?? importer(served[renderer], shared),
   };
 }
 
@@ -112,8 +123,8 @@ export async function releaseFromDirectory(directory) {
   for (const path of [...found].sort()) {
     files[relative(base, path).split(sep).join("/")] = await readFile(path);
   }
-  if (!files[renderer]) {
-    throw new Error(`No ${renderer} in ${base}. Build the plugin first.`);
+  if (!files[manifest.main]) {
+    throw new Error(`No ${manifest.main} in ${base}. Build the plugin first.`);
   }
   return { manifest, files };
 }

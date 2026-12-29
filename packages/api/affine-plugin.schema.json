@@ -1,8 +1,227 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "AFFiNE plugin manifest",
-  "description": "affine-plugin.json for SDK 1.0.0. `hashieh-plugin doctor` also checks rules that span fields, such as ID prefixes and activation targets.",
+  "description": "affine-plugin.json for SDK 1.0.0 and 1.1.0. `hashieh-plugin doctor` also checks rules that span fields, such as ID prefixes and activation targets.",
+  "if": { "properties": { "sdkVersion": { "const": "1.0.0" } } },
+  "then": {
+    "properties": {
+      "requiredFeatures": false,
+      "capabilities": { "$ref": "#/definitions/originalPermissions" },
+      "optionalCapabilities": { "$ref": "#/definitions/originalPermissions" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "tier": { "const": "isolated" } } },
+      "then": {
+        "required": ["requiredFeatures", "contributes"],
+        "properties": {
+          "sdkVersion": { "const": "1.1.0" },
+          "main": { "const": "dist/program.json" },
+          "requiredFeatures": { "type": "array", "contains": { "const": "isolated-execution" } },
+          "capabilities": { "type": "array", "maxItems": 1, "items": { "const": "storage" } },
+          "activation": { "type": "array", "maxItems": 0 },
+          "dependencies": { "type": "object", "maxProperties": 0 },
+          "optionalDependencies": false,
+          "optionalCapabilities": false,
+          "icon": false,
+          "hosts": false,
+          "locales": false,
+          "lazyAssets": false,
+          "settingsVersion": false,
+          "contributes": {
+            "type": "object",
+            "required": ["commands"],
+            "properties": {
+              "commands": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": { "type": "string", "maxLength": 200 },
+                    "title": { "type": "string", "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]*$" }
+                  }
+                }
+              },
+              "settings": false,
+              "slots": { "type": "array", "maxItems": 0 },
+              "views": { "type": "array", "maxItems": 0 },
+              "aiTools": { "type": "array", "maxItems": 0 },
+              "blockFlavours": { "type": "array", "maxItems": 0 },
+              "inlineAttributes": { "type": "array", "maxItems": 0 }
+            }
+          }
+        }
+      },
+      "else": { "properties": { "main": { "const": "dist/renderer.js" } } }
+    },
+    {
+      "if": {
+        "required": [
+          "capabilities"
+        ],
+        "properties": {
+          "capabilities": {
+            "type": "array",
+            "contains": {
+              "const": "notes.scoped"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "contributes",
+          "requiredFeatures"
+        ],
+        "properties": {
+          "tier": {
+            "const": "stable"
+          },
+          "sdkVersion": {
+            "const": "1.1.0"
+          },
+          "requiredFeatures": {
+            "type": "array",
+            "contains": {
+              "const": "scoped-notes"
+            }
+          },
+          "capabilities": {
+            "type": "array",
+            "contains": {
+              "const": "notes.read"
+            },
+            "items": {
+              "enum": [
+                "notes.scoped",
+                "workspaces.cross",
+                "notes.import",
+                "notes.read",
+                "workspace.write",
+                "storage",
+                "notes.export",
+                "links.read",
+                "links.publish",
+                "members.read",
+                "grants.read",
+                "grants.manage"
+              ]
+            }
+          },
+          "dependencies": {
+            "type": "object",
+            "maxProperties": 0
+          },
+          "optionalDependencies": false,
+          "optionalCapabilities": false,
+          "settingsVersion": false,
+          "activation": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^on(Workspace$|Command:)"
+            }
+          },
+          "contributes": {
+            "$ref": "#/definitions/scopedCommands"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "optionalCapabilities": {
+            "type": "array",
+            "not": {
+              "contains": {
+                "enum": ["notes.scoped", "workspaces.cross"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": { "type": "array", "contains": { "const": "workspaces.cross" } }
+        }
+      },
+      "then": {
+        "required": ["requiredFeatures"],
+        "properties": {
+          "capabilities": { "type": "array", "contains": { "const": "notes.scoped" } },
+          "requiredFeatures": { "type": "array", "contains": { "const": "cross-workspace-notes" } }
+        }
+      },
+      "else": {
+        "properties": {
+          "capabilities": {
+            "type": "array",
+            "if": { "contains": { "const": "notes.scoped" } },
+            "then": { "not": { "contains": { "const": "notes.import" } } }
+          }
+        }
+      }
+    }
+  ],
   "definitions": {
+    "scopedCommands": {
+      "type": "object",
+      "required": [
+        "commands"
+      ],
+      "properties": {
+        "commands": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "title": {
+                "type": "string",
+                "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]*$"
+              }
+            }
+          }
+        },
+        "settings": false,
+        "slots": {
+          "type": "array",
+          "maxItems": 0
+        },
+        "views": {
+          "type": "array",
+          "maxItems": 0
+        },
+        "aiTools": {
+          "type": "array",
+          "maxItems": 0
+        },
+        "blockFlavours": {
+          "type": "array",
+          "maxItems": 0
+        },
+        "inlineAttributes": {
+          "type": "array",
+          "maxItems": 0
+        }
+      }
+    },
+    "originalPermissions": {
+      "type": "array",
+      "not": { "contains": { "enum": ["access.read", "docs.delete", "links.read", "links.publish", "links.copy", "grants.read", "grants.manage", "invites.read", "invites.manage", "invites.copy", "membership.read", "membership.invite", "membership.manage", "mentions.notify", "inbox.read", "inbox.write", "canvas.export", "pdf.read", "clipboard.copy", "notes.export", "notes.import", "workbench.read", "workbench.navigate", "workbench.manage", "settings.open", "workspaces.open", "workspaces.create", "sync.read", "sync.retry", "workspaces.profile", "storage.limits", "workspaces.export", "workspaces.import", "calendar.read", "shortcuts.system", "integrations.read", "integrations.sync", "native.actions", "files.shared", "files.directory", "ai.conversations", "ai.interface", "records.read", "records.export", "records.write", "records.manage", "records.authorize", "records.files.read", "records.files.write", "storage.export", "storage.import", "records.history", "records.share", "records.delete", "records.drafts", "records.sync", "records.approve", "records.jobs", "records.connections", "records.notify", "records.submissions", "editor.fields", "editor.observe", "editor.suggest", "embeds.external", "search.provide", "appearance.read", "appearance.manage", "templates.read", "templates.manage", "favorites.write", "notes.read", "notes.scoped", "history.read", "history.restore"] } }
+    },
     "aiToolSchema": {
       "description": "The arguments of an AI tool. At most eight levels and 128 parts.",
       "type": "object",
@@ -219,8 +438,16 @@
       "description": "The plugin's own semantic version."
     },
     "sdkVersion": {
-      "const": "1.0.0",
+      "enum": ["1.0.0", "1.1.0"],
       "description": "The exact SDK version the plugin was built for."
+    },
+    "requiredFeatures": {
+      "description": "Distinct host feature names required to run this release. SDK 1.1.0.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "uniqueItems": true,
+      "items": { "type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$" }
     },
     "settingsVersion": {
       "type": "integer",
@@ -242,11 +469,11 @@
       }
     },
     "tier": {
-      "enum": ["stable", "internals"],
+      "enum": ["stable", "internals", "isolated"],
       "description": "Use stable unless the plugin needs BlockSuite or framework internals."
     },
     "main": {
-      "const": "dist/renderer.js"
+      "enum": ["dist/renderer.js", "dist/program.json"]
     },
     "platforms": {
       "type": "array",
@@ -278,6 +505,310 @@
           {
             "const": "ai.tools",
             "description": "Offer tools to AFFiNE chat."
+          },
+          {
+            "const": "access.read",
+            "description": "Read workspace roles and permitted actions. Seeing other members also requires members.read."
+          },
+          {
+            "const": "docs.delete",
+            "description": "Ask to permanently delete a note in Trash. Each deletion requires your confirmation."
+          },
+          {
+            "const": "links.read",
+            "description": "Read publication status and list published notes in the current workspace."
+          },
+          {
+            "const": "links.publish",
+            "description": "Ask you to publish a note, change its public display mode or revoke its link."
+          },
+          {
+            "const": "links.copy",
+            "description": "Ask you to copy a published note link to the clipboard."
+          },
+          {
+            "const": "grants.read",
+            "description": "Read who can use a note, their document permissions and the applicable defaults."
+          },
+          {
+            "const": "grants.manage",
+            "description": "Ask you to grant, change or remove direct access to one note."
+          },
+          {
+            "const": "invites.read",
+            "description": "See whether a workspace invitation link is active and when it expires."
+          },
+          {
+            "const": "invites.manage",
+            "description": "Ask you to create, replace or revoke a workspace invitation link."
+          },
+          {
+            "const": "invites.copy",
+            "description": "Ask you to copy a workspace invitation link to the clipboard."
+          },
+          {
+            "const": "membership.read",
+            "description": "Read pending workspace invitations and requests to join, including names, roles and dates."
+          },
+          {
+            "const": "membership.invite",
+            "description": "Ask you to confirm each invitation before sending it to one email address."
+          },
+          {
+            "const": "membership.manage",
+            "description": "Ask you each time before approving or declining a request, cancelling an invitation, removing a member or changing a role."
+          },
+          {
+            "const": "history.read",
+            "description": "See earlier content and its authors, open read-only previews and compare versions."
+          },
+          {
+            "const": "history.restore",
+            "description": "Ask you each time before restoring an earlier note for everyone with access."
+          },
+          {
+            "const": "canvas.export",
+            "description": "Ask for your approval each time it receives a file showing all or part of a whiteboard, including frame and group contents."
+          },
+          {
+            "const": "pdf.read",
+            "description": "Read the current page, region and selected text in an open PDF, with separate write permission required for annotations."
+          },
+          {
+            "const": "clipboard.copy",
+            "description": "Ask each time to copy blocks or your selection to the system clipboard, including formatting, references and attached files."
+          },
+          {
+            "const": "notes.export",
+            "description": "Ask each time to print a page or save a PDF, image or archive to a destination you choose on this device."
+          },
+          {
+            "const": "notes.import",
+            "description": "Ask for your approval each time it creates notes in this workspace from an archive you select."
+          },
+          {
+            "const": "workbench.read",
+            "description": "See which workspace panels are open and how views are arranged."
+          },
+          {
+            "const": "workbench.navigate",
+            "description": "Open workspace pages and show or hide sidebars."
+          },
+          {
+            "const": "workbench.manage",
+            "description": "Focus, move, split or resize workspace views and ask before closing them."
+          },
+          {
+            "const": "settings.open",
+            "description": "Open approved app settings and show sections for this extension’s own preferences."
+          },
+          {
+            "const": "workspaces.open",
+            "description": "Request a workspace choice and ask before switching to it."
+          },
+          {
+            "const": "workspaces.create",
+            "description": "Ask you to create an empty workspace on this device or a server you choose."
+          },
+          {
+            "const": "sync.read",
+            "description": "Read connection, pending changes and delivery status for this workspace and authorized notes."
+          },
+          {
+            "const": "sync.retry",
+            "description": "Ask you before retrying an approved note save or refreshing workspace synchronization."
+          },
+          {
+            "const": "workspaces.profile",
+            "description": "Read the current workspace name, icon, ownership and effective settings."
+          },
+          {
+            "const": "storage.limits",
+            "description": "Read storage usage, capacity and attachment limits for your account and the current workspace."
+          },
+          {
+            "const": "workspaces.export",
+            "description": "Ask each time to save a full local backup, including files, trash and extension records, to a destination you choose."
+          },
+          {
+            "const": "workspaces.import",
+            "description": "Ask you to choose and approve each backup import or archive recovery into a new local workspace."
+          },
+          {
+            "const": "calendar.read",
+            "description": "Read enabled calendar names and busy times while keeping event names, guests and locations private."
+          },
+          {
+            "const": "shortcuts.system",
+            "description": "Ask you to approve each new or changed keyboard shortcut that runs a command from any app while this workspace stays open."
+          },
+          {
+            "const": "integrations.read",
+            "description": "Check whether a supported service is connected to this workspace while keeping credentials in the app."
+          },
+          {
+            "const": "integrations.sync",
+            "description": "Ask to retrieve material from a connected service for you to review and select before any notes change."
+          },
+          {
+            "const": "native.actions",
+            "description": "Request approval for each app link, shortcut, tray command or badge, with confirmation before links and launcher shortcuts run."
+          },
+          {
+            "const": "files.shared",
+            "description": "Ask you to approve access to one file you sent to the app through the Android share sheet."
+          },
+          {
+            "const": "files.directory",
+            "description": "Read and watch files in a folder you choose across sessions until you turn off access and the app forgets the extension’s saved folders."
+          },
+          {
+            "const": "ai.conversations",
+            "description": "Read chat text you select and approve, reopen that chat and learn when it opens, closes or changes."
+          },
+          {
+            "const": "ai.interface",
+            "description": "Offer context, draft text and previews in chat so you can choose what to add and what to send."
+          },
+          {
+            "const": "records.read",
+            "description": "Read records of this extension that you can access in the open workspace."
+          },
+          {
+            "const": "records.export",
+            "description": "Export this extension’s records, references and files from the open workspace after your approval."
+          },
+          {
+            "const": "records.write",
+            "description": "Create and edit records of this extension within your workspace permissions."
+          },
+          {
+            "const": "records.manage",
+            "description": "Set the fields and validation rules for this extension in the current workspace."
+          },
+          {
+            "const": "records.authorize",
+            "description": "Review and change access to this extension’s shared records with a workspace administrator’s confirmation."
+          },
+          {
+            "const": "records.files.read",
+            "description": "Read files attached to the record fields you can view."
+          },
+          {
+            "const": "records.files.write",
+            "description": "Save files for attachment to records you are allowed to edit."
+          },
+          {
+            "const": "storage.export",
+            "description": "Save selected data owned by this extension to an archive after your approval."
+          },
+          {
+            "const": "storage.import",
+            "description": "Ask to restore missing entries from a selected archive to this extension."
+          },
+          {
+            "const": "records.history",
+            "description": "Read permitted earlier record values and the accounts that changed them."
+          },
+          {
+            "const": "records.share",
+            "description": "Share or remove approved record views for people with access."
+          },
+          {
+            "const": "records.delete",
+            "description": "Remove approved records and their attached files after you review each deletion."
+          },
+          {
+            "const": "records.drafts",
+            "description": "Keep pending record edits for this account on this device until you review or discard them."
+          },
+          {
+            "const": "records.sync",
+            "description": "Save reviewed synchronization positions and link authorized records to external identifiers."
+          },
+          {
+            "const": "records.approve",
+            "description": "Propose record changes or review requests from other members and confirm each decision here."
+          },
+          {
+            "const": "records.jobs",
+            "description": "Review scheduled actions that can read or change records while all your devices are offline."
+          },
+          {
+            "const": "records.connections",
+            "description": "Review connections to services approved for this workspace and choose which record fields they can use."
+          },
+          {
+            "const": "records.notify",
+            "description": "Allow reviewed record alerts for members who choose to receive them."
+          },
+          {
+            "const": "records.submissions",
+            "description": "Review and manage external submission endpoints that create records on your behalf."
+          },
+          {
+            "const": "editor.fields",
+            "description": "Read title, table cell and database cell text as you type to suggest changes that still require write permission."
+          },
+          {
+            "const": "editor.observe",
+            "description": "See which notes are open in editors and previews, their view modes and which one has focus."
+          },
+          {
+            "const": "editor.suggest",
+            "description": "Read potentially private mention and link searches as you type and suggest items to insert."
+          },
+          {
+            "const": "embeds.external",
+            "description": "Ask you to review the address and approve each new or changed website preview."
+          },
+          {
+            "const": "search.provide",
+            "description": "See what you type in global search and offer results, previews, filters and actions."
+          },
+          {
+            "const": "appearance.read",
+            "description": "See your personal display settings across all your workspaces."
+          },
+          {
+            "const": "appearance.manage",
+            "description": "Ask before changing personal display settings across all your workspaces."
+          },
+          {
+            "const": "templates.read",
+            "description": "See your personal template selections and automatic use in this workspace."
+          },
+          {
+            "const": "templates.manage",
+            "description": "Ask you before changing your personal page or journal template settings."
+          },
+          {
+            "const": "favorites.write",
+            "description": "Add, remove and reorder items in your personal favorites."
+          },
+          {
+            "const": "notes.scoped",
+            "description": "Allow only approved notes and actions for up to 15 minutes or until you switch this permission off."
+          },
+          {
+            "const": "workspaces.cross",
+            "description": "Read only notes you choose in another workspace for up to 15 minutes and ask before copying a note or its files here."
+          },
+          {
+            "const": "notes.read",
+            "description": "Read the titles, tags, properties and favorite status of notes available to you."
+          },
+          {
+            "const": "mentions.notify",
+            "description": "Ask you before inserting a mention and notifying a member in a note or comment."
+          },
+          {
+            "const": "inbox.read",
+            "description": "Read notifications and unread counts for the active account in this workspace."
+          },
+          {
+            "const": "inbox.write",
+            "description": "Mark individual notifications as read on all your devices."
           },
           {
             "const": "members.read",
@@ -319,6 +850,310 @@
           {
             "const": "ai.tools",
             "description": "Offer tools to AFFiNE chat."
+          },
+          {
+            "const": "access.read",
+            "description": "Read workspace roles and permitted actions. Seeing other members also requires members.read."
+          },
+          {
+            "const": "docs.delete",
+            "description": "Ask to permanently delete a note in Trash. Each deletion requires your confirmation."
+          },
+          {
+            "const": "links.read",
+            "description": "Read publication status and list published notes in the current workspace."
+          },
+          {
+            "const": "links.publish",
+            "description": "Ask you to publish a note, change its public display mode or revoke its link."
+          },
+          {
+            "const": "links.copy",
+            "description": "Ask you to copy a published note link to the clipboard."
+          },
+          {
+            "const": "grants.read",
+            "description": "Read who can use a note, their document permissions and the applicable defaults."
+          },
+          {
+            "const": "grants.manage",
+            "description": "Ask you to grant, change or remove direct access to one note."
+          },
+          {
+            "const": "invites.read",
+            "description": "See whether a workspace invitation link is active and when it expires."
+          },
+          {
+            "const": "invites.manage",
+            "description": "Ask you to create, replace or revoke a workspace invitation link."
+          },
+          {
+            "const": "invites.copy",
+            "description": "Ask you to copy a workspace invitation link to the clipboard."
+          },
+          {
+            "const": "membership.read",
+            "description": "Read pending workspace invitations and requests to join, including names, roles and dates."
+          },
+          {
+            "const": "membership.invite",
+            "description": "Ask you to confirm each invitation before sending it to one email address."
+          },
+          {
+            "const": "membership.manage",
+            "description": "Ask you each time before approving or declining a request, cancelling an invitation, removing a member or changing a role."
+          },
+          {
+            "const": "history.read",
+            "description": "See earlier content and its authors, open read-only previews and compare versions."
+          },
+          {
+            "const": "history.restore",
+            "description": "Ask you each time before restoring an earlier note for everyone with access."
+          },
+          {
+            "const": "canvas.export",
+            "description": "Ask for your approval each time it receives a file showing all or part of a whiteboard, including frame and group contents."
+          },
+          {
+            "const": "pdf.read",
+            "description": "Read the current page, region and selected text in an open PDF, with separate write permission required for annotations."
+          },
+          {
+            "const": "clipboard.copy",
+            "description": "Ask each time to copy blocks or your selection to the system clipboard, including formatting, references and attached files."
+          },
+          {
+            "const": "notes.export",
+            "description": "Ask each time to print a page or save a PDF, image or archive to a destination you choose on this device."
+          },
+          {
+            "const": "notes.import",
+            "description": "Ask for your approval each time it creates notes in this workspace from an archive you select."
+          },
+          {
+            "const": "workbench.read",
+            "description": "See which workspace panels are open and how views are arranged."
+          },
+          {
+            "const": "workbench.navigate",
+            "description": "Open workspace pages and show or hide sidebars."
+          },
+          {
+            "const": "workbench.manage",
+            "description": "Focus, move, split or resize workspace views and ask before closing them."
+          },
+          {
+            "const": "settings.open",
+            "description": "Open approved app settings and show sections for this extension’s own preferences."
+          },
+          {
+            "const": "workspaces.open",
+            "description": "Request a workspace choice and ask before switching to it."
+          },
+          {
+            "const": "workspaces.create",
+            "description": "Ask you to create an empty workspace on this device or a server you choose."
+          },
+          {
+            "const": "sync.read",
+            "description": "Read connection, pending changes and delivery status for this workspace and authorized notes."
+          },
+          {
+            "const": "sync.retry",
+            "description": "Ask you before retrying an approved note save or refreshing workspace synchronization."
+          },
+          {
+            "const": "workspaces.profile",
+            "description": "Read the current workspace name, icon, ownership and effective settings."
+          },
+          {
+            "const": "storage.limits",
+            "description": "Read storage usage, capacity and attachment limits for your account and the current workspace."
+          },
+          {
+            "const": "workspaces.export",
+            "description": "Ask each time to save a full local backup, including files, trash and extension records, to a destination you choose."
+          },
+          {
+            "const": "workspaces.import",
+            "description": "Ask you to choose and approve each backup import or archive recovery into a new local workspace."
+          },
+          {
+            "const": "calendar.read",
+            "description": "Read enabled calendar names and busy times while keeping event names, guests and locations private."
+          },
+          {
+            "const": "shortcuts.system",
+            "description": "Ask you to approve each new or changed keyboard shortcut that runs a command from any app while this workspace stays open."
+          },
+          {
+            "const": "integrations.read",
+            "description": "Check whether a supported service is connected to this workspace while keeping credentials in the app."
+          },
+          {
+            "const": "integrations.sync",
+            "description": "Ask to retrieve material from a connected service for you to review and select before any notes change."
+          },
+          {
+            "const": "native.actions",
+            "description": "Request approval for each app link, shortcut, tray command or badge, with confirmation before links and launcher shortcuts run."
+          },
+          {
+            "const": "files.shared",
+            "description": "Ask you to approve access to one file you sent to the app through the Android share sheet."
+          },
+          {
+            "const": "files.directory",
+            "description": "Read and watch files in a folder you choose across sessions until you turn off access and the app forgets the extension’s saved folders."
+          },
+          {
+            "const": "ai.conversations",
+            "description": "Read chat text you select and approve, reopen that chat and learn when it opens, closes or changes."
+          },
+          {
+            "const": "ai.interface",
+            "description": "Offer context, draft text and previews in chat so you can choose what to add and what to send."
+          },
+          {
+            "const": "records.read",
+            "description": "Read records of this extension that you can access in the open workspace."
+          },
+          {
+            "const": "records.export",
+            "description": "Export this extension’s records, references and files from the open workspace after your approval."
+          },
+          {
+            "const": "records.write",
+            "description": "Create and edit records of this extension within your workspace permissions."
+          },
+          {
+            "const": "records.manage",
+            "description": "Set the fields and validation rules for this extension in the current workspace."
+          },
+          {
+            "const": "records.authorize",
+            "description": "Review and change access to this extension’s shared records with a workspace administrator’s confirmation."
+          },
+          {
+            "const": "records.files.read",
+            "description": "Read files attached to the record fields you can view."
+          },
+          {
+            "const": "records.files.write",
+            "description": "Save files for attachment to records you are allowed to edit."
+          },
+          {
+            "const": "storage.export",
+            "description": "Save selected data owned by this extension to an archive after your approval."
+          },
+          {
+            "const": "storage.import",
+            "description": "Ask to restore missing entries from a selected archive to this extension."
+          },
+          {
+            "const": "records.history",
+            "description": "Read permitted earlier record values and the accounts that changed them."
+          },
+          {
+            "const": "records.share",
+            "description": "Share or remove approved record views for people with access."
+          },
+          {
+            "const": "records.delete",
+            "description": "Remove approved records and their attached files after you review each deletion."
+          },
+          {
+            "const": "records.drafts",
+            "description": "Keep pending record edits for this account on this device until you review or discard them."
+          },
+          {
+            "const": "records.sync",
+            "description": "Save reviewed synchronization positions and link authorized records to external identifiers."
+          },
+          {
+            "const": "records.approve",
+            "description": "Propose record changes or review requests from other members and confirm each decision here."
+          },
+          {
+            "const": "records.jobs",
+            "description": "Review scheduled actions that can read or change records while all your devices are offline."
+          },
+          {
+            "const": "records.connections",
+            "description": "Review connections to services approved for this workspace and choose which record fields they can use."
+          },
+          {
+            "const": "records.notify",
+            "description": "Allow reviewed record alerts for members who choose to receive them."
+          },
+          {
+            "const": "records.submissions",
+            "description": "Review and manage external submission endpoints that create records on your behalf."
+          },
+          {
+            "const": "editor.fields",
+            "description": "Read title, table cell and database cell text as you type to suggest changes that still require write permission."
+          },
+          {
+            "const": "editor.observe",
+            "description": "See which notes are open in editors and previews, their view modes and which one has focus."
+          },
+          {
+            "const": "editor.suggest",
+            "description": "Read potentially private mention and link searches as you type and suggest items to insert."
+          },
+          {
+            "const": "embeds.external",
+            "description": "Ask you to review the address and approve each new or changed website preview."
+          },
+          {
+            "const": "search.provide",
+            "description": "See what you type in global search and offer results, previews, filters and actions."
+          },
+          {
+            "const": "appearance.read",
+            "description": "See your personal display settings across all your workspaces."
+          },
+          {
+            "const": "appearance.manage",
+            "description": "Ask before changing personal display settings across all your workspaces."
+          },
+          {
+            "const": "templates.read",
+            "description": "See your personal template selections and automatic use in this workspace."
+          },
+          {
+            "const": "templates.manage",
+            "description": "Ask you before changing your personal page or journal template settings."
+          },
+          {
+            "const": "favorites.write",
+            "description": "Add, remove and reorder items in your personal favorites."
+          },
+          {
+            "const": "notes.scoped",
+            "description": "Allow only approved notes and actions for up to 15 minutes or until you switch this permission off."
+          },
+          {
+            "const": "workspaces.cross",
+            "description": "Read only notes you choose in another workspace for up to 15 minutes and ask before copying a note or its files here."
+          },
+          {
+            "const": "notes.read",
+            "description": "Read the titles, tags, properties and favorite status of notes available to you."
+          },
+          {
+            "const": "mentions.notify",
+            "description": "Ask you before inserting a mention and notifying a member in a note or comment."
+          },
+          {
+            "const": "inbox.read",
+            "description": "Read notifications and unread counts for the active account in this workspace."
+          },
+          {
+            "const": "inbox.write",
+            "description": "Mark individual notifications as read on all your devices."
           },
           {
             "const": "members.read",

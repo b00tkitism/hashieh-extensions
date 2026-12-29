@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { transformSync } from "esbuild";
 import semver from "semver";
+import { isolatedSource } from "./isolated.mjs";
 import { findPackages, isSource, limits, readBounded } from "./catalog.mjs";
 import {
   findConflicts,
@@ -20,6 +21,8 @@ export function inspectSource(dir) {
   const file = join(dir, "affine-plugin.json");
   const manifest = JSON.parse(readBounded(file, limits.manifest));
   validateManifest(manifest);
+  if (manifest.tier === "isolated")
+    return { file, manifest, renderer: isolatedSource(dir, manifest).file };
   const renderer = ["renderer.ts", "renderer.tsx"].find((name) =>
     existsSync(join(dir, name)),
   );
@@ -338,6 +341,10 @@ function inspectProposals(dir, m, errors) {
 export function inspectFiles(dir, m) {
   const errors = [];
   const warnings = [];
+  if (m.tier === "isolated") {
+    try { isolatedSource(dir, m); } catch (error) { errors.push(error.message); }
+    return { errors, warnings };
+  }
   const settings = m.contributes?.settings?.$ref.replace(/^\.\//, "");
   const locales = Object.values(m.locales ?? {}).map((path) =>
     path.replace(/^\.\//, ""),
@@ -502,6 +509,12 @@ export function diagnose(manifests, { affine, platform, published } = {}) {
     report.push(
       `${m.id}@${m.version} · ${m.tier} · SDK ${m.sdkVersion} · ${m.platforms.join(", ")} · capabilities: ${m.capabilities?.join(", ") || "none"}`,
     );
+    if (m.tier === "isolated") report.push(`${m.id} runs a bounded JSON program in a host worker. It has no renderer, editor, or network access.`);
+    if (m.requiredFeatures?.length) {
+      report.push(
+        `${m.id} requires client features ${m.requiredFeatures.join(", ")}. A client missing any keeps this release off and preserves its data.`,
+      );
+    }
     const net = [
       ...(m.capabilities ?? []),
       ...(m.optionalCapabilities ?? []),

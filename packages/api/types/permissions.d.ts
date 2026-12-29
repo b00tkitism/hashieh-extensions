@@ -9,8 +9,8 @@ export type Permission = Capability | "ai.tools.network" | `net:${string}`;
 /**
  * What the user allows beyond the installation: `optionalCapabilities` of the
  * manifest, and servers if its `hosts` contains "*" or is missing. The user can
- * also take `ai.generate` and `ai.tools` away from a plugin that requires them,
- * so a plugin should work without AI. Available
+ * also take `ai.generate`, `ai.tools`, `access.read`, `docs.delete`, `links.*`, `grants.*`, `invites.*`, `membership.*` and `history.*` away
+ * from a plugin that requires them. Available
  * with `env.supports("permissions")`.
  *
  * Answers are kept on this device for one account. An update that asks for

@@ -21,7 +21,7 @@ React component libraries work, including those that use portals. Portals mount 
 
 ## Versions
 
-- SDK 1.0.0 promises a version in the range above. A new major version of one of these libraries needs a new SDK version, so your plugin does not load on a host that has it.
+- SDK 1.0.0 and 1.1.0 promise a version in the range above. A new major version of one of these libraries needs a new SDK version, so your plugin does not load on a host that has it.
 - **Install the lowest version of a range** for its types. The build stops when another major version is installed. It warns when yours has a newer minor version, because not every supported app has those additions.
 - `ctx.env.modules` lists the versions that run now, by import path. Check it before you use something newer than the range promises.
 - AFFiNE's own modules change with every AFFiNE minor version. Limit them with `engines.affine`.

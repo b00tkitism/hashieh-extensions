@@ -1,3 +1,4 @@
+import type { ClipboardTransfer } from "./clipboard-transfer.js";
 import type { Disposable } from "./common.js";
 
 export interface ClipboardContent {
@@ -8,15 +9,16 @@ export interface ClipboardContent {
   images: Blob[];
 }
 /**
- * The system clipboard. Call these during a user gesture, before any `await`.
- * Some browsers also ask the user. All methods reject with
- * `permission_denied` if the browser or the user refuses, and with
- * `unavailable` where the browser has no such function. The Android app can
- * refuse every read.
+ * The system clipboard. Call readText, writeText, read and write during
+ * a user gesture, before any `await`. The two reviewed copy methods inherited
+ * from ClipboardTransfer use the host's approval dialog.
+ * Declining the host dialog returns "cancelled". Browser refusal rejects
+ * with `permission_denied`. A missing platform feature gives `unavailable`.
+ * The Android app can refuse every read.
  *
  * `ctx.env.supports("files")` covers `read` and `write`.
  */
-export interface ClipboardAccess {
+export interface ClipboardAccess extends ClipboardTransfer {
   readText(): Promise<string>;
   writeText(text: string): Promise<void>;
   /**

@@ -7,6 +7,22 @@
 | Commands in the slash menu, the selection toolbar and the bar over the phone keyboard | `ctx.commands` with `editor.surfaces`                                                        |
 | Read and change blocks and text, with Undo                                            | `ctx.docs` handles and `transact`                                                            |
 | Replace text while the user types                                                     | `ctx.editor.registerInputRule`                                                               |
+| [Configure, copy and order database views](database-settings.md) | `db.viewSettings`, `updateView`, `copyView` |
+| [Read and edit native database cells](database-cells.md) | `db.cellInfo`, `editCell`, `systemFields` |
+| [Track changes in a database](database-changes.md) | `db.onDidChangeDetails` |
+| [Request native block changes](block-actions.md) | `ctx.blockActions.get`, `request` |
+| [Read and edit whiteboard elements](canvas-elements.md) | `doc.canvas`, `ctx.nativeEmbeds.getCanvas`, `requestCanvasInsert`, `requestCanvasUpdate` |
+| [Follow tools and add whiteboard actions](canvas-actions.md) | `board.toolState`, `watchTools`, `registerAction`, `render` |
+| [Navigate and annotate PDFs](pdf.md) | `ctx.pdf.views`, `reveal`, `annotations`, `annotate`, `removeAnnotation` |
+| [Inspect and open native files](attachments.md) | `ctx.attachments.get`, `open`, `reveal`, `registerAction` |
+| [Request a page export or import an archive](native-transfer.md) | `ctx.transfer.exportPage`, `importArchive` |
+| [Copy rich selections and blocks](clipboard-transfer.md) | `ctx.clipboard.requestCopySelection`, `requestCopyBlocks` |
+| [Input rules, checks and completions in native fields](editing-contexts.md) | `ctx.editor.registerEditingContext` with `editor.fields` and `notes.read` |
+| [Actions and labels on native blocks](native-block-extras.md) | `ctx.ui.registerBlockExtras` with `notes.read` |
+| [Track editors, previews and split panes](editor-instances.md) | `ctx.editor.instances` and `watchInstances` with `editor.observe` and `notes.read` |
+| [Grouped choices in native mention and link menus](editor-suggestions.md) | `ctx.editor.registerSuggestionGroup` with `editor.suggest` |
+| [Read and change text colors and highlights](access.md#copy-text-formatting) | `ctx.inline.get`, `ctx.inline.format` |
+| [Read and edit individual table cells and layout](rich-tables.md) | `ctx.tables.page`, `cell`, `update` |
 | Suggestions beside the caret                                                          | `ctx.editor.registerCompletion`                                                              |
 | Color parts of the text on this screen                                                | `ctx.ui.decorateText`                                                                        |
 | Keys, and modes such as Vim                                                           | `ctx.editor.onKeyDown`, `setInputMode`                                                       |
@@ -25,8 +41,7 @@ and AFFiNE's services. See [the risks](#the-internals-tier).
 
 - replacing how a built-in block is drawn or edited;
 - the triggers `/`, `@` and `[[`, which belong to AFFiNE's own menus;
-- input rules and completions in table and database cells;
-- the title of a note, and fields inside another block's view;
+- arbitrary fields inside another block’s view outside the [supported editing contexts](editing-contexts.md);
 - your own buttons on the system keyboard itself, or changing how an input method
   composes.
 

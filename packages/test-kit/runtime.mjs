@@ -51,7 +51,13 @@ export function loadBuild(checkout) {
       ({ scripts, info }) => {
         const text = (name) => Buffer.from(scripts[name]).toString();
         useUndoOfApp(evaluate(text("undo.cjs"), external, {}));
-        return { info, platform: text("platform.cjs"), host: text("host.cjs") };
+        return {
+          info,
+          platform: text("platform.cjs"),
+          host: text("host.cjs"),
+          isolated:
+            scripts["isolated-program.js"] && text("isolated-program.js"),
+        };
       },
     );
     builds.set(key, build);
@@ -71,10 +77,30 @@ function external(id) {
   throw new Error(`The test host needs ${id}`);
 }
 
-function evaluate(text, resolveModule, globals) {
+// Reuse compiled code for a given build. Evaluate it afresh with each
+// editor's own storage, globals and imports. Keeping a module instance here
+// would leak the previous editor, its credentials and its page.
+const compiled = new WeakMap();
+function evaluate(text, resolveModule, globals, build, script) {
   const module = { exports: {} };
   const names = Object.keys(globals);
-  new Function("module", "exports", "require", ...names, text)(
+  const scripts = (build && compiled.get(build)) ?? new Map();
+  const key = JSON.stringify([script, names]);
+  let evaluateScript = scripts.get(key);
+  if (!evaluateScript) {
+    evaluateScript = new Function(
+      "module",
+      "exports",
+      "require",
+      ...names,
+      text,
+    );
+    if (build) {
+      scripts.set(key, evaluateScript);
+      compiled.set(build, scripts);
+    }
+  }
+  evaluateScript(
     module,
     module.exports,
     resolveModule,
@@ -182,10 +208,16 @@ export function loadPlatform(build, page = globalThis) {
   let entry = loaded.get(key);
   if (!entry) {
     const timers = createTimers();
-    const platform = evaluate(build.platform, external, {
-      BroadcastChannel: createChannels().Channel,
-      ...timers.globals,
-    });
+    const platform = evaluate(
+      build.platform,
+      external,
+      {
+        BroadcastChannel: createChannels().Channel,
+        ...timers.globals,
+      },
+      build,
+      "platform",
+    );
     entry = { platform, timers };
     loaded.set(key, entry);
   }
@@ -204,5 +236,5 @@ export function stopPlatform(page) {
 export function loadHost(build, platform, globals) {
   const resolveModule = (id) =>
     Object.hasOwn(platform.deps, id) ? platform.deps[id]() : external(id);
-  return evaluate(build.host, resolveModule, globals);
+  return evaluate(build.host, resolveModule, globals, build, "host");
 }

@@ -37,5 +37,8 @@ export declare class Clipboard extends LifeCycleWatcher {
     private _getJob;
     readFromClipboard(clipboardData: DataTransfer): any;
     sliceToSnapshot(slice: Slice): import("@hashieh-ext/internals/generated/upstream/blocksuite/framework/store/index").SliceSnapshot | undefined;
+    static compressSnapshot(json: string): string;
+    /** Wrap a compressed native snapshot without touching the clipboard. */
+    static snapshotHTML(snapshot: string, innerHTML: string): string;
     writeToClipboard(updateItems: <T extends Record<string, unknown>>(items: T) => Promise<T> | T): Promise<void>;
 }

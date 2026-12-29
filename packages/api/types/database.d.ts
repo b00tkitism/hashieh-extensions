@@ -1,5 +1,8 @@
 import type { Change } from "./changes.js";
 import type { Disposable, Json } from "./common.js";
+import type { DatabaseCells } from "./database-cells.js";
+import type { DatabaseChanges } from "./database-changes.js";
+import type { SavedDatabaseViews } from "./database-settings.js";
 import type { Mount } from "./mount.js";
 
 /**
@@ -75,8 +78,7 @@ export type NewDatabaseView =
       type: "kanban";
       name?: string;
       /**
-       * The ID of a "select", "multi-select", "checkbox", "rich-text", "number"
-       * or "date" column.
+       * The ID of a "select", "multi-select" or "checkbox" column.
        */
       groupBy: string;
     };
@@ -122,7 +124,7 @@ export interface DatabaseView {
  * columns, which merge. A value of the wrong type throws "invalid", and an
  * unknown row or column "not_found", before anything is written.
  */
-export interface Database {
+export interface Database extends SavedDatabaseViews, DatabaseCells, DatabaseChanges {
   readonly id: string;
   readonly title: string;
   setTitle(title: string): void;

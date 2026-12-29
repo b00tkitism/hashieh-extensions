@@ -8,9 +8,10 @@ HTTPS server can serve.
 1. `npm test`, then `hashieh-plugin doctor --platform android` if you list mobile.
 2. Raise `version` in `affine-plugin.json`. Users approve exact files, so changed
    files under the same version are asked about again, and `all` refuses them.
-3. Keep `sdkVersion` at `"1.0.0"`, and check newer features with
-   `ctx.env.supports` so that older apps keep working. A plugin of the internals
-   tier names the AFFiNE versions that you tested in `engines.affine`.
+3. Use `"sdkVersion": "1.1.0"` when declaring `access.read`, `docs.delete`, `grants.*`, `invites.*`, `membership.*`, `history.*` or `links.*` permissions,
+   even as optional permissions. Check each feature with `ctx.env.supports`.
+   Earlier apps can load a separate 1.0.0 release without these declarations.
+   The internals tier names the AFFiNE versions you tested in `engines.affine`.
 4. Raise `settingsVersion` only if an older release cannot read the settings, and
    then convert them with `migrateSettings`.
 5. Put the licences of the libraries in your bundle into `THIRD-PARTY.txt`.

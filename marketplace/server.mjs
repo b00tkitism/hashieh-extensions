@@ -94,7 +94,7 @@ const oldAppText =
  */
 function withNoticeForOldApps({ entry, manifest }) {
   const { id, version, zipSha256, revoked, releases = [] } = entry;
-  const { name, icon, sdkVersion, engines, platforms } = manifest;
+  const { name, icon, sdkVersion, engines, platforms, requiredFeatures } = manifest;
   const notice = {
     ...{ id, name, icon, version, platforms, apiVersion: "^2.0.0" },
     ...{ tier: "stable", main: "dist/renderer.js" },
@@ -108,7 +108,7 @@ function withNoticeForOldApps({ entry, manifest }) {
     [...bytes].map(([file, body]) => [file, sha(body)]),
   );
   const { files: own, sha256, signature } = entry;
-  const current = { version, sdkVersion, engines, platforms };
+  const current = { version, sdkVersion, engines, platforms, requiredFeatures };
   const listed = [
     { ...current, files: own, sha256, signature },
     ...releases,
@@ -242,6 +242,7 @@ export function marketplace({
     dependencies: m.dependencies ?? {},
     optionalDependencies: m.optionalDependencies ?? {},
     sdkVersion: m.sdkVersion,
+    requiredFeatures: m.requiredFeatures,
     affine: m.engines?.affine,
     changelog: changelogText(m),
     tier: m.tier,
@@ -250,6 +251,7 @@ export function marketplace({
     publisherKey: plugin.entry.signature ? m.publisherKey : undefined,
     releases: plugin.releases.map(({ manifest }) => ({
       version: manifest.version,
+      requiredFeatures: manifest.requiredFeatures,
       affine: manifest.engines?.affine,
     })),
   }));

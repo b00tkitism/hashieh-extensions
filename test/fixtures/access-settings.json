@@ -1,0 +1,17 @@
+{
+  "type": "object",
+  "properties": {
+    "density": {
+      "type": "string",
+      "title": "List spacing",
+      "enum": ["standard", "compact"],
+      "default": "standard"
+    },
+    "hints": { "type": "boolean", "title": "Show hints", "default": false },
+    "other": {
+      "type": "string",
+      "title": "Other preference",
+      "default": "original"
+    }
+  }
+}

@@ -21,6 +21,9 @@ import { pathToFileURL } from "node:url";
 const checkout = resolve(process.argv[2] ?? "../affine");
 const sdk = resolve(import.meta.dirname, "../..");
 const dist = join(checkout, "packages/frontend/apps/web/dist");
+const { version: sdkVersion } = JSON.parse(
+  await readFile(join(sdk, "packages/api/package.json"), "utf8"),
+);
 const { version } = JSON.parse(
   await readFile(join(checkout, "packages/frontend/apps/web/package.json"), "utf8"),
 );
@@ -100,7 +103,7 @@ try {
       ),
     );
     if (folder.startsWith(join(sdk, "packages")) || folder === kitFolder) {
-      assert.equal(archive.version, "1.0.0");
+      assert.equal(archive.version, sdkVersion);
       console.log("Packed", archive.id, archive.integrity);
     }
     return "./" + archive.filename;
@@ -178,7 +181,7 @@ try {
   manifest.contributes.commands[0].editor.write = true;
   const builds = [];
   for (const version of [1, 2]) {
-    assert.equal(manifest.sdkVersion, "1.0.0");
+    assert.equal(manifest.sdkVersion, sdkVersion);
     manifest.version = version + ".0.0";
     await writeFile(file, JSON.stringify(manifest));
     const fields =

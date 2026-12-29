@@ -548,7 +548,9 @@ test("doctor checks the exact SDK, Android support, engines and dependency order
         stdio: "pipe",
       },
     );
-  assert.match(cli(["--platform", "android"]), /stable · SDK 1\.0\.0/);
+  assert.ok(
+    cli(["--platform", "android"]).includes("stable · SDK " + sdkVersion),
+  );
   for (const version of ["~1.0.0", "1.4.0", "^1", "1.5.0", undefined]) {
     assert.throws(
       () => diagnose([{ ...manifest, sdkVersion: version }]),
@@ -1148,7 +1150,7 @@ test("validates contextual actions before bundling", async (t) => {
   const dir = await create(t);
   const file = join(dir, "affine-plugin.json");
   const manifest = JSON.parse(await readFile(file));
-  assert.equal(manifest.sdkVersion, "1.0.0");
+  assert.equal(manifest.sdkVersion, sdkVersion);
   const [cmd] = manifest.contributes.commands;
   assert.ok(cmd.editor.surfaces.includes("slash"));
   for (const changes of [

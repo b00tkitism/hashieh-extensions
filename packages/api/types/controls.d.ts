@@ -1,4 +1,5 @@
 import type { Disposable } from "./common.js";
+import type { SharedControls } from "./shared-controls.js";
 
 export interface ControlAction {
   label: string;
@@ -45,8 +46,12 @@ export interface Appearance {
   direction: "rtl" | "ltr";
   reducedMotion: boolean;
   coarsePointer: boolean;
+  /** Additional display preferences with env.supports("accessibility"). */
+  contrast: "default" | "more" | "less" | "custom";
+  forcedColors: boolean;
+  reducedTransparency: boolean;
 }
-export interface Controls {
+export interface Controls extends SharedControls {
   /** Keyboard-enabled menu trigger. The host manages focus and dismissal. */
   menu(
     label: string,

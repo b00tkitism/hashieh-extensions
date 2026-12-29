@@ -45,7 +45,7 @@ try {
       run(folder, "npm", ["pack", "--json", "--pack-destination", packages]),
     );
     if (name === "test-kit") {
-      for (const path of ["index.mjs", "index.d.ts", "browser.mjs", "browser.d.ts", "runtime.mjs", "dist/host.cjs", "dist/platform.cjs", "dist/undo.cjs", "dist/host.json"]) {
+      for (const path of ["index.mjs", "index.d.ts", "timeline.mjs", "browser.mjs", "browser.d.ts", "runtime.mjs", "dist/host.cjs", "dist/platform.cjs", "dist/undo.cjs", "dist/isolated-program.js", "dist/host.json"]) {
         assert(packed.files.some((file) => file.path === path), path);
       }
     }
@@ -83,6 +83,7 @@ try {
     "kit-tools.mjs",
     "kit-http.mjs",
     "kit-simulators.mjs",
+    "kit-scenarios.mjs",
     "kit-device.mjs",
     "kit-workers.mjs",
     "kit-assistant.mjs",
@@ -101,13 +102,23 @@ try {
   await writeFile(
     join(author, "types.ts"),
     `
-import { createAI, createHTTP, createWorkspace, type TestTool, type TestReview } from '@hashieh-ext/test-kit';
+import { createAI, createHTTP, createTimeline, createWorkspace, type TestDelivery, type TestTool, type TestReview } from '@hashieh-ext/test-kit';
 import type { AIEditPlan, Json } from '@hashieh-ext/api';
 export async function author(checkout: string, plan: AIEditPlan, input: Json) {
   const http = createHTTP();
   http.enqueue({ url: 'https://api.example.org/', method: 'GET', status: 429, headers: { 'retry-after': '1' }, body: { ok: false }, wait: Promise.resolve() });
   const workspace = await createWorkspace({ checkout, ai: createAI(), http });
-  const editor = await workspace.editor('Author');
+  const editor = await workspace.editor('Author', { account: 'one', platform: 'web', unsupported: ['shared-text'] });
+  const timeline = createTimeline({ now: 1 });
+  const job = timeline.schedule('save', { at: 2, every: 10, retryDelays: [1], missed: 'latest' },
+    async ({ signal, key }) => { if (!signal.aborted) editor.context.storage.user.set(key, editor.account); });
+  timeline.sleep(2);
+  timeline.setTime(timeline.now + timeline.elapsed);
+  const [event]: readonly TestDelivery[] = await timeline.advance();
+  await timeline.duplicate(event);
+  await workspace.sync({ copies: 2 });
+  job.dispose();
+  timeline.dispose();
   editor.permissions.answer(true); editor.permissions.set('net:api.example.org', false);
   editor.permissions.set('storage', false, 'org.example.consumer');
   const calls: string[] = http.calls.map(({ url }) => url).concat(editor.permissions.asked);

@@ -1,3 +1,5 @@
+import type { AIControls } from "./ai-controls.js";
+import type { AIInterface } from "./ai-interface.js";
 import type { AIReviewRequest, AIReviewResult } from "./ai-review.js";
 import type { AITool, AIToolSchema } from "./ai-tools.js";
 import type { Disposable, Json } from "./common.js";
@@ -24,8 +26,8 @@ import { PluginError } from "./errors.js";
  *   if the server gave it.
  * - `busy`: your plugin has two requests running, or all plugins have four.
  *
- * `quota` means that the AI allowance of the account is used up. Waiting does
- * not help.
+ * `quota` means that the account allowance or the daily extension limit
+ * is used up. Check `controls` for the next daily reset.
  *
  * `permission_denied` is never a network problem: the account, approval or
  * server changed, or the user has no right to use AI. `unavailable` means that
@@ -187,14 +189,14 @@ export interface AIQuota {
  * `scope` and `maxDurationMs` of a request. Earlier hosts lack them. Whether the
  * server can answer `chat()` is another question, which `availability()` answers.
  */
-export interface AI {
+export interface AI extends AIInterface, AIControls {
   /** Asks the server. Use it before you offer something, not before each request. */
   availability(options?: { signal?: AbortSignal }): Promise<AIAvailability>;
   /**
    * Fires once when AI may have started or stopped to work: after signing in or
-   * out, going offline or online, or when another workspace opens. Call
-   * `availability()` then. It cannot see changes on the server, such as a
-   * used-up quota.
+   * out, going offline or online, or when another workspace opens. Hosts with
+   * AI controls also signal local policy changes, exhaustion and the UTC reset.
+   * Call `availability()` then. The event cannot see server quota changes.
    */
   onDidChangeAvailability(fn: () => void): Disposable;
   /**

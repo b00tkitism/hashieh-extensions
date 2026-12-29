@@ -204,7 +204,8 @@ test("signed releases are verified and keep their signature", async (t) => {
   assert.equal(entry().signature, signature);
 
   // A new release is unsigned until it is signed; the old one stays signed.
-  await publish("1.1.0", { publisherKey }, { keep: 5 });
+  const requiredFeatures = ["rich-tables", "future-api-2"];
+  await publish("1.1.0", { publisherKey, sdkVersion: "1.1.0", requiredFeatures }, { keep: 5 });
   assert.equal(entry().signature, undefined);
   assert.equal(entry().releases[0].signature, signature);
   await signCatalogs([join(out, "index.json")], { key: file });
@@ -230,6 +231,8 @@ test("signed releases are verified and keep their signature", async (t) => {
   const index = `http://127.0.0.1:${app.address().port}/web/plugins/index.json`;
   const [listed] = await (await fetch(index)).json();
   assert.equal(listed.signature, undefined);
+  assert.deepEqual(listed.releases[0].requiredFeatures, requiredFeatures);
+  assert.equal(listed.releases[1].requiredFeatures, undefined);
   assert.deepEqual(
     listed.releases.map((release) => [release.version, release.signature]),
     [

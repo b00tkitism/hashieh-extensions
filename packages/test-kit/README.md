@@ -23,7 +23,7 @@ test("offline changes arrive after reconnect", async (t) => {
     manifest: {
       id: "org.example.notes",
       version: "1.0.0",
-      sdkVersion: "1.0.0",
+      sdkVersion: "1.1.0",
       name: "Notes",
       main: "dist/renderer.js",
       tier: "stable",
@@ -119,10 +119,115 @@ listing and organising notes (`docs.create`, `docs.meta`, `ctx.tags`,
 `ctx.properties`, collections, folders, journals) use the app's services, which
 need a page: pass `dom: true`. Without it those reject with `unavailable`.
 
+## Testing restricted note access
+
+For a release with `notes.scoped`, use `TestRelease.createScoped()`. Its
+`activate` receives the SDK's `ScopedPluginContext`. You can also install the
+built package. Read the same context on `editor.scopedContext` or
+`editor.plugin(id).scopedContext`. The usual `context` and `editor.doc`
+getters throw for these releases, even after approval.
+
+```ts
+import { createWorkspace, type TestRelease } from "@hashieh-ext/test-kit";
+
+const lab = await createWorkspace({
+  dom: true,
+  paragraphs: { first: "Thursday" },
+});
+try {
+  const editor = await lab.editor("A");
+  const release: TestRelease = {
+    manifest: {
+      id: "org.example.scoped",
+      name: "Scoped example",
+      version: "1.0.0",
+      sdkVersion: "1.1.0",
+      main: "dist/renderer.js",
+      tier: "stable",
+      platforms: ["web"],
+      requiredFeatures: ["scoped-notes"],
+      capabilities: ["notes.scoped", "notes.read"],
+      activation: ["onWorkspace"],
+      contributes: {
+        commands: [{ id: "org.example.scoped.choose", title: "Choose notes" }],
+      },
+    },
+    createScoped: () => ({
+      activate(ctx) {
+        return ctx.env.supports("scoped-notes");
+      },
+    }),
+  };
+  await editor.install(release);
+  const pkg = editor.plugin(release.manifest.id);
+  const answer = pkg.reviewNotes({
+    selection: ["doc"],
+    approve: ({ scope, notes }) =>
+      scope === "selected" && notes.length === 1 && notes[0]?.id === "doc",
+  });
+  const granted = await pkg.scopedContext.scopedNotes.request({
+    scope: "selected",
+    actions: ["read"],
+  });
+  if (!granted) throw new Error("Missing approval");
+  const note = await granted.read("doc");
+  if (!note.text.includes("Thursday")) throw new Error("Wrong note");
+  editor.permissions.set("notes.scoped", false);
+  if (!granted.signal.aborted) throw new Error("Access continued");
+  answer.dispose();
+} finally {
+  lab.dispose();
+}
+```
+
+With `dom: true`, `TestPlugin.reviewNotes` takes a `TestNoteReview` and
+acts as the person reviewing the request. The kit resolves `selection`
+against the first 100 pages of choices offered by the host. Pick note IDs,
+one folder ID or one collection ID, as appropriate. Omit the selection to
+dismiss the picker. Current-note and whole-workspace requests go directly
+to `approve`, where `sample` marks a partial list. The callback can pause or
+refuse approval. Without an answer the kit dismisses the request.
+Disposing the answer stops future approvals and rejects a pending decision.
+To end existing access, dispose the approval handle or revoke its permission.
+Restarting the renderer clears both.
+
+A headless editor can test the restricted activation shape and permissions.
+Opening the note picker needs `dom: true`. Each lab has just one workspace,
+so a permitted `requestFromWorkspace()` rejects with `unavailable`. Use a
+real client to test cross-workspace selection and the copy preview.
+
 ## Two editors, offline and failures
 
-Editors with the same name belong to one account and get each other's
-`storage.user` with `sync()`. `setWritable(false)` revokes writes.
+By default, editors with the same name share `storage.user` after `sync()`.
+For independent accounts with the same display name, pass different account
+IDs. Devices sharing an explicit account ID can have different names.
+These synthetic IDs also identify the session and presence. Choose 1–128
+ASCII letters, digits, dots, dashes or underscores. The ID `local` is reserved.
+An implicit account never receives an explicit account's private storage.
+
+```js
+const phone = await lab.editor("نورا", { account: "id-1", platform: "mobile" });
+const laptop = await lab.editor("Laptop", { account: "id-1" });
+const other = await lab.editor("نورا", { account: "id-2" });
+await Promise.all([phone, laptop, other].map((e) => e.install(release)));
+phone.context.storage.user.set("draft", "private");
+await lab.sync({ copies: 3 });
+assert.equal(laptop.context.storage.user.get("draft"), "private");
+assert.deepEqual(other.context.storage.user.entries(), {});
+```
+
+This example needs a release supporting web and mobile with `storage`.
+With `copies` from 1 to 16, sync applies the same Yjs update packet that
+many times in both directions. This lets you check for duplicate writes and
+notifications, even for a deletion. A new call to `sync()` computes fresh
+differences again.
+
+Use `editor.setWritable(false)` to revoke workspace writes,
+`editor.setReadable(false)` to deny reads of the open note and
+`editor.permissions.set("storage", false)` to revoke an optional grant.
+Repeat with `true` to restore access. Test a server refusing a queued edit
+with `failDelivery("server", "permission_denied")` separately.
+
 `setOnline(false)` disconnects presence, the catalog and sync. `sync()` exchanges
 Yjs updates and releases the current barriers of online editors. A later write
 during an outstanding barrier may require another `sync()`.
@@ -146,6 +251,104 @@ await assert.rejects(blobs.retry(key));
 editor.storage.recover();
 await blobs.retry(key);
 ```
+
+## Missed schedules, retries and duplicate deliveries
+
+Use `createTimeline` from `@hashieh-ext/test-kit` to supply deterministic
+events to a test handler. Each call creates an independent clock. Node's
+timers, the host and other tests keep running on their own clocks. Pass
+`clock.now` into code that needs the simulated time. All values use
+nonnegative, whole milliseconds. Wall time starts at midnight UTC on
+1 January 2026 unless you supply `now`.
+
+```js
+import { createTimeline } from "@hashieh-ext/test-kit";
+
+const clock = createTimeline({ now: 0 });
+t.after(() => clock.dispose());
+
+const handled = new Set();
+const apply = ({ key }) => {
+  if (handled.has(key)) return;
+  handled.add(key);
+  throw new Error("Lost acknowledgement after commit");
+};
+clock.schedule(
+  "daily",
+  { at: 10, every: 10, missed: "latest", retryDelays: [5] },
+  apply,
+);
+clock.sleep(34);
+const [first] = await clock.advance();
+assert.equal(first.scheduledAt, 30);
+clock.setTime(1);
+await clock.duplicate(first, apply);
+const [retry] = await clock.advance(5);
+assert.equal(retry.attempt, 2);
+assert.equal(retry.key, first.key);
+assert.deepEqual([...handled], [first.key]);
+```
+
+The example keeps receipts in a set. In a real test, route the input to
+your handler and assert that your application records one result. A timeline
+deliberately delivers duplicates, including to a second callback supplied to
+`duplicate`. It never makes your handler idempotent on its own.
+
+To test worker loss after a write, store the delivery key in a unique record
+field. Throw after committing, call `editor.restart()`, then advance the
+retry and replay the first delivery. Use the new `editor.context` on every
+attempt and assert one stored record per key. Revoke `records.write` before
+the next occurrence to check that no new record can be created. These inputs
+exercise local handlers. Registering a durable schedule through
+`ctx.records.jobs` requires an authorized server.
+
+- `advance(ms)` awaits handlers in deadline order. Omit the argument to
+  deliver everything due now. Ties follow registration order, then retry order.
+  `sleep(ms)` moves both clocks without delivering anything.
+- `setTime(ms)` moves wall time only. A backward jump never rewinds the
+  schedule. `elapsed` tracks elapsed time since creation, including sleep.
+- Set `missed` to `"all"` for every pending occurrence, `"latest"` for the
+  most recent or `"skip"` to ignore past deadlines. An event due exactly
+  now runs under every policy. A one-time event omits `every`.
+- Throw or reject to simulate failure. Each `retryDelays` entry supplies
+  one wait on the elapsed clock. An exhausted failure rejects `advance()`
+  at that instant. `duplicate(event)` immediately replays one issued attempt
+  without affecting automatic retries. A replay failure rejects directly.
+- Dispose the registration to abort its signal, queued retries and future
+  replays. Dispose the clock at the end of the test. A timeline admits up to
+  256 registrations, 32 retry delays per schedule, 4,096 outstanding retries
+  and 10,000 attempts per advance.
+
+## Revisions and unsupported clients
+
+Exercise the actual catalog and activation checks with a platform option
+of `web`, `mobile`, `desktop`, `android` or `ios`. A web-only release is
+incompatible with Android. These settings exercise platform checks and
+`ctx.env.platform` without starting native services. To exercise a fallback
+branch on an older client, list the features that its
+`ctx.env.supports(name)` should report as missing. This changes feature
+detection only. The underlying SDK and methods remain installed.
+
+```js
+const old = await lab.editor("Old laptop", {
+  account: "id-1",
+  unsupported: ["shared-text"],
+});
+await old.install(release);
+assert.equal(old.context.env.supports("shared-text"), false);
+await old.install({
+  ...release,
+  manifest: { ...release.manifest, version: "2.0.0" },
+});
+old.setOnline(false);
+await old.rollback();
+await old.restart();
+assert.equal(old.context.plugin.version, release.manifest.version);
+```
+
+After an update, rollback or restart, read `editor.context`, `editor.doc`
+and `editor.exports` again. A timeline handler can read them on each attempt
+to exercise an upgrade between a lost acknowledgement and its retry.
 
 ## The page: selection, menus, dialogs and the canvas
 
@@ -582,3 +785,35 @@ needs its session to start plugins. `ai.calls`
 contains detached input/scope snapshots and request signals for test assertions;
 it is test-only and may contain the synthetic source text. No network AI calls
 occur. Pending fixtures are not a substitute for real provider/server round trips.
+## Testing app change reviews
+
+A test editor can supply `reviewChange` to answer changes that normally require
+a trusted click in the app. A synthetic DOM event cannot approve a protected
+dialog. The optional callback receives a detached copy of the proposed change,
+including its kind, package, workspace and any account identity. Only an explicit
+`true` accepts. Reject unknown kinds and check the exact proposal you expect.
+The kit still enforces the active account, grants, expiry and target versions.
+Omit the callback to use the normal app review behavior.
+
+```ts
+import type { TestWorkspace } from "@hashieh-ext/test-kit";
+
+async function reviewPersonalViews(lab: TestWorkspace) {
+  return lab.editor("Personal", {
+    reviewChange(proposal) {
+      return (
+        proposal.plugin.id === "org.example.outline" &&
+        proposal.kind === "record-view" &&
+        typeof proposal.after === "object" &&
+        proposal.after !== null &&
+        "visibility" in proposal.after &&
+        proposal.after.visibility === "private"
+      );
+    },
+  });
+}
+```
+
+This hook is local to the test editor and survives an editor restart. Scoped
+note selection, isolated commands and AI action reviews have their own test
+controls.

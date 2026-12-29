@@ -1,3 +1,4 @@
+import type { RuntimeDiagnostics } from "./runtime-diagnostics.js";
 import type { Disposable } from "./common.js";
 
 /**
@@ -200,7 +201,7 @@ export interface DiagnosticsSnapshot {
 }
 
 /** The names follow the same rule as task names. */
-export interface Diagnostics {
+export interface Diagnostics extends RuntimeDiagnostics {
   /** Time `fn` until its promise settles. */
   measure<T>(name: string, fn: () => T | Promise<T>): Promise<T>;
   /** Time synchronous work, for example inside `doc.transact`. Returns or

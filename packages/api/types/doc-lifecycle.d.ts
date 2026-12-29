@@ -33,8 +33,6 @@ export interface NewDoc {
  * "offline" if the server has never said whether this is allowed. In a local
  * workspace, and in a cloud workspace whose rights are known, creating works
  * offline.
- *
- * Plugins cannot delete a note for good. The user does that in Trash.
  */
 export interface DocLifecycle {
   /**
@@ -59,4 +57,21 @@ export interface DocLifecycle {
   trash(ws: Workspace, id: string): Promise<void>;
   /** Bring a note back from Trash. Does nothing if it is not there. */
   restore(ws: Workspace, id: string): Promise<void>;
+  /**
+   * Ask the host to delete one note already in Trash. Requires docs.delete
+   * and workspace.write. Check env.supports("permanent-deletion") first.
+   * Each call shows a new confirmation. The host checks the same account,
+   * rights and Trash revision immediately before deleting. "cancelled" means
+   * declined or dismissed. "stale" means the target needs another review.
+   *
+   * Local notes work offline. Cloud notes need a live server that supports
+   * conditional deletion. A missing safeguard gives "unavailable". Never
+   * retry automatically. An abort or timeout after dispatch stops waiting
+   * and cannot undo a deletion. Refresh Trash before offering another try.
+   */
+  requestPermanentDeletion(
+    ws: Workspace,
+    id: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<"deleted" | "cancelled">;
 }

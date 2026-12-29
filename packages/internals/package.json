@@ -1,6 +1,6 @@
 {
   "name": "@hashieh-ext/internals",
-  "version": "0.27.5",
+  "version": "0.27.5-sdk.1.1.0",
   "description": "Types of AFFiNE's editor and services for plugins of the internals tier",
   "type": "module",
   "types": "index.d.ts",
@@ -8,7 +8,7 @@
     "@atlaskit/pragmatic-drag-and-drop": "1.4.0",
     "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.0.0",
     "@atlaskit/pragmatic-drag-and-drop-hitbox": "2.0.0",
-    "@hashieh-ext/api": "1.0.0",
+    "@hashieh-ext/api": "1.1.0",
     "@preact/signals-core": "1.8.0",
     "@types/react-dom": "^19",
     "fractional-indexing": "3.2.0",

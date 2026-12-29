@@ -21,6 +21,7 @@ import {
   verifyArchive,
 } from "./catalog.mjs";
 import { diagnose } from "./doctor.mjs";
+import { checkIsolatedPackage, isolatedSource } from "./isolated.mjs";
 import {
   findConflicts,
   referencedFiles,
@@ -222,6 +223,12 @@ async function compileTo(
     readBounded(join(dir, "affine-plugin.json"), limits.manifest),
   );
   validateManifest(m);
+  if (m.tier === "isolated") {
+    const { bytes } = isolatedSource(dir, m);
+    await mkdir(dist);
+    await writeFile(join(dist, "program.json"), bytes);
+    return m;
+  }
   const renderer = (await exists(join(dir, "renderer.ts")))
     ? "renderer.ts"
     : "renderer.tsx";
@@ -416,6 +423,7 @@ const sha = (b) => createHash("sha256").update(b).digest("hex");
 
 /** Write a package and its ZIP, and return its entry for the index. */
 async function stageFiles(out, m, files, zip, signature) {
+  checkIsolatedPackage(m, files);
   // DOS timestamps in ZIPs use local time. Use the same calendar date in
   // every timezone and a fixed entry order so identical builds hash equally.
   const bytes =
@@ -426,6 +434,7 @@ async function stageFiles(out, m, files, zip, signature) {
   const entry = {
     id: m.id,
     version: m.version,
+    ...(m.requiredFeatures && { requiredFeatures: m.requiredFeatures }),
     sha256: sha(files.get(m.main)),
     zipSha256: sha(bytes),
     files: Object.fromEntries(

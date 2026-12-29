@@ -1,3 +1,4 @@
+import type { CanvasActions } from "./canvas-actions.js";
 import type { ChangeSource } from "./changes.js";
 import type {
   CanvasToolSpec,
@@ -6,6 +7,7 @@ import type {
 import type { CustomProperties } from "./custom-blocks.js";
 import type { Disposable } from "./common.js";
 import type { DocHandle } from "./docs.js";
+import type { CanvasEmbed } from "./native-embeds.js";
 
 export type CanvasPoint = [x: number, y: number];
 export type CanvasBounds = [
@@ -54,7 +56,8 @@ export interface CanvasShapeStyle extends CanvasLineStyle, CanvasTextStyle {
 }
 /**
  * An end of a connector. `id` joins it to an element: a shape, text, note,
- * frame, group, image or any other block, but not a connector or brush stroke.
+ * frame, group, image or any other block. Connectors, brush strokes and
+ * highlighter strokes cannot be endpoints.
  * `position` is relative to that element, in [0,1]; omit it for automatic
  * routing. `at` is a free point on the canvas.
  */
@@ -154,6 +157,47 @@ export type CanvasElement =
     } & CanvasTurn &
       CanvasPlace)
   | ({
+      /** A native translucent stroke. Use canvas coordinates as for a brush. */
+      kind: "highlighter";
+      points: (CanvasPoint | [x: number, y: number, pressure: number])[];
+      bounds?: CanvasBounds;
+      style?: Pick<CanvasLineStyle, "stroke" | "strokeWidth">;
+    } & CanvasTurn &
+      CanvasPlace)
+  | ({
+      /** A text box containing native blocks. */
+      kind: "edgeless-text";
+      bounds: CanvasBounds;
+      /** On insertion choose text (one paragraph per line) or an equation. */
+      text?: string;
+      latex?: string;
+      /** On read, block IDs in order. Change their content through DocHandle. */
+      children?: string[];
+      wrap?: boolean;
+      style?: Pick<CanvasTextStyle, "color" | "textAlign">;
+    } & CanvasTurn &
+      CanvasPlace)
+  | ({
+      /** Supply the key of a file stored or read in this workspace session.
+       * Placement requires storage, notes.read and workspace.write. */
+      kind: "attachment";
+      bounds: CanvasBounds;
+      sourceId: string;
+      name: string;
+      caption?: string;
+      /** Size and media type are taken from the file. */
+      size?: number;
+      mime?: string;
+    } & CanvasTurn &
+      CanvasPlace)
+  | ({
+      /** Placement only. Use ctx.nativeEmbeds to inspect, insert or change the source. */
+      kind: "embed";
+      bounds: CanvasBounds;
+      flavour: CanvasEmbed["flavour"];
+    } & CanvasTurn &
+      CanvasPlace)
+  | ({
       kind: "mindmap";
       /** On insertion, only the position counts: the nodes decide the size. An
        * update with the same size moves the map. */
@@ -198,7 +242,7 @@ export type CanvasElement =
     } & CanvasPlace)
   | ({
       /**
-       * Anything else, so that nothing on the canvas is hidden: images, embeds
+       * Anything else, so that nothing on the canvas is hidden: images
        * and what AFFiNE adds later. It can be moved, resized, connected, put in
        * frames and groups, arranged and removed, but not created.
        */
@@ -408,7 +452,7 @@ export interface CanvasContent {
  * of `mount` and `onViewportChange`, and `readonlyReason`. `"canvas-events"`
  * covers `onDidChangeElements`, and `"doc-canvas"` `DocHandle.canvas`.
  */
-export interface Canvas extends CanvasContent, CanvasViewExtensions {
+export interface Canvas extends CanvasContent, CanvasViewExtensions, CanvasActions {
   readonly docId: string;
   readonly workspaceId: string;
   readonly active: boolean;
@@ -463,7 +507,8 @@ export interface CanvasAccess {
    * tools of all plugins share one button, which opens a menu if there are
    * several. Disposing it ends what the tool is doing. The features
    * `"canvas-tools"`, `"canvas-render"` and `"canvas-present"` say whether the
-   * host has this, `Canvas.render` and `Canvas.present`.
+   * host has this, `Canvas.render` and `Canvas.present`. Check `canvas-actions`
+   * and the `canvas.export` permission for reviewed rendering in SDK 1.1.
    */
   registerTool(spec: CanvasToolSpec): Disposable;
 }

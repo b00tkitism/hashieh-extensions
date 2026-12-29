@@ -82,7 +82,7 @@ The user can disable, remove or update a plugin in another window. `ctx.signal` 
 
 ## Versions
 
-A manifest names one exact `sdkVersion`. Ranges are rejected. The host keeps an explicit list of the exact versions it supports, currently `1.0.0` only.
+A manifest names one exact `sdkVersion`. Ranges are rejected. The host keeps an explicit list of the exact versions it supports, currently `1.0.0` and `1.1.0`. Declaring `access.read`, `docs.delete`, `grants.*`, `invites.*`, `membership.*`, `history.*` or `links.*` permissions, even as optional, requires `1.1.0`. See [workspace access, history, sharing and confirmed deletion](access.md) for server and device requirements.
 
 - **An SDK release that only adds** to the contract gets a new version, and the host lists both. Plugins built for the older version keep loading without a new package or approval.
 - **An SDK release that breaks** a documented promise removes the affected versions from the list. Those plugins stay off, with the required version shown in Settings, until their authors publish an update.
@@ -105,6 +105,18 @@ if (ctx.env.supports("errors")) {
 | `open-external`    | `ctx.ui.openExternal`                                                                                                                                      |
 | `errors`           | `PluginError` codes on host failures                                                                                                                       |
 | `access`           | `docs.access`, `DocHandle.onDidChangeWritable`, the `denied` scan status, and `signal` on `docs.get`, `docs.current`, `docs.readBlocks` and `search.query` |
+| `workspace-roles` | `access.workspace`, `access.members` and `access.onDidChangeRoles` |
+| `workspace-policy` | `access.policy`, `access.onDidChangePolicy` and `access.openPolicySettings` |
+| `notification-inbox` | `inbox.page`, `unread`, `watchUnread`, `markRead` and `open` in the active workspace |
+| `native-mentions` | `mentions.requestInsert` and `mentions.requestComment` with confirmation |
+| `comment-details` | `comments.get`, `page`, `open`, `edit`, formatted bodies, multiple anchors and change types |
+| `people-picker` | `people.search`, `resolve` and `pick` |
+| `page-history` | `history.list`, `open`, `compare`, `requestRestore` |
+| `membership-admin` | `membership.listPending`, `requestInvite`, `requestApprove`, `requestDismiss`, `requestRemove` and `requestChangeRole` |
+| `invitation-links` | `invitationLinks.get`, `requestGenerate`, `requestRenew`, `requestCopy` and `requestRevoke` |
+| `document-grants` | `documentAccess.list`, `onDidChange`, `requestGrant`, `requestChangeRole` and `requestRevoke` |
+| `public-links` | `publicLinks.get`, `list`, `requestPublish`, `requestChangeMode`, `requestCopy` and `requestRevoke` |
+| `permanent-deletion` | `docs.requestPermanentDeletion` with a single-use decision in the host |
 | `search-index` | `docs.references`, pages, ranges and filters in `search.query`, `search.onDidChangeIndex`, and content providers with an `id`, a `version` and `invalidate` |
 | `transactions`     | Rollback when a `transact` callback throws, its `undo` and `mergeKey` options, `inherit` in `replaceText` and `applyTextEdits`, and `setText` that edits only what differs |
 | `change-events`    | `kind`, `source`, `self` and `transfers` on changes, `source` and `self` in `watchRecords`, and events for closed notes, titles and tags                   |
@@ -123,6 +135,20 @@ if (ctx.env.supports("errors")) {
 | `editor-input` | `ctx.editor`, and in `ui.decorateText` the line and its block, tones and looks per range, `supported` and `refresh` |
 | `published-pages` | `env.shared`, and a read-only context on published notes |
 | `doc-lifecycle` | `docs.create`, `duplicate`, `trash` and `restore`, and `docs.list` of Trash |
+| `combined-search` | `search.query` with `prefer: "combined"` for direct device and server results merged on the device |
+| `global-search` | `search.registerResultProvider` for independent results, filters, previews and reviewed action targets in global search |
+| `find-in-page` | `find.start`, `next`, `previous`, `highlight`, `requestReplace` and desktop `showNative` |
+| `note-backlinks` | `backlinks.show`, `page` and `open` for incoming links including database rows and cells |
+| `document-outline` | `outline.page`, `current`, `watchCurrent` and `reveal` for heading navigation |
+| `editor-preferences` | `appearance.preferences` and `requestPreference` for personal display settings across workspaces |
+| `note-appearance` | `appearance.icons`, `get` and `update` for the shared note icon, width and whiteboard theme |
+| `template-defaults` | `templates.defaults` and `requestDefaults` for personal page and journal choices |
+| `template-application` | `templates.apply` to create a note from a template |
+| `collection-rules` | `collections.rules`, `preview` and `updateRules` for native filters and manual selections |
+| `property-layout` | `properties.layout` and `arrange` for native property order, display settings and filter operators |
+| `ordered-favorites` | `favorites.page`, `add`, `move` and `remove` for personal sidebar favorites |
+| `folder-links` | `folders.addLink` and `folders.removeLink` for notes, tags and collections |
+| `document-catalog` | `docs.catalog` for ready, permission-checked pages of note metadata |
 | `doc-metadata` | `docs.meta`, `docs.updateMeta`, `ctx.tags` and `ctx.properties`, and change events for all of these fields |
 | `doc-links` | `docs.link`, `docs.parseLink`, and a place and mode in `docs.open` |
 | `ai-tool-context` | The context that `run` of an AI tool receives, `network` and `dependsOn` on tools, tools that `contributes.aiTools` declares, and the permission `ai.tools.network` |

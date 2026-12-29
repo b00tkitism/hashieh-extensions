@@ -1,4 +1,5 @@
 import type { Disposable, Json } from "./common.js";
+import type { NativeCommands } from "./native-commands.js";
 import type { ServiceValue } from "./plugins.js";
 
 export type Surface = "toolbar" | "more" | "slash" | "mobile";
@@ -211,7 +212,7 @@ export interface AvailableCommand extends CommandState {
 /** What a presenter gets: a list only if the command has `editor.multiple`. */
 export type CommandPresenter = (
   selection: Selection & Selection[],
-  source: Surface | "palette" | "shortcut",
+  source: Surface | "palette" | "shortcut" | "block",
 ) => string | false | undefined | CommandState;
 /** `app` marks a command of AFFiNE itself. */
 export interface ListedCommand extends Command {
@@ -243,6 +244,9 @@ type AnyHandler = {
   run<T>(...args: ServiceValue[]): unknown;
 }["run"];
 export interface Commands {
+  /** Stable application commands with typed arguments and results.
+   * Check env.supports("native-commands") before using this interface. */
+  readonly native: NativeCommands;
   /**
    * Whether a plugin that is on has this command. With `includeApp`, also
    * whether AFFiNE has it.

@@ -1,8 +1,9 @@
 import type { Blobs } from "./blobs.js";
 import type { ChangeSource } from "./changes.js";
-import type { Disposable, Json } from "./common.js";
+import type { Disposable, Json, Workspace } from "./common.js";
 import type { WatchesDelivery } from "./delivery.js";
 import type { LocalStorage } from "./local.js";
+import type { StorageArchives } from "./storage-archives.js";
 
 export interface StorageMap {
   get(key: string): Json | undefined;
@@ -183,7 +184,23 @@ export interface DocTexts {
  * with `format: "secret"` is not here but in PluginContext.secrets, under its
  * name, and `get`, `set` and `onDidChange` reject its name with `invalid`.
  */
+export type SettingsDestination =
+  | { page: "appearance" | "shortcuts" | "about" | "extensions" }
+  | { page: "section"; id: string };
+
+export type SettingsSection = {
+  id: string;
+  title: string;
+  description?: string;
+  /** Distinct non-secret property names from the extension's settings schema. */
+  keys: string[];
+};
+
 export interface Settings {
+  /** Check settings-pages and settings.open. A busy settings screen is left intact. */
+  open(ws:Workspace, destination:SettingsDestination, options?: {signal?: AbortSignal}):Promise<{status:"opened"}>;
+  /** A dedicated host-rendered section for this installation's personal preferences. */
+  registerSection(ws:Workspace, section:SettingsSection): Disposable;
   get(key: string, scope?: "user" | "workspace"): Json | undefined;
   set(key: string, value: Json, scope?: "user" | "workspace"): void;
   /**
@@ -196,7 +213,7 @@ export interface Settings {
     scope?: "user" | "workspace",
   ): Disposable;
 }
-export interface PluginStorage {
+export interface PluginStorage extends StorageArchives {
   local: LocalStorage;
   /**
    * Small values that stay on this device and belong to one account. On desktop,

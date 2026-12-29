@@ -104,11 +104,13 @@ export interface CanvasViewExtensions {
   /** Take one of your tools, or go back to the selection tool. */
   setTool(id: "default" | (string & {})): void;
   /**
-   * Make a picture of the canvas, also of parts outside the view. Rejects with
+   * Make a picture of the canvas, including parts outside the view.
+   * In hosts with canvas-actions, requires notes.read, editor.observe,
+   * canvas.export and a separate approval each time. A declined request
+   * rejects with AbortError. Pass at most 128 distinct IDs. Rejects with
    * `limit` if the picture would be larger than the browser can hold,
    * `not_downloaded` if an image is missing and `unavailable` if an element
-   * cannot be drawn; the message names the element. Pages inside embeds stay
-   * blank, since browsers do not let anybody read them. Save the picture with
+   * cannot be drawn or includes a live embed. Save the picture with
    * `ctx.files`, which works in the mobile apps too.
    */
   render(options?: CanvasRenderOptions): Promise<Blob>;

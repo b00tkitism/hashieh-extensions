@@ -4,6 +4,7 @@ import type { BlockSnapshot, DocSnapshot, TransformerMiddleware } from "@hashieh
 export declare const transferHooks: {
     beforeDelete: Set<(doc: Doc | null, id: string) => void>;
     beforeReplace: Set<(doc: Doc, oldId: string, newId: string, joined: boolean) => void>;
+    beforeTextSplit: Set<(doc: Doc, id: string, index: number, length: number) => ((to: string) => void) | undefined>;
     afterCopy: Set<(doc: Doc, id: string, copyId: string) => void>;
     afterRebuild: Set<(doc: Doc, id: string, snapshot: BlockSnapshot, fromDoc?: string) => void>;
     writeFailed: Set<(doc: Doc, error: unknown) => void>;
@@ -20,6 +21,8 @@ export declare const transferHooks: {
         }[];
     }>;
 };
+/** Carry range metadata across a native split. An empty set adds no transaction. */
+export declare function captureTextSplit(store: Store, id: string, index: number, length?: number): (to: string) => void;
 /** A model, or this much of a block that has none until its transaction ends. */
 type Replaced = Pick<BlockModel, 'id' | 'store'>;
 /**

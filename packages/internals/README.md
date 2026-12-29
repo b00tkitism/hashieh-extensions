@@ -1,8 +1,10 @@
 # @hashieh-ext/internals
 
 Types of AFFiNE's own editor and services, for plugins of the `internals` tier.
-The package holds types only. Its version is the AFFiNE version that they were
-taken from.
+The package holds types only. Its exact version identifies the AFFiNE checkout
+and the SDK it depends on. For AFFiNE 0.27.5 with SDK 1.1.0, install
+`@hashieh-ext/internals@0.27.5-sdk.1.1.0`. Keep `engines.affine` tied to the
+app version.
 
 ```ts
 import type { InternalsConfigureHost } from "@hashieh-ext/internals";

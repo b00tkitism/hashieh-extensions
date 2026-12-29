@@ -9,11 +9,16 @@ import type {
   AIUsage,
   Disposable,
   DocHandle,
-  Manifest,
   Json,
+  IsolatedScalar,
+  Manifest,
+  NoteAccessAction,
+  NoteAccessScope,
+  Platform,
   PluginContext,
   PluginModule,
   Reference,
+  ScopedPluginContext,
   SearchHit,
   SemanticSearchHit,
 } from "@hashieh-ext/api";
@@ -204,6 +209,10 @@ export interface TestRelease {
    * of the host.
    */
   create?(): PluginModule;
+  /** Factory for a notes.scoped release. Mutually exclusive with create(). */
+  createScoped?(): {
+    activate(context: ScopedPluginContext): unknown;
+  };
   /**
    * The other files of the package by their path, as a server lists them:
    * settings schema, texts, assets and workers. See `releaseFromDirectory`.
@@ -217,6 +226,33 @@ export interface TestRelease {
 export function releaseFromDirectory(directory: string): Promise<
   Required<Pick<TestRelease, "manifest">> & { files: Record<string, Uint8Array> }
 >;
+
+/** A test harness can decide a host confirmation. No part of this hook
+ * or its answer is supplied to an isolated program. */
+export interface TestIsolatedReview {
+  id: string;
+  packageDigest: string;
+  command: string;
+  output: IsolatedScalar;
+  write?: { key: string; previous: IsolatedScalar | null; value: IsolatedScalar };
+}
+
+/** Synthetic trusted answers for notes.scoped. The host still checks rights. */
+export interface TestNoteReview {
+  /** IDs from the native picker. Omit to dismiss it. Current and workspace
+   * scopes do not show a picker and go directly to approve(). */
+  selection?: readonly string[];
+  approve(question: {
+    pluginId: string;
+    workspaceId: string;
+    scope: NoteAccessScope;
+    actions: NoteAccessAction[];
+    target?: { id: string; label: string };
+    notes: Array<{ id: string; label: string }>;
+    sample: boolean;
+    signal: AbortSignal;
+  }): boolean | Promise<boolean>;
+}
 
 /** One installed plugin of an editor, as Settings shows it. */
 export interface TestPlugin {
@@ -233,8 +269,19 @@ export interface TestPlugin {
     | "crashed";
   /** Why it does not run. */
   readonly reason: string | undefined;
-  /** Throws if it does not run. */
+  /** Requires an active general renderer. */
   readonly context: PluginContext;
+  /** Requires an active notes.scoped renderer. No general note handles. */
+  readonly scopedContext: ScopedPluginContext;
+  /** Requires dom: true. Revoked on disposal, plugin stop or restart.
+   * Without a registered answer note requests are dismissed. */
+  reviewNotes(review: TestNoteReview): Disposable;
+  /** Requires dom: true and worker: "threads". The package must contain
+   * only a manifest and files["dist/program.json"], without create(). */
+  runIsolated(
+    command: string,
+    review: (question: TestIsolatedReview) => boolean | Promise<boolean>,
+  ): Promise<void>;
   readonly exports: unknown;
   /** Turn it on. Rejects with the reason if it cannot run. */
   enable(): Promise<void>;
@@ -275,11 +322,36 @@ export interface TestMount extends Disposable {
   /** What `view.visible` says, and what `onDidChangeVisibility` reports. */
   setVisible(visible: boolean): void;
 }
+/** A detached copy of the proposed change shown by the app's review. */
+export interface TestChange {
+  readonly kind: string;
+  readonly plugin: { id: string; name: string };
+  readonly workspace: { id: string; name: string };
+  readonly account?: { id: string; name: string };
+  readonly [field: string]: unknown;
+}
+
+export interface TestClient {
+  /** Synthetic signed-in ID, 1–128 ASCII letters, digits, dot, dash or underscore. "local" is reserved. */
+  account?: string;
+  /** Platform offered to catalog and host. Defaults to web. No native OS services are simulated. */
+  platform?: Platform;
+  /** Features that this editor reports as unsupported through env.supports(). */
+  unsupported?: readonly string[];
+  /** Override app change reviews for this editor. Only literal true accepts. */
+  reviewChange?: (proposal: TestChange) => boolean | Promise<boolean>;
+}
+
 export interface TestEditor extends Disposable {
   readonly name: string;
+  /** Session ID, "local" by default or "test-account" when the AI fixture is enabled. */
+  readonly account: string;
+  readonly platform: Platform;
   /** Of the first installed plugin. See `plugin(id)`. */
   readonly context: PluginContext;
-  /** The note that the editor shows, as that plugin sees it. */
+  /** Requires an active notes.scoped renderer. No general note handles. */
+  readonly scopedContext: ScopedPluginContext;
+  /** The current note. Throws if the first renderer uses notes.scoped. */
   readonly doc: DocHandle;
   readonly exports: unknown;
   plugin(id: string): TestPlugin;
@@ -493,10 +565,12 @@ export interface TestSearch {
 
 export interface TestWorkspace extends Disposable {
   readonly search: TestSearch;
-  /** Each editor has its own IndexedDB, localStorage and notes. */
-  editor(name: string): Promise<TestEditor>;
-  /** Deliver queued writes and resolve the online sync barriers. */
-  sync(): Promise<void>;
+  /** Each editor has a separate device. Same explicit account IDs share
+   * private user data. Without an explicit ID, equal names share it. */
+  editor(name: string, client?: TestClient): Promise<TestEditor>;
+  /** Deliver queued writes and resolve the online sync barriers. The same
+   * Yjs update packet can be sent 1–16 times in each direction. */
+  sync(options?: { copies?: number }): Promise<void>;
   /** The shared modules of plugins: `yjs`, `lit`, `react` and the others. */
   readonly modules: Readonly<Record<string, any>>;
   /** What `ctx.net.fetch` reaches. `options.http`, or a new fixture. */
@@ -551,3 +625,61 @@ export function createWorkspace(options?: {
    */
   worker?: "threads";
 }): Promise<TestWorkspace>;
+
+/** One scheduled occurrence. Retries and duplicates retain the same key. */
+export interface TestDelivery {
+  readonly schedule: string;
+  readonly key: string;
+  readonly scheduledAt: number;
+  readonly now: number;
+  readonly elapsed: number;
+  /** Starts at 1. Duplicating an attempt preserves its number. */
+  readonly attempt: number;
+  readonly duplicate: boolean;
+  /** Aborted when the schedule or its timeline is disposed. */
+  readonly signal: AbortSignal;
+}
+
+export type TestHandler = (delivery: TestDelivery) => void | Promise<void>;
+
+export interface TestSchedule {
+  /** Wall-clock instant in milliseconds since the Unix epoch. */
+  at: number;
+  /** Positive interval in milliseconds. Omit for a one-time event. */
+  every?: number;
+  /** When several slots are due, deliver all, just the latest, or only
+   * an occurrence due exactly now. Defaults to all. */
+  missed?: "all" | "latest" | "skip";
+  /** After each failed attempt, wait this many elapsed milliseconds.
+   * Up to 32 entries. An exhausted failure rejects advance(). */
+  retryDelays?: readonly number[];
+}
+
+/** Explicit input for test handlers. Never patches global clocks or timers. */
+export interface TestTimeline extends Disposable {
+  /** Wall-clock milliseconds since the epoch. */
+  readonly now: number;
+  /** Monotonic milliseconds since creation. */
+  readonly elapsed: number;
+  /** Up to 256 named schedules. Dispose a registration to cancel its retries
+   * and disable all replays, including one-time events that already ran. */
+  schedule(
+    id: string,
+    options: TestSchedule,
+    run: TestHandler,
+  ): Disposable & { readonly signal: AbortSignal };
+  /** Await all due deliveries in order, moving both clocks forward.
+   * Omitting ms delivers what is due now. Up to 10,000 attempts per call. */
+  advance(ms?: number): Promise<readonly TestDelivery[]>;
+  /** Move both clocks without waking a handler. */
+  sleep(ms: number): void;
+  /** Adjust wall time only. Does not rewind an existing schedule. */
+  setTime(now: number): void;
+  /** Redeliver one issued attempt to its handler or a second consumer,
+   * without changing the schedule or starting a retry. */
+  duplicate(delivery: TestDelivery, run?: TestHandler): Promise<TestDelivery>;
+}
+
+/** Starts at midnight 1 January 2026 UTC by default. Give nonnegative
+ * integral milliseconds for all instants and durations. */
+export function createTimeline(options?: { now?: number }): TestTimeline;

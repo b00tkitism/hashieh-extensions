@@ -9,7 +9,7 @@ const writer = {
     id: "org.example.writer",
     name: "Writer",
     version: "1.0.0",
-    sdkVersion: "1.0.0" as const,
+    sdkVersion: "1.1.0" as const,
     tier: "stable" as const,
     main: "dist/renderer.js" as const,
     platforms: ["web" as const],

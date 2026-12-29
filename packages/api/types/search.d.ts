@@ -35,9 +35,14 @@ export interface SearchOptions {
    * `remote` asks the server's index, if the workspace has one. It does not
    * contain text from content providers, stops after 10,000 notes, and fails
    * with `unavailable` while the server cannot be reached.
+   * `combined` requires `combined-search` and notes.read. It merges direct
+   * title and content hits in this client, including local provider text.
+   * The remote index receives the query and filters, never local snippets.
+   * Local workspaces use the device alone. Cloud workspaces must be online.
+   * Database rows matched only via another note's title are excluded.
    */
-  prefer?: "local" | "remote";
-  /** Notes in one page, from 1 to 200. The default is 50. */
+  prefer?: "local" | "remote" | "combined";
+  /** Notes per page, 1 to 200 (1 to 100 for combined). Default 50. */
   limit?: number;
   /** From the previous page, with the same text and options. */
   cursor?: string;
@@ -58,6 +63,9 @@ export interface SearchOptions {
 
 export interface SearchPage {
   items: SearchHit[];
+  /** A combined search could start only one of the two indexes. Show the
+   * partial results as such. Start over to try both indexes again. */
+  unavailable?: "local" | "remote";
   /** Pass it to get the next page. Missing on the last one. */
   cursor?: string;
   /**
@@ -156,12 +164,77 @@ export interface ContentRegistration extends Disposable {
   invalidate(docIds?: string[]): void;
 }
 
+/** A filter or button in an extension's own section of global search.
+ * IDs are stable ASCII letters, numbers, dots, dashes, colons or underscores.
+ * Labels are plain text in the user's language. */
+export interface ResultChoice {
+  id: string;
+  label: string;
+}
+
+export interface GlobalSearchRequest {
+  workspace: string;
+  query: string;
+  /** Absent when the user selected all results. */
+  filter?: string;
+  limit: number;
+  cursor?: string;
+  /** Forward to asynchronous work. The host stops waiting after five seconds. */
+  signal: AbortSignal;
+}
+
+export interface GlobalSearchResult {
+  id: string;
+  /** Change this whenever the underlying record or what a button does changes. */
+  version: string;
+  title: string;
+  preview?: string;
+  /** Include every note the result or its preview derives from. The host
+   * checks notes.read and removes the entire result if any note is hidden. */
+  docIds?: string[];
+  /** Up to four explicit buttons. The host never invokes a default action. */
+  actions?: ResultChoice[];
+}
+
+export interface GlobalSearchPage {
+  items: GlobalSearchResult[];
+  nextCursor?: string;
+}
+
+export interface GlobalSearchAction {
+  workspace: string;
+  resultId: string;
+  version: string;
+  actionId: string;
+  signal: AbortSignal;
+}
+
+export interface ResultProvider {
+  id: string;
+  label: string;
+  filters?: ResultChoice[];
+  /** Return stable IDs and ordering. The host asks again before an action.
+   * Keep this read-only and observe cancellation. */
+  provide(request: GlobalSearchRequest): GlobalSearchPage | Promise<GlobalSearchPage>;
+  /** Required for action buttons. Check version against current data again
+   * before writing. Sensitive operations still need their own approval. */
+  run?(choice: GlobalSearchAction): void | Promise<void>;
+}
+
+export interface ResultRegistration extends Disposable {
+  /** Stop pending searches and refresh this source in active search views. */
+  invalidate(): void;
+}
+
 /**
  * Search uses the same index as AFFiNE's own quick search. An edit reaches it
  * after a moment. `supports("search-index")` covers pages, `docs.references`,
  * `onDidChangeIndex` and named content providers.
  */
 export interface Search {
+  /** Requires search.provide and env.supports("global-search"). Only the
+   * native global search invokes providers. Other extensions cannot. */
+  registerResultProvider(provider: ResultProvider): ResultRegistration;
   /**
    * Notes that contain the text, best first, and then notes with a database
    * row that links to a note with a matching title. Leaves out notes in Trash

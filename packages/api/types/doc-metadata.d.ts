@@ -31,6 +31,26 @@ export interface DocMeta {
   trashedAt?: number;
 }
 
+/** A partial result cannot be mistaken for an empty page. */
+export type NoteCatalogPage =
+  | { status: "partial"; reason: "loading" | "syncing" | "offline" | "error" }
+  | {
+      status: "ready";
+      source: "local" | "synced";
+      items: DocMeta[];
+      /** Pass as after to continue. Only present if there are more notes. */
+      nextAfter?: string;
+    };
+
+export type NoteCatalogOptions = {
+  after?: string;
+  /** 1–100. Defaults to 50. */
+  limit?: number;
+  /** Wait 0–30000 ms for local tables and sync. Defaults to 5000. */
+  waitMs?: number;
+  signal?: AbortSignal;
+};
+
 /** The fields that a plugin can change. The others stay as they are. */
 export interface DocMetaPatch {
   /** Also changes the title in the note, which has to be on this device. */
@@ -58,6 +78,13 @@ export interface DocMetaPatch {
  * change the same field, one of the two wins everywhere.
  */
 export interface DocMetadata {
+  /**
+   * Wait for the list, metadata, tags and collections, then read one page of
+   * active, accessible notes in ID order. A ready first page with no items
+   * means an empty catalog. Cloud reads check access on the server each time.
+   * Needs notes.read and env.supports("document-catalog").
+   */
+  catalog(ws: Workspace, options?: NoteCatalogOptions): Promise<NoteCatalogPage>;
   /** Undefined for an unknown note, one in Trash and one that the server
    * refused to this account. */
   title(ws: Workspace, id: string): string | undefined;
@@ -74,7 +101,7 @@ export interface DocMetadata {
    *
    * It never waits. While a workspace opens, titles, properties and favorites
    * arrive a moment later, each with a "metadata" event. If your code has only
-   * one chance to read, `await ctx.properties.list(ws)` first.
+   * one chance to read, use `docs.catalog` when available.
    */
   meta(ws: Workspace, ids?: string[]): DocMeta[];
   /**
@@ -162,6 +189,84 @@ export interface PropertyDefinition {
   show?: "always-show" | "always-hide" | "hide-when-empty";
 }
 
+/** A layout revision for this open workspace. Re-read after switching devices. */
+export interface PropertyRef {
+  id: string;
+  version: string;
+}
+
+export type TypedPropertyValues = {
+  person: { personId: string };
+  select: { optionId: string };
+  multiSelect: { optionIds: readonly string[] };
+  dateRange: { start: string; end: string };
+  duration: { milliseconds: number };
+  url: { url: string };
+};
+export type TypedPropertyType = keyof TypedPropertyValues;
+export interface PropertyChoice {
+  /** Stable within the field. Renaming a choice preserves this ID. */
+  id: string;
+  name: string;
+}
+export type TypedPropertyField<K extends TypedPropertyType = TypedPropertyType> =
+  PropertyField & { type: K };
+export type TypedPropertyDefinition<K extends TypedPropertyType> = {
+  /** A stable, extension-local key. Repeat a definition to find the field. */
+  key: string;
+  name: string;
+  type: K;
+  show?: PropertyDefinition["show"];
+  signal?: AbortSignal;
+} & (K extends "select" | "multiSelect"
+  ? { options: readonly PropertyChoice[] }
+  : { options?: never });
+export interface TypedPropertyValue<K extends TypedPropertyType> {
+  type: K;
+  /** A per-note, per-field version for a conditional write. */
+  version: string;
+  value: TypedPropertyValues[K] | null;
+  /** A referenced member is no longer visible. Their ID is withheld. */
+  missing: boolean;
+}
+
+export type NativePropertyType = PropertyType | TypedPropertyType
+  | "tags" | "docPrimaryMode" | "journal" | "template"
+  | "createdAt" | "updatedAt" | "createdBy" | "updatedBy"
+  | "edgelessTheme" | "pageWidth" | "unknown";
+
+export type FilterOperator =
+  | "is" | "is-not" | "is-empty" | "is-not-empty"
+  | "include" | "include-all" | "include-any-of" | "not-include-all" | "not-include-any-of"
+  | "=" | "≠" | ">" | "<" | "≥" | "≤"
+  | "after" | "before" | "between" | "last-3-days" | "last-7-days"
+  | "last-15-days" | "last-30-days" | "this-week" | "this-month"
+  | "this-quarter" | "this-year" | "match";
+
+export interface PropertyField extends PropertyRef {
+  type: NativePropertyType;
+  /** Workspace name or the native localized name. */
+  name: string;
+  builtIn: boolean;
+  /** The value is controlled by the app. A manager can still arrange the field. */
+  readOnly: boolean;
+  show: NonNullable<PropertyDefinition["show"]>;
+  operators: FilterOperator[];
+  /** Choice IDs and current labels in native selection order. */
+  options?: PropertyChoice[];
+}
+
+export interface PropertyLayout {
+  items: PropertyField[];
+  nextAfter?: PropertyRef;
+}
+
+export type PropertyArrangement = (
+  | { before: PropertyRef; after?: never; show?: PropertyField["show"] }
+  | { after: PropertyRef; before?: never; show?: PropertyField["show"] }
+  | { before?: never; after?: never; show: PropertyField["show"] }
+) & { signal?: AbortSignal };
+
 /**
  * The definitions of the workspace's properties. Values are in
  * `docs.meta(ws)`, and `docs.updateMeta` changes them. Writing needs
@@ -169,6 +274,40 @@ export interface PropertyDefinition {
  * get "permission_denied". Available with `env.supports("doc-metadata")`.
  */
 export interface Properties {
+  /** Feature typed-properties. Requires workspace property management.
+   * Reusing an existing key never overwrites a user's names or options. */
+  defineTyped<K extends TypedPropertyType>(
+    ws: Workspace, definition: TypedPropertyDefinition<K>
+  ): Promise<TypedPropertyField<K>>;
+  /** Supply only the existing choices to rename. A stale field must be refreshed. */
+  renameTyped<K extends TypedPropertyType>(
+    ws: Workspace, field: PropertyRef & {type: K},
+    patch: { name?: string; options?: readonly PropertyChoice[]; signal?: AbortSignal }
+  ): Promise<TypedPropertyField<K>>;
+  /** Requires notes.read and fresh document access. Person fields require members.read. */
+  readTyped<K extends TypedPropertyType>(
+    ws: Workspace, docId: string, field: PropertyRef & {type: K},
+    options?: {signal?: AbortSignal}
+  ): Promise<TypedPropertyValue<K>>;
+  /** Also requires workspace.write. Null explicitly clears a value. */
+  writeTyped<K extends TypedPropertyType>(
+    ws: Workspace, docId: string, field: PropertyRef & {type: K},
+    change: {expected:string; value:TypedPropertyValues[NoInfer<K>] | null; signal?:AbortSignal}
+  ): Promise<TypedPropertyValue<K>>;
+  /** Native order, including built-ins. Needs notes.read and env.supports("property-layout").
+   * Limit 1–100, default 50. Refresh after an edit or a stale cursor. */
+  layout(
+    ws: Workspace,
+    options?: { after?: PropertyRef; limit?: number; signal?: AbortSignal },
+  ): Promise<PropertyLayout>;
+  /** Change visibility or move one field next to another for everyone in this
+   * workspace. Requires notes.read, workspace.write and native permission to
+   * update properties. Leaves all note values and other definitions alone. */
+  arrange(
+    ws: Workspace,
+    field: PropertyRef,
+    patch: PropertyArrangement,
+  ): Promise<PropertyField>;
   /** Waits until this device has read what it stores about the workspace. */
   list(ws: Workspace): Promise<PropertyDefinition[]>;
   /**

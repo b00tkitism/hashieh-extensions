@@ -12,6 +12,7 @@ import {
 import { basename, dirname, join, sep } from "node:path";
 import { unzipSync } from "fflate";
 import semver from "semver";
+import {checkIsolatedPackage} from "./isolated.mjs";
 import {
   packagePath,
   referencedFiles,
@@ -86,6 +87,14 @@ export function releasesOf({ id, releases = [] }) {
 export const releaseFolder = (id, version) =>
   `releases/${id}/${version.replace(/[^\w.-]/g, "_")}/`;
 
+function sameRequiredFeatures(manifest, release) {
+  const expected = manifest.requiredFeatures;
+  const listed = release.requiredFeatures;
+  if (!expected) return listed === undefined;
+  return Array.isArray(listed) && listed.length === expected.length &&
+    expected.every((name) => listed.includes(name));
+}
+
 /** Read a release from `dir` and check it against what the catalog says. */
 function readReleaseFiles(dir, id, release) {
   const { version, files } = release;
@@ -103,9 +112,11 @@ function readReleaseFiles(dir, id, release) {
   }
   const manifest = JSON.parse(bytes.get("affine-plugin.json"));
   validateManifest(manifest);
+  checkIsolatedPackage(manifest, bytes);
   if (
     manifest.id !== id ||
     manifest.version !== version ||
+    !sameRequiredFeatures(manifest, release) ||
     !bytes.has(manifest.main) ||
     (release.sha256 !== undefined && release.sha256 !== files[manifest.main]) ||
     referencedFiles(manifest).some((name) => !bytes.has(name))
@@ -202,13 +213,14 @@ export function keepReleases({ out, stage, previous, entries, keep }) {
           writeFileSync(file, body);
         }
       }
-      const { sdkVersion, engines, platforms } = read.manifest;
+      const { sdkVersion, engines, platforms, requiredFeatures } = read.manifest;
       const { sha256, files, signature } = release;
       kept.push({
         version: other,
         sdkVersion,
         engines,
         platforms,
+        requiredFeatures,
         sha256,
         files,
         signature,
@@ -216,6 +228,8 @@ export function keepReleases({ out, stage, previous, entries, keep }) {
       });
     }
     delete entry.releases;
+    if (current.requiredFeatures) entry.requiredFeatures = current.requiredFeatures;
+    else delete entry.requiredFeatures;
     if (kept.length) {
       // Hosts choose a release by these.
       const { sdkVersion, engines, platforms } = current;
@@ -378,9 +392,11 @@ export function readIndexedPackage(root, entry) {
   }
   const manifest = JSON.parse(bytes.get("affine-plugin.json"));
   validateManifest(manifest);
+  checkIsolatedPackage(manifest, bytes);
   if (
     manifest.id !== id ||
     manifest.version !== version ||
+    !sameRequiredFeatures(manifest, entry) ||
     !bytes.has(manifest.main) ||
     entry.sha256 !== files[manifest.main] ||
     referencedFiles(manifest).some((name) => !bytes.has(name))
@@ -433,6 +449,7 @@ function checkPackage(files, from) {
   }
   const manifest = JSON.parse(text);
   validateManifest(manifest);
+  checkIsolatedPackage(manifest, files);
   for (const name of [manifest.main, ...referencedFiles(manifest)]) {
     if (!files.has(name)) {
       throw Error(`Missing ${name} in ${from}`);
@@ -483,10 +500,10 @@ function readZip(file) {
 
 export const isSource = (path) =>
   existsSync(join(path, "affine-plugin.json")) &&
-  (["renderer.ts", "renderer.tsx"].some((name) =>
+  (["renderer.ts", "renderer.tsx", "program.json"].some((name) =>
     existsSync(join(path, name)),
   ) ||
-    !existsSync(join(path, "dist/renderer.js")));
+    (!existsSync(join(path, "dist/renderer.js")) && !existsSync(join(path, "dist/program.json"))));
 
 /**
  * Find packages that are already built: a ZIP, an unpacked package, or every
