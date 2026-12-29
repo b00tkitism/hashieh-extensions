@@ -223,13 +223,18 @@ export function configure(host: ConfigureHost) {
         if (key === "s") {
           const saved = await ctx.files.save("متن.txt", new Blob(["Portable متن"]));
           card.title = String(saved);
-        } else if (key === "o") {
-          const [file] = await ctx.files.pick({accept: [".txt"]});
-          card.title = file ? [file.name, await file.text()].join(": ") : "none";
         }
       };
-      el.append(card);
-      return {dispose(){card.remove();}};
+      const open = document.createElement("button");
+      open.type = "button";
+      open.dataset.pick = block.id;
+      open.textContent = "Open file";
+      open.onclick = async () => {
+        const [file] = await ctx.files.pick({accept: [".txt"]});
+        card.title = file ? [file.name, await file.text()].join(": ") : "none";
+      };
+      el.append(card, open);
+      return {dispose(){card.remove();open.remove();}};
     }
   });
 }
@@ -405,10 +410,9 @@ export function activate(context: PluginContext) {
   const key = await card.getAttribute("data-card");
   assert.equal(await card.innerText(), "v1 Portable متن 7");
   const doc = await persist();
-  await card.focus();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    keyboard("s"),
+    card.press("s"),
   ]);
   assert.equal(download.suggestedFilename(), "متن.txt");
   const downloaded = await download.path();
@@ -416,10 +420,13 @@ export function activate(context: PluginContext) {
   await page.waitForFunction(
     () => document.querySelector("button[data-card]").title === "started",
   );
-  await card.focus();
+  // The editor can take focus back after a download. Open from the
+  // block itself with a trusted click, independent of the current selection.
+  const open = page.locator("button[data-pick]");
+  assert.equal(await open.getAttribute("data-pick"), key);
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
-    keyboard("o"),
+    open.click(),
   ]);
   assert.equal(chooser.isMultiple(), false);
   await chooser.setFiles({
@@ -441,6 +448,7 @@ export function activate(context: PluginContext) {
     .first()
     .waitFor();
   assert.equal(await card.count(), 0);
+  assert.equal(await open.count(), 0);
   assert.equal(await persist(), doc);
   async function change(label, approval, text) {
     await page.getByTestId("settings-modal-trigger").first().click();

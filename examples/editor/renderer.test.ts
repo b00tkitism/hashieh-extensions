@@ -38,7 +38,6 @@ test("Control+; types the date where the user is", async (t) => {
   t.after(() => lab.dispose());
   const editor = await lab.editor("A");
   await editor.install(await releaseFromDirectory(import.meta.dirname));
-  editor.select({ id: "first", offset: 0, length: 0 });
   // East of UTC, shortly after midnight: UTC is still on the day before.
   process.env.TZ = "Asia/Tehran";
   t.mock.timers.enable({
@@ -51,7 +50,11 @@ test("Control+; types the date where the user is", async (t) => {
   const note = page.querySelector<HTMLElement>("editor-host")!;
   note.tabIndex = 0;
   note.focus();
-  note.dispatchEvent(
+  assert.equal(page.activeElement, note);
+  // BlockSuite syncs the caret on keydown. Set it in the active note so
+  // an empty native selection cannot clear one made before focus.
+  editor.select({ id: "first", offset: 0, length: 0 });
+  const unhandled = note.dispatchEvent(
     new KeyboardEvent("keydown", {
       key: ";",
       ctrlKey: true,
@@ -60,6 +63,7 @@ test("Control+; types the date where the user is", async (t) => {
     }),
   );
   t.mock.timers.reset();
+  assert.equal(unhandled, false, "the shortcut should consume the key");
   const line = () => editor.doc.blocks().find((block) => block.id === "first");
   await editor.ui.waitFor(() => !!line()?.text);
   assert.equal(line()!.text, "2026-12-25");
