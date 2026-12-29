@@ -15,7 +15,7 @@ On desktop and Android, secrets are encrypted with a key from the operating syst
 
 ## Ask for an API key
 
-Give the setting `"format": "secret"` and the host's settings form asks for it in a masked field. `await ctx.secrets.get("apiKey")` reads it. See [the settings form](manifest.md).
+In a deployment, collect the value in a masked field in your feature UI and store it with `ctx.secrets.set`. Read it with `await ctx.secrets.get("apiKey")`. [Named settings sections](settings-pages.md) exclude secrets. The full form in a [development build](publishing.md#development-builds) can also mask and store a setting declared with `"format": "secret"`.
 
 ## Sign in with OAuth
 
@@ -99,7 +99,7 @@ The provider's token endpoint must allow requests from the app's origin (CORS). 
 
 Register `ctx.auth.redirectUri` with the provider:
 
-- **Web:** `https://<server>/plugin-callback.html`. Every AFFiNE server has its own address, so people who host their own may need their own client ID. Ask for it in your settings.
+- **Web:** `https://<server>/plugin-callback.html`. Every AFFiNE server has its own address, so people who host their own may need their own client ID. A public client ID can be a field in a [named section](settings-pages.md).
 - **Desktop and mobile apps:** `affine://plugin/<plugin ID>/callback`.
 
 Some providers accept only https addresses. Host a small page that sends the browser on to the app with its whole query, register that page, and pass it as `redirectUri`:

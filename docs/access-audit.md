@@ -2,11 +2,11 @@
 
 On SDK 1.1, check `ctx.env.supports("access-audit")` before pointing someone to **Access history**. This feature identifies a host setting. Only the user can read or clear the entries. Extensions cannot inspect them. On an older client, direct the user to the existing permission controls and offer an update to view activity on this device.
 
-In **Settings → Extensions**, expand an installed extension and open **Access history**. You can inspect a disabled extension without enabling its code. Choose **Permissions**, **Sensitive actions**, **Destinations** or **Failures and refusals** to narrow the list. Use **Refresh history** to include more recent activity. **Show more activity** displays ten more rows at a time.
+Open [Review access](publishing.md#review-access) from the command palette or mobile tools sheet. Expand the extension and choose **Access history**. Inspecting its history does not start its code. Choose **Permissions**, **Sensitive actions**, **Destinations** or **Failures and refusals** to narrow the list. Use **Refresh history** to include more recent activity. **Show more activity** displays ten more rows at a time.
 
 Each row shows the local time of the request, the extension’s numeric release, the operation and its last known outcome. A grant describes permission. A separate action can still fail if a workspace role changed. For example, an approved invitation followed by a refusal means the user agreed and the host could not complete the operation. A destination on a failed request means the extension tried to use it. It does not prove a connection was made.
 
-To remove the entire history for this extension on this device and account, select **Clear history** and confirm. Clearing includes entries hidden by a filter. If another action changed the history in the meantime, refresh and check the new activity before clearing. A late reply cannot restore an entry you cleared. Clearing history leaves permissions, settings, notes and extension data unchanged. To stop future access, turn off the relevant permission or disable the extension.
+To remove the entire history for this extension on this device and account, select **Clear history** and confirm. Clearing includes entries hidden by a filter. If another action changed the history in the meantime, refresh and check the new activity before clearing. A late reply cannot restore an entry you cleared. Clearing history leaves permissions, settings, notes and extension data unchanged. To stop future SDK access, turn off the relevant permission in **Review access**.
 
 ## What appears in the history
 
@@ -14,7 +14,7 @@ The following inventory names the host paths that supply the records. The same p
 
 | Host path | What the user can review | Scope of a successful outcome |
 | --- | --- | --- |
-| Host activation and permission prompts in `grants.ts` | Required permissions in effect when the extension starts, optional decisions, individual server approvals and revocations from Settings. Repeated identical activation snapshots are collapsed. | The host granted the permission at that time. The list of switches above the history is authoritative for current access. |
+| Host activation and permission prompts in `grants.ts` | Required permissions in effect when the extension starts, optional decisions, individual server approvals and permission revocations. Repeated identical activation snapshots are collapsed. | The host granted the permission at that time. The list of switches above the history is authoritative for current access. |
 | Scoped note access through `scoped-notes.ts` and `scoped-notes-actions.ts` | Approval scope, requested permissions, decisions, revocations and paragraph appends. Titles, IDs and note text are excluded. | An approval lasts up to 15 minutes. A saved paragraph has reached local storage. |
 | `net.ts` and AI tools that use the same network API | Web requests, socket connection attempts and host changes on redirects. Native requests record each distinct consecutive host, up to 21. Browsers expose only the requested host and any reported final redirect target. | The client received a response below HTTP 400 or a socket opened. A later body, connection or application error can occur. |
 | Sign-in through `oauth.ts` | The provider host and port at authorization time. Redirect addresses, response parameters, user identifiers and credentials are omitted. | The host delivered an authorization callback. Provider consent, token exchange and later recovery after a restart are outside this event. |

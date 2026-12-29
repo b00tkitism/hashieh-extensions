@@ -1,7 +1,11 @@
 # Writing a plugin
 
 A plugin is a folder with a manifest, `affine-plugin.json`, and TypeScript that
-runs inside the app on web, desktop, Android and iOS.
+runs inside the app on web, desktop, Android and iOS. [Deployment builds](publishing.md#deployment-builds)
+include the selected packages for everyone. Users manage their grants in
+[Review access](publishing.md#review-access). To connect to the local server
+below, build a [development client](publishing.md#development-builds) with
+`AFFINE_DEVELOPMENT_PLUGINS=true` and `AFFINE_DEPLOYMENT_PLUGINS` unset.
 
 ```sh
 create-hashieh-plugin org.example.words words --template command
@@ -55,16 +59,17 @@ uses the new public API in a disposable workspace.
   [Activation](manifest.md#activation).
 - **Only `configure` registers blocks and schemas.** It runs before the app
   renders and cannot await.
-- **A permission is a guard, not a sandbox.** Plugin code runs in the app, with
-  access to the page. Install only plugins that you trust.
+- **Review renderer code before deployment.** It runs in the app with access
+  to the page. SDK permission checks cannot isolate it.
 - **Plugins cannot** run SQL, do OCR, add their own CSS or JavaScript snippets on
-  behalf of the user, have a Node.js entry, or ship inside the app.
+  behalf of the user or have a Node.js entry.
 
 ## Settings, styles and workers
 
-**Settings.** Describe them as a JSON schema in `contributes.settings`, and the
-app draws the page. Read them with `ctx.settings.get` and follow changes with
-`onDidChange`. A property with `"format": "secret"` goes to `ctx.secrets`. See
+**Settings.** Declare a JSON schema in `contributes.settings` and register a
+[named section](settings-pages.md) for the personal fields to show. Read them
+with `ctx.settings.get` and follow changes with `onDidChange`. Use
+[`ctx.secrets`](credentials.md) for credentials. See
 [tasks-sync](../examples/tasks-sync) and [the types](../packages/api/types/storage.d.ts).
 
 **Styles.** `style.css` and CSS that you import apply while the plugin runs, to

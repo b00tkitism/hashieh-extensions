@@ -12,7 +12,7 @@ Unknown fields are errors at every level, in the CLI and in the host. Run `hashi
 
 Command, slot, view and AI tool IDs start with the plugin ID or its last segment, followed by a dot. `org.example.words` can declare `words.count` or `org.example.words.count`.
 
-Slots, views and tools are kept per plugin, so two plugins can use the same ID. Command IDs and inline attributes are shared by all plugins. Two authors can pick the same last segment and then the same command. The host does not start the second plugin and names the one to disable. This does not count as a failed start. If the first plugin cannot load, the second runs in its place. Doctor reports the conflict for the folders you pass, and the marketplace refuses to publish both, unless their platforms or `engines.affine` ranges never meet. Use the full plugin ID to rule it out.
+Slots, views and tools are kept per plugin, so two plugins can use the same ID. Command IDs and inline attributes are shared by all plugins. Two authors can pick the same last segment and then the same command. If two commands conflict, the host skips the second plugin. Resolve the conflict before deployment. This does not count as a failed start. If the first plugin cannot load, the second runs in its place. Doctor reports the conflict for the folders you pass, and the marketplace refuses to publish both, unless their platforms or `engines.affine` ranges never meet. Use the full plugin ID to rule it out.
 
 Renaming a command after a release breaks plugins that call it with `ctx.commands.execute`.
 
@@ -22,7 +22,7 @@ Renaming a command after a release breaks plugins that call it with `ctx.command
 |---|---|---|---|
 | `app.sidebar` | Main sidebar, above Favorites | Plugins sheet | None |
 | `doc.sidebar` | A tab beside a note, named by `title` | Plugins sheet of that note | `docId`, `workspaceId` |
-| `settings` | The plugin's section in Settings → Plugins | Same | None |
+| `settings` | [Development builds](publishing.md#development-builds) only, in Settings → Plugins | Same | None |
 | `viewer.pdf.overlay` | Over each rendered page of a PDF | Same | `blobId`, `page` (from 0), `width`, `height`, `transform` |
 
 These are all the slots. None exists on the Edgeless canvas. Use editor commands, `ctx.canvas` or `ctx.ui.openPanel` there.
@@ -132,13 +132,13 @@ Without `docs.multiple`, the command is left out when several notes are selected
 
 ## Published pages
 
-A renderer the reader has approved can display a custom block on a published note. Other readers see the block's fallback text. When `ctx.env.shared` is true, render from the read-only note. The workspace's private files, collections and settings are unavailable. `ctx.docs.open` leads to another published note. See [the context types](../packages/api/types/context.d.ts) and [workspace policy](workspace-extension-policy.md).
+A compatible renderer in the reader's client can display a custom block on a published note. Other readers see the block's fallback text. When `ctx.env.shared` is true, render from the read-only note. The workspace's private files, collections and settings are unavailable. `ctx.docs.open` leads to another published note. See [the context types](../packages/api/types/context.d.ts) and [workspace policy](workspace-extension-policy.md).
 
 ## Activation
 
 Running a declared command, showing a declared slot or view, or calling a [declared AI tool](../AI.md#declare-tools-in-the-manifest) always activates its plugin. Other events are `onStartup`, `onWorkspace`, `onDoc`, `onSlot:<slot name or own slot ID>`, `onBlock:<flavour>`, `onCommand:<command ID>` and `onAITool:<own tool ID>`. To follow a command or block of another plugin, declare that plugin as a dependency. AFFiNE's own names, such as `affine:paragraph`, need no declaration.
 
-**`activate` has 10 seconds.** A start that takes longer or throws counts as failed, and after three failed starts in a row the plugin stays off until the user enables it. It works on your desk, then fails on a phone with a slow or lost connection, if `activate` waits for a server:
+**`activate` has 10 seconds.** Three consecutive code failures or timeouts can stop the same revision from starting. See [startup recovery](errors-and-versions.md#when-your-plugin-fails). It works on your desk, then fails on a phone with a slow or lost connection, if `activate` waits for a server:
 
 ```ts
 import type { PluginContext } from "@hashieh-ext/api";
@@ -169,7 +169,7 @@ Keep what `activate` does await, such as opening `storage.local`, short. `ctx.si
 
 A start waits for as little of your plugin as it can. It imports the code before the app opens only if the plugin declares `blockFlavours` or `inlineAttributes`, exports `configure` or `migrateSettings`, or has nothing that would activate it. Any other plugin is imported at its first activation, once it has run on the device and shown what it exports. A start that is still waiting for files or an import after a few seconds opens without the plugin, which then runs after a reload. If the code of a plugin that was left for later cannot be read, the user is told, and AFFiNE tries again after a while, when the connection comes back, and when the plugin is next used.
 
-Put large files under `assets/` that not every run needs into `lazyAssets`. Installing downloads and checks them like all others, so they work offline, but a start does not read them; get them with [`ctx.readAsset`](../packages/api/types/assets.d.ts).
+Put large files under `assets/` that not every run needs into `lazyAssets`. The deployment bundle includes these files. Startup skips them. Load each one on demand with [`ctx.readAsset`](../packages/api/types/assets.d.ts).
 
 ## Shortcuts
 
@@ -179,11 +179,11 @@ A shortcut works only in a note if its command declares `editor.write`, `editor.
 
 On macOS, Option with a letter, digit or punctuation key types another character. A shortcut such as `Alt+KeyY` needs Command as well there, in either scope, and the palette shows it so. Write `$mod+Alt+KeyY` to have one combination everywhere. Name punctuation keys by their code, such as `$mod+Alt+Slash`.
 
-One press runs one command. AFFiNE's own shortcuts come first, then those the user chose, then the plugin that was there first. A shortcut that lost does nothing. The command list in **Settings → Plugins** names the conflict there, and lets the user choose other keys or none. To stay clear of AFFiNE's shortcuts, avoid `$mod` with a single letter, and `$mod+Shift` or `$mod+Alt` with a digit. `hashieh-plugin doctor` warns about keys that AFFiNE, a browser or the system already uses. If you change the default in an update, keys that the user chose stay.
+One press runs one command. AFFiNE's own shortcuts come first, then those the user chose, then the plugin that was there first. A shortcut that lost does nothing. In a [development build](publishing.md#development-builds), the command list in **Settings → Plugins** identifies conflicts and lets you change or remove bindings. In a deployment, users can manage active [system shortcuts](system-shortcuts.md) in [Review access](publishing.md#review-access). The in-app keybinding editor is exclusive to development builds. To stay clear of AFFiNE's shortcuts, avoid `$mod` with a single letter, and `$mod+Shift` or `$mod+Alt` with a digit. `hashieh-plugin doctor` warns about keys that AFFiNE, a browser or the system already uses. If you change the default in an update, keys that the user chose stay.
 
 ## Permissions
 
-`capabilities` lists what the plugin cannot work without. The user sees a description of each before installing. Every plugin can read the notes stored on the device, and the prompt says so.
+`capabilities` lists what the plugin cannot work without. Required grants start enabled unless the user has refused them. In deployments, users can revoke even a required grant in [Review access](publishing.md#review-access). Check permissions before use and handle `permission_denied`.
 
 SDK 1.1.0 adds [separate permissions](access.md). Use `notes.read` for the [accessible note catalog](access.md#wait-for-the-available-notes). `access.read` covers workspace roles and policy. Member roles also need `members.read`. Use `grants.read` with `members.read` to inspect note access. Add `grants.manage` to request direct role changes. `docs.delete` together with `workspace.write` lets the plugin request a fresh confirmation for one trashed note. `links.read` reads publication state. Add `links.publish` to request publication, display changes or revocation and `links.copy` to ask the host to copy a public URL. For note history, combine `history.read` with `members.read`. Add `history.restore` and `workspace.write` to request a confirmed restore. For pending membership, combine `membership.read` and `members.read`. Add `membership.invite` to request email invitations or `membership.manage` for approvals, dismissals, removals and role changes. For workspace invitation links, `invites.read` shows link status. Add `invites.manage` for creation, replacement and revocation or `invites.copy` for a clipboard request. Use `inbox.read` for notification titles, sender IDs, counts and navigation in the active workspace. Add `inbox.write` to mark individual notifications read. Native mentions require `mentions.notify` and `members.read` in addition to the relevant write permission. Comment mentions also need `comments.read`. The host asks before notifying anyone. Each request still requires the corresponding account rights.
 
@@ -195,9 +195,9 @@ button.onclick = async () => {
 };
 ```
 
-`hosts` lists the servers that `ctx.net` may contact: `api.example.org`, `*.example.org` for its subdomains but not itself, and `files.example.org:8443` for another port than 443 or 80. `*` stands for servers that the user enters. The host then asks about each one when the plugin first contacts it. Without `hosts` it asks about every server. An update that adds a server or capability shows it, and every update needs approval. See [network.md](network.md).
+`hosts` lists the servers that `ctx.net` may contact: `api.example.org`, `*.example.org` for its subdomains but not itself, and `files.example.org:8443` for another port than 443 or 80. `*` stands for servers that the user enters. The host then asks about each one when the plugin first contacts it. Without `hosts` it asks about every server. Review new destinations and grants before bundling an update. A previous refusal still applies if the update explicitly names a previously refused server. See [network.md](network.md).
 
-These are declarations that the host checks, not a sandbox. Plugins run with the rights of the app.
+The host checks these declarations at SDK boundaries. Renderer plugins run with the rights of the app. Deploy only trusted code.
 
 ## Changelog
 
@@ -210,11 +210,13 @@ These are declarations that the host checks, not a sandbox. Plugins run with the
 ]
 ```
 
-With a list, an update shows only the entries after the version the user approved. Each entry holds up to 2,000 characters, and all of them together 20,000.
+The development client’s update dialog shows only entries after the approved version. Each entry holds up to 2,000 characters, and all of them together 20,000.
 
 ## Updates
 
-A new version never replaces the approved one by itself. In **Settings → Plugins** the user reviews the changes, then updates or keeps the old version. Until then the plugin is paused, and so are plugins that depend on it. If the new version cannot run on this device, because of `engines`, `platforms` or `sdkVersion`, the approved one keeps running. So raise `engines.affine` as soon as you need a newer AFFiNE.
+A [deployment build](publishing.md#deployment-builds) supplies the selected packages automatically. Upgrades and rollbacks require a new client rollout. Set `engines.affine`, `platforms` and `sdkVersion` accurately so the client can select a compatible release. Existing data can outlive the package that wrote it.
+
+Only a development client offers manual update review under **Settings → Plugins**. There you can approve or keep a release. A pending update can pause dependent plugins.
 
 `ctx.plugin.activationReason` tells you why the plugin starts: `install`, `update`, `rollback` or `startup`. After an update or a rollback, `ctx.plugin.previousVersion` is the version that ran before:
 
@@ -244,10 +246,10 @@ export const migrateSettings: PluginModule["migrateSettings"] = (values, previou
 - It runs once for each older format with saved settings. `values` has only what users changed in that format. For each setting, the result from the newest format counts.
 - Leave out what is missing in `values`: the schema supplies the default, and a value from you would hide what users saved in an even older format.
 - The result is not saved. It counts for each setting until somebody changes that one in the new format. Until then, changes by members with the older version still arrive.
-- An older version keeps its own settings and never sees those of the new format. The same holds after a rollback. The form for the workspace then tells the user that others have a newer version.
+- An older version keeps its own settings and never sees those of the new format. The same holds after a rollback. In development builds, the workspace form warns when other members have a newer version.
 - One setting is the unit of a change. If two members change the same one, the last change counts, so make things that people change separately settings of their own.
 
-**The settings form.** The host draws a form from the schema, checks what people enter and shows a message at each field that is wrong. Besides JSON Schema's own keywords it understands:
+**The settings form.** Register a [named section](settings-pages.md) for personal, non-secret fields in a deployment. The schema alone creates no settings tab. Development builds also offer the full form. The host checks input against the schema and shows errors at each field. Besides JSON Schema's own keywords it understands:
 
 | In a property | Effect |
 | --- | --- |
@@ -257,7 +259,7 @@ export const migrateSettings: PluginModule["migrateSettings"] = (values, previou
 | `"format": "multiline"` | A text area. Other strings have a single line |
 | `"format": "date"` | A date picker. The value is `YYYY-MM-DD` |
 | `"format": "color"` | A color picker. The value is `#rrggbb` |
-| `"format": "secret"` | A masked field, for example for an API key |
+| `"format": "secret"` | A masked field in the full development form. Named sections exclude secrets. |
 
 A `required` yes/no setting or text without a `default` starts as `false` or an empty text, in the form and in `ctx.settings`, and is saved only when somebody changes it. If the schema rejects an empty text, for example with `minLength`, the setting is missing until the user enters one. Clearing a field gives the setting its `default` back, also if a later version has another one. A text is different: an emptied text field saves an empty text.
 

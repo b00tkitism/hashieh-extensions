@@ -1,6 +1,6 @@
 # Workspace extension policies
 
-Workspace owners and administrators with membership management permission can set rules in **Settings → Extensions → Workspace extension policy**. The official client applies those rules to the current cloud workspace. Local workspaces have no administrator policy.
+Workspace owners and administrators with membership management permission can open [Review access](publishing.md#review-access) from the command palette or mobile tools sheet and choose **Workspace extension policy**. In a development build, open **Settings → Plugins** instead. The official client applies those rules to the current cloud workspace. Local workspaces have no administrator policy.
 
 Use `ctx.env.supports("workspace-extension-policy")` to check whether the client understands these rules. Availability of a particular workspace, version or permission is a separate decision. Extensions cannot use this feature to change the policy, request an administrator's credentials or approve a release on behalf of someone else.
 
@@ -19,7 +19,7 @@ Use `ctx.env.supports("workspace-extension-policy")` to check whether the client
 
 For a short list of permitted extensions, choose **Restrict** as the default and add explicit allow or recommendation rules. To exclude only one release of a package, use an exact restriction with **Allow** as the default.
 
-A recommendation does not install a package. Each person still chooses whether to install or enable it, reviews publisher changes, and approves any additional permissions. Permitting an extension grants it no native access or server record rights.
+A recommendation applies only when the package is available. The deployment supplies packages to everyone on supported clients. A workspace rule cannot add a package to a client, grant native access or authorize server records.
 
 ## While a workspace is open
 
@@ -33,7 +33,7 @@ The ordinary renderer runs as trusted code in the app. A package can already hav
 
 ## Published notes
 
-A public link opens a separate, read-only view of the published content. Even for a signed-in reader, this view has no member session with the publishing workspace. The reader's already approved renderer can display a custom block. Other readers see its fallback text. A published view cannot change the note, manage policy, enable another extension or serve as the source or destination of a cross-workspace grant.
+A public link opens a separate, read-only view of the published content. Even for a signed-in reader, this view has no member session with the publishing workspace. A compatible renderer in the reader's client can display a custom block. Other readers see its fallback text. A published view cannot change the note, manage policy, enable another extension or serve as the source or destination of a cross-workspace grant.
 
 When `ctx.env.shared` is true, render from the published note. Reads of the workspace file cache, local collections and synced workspace values fail with `permission_denied`. User storage is `unavailable`. Workspace schedules pause, and `ctx.tasks.exclusive` rejects workspace locks with `permission_denied`. This applies even when the reader has opened the same workspace as a member on this device.
 
@@ -41,7 +41,7 @@ The host does not request the workspace's private rules from a public link. Open
 
 ## Connection and recovery
 
-- A verified older server shows that policies are unsupported. The client preserves ordinary installation and consent checks. That workspace cannot accept policy changes or supply cross-workspace note grants.
-- The client records whether a server and account last verified this workspace as unrestricted. The marker contains no extension list or policy text. On a connection failure, a previously unrestricted workspace can continue using approved extensions offline. Installing, enabling and changing releases require reconnection. Remote actions still require live authorization.
+- A verified older server shows that policies are unsupported. The client preserves package and permission checks. That workspace cannot accept policy changes or supply cross-workspace note grants.
+- The client records whether a server and account last verified this workspace as unrestricted. The marker contains no extension list or policy text. On a connection failure, a previously unrestricted workspace can continue using approved extensions offline. Manual package changes in a development build require reconnection. Remote actions still require live authorization.
 - An unverified workspace, a previously restricted policy, a pending policy change or a server that loses previously reported policy support pauses extension access until the client can check again. A timeout alone cannot establish that the server is old.
 - The app rechecks after reconnection. Use **Check again** to retry sooner. Policy changes are never queued offline. If confirmation failed after sending the change, inspect the current policy before retrying. The server checks the authenticated account, connection, permissions, policy revision and exact proposal on each submission.

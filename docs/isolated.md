@@ -2,7 +2,7 @@
 
 Use the `isolated` tier for commands that can work with a few private values and the client’s platform or feature support. The host supplies a fixed interpreter in a fresh worker. A package supplies bounded JSON. It cannot provide JavaScript, choose a worker URL, import modules, register services, call the network or inspect the editor, documents, workspace ID, files, account or credentials.
 
-The `stable` and `internals` tiers run JavaScript in the app. Permissions there are trust controls. Install in-page extensions only from publishers you trust. This feature does not protect the app from an untrusted in-page extension.
+The `stable` and `internals` tiers run JavaScript in the app. Permissions there are trust controls. Deploy in-page extensions only from publishers you trust. This feature does not protect the app from an untrusted in-page extension.
 
 ## Preparing a package
 
@@ -66,7 +66,7 @@ Stored values are local to the device profile and account, extension ID and veri
 
 The host binds a local identifier to the manifest ID, version and verified digests of both files. The catalog approval also covers the source address. This local identity proves no authority to a remote service. It confers no server access. The host checks approval, installation, account, workspace session and permissions before releasing inputs or saving. Switching accounts, changing workspaces, removing the extension or revoking storage access invalidates a pending approval. Changes in a second window trigger a stale result. Review again against the current value.
 
-The installed and cached program can run offline in an ordinary workspace. Public shares are unsupported. If the required worker or device database is unavailable, the client leaves the release off or refuses the command. Check the extension in Settings, restore access to site storage and workers, then reload or switch to a supported client. A failed worker is terminated. There is no in-page fallback. An existing in-page extension can probe `ctx.env.compatibility(["isolated-execution"])` before offering a command link.
+A bundled program can run offline in an ordinary workspace. Public shares are unsupported. If the required worker or device database is unavailable, the client leaves the release off or refuses the command. Check storage permissions in [Review access](publishing.md#review-access), restore access to site storage and workers, then reload or switch to a supported client. A failed worker is terminated. There is no in-page fallback. An existing in-page extension can probe `ctx.env.compatibility(["isolated-execution"])` before offering a command link.
 
 ## Testing
 

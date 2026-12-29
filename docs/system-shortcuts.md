@@ -29,7 +29,7 @@ The app shows the extension, account when applicable, workspace, command, curren
 
 ## Changing or ending a shortcut
 
-Call `request` again with the same command and new keys. Users can also change or remove an active shortcut in the extension's settings. Check `current(command)` before displaying a binding. It returns `null` if none is active. Call `release(command)` to clear it and cancel pending approval. An optional `{signal}` cancels a request and also releases the approved shortcut on abort.
+Call `request` again with the same command and new keys. Users can change or remove active system shortcuts in [Review access](publishing.md#review-access) from the desktop command palette. Check `current(command)` before displaying a binding. It returns `null` if none is active. Call `release(command)` to clear it and cancel pending approval. An optional `{signal}` cancels a request and also releases the approved shortcut on abort.
 
 The registration belongs to this page, account, workspace and command handler. Closing or reloading the page, changing account or workspace, removing the command, revoking the grant, a conflicting in-app assignment, stopping the extension or losing the desktop process releases it. A stopped or unresponsive page loses its registration after at most 45 seconds without renewing. Later presses are dropped while the command is still running.
 

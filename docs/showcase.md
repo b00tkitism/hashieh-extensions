@@ -11,7 +11,7 @@ The separate [SDK 1.1.0 test consumer](../test/fixtures/capability-consumer.ts)
 covers [roles, settings, grants, invitation links, public links and confirmed deletion](access.md). The showcase does
 not request these permissions.
 
-It is an example. It is never installed by default. It is a plugin of the stable
+The default catalog omits this example. It is a plugin of the stable
 tier, so it shows `@hashieh-ext/api` only. The internals tier has its own example,
 [`examples/internals`](../examples/internals/renderer.ts): a block with a schema
 and a view, and a command that counts notes and tags through AFFiNE's services.
@@ -22,9 +22,12 @@ and a view, and a command that counts notes and tags through AFFiNE's services.
 BA_SHOWCASE=1 node marketplace/build.mjs
 ```
 
-Without `BA_SHOWCASE=1` the catalog is the same, byte for byte, as before. Then
-install "SDK showcase" from **Settings > Plugins** and open it with the button
-in the sidebar, or with the command "SDK showcase".
+Use a test profile. For a [deployment build](publishing.md#deployment-builds),
+bundle the resulting `marketplace/catalog` in the test client. Everyone using
+that build gets the showcase on supported platforms. For a
+[development build](publishing.md#development-builds), serve that catalog and
+install **SDK showcase** from **Settings → Plugins**. Open it from the sidebar
+or run the **SDK showcase** command.
 
 ## Adding an SDK feature
 

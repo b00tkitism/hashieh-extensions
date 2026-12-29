@@ -10,7 +10,7 @@ Use SDK 1.1.0, require both `scoped-notes` and `cross-workspace-notes`,
 and declare `notes.scoped`, `notes.read` and `workspaces.cross`. For
 copying also declare `notes.export`, `notes.import`, `workspace.write`
 and `storage`. These permissions must be required in the manifest. The
-scoped renderer still runs in the app, so only install code you trust.
+scoped renderer still runs in the app, so deploy only trusted code.
 
 ## Read the approved source
 
@@ -56,7 +56,7 @@ workspace cannot substitute for either approval.
 The same paging, text limits and 15-minute lifetime as other scoped
 approvals apply. The source is read-only. It offers no editing, attachment
 download, role, publication or export API. The user can choose **End access**
-in **Settings → Extensions** at any time. Aborting the request signal,
+in [Review access](publishing.md#review-access) at any time. Aborting the request signal,
 disabling a required permission, changing accounts, closing either
 workspace or switching the active workspace can also end the handle.
 Use `source.signal` to stop pending work. A disposed handle cannot obtain

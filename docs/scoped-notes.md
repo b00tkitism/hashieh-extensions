@@ -3,7 +3,7 @@
 Choose the scoped API when a command needs titles, plain text or one reviewed
 note action. The app chooses the workspace and displays the note picker. Your
 code receives a short-lived handle after the user confirms the scope and actions.
-The user can end access immediately in **Settings → Extensions**.
+The user can end access immediately in [Review access](publishing.md#review-access).
 For a source in a different workspace, use the separate
 [cross-workspace request](cross-workspace-notes.md).
 
@@ -68,10 +68,11 @@ command and contribute 1–16 commands with an ID and title. They cannot
 declare dependencies, optional permissions, views, settings, editor hooks,
 configuration or migrations. The scoped context exposes no general document,
 search, service, network or storage APIs. Removing `notes.scoped` in an
-update widens the context and requires a new approval.
+update widens the context. Review this change before shipping. Development
+clients require a fresh approval for that update.
 
 This mode limits the SDK surface of a **trusted renderer**. JavaScript still
-runs in the app. Install only packages you trust. Isolated programs use a
+runs in the app. Deploy only packages you trust. Isolated programs use a
 separate execution model and cannot use this API. A note approval grants no
 access to server record families.
 

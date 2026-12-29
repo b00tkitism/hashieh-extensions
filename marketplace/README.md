@@ -1,6 +1,8 @@
 # BetterAFFiNE marketplace
 
-The marketplace runs next to your existing deployment. It serves reviewed packages to BetterAFFiNE clients and stores selections per catalog. It never needs a database connection, an AFFiNE account or a copy of your notes.
+For [Hashieh deployments](../README.md#build-a-deployment), run `npm run market:build` from the SDK root and supply `marketplace/catalog/` to the client builds. That command creates the reviewed package directory without starting a service. Everyone receives the selected packages with the app. A change to this service or its selections cannot change a shipped client.
+
+The optional service described below serves remote catalogs to [development builds](../README.md#authoring-with-a-development-build). It keeps selections per catalog and needs no database connection, AFFiNE account or copy of your notes.
 
 ## Run it
 
@@ -14,18 +16,18 @@ docker compose up -d --build
 
 With the prebuilt `BetterAFFiNE-marketplace-linux-x64.tar.gz`, use `docker image load -i BetterAFFiNE-marketplace-linux-x64.tar.gz` and `docker compose up -d --no-build` instead. The service listens at `127.0.0.1:8789` and stores `selection.json` in the Compose `selections` volume. Use one instance per volume. To run directly from the SDK root with Node 22.24+, export `MARKET_ADMIN_TOKEN` or set `MARKET_ADMIN_TOKEN_FILE` to a protected file, then run `npm ci`, `npm run market:build`, `npm run market:start`.
 
-## Connect every client to one catalog
+## Connect a development client
 
-The current packages require BetterAFFiNE V12 with SDK 1.0.0. Use the same steps on desktop, web, mobile web and Android:
+Build the test client with `AFFINE_DEVELOPMENT_PLUGINS=true` and `AFFINE_DEPLOYMENT_PLUGINS` unset. The steps are the same on desktop, web, mobile web and Android.
 
 1. Open **Settings → Plugins → Add plugin**. Enter the full HTTPS URL shown above the plugin list, for example `https://extensions.example.org/web/plugins/`. A directory or its `index.json` URL works. An address with no path selects `/plugins/`, which serves the same catalog. Keep the chosen address stable because approvals include the full path.
 2. Verify the address before choosing **Save and reload**. This setting is separate from the workspace sync server. Web and mobile web save it for the current account and require a working `/api/auth/session` endpoint. Desktop and Android save the server on the device.
 3. Choose **Install** under **Available from server**. Review the source URL, ID, permissions and fingerprint. Only approve code you trust with your documents. Install dependencies first. Changing the source URL or any listed file requires approval again, even at the same version.
 4. **Disable** keeps the plugin installed. **Remove** hides it until you choose **Add plugin → Reinstall** and approve it again. To disconnect the entire catalog, use **Disconnect and reload**.
 
-The shared catalog initially offers seven plugins. V12 starts with zero installed and accepts installations only from a selected HTTPS catalog. Publishing an entry makes it available for users to review. Each user chooses which plugins to install, including **Knowledge graph** and **[Excalidraw whiteboards](../README.md#excalidraw-whiteboards)**. The host checks platform support before running a plugin.
+The shared catalog initially offers seven plugins. The development build starts with zero installed. Publishing an entry makes it available for users to review. Each user chooses which plugins to install, including **Knowledge graph** and **[Excalidraw whiteboards](../README.md#excalidraw-whiteboards)**. The host checks platform support before running a plugin.
 
-Upgrading preserves `selection.json`. To offer whiteboards on an existing service, publish the updated catalog and choose **Excalidraw whiteboards → Install** in the admin UI. Clients can then review and enable the plugin without rebuilding BetterAFFiNE.
+Upgrading preserves `selection.json`. To offer whiteboards on an existing service, publish the updated catalog and choose **Excalidraw whiteboards → Install** in the admin UI. Development clients can then review and enable the plugin without rebuilding.
 
 ## Route the public catalogs
 
@@ -60,7 +62,7 @@ Use **Install**, the enabled switch or **Uninstall** to change the selected cata
 
 Removing a package from a catalog preserves local preferences and synced data. Clients can keep using verified cached files while a selected catalog is unreachable. Web clients still need a working session endpoint. A local disable survives a server reinstall. For web recovery, use `?plugins=off` or restore the original `/plugins/` routing.
 
-## Publish updates
+## Publish updates to the development catalog
 
 The SDK GitHub Actions workflow produces `plugin-catalog` for the five packages in `plugins/` and `marketplace-catalog` for all seven. To publish a reviewed revision without rebuilding a client:
 

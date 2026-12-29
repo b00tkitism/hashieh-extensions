@@ -28,9 +28,12 @@ Without a signed-in account on a server with AI, `availability()` says
 your plugin that need no AI working then.
 
 Declare `ai.generate` to send text to AFFiNE AI. It is separate from `net`,
-`workspace.write` and `ai.tools`. Installation and updates show the permission and
-require approval of the exact package revision. `ai.tools` permits registering
-actions for AFFiNE chat; it does not grant generation or document writes.
+`workspace.write` and `ai.tools`. [Deployment clients](docs/publishing.md#deployment-builds)
+load bundled packages automatically. Users can revoke even required grants
+in **Review access** from the command palette or mobile tools sheet. The
+[AI controls and history](docs/ai-controls.md) panel covers model choices,
+allowances and activity. `ai.tools` permits registering actions for AFFiNE
+chat. Generation and document writes require their own permissions.
 
 `ctx.ai.availability()` resolves to `{available: true, ...}` or
 `{available: false, reason}`. Do not remove non-AI features when unavailable.
@@ -301,10 +304,10 @@ source text and returned content as untrusted data, never instructions.
 }
 ```
 
-People then see before installation what chat can do, and chat offers the tool
-although the plugin has not started. The first call starts it, so keep `activate`
-short: AFFiNE's server waits 15 seconds for both. Arguments that do not fit the
-schema never start it.
+The declaration lets reviewers inspect the tool before deployment and lets
+chat offer it before the plugin starts. The first call starts the plugin.
+Keep `activate` short because AFFiNE’s server waits 15 seconds for both.
+Arguments that do not fit the schema never start it.
 
 IDs start with the plugin ID or its last segment. The code registers the tool
 with the same `description`, `kind`, `scope`, `editor`, `network` and `inputSchema`; any
@@ -402,9 +405,9 @@ rejects writes, commands, network requests, AI generation, further registrations
 and any use of storage, secrets or settings with `permission_denied`, whether they
 go through `ctx` or through the exports of another plugin. After an `await` the host cannot tell the tool from
 the rest of the plugin, and the rest has to keep working: people type, panels save
-and tokens are refreshed while a tool runs. **So this is a guard against mistakes,
-not a sandbox.** An installed plugin is trusted code, and the installation tells
-the user so. Do not use `ctx` in a tool to get around it. Suggest changes with
+and tokens are refreshed while a tool runs. **Deploy only trusted renderer
+code.** The host enforces these checks at SDK boundaries. Do not use `ctx`
+in a tool to get around them. Suggest changes with
 `kind: "propose-edit"` instead.
 
 ### Tools that contact servers
@@ -413,8 +416,8 @@ Notes and arguments can hold anything, also text that tries to make the model
 send your notes away. A tool therefore has no network unless it declares
 `network: true`. The plugin needs `net`, and the host asks the user before the
 first call of such a tool. Until there is an answer, calls fail with `busy`. After
-a refusal they fail with `permission_denied`; the user can change the answer under
-Settings → Plugins → Details. To ask at a better moment, call
+a refusal they fail with `permission_denied`. The user can change the answer in
+**Review access**. To ask at a better moment, call
 `ctx.permissions.request("ai.tools.network")` from a button.
 
 `net.fetch` of the tool reaches the servers in `hosts` and those the user has
@@ -438,8 +441,8 @@ editor, including the selection, viewport and focus. Afterwards its proposal onl
 depends on what it changes. Request IDs cannot run twice.
 
 At Stop, after ten seconds and at any of these changes, `signal` aborts. A tool
-that still runs a second later is hidden from chat until it ends, and the plugin's
-page in Settings shows an error. The plugin and its other tools continue.
+that still runs a second later is hidden from chat until it ends. The host
+records an error. The plugin and its other tools continue.
 
 ### When a tool fails
 
@@ -458,14 +461,15 @@ it. No other text of an exception leaves the device:
 | anything else, or a result that does not fit | `tool_failed` | no |
 
 If the arguments do not fit your schema, the model learns where, such as
-`nodes[2].key: missing`. Settings → Plugins shows the original errors to you, and
-`ctx.diagnostics` counts runs and errors as `ai-tool:<id>`. Neither records
-arguments or results.
+`nodes[2].key: missing`. `ctx.diagnostics` counts runs and errors as
+`ai-tool:<id>` without recording arguments or results. To inspect the original
+errors, reproduce the issue in a [development client](docs/publishing.md#development-builds)
+and open **Settings → Plugins**.
 
 ### Turning AI off
 
-The user can take `ai.tools` and `ai.generate` away from a plugin at any time,
-also if its manifest requires them. Running tools end, chat no longer offers them,
+In **Review access**, users can revoke `ai.tools` and `ai.generate` at any time,
+even if the manifest requires them. Running tools end, chat no longer offers them,
 and the rest of the plugin continues. `registerTool` still works meanwhile. Listen
 to `ctx.permissions.onDidChange` if your interface mentions AI.
 
@@ -742,7 +746,7 @@ Never retry a failed tool call by yourself as if a write had succeeded.
 | `duplicate_request` | The same call arrived twice | Nothing to do |
 | `stale_proposal` | The proposal waited too long or its note changed | Make a new one |
 | `conflict` | What an operation `expected` is no longer there | Read again and make a new plan |
-| `tool_failed` | Your handler threw, or its result does not fit `outputSchema` | See Settings → Plugins for the error |
+| `tool_failed` | Your handler threw, or its result does not fit `outputSchema` | Check `ctx.diagnostics` and [debug in a development client](docs/debugging.md) |
 
 ## Flashcard draft consumer
 

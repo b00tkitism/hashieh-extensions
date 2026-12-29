@@ -3,13 +3,14 @@
 Use `ctx.settings.open` in a user command to open a specific native settings
 screen in this workspace. The `settings-pages` feature and the
 `settings.open` permission are required for opening and registering a
-section. Older hosts still show the ordinary extension settings form.
+section. In a deployment, only explicitly registered sections appear in
+Settings. A settings schema or a `settings` slot alone creates no tab.
 
 | Destination | Available on |
 | --- | --- |
 | `{ page: "appearance" }` | Desktop, browser, mobile web and Android |
 | `{ page: "about" }` | All four |
-| `{ page: "extensions" }` | All four |
+| `{ page: "extensions" }` | [Development builds](publishing.md#development-builds) only. Deployment builds return `unavailable`. |
 | `{ page: "shortcuts" }` | Desktop and desktop browser |
 | `{ page: "section", id }` | All four, for the caller's own registered section |
 
@@ -18,7 +19,9 @@ dialog. Opening gives the extension no access to the values of native
 settings. There is no general route, arbitrary settings ID, or option to
 submit a form automatically. On mobile a direct request goes to the chosen
 group. The full mobile settings list also contains the dedicated sections.
-Desktop shows them in the settings sidebar, each named for its extension.
+Desktop lists them in the settings sidebar. Deployment clients show the
+registered section title. Choose a name that identifies the feature.
+[Review access](publishing.md#review-access) is a separate user action.
 
 ## Choose fields for a section
 

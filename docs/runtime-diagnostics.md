@@ -1,6 +1,6 @@
 # Runtime diagnostics
 
-To check a running extension, open **Settings → Plugins**, expand its details and open **Performance**. Choose **Check runtime status**. The report includes this extension’s task queue, scheduled retries, failed event deliveries, estimated storage use and services missing on the current client. The host offers recovery steps without running them. Closing Performance cancels a pending check.
+In a deployment, use `ctx.diagnostics.runtime()` as shown below. [Review access](publishing.md#review-access) covers personal permissions and activity. The **Performance** panel belongs to [development builds](publishing.md#development-builds). There, open **Settings → Plugins**, expand the extension and choose **Performance → Check runtime status**. The report includes this extension’s task queue, scheduled retries, failed event deliveries, estimated storage use and services missing on the current client. The host offers recovery steps without running them. Closing Performance cancels a pending check.
 
 ## Read the same report from an extension
 

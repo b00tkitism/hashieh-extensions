@@ -50,11 +50,13 @@ hashieh-plugin catalog --out release
 hashieh-plugin catalog plugins/one other.zip old-release --out release
 ```
 
-The app installs from a folder with an `index.json`. `catalog` writes one from any mix of plugin folders, ZIPs, unpacked packages and other catalogs. It checks every package and keeps the bytes of ZIPs that already exist. The new catalog replaces the previous one in that folder, including plugins that you no longer name. Catalogs that contain the same package can be joined, but two different copies of a plugin are an error.
+For a [deployment build](publishing.md#deployment-builds), set `AFFINE_DEPLOYMENT_PLUGINS` to the absolute path of `release/` before compiling the clients. The app loads those files automatically. Publishing a folder online does not change the packages in an existing build.
+
+A catalog is a folder with an `index.json`. `catalog` writes one from any mix of plugin folders, ZIPs, unpacked packages and other catalogs. It checks every package and keeps the bytes of ZIPs that already exist. The new catalog replaces the previous one in that folder, including plugins that you no longer name. Catalogs that contain the same package can be joined, but two different copies of a plugin are an error.
 
 It warns when a required plugin is missing or when two plugins define the same command. That is no error, because a marketplace can join several catalogs. `hashieh-plugin all` does the same for every folder in `./plugins`.
 
-**Raise the version with every release.** Users approve exact files, so the app asks about changed files under the same version too, and then says that only the files differ. `catalog` warns when a plugin differs from the one in the catalog that it replaces but has no higher version. `all` stops there, unless you pass `--allow-same-version`.
+**Raise the version with every release.** A file change produces a new package digest even if the version stays the same. `catalog` warns when a plugin differs from the one in the catalog that it replaces but has no higher version. `all` stops there, unless you pass `--allow-same-version`.
 
 **Withdraw a release.** `index.json` can name releases that must not run any more, for example because of a security problem:
 
@@ -62,9 +64,9 @@ It warns when a required plugin is missing or when two plugins define the same c
 [{ "id": "org.example.hello", "revoked": ["<SHA-256>"], "...": "..." }]
 ```
 
-Each entry is the SHA-256 of one file of the bad release, such as `files["dist/renderer.js"]` in its old `index.json`, as 64 lowercase hexadecimal digits. Apps that see this stop the release, also in open windows when they next look for updates, and never offer it for a rollback. A device that is offline finds out when it is online again. Add `revoked` to the file yourself. Later builds into the same folder keep it. To withdraw a plugin completely, remove its entry: it stops everywhere, and users can then delete its data.
+Each entry is the SHA-256 of one file of the bad release, such as `files["dist/renderer.js"]` in its old `index.json`, as 64 lowercase hexadecimal digits. Add `revoked` to the file yourself. Later builds into the same folder keep it. To withdraw a plugin completely, remove its entry. Rebuild and distribute the affected clients with the corrected catalog. An existing deployment never polls the catalog for withdrawals. A development client connected to an HTTPS catalog checks for withdrawals when it checks for updates.
 
-Serve the contents over HTTPS and allow cross-origin requests without credentials. Then enter the address in **Settings → Plugins → Add plugin**.
+To test manual installation in a [development build](publishing.md#development-builds), serve the catalog over HTTPS with cross-origin requests allowed without credentials. Enter its address in **Settings → Plugins → Add plugin**.
 
 ### Earlier releases
 
@@ -74,7 +76,7 @@ A catalog holds one release of each plugin unless you keep more:
 hashieh-plugin catalog --out release --keep 3
 ```
 
-`--keep` moves the releases of the catalog that is replaced to `release/releases/<id>/<version>/` and lists them in the entry, at most five per plugin. Once a catalog lists some, `catalog` and `all` keep up to five without the option; `--keep 0` drops them. Each client runs the newest release that fits its AFFiNE version, its platform and its SDK, so clients of different versions can share one address. Publishing a lower version than the previous one drops the newer releases, which takes them back. A revoked release is not kept, and a plugin that you no longer name loses its releases with it.
+`--keep` moves the releases of the catalog that is replaced to `release/releases/<id>/<version>/` and lists them in the entry, at most five per plugin. Once a catalog lists some, `catalog` and `all` keep up to five without the option; `--keep 0` drops them. Each client runs the newest release that fits its AFFiNE version, its platform and its SDK, so several clients can use one catalog. Publishing a lower version than the previous one drops the newer releases, which takes them back. A revoked release is not kept, and a plugin that you no longer name loses its releases with it.
 
 Releases of catalogs that you pass as inputs are not copied. Keep releasing into the same `--out` folder.
 
@@ -82,7 +84,7 @@ A static server must serve the whole folder, `releases/` included. It cannot ser
 
 ### Sign releases
 
-Signing lets the app notice when an update does not come from the holder of the same key, for example after someone else took over the server.
+A signature lets the reviewer verify continuity of the publisher key. Check that key before including packages in a deployment.
 
 ```sh
 hashieh-plugin keygen ~/keys/publisher.pem   # once; prints "publisherKey"
@@ -92,13 +94,15 @@ hashieh-plugin sign release --key ~/keys/publisher.pem
 
 `sign` adds a signature to each release whose manifest names your key. A rebuild of the same bytes keeps it; a new release must be signed again before you upload the folder. The CLI never stores the key. Set `HASHIEH_PLUGIN_KEY_PASSPHRASE` to protect a new key with a passphrase, or to use one that has it. Ed25519 keys from `openssl genpkey -algorithm ed25519` work too.
 
-A signature covers the plugin ID, the version and the SHA-256 of every file. It does not say who you are: the app shows it only as "the same key as before". If you lose the key or change it, every user has to trust the new one by hand, and until then the release they approved keeps running.
+A signature covers the plugin ID, the version and the SHA-256 of every file. It does not establish who the publisher is. A development client asks for explicit approval when the publisher key changes.
 
 ## Test while you write
 
 `dev` rebuilds after each change to your plugin or to a file that it imports from elsewhere. The version can stay the same here.
 
 ### Developer mode
+
+Build the **client** with `AFFINE_DEVELOPMENT_PLUGINS=true` and `AFFINE_DEPLOYMENT_PLUGINS` unset. The CLI starts the local server. It cannot change a deployment client into a development client.
 
 ```sh
 npm run dev -- --serve

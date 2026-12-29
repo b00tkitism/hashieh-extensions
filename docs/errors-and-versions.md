@@ -69,23 +69,23 @@ In Node tests without React, import the classes from `@hashieh-ext/api/errors`.
 
 ## When your plugin fails
 
-The host logs every error your code throws once, with the plugin ID, version and phase, such as `activate`, `command:<id>`, `task:<name>` or `event:<name>`. The plugin's row in Settings keeps the last 50 with their stacks. Ask for **Copy errors** in bug reports.
+The host logs every error your code throws once, with the plugin ID, version and phase, such as `activate`, `command:<id>`, `task:<name>` or `event:<name>`. In a [development build](publishing.md#development-builds), **Settings → Plugins** keeps the last 50 errors and their stacks under **Copy errors**. In deployments, use [runtime diagnostics](runtime-diagnostics.md) for counts and timings.
 
-A plugin that throws or times out in `configure` or `activate` stops for this session. After three such starts in a row it stays off until the user enables it. A start that freezes, crashes or reloads the app switches the plugin off after two. That includes what your code causes in the 10 seconds after it returned, for example in a timer or a promise you did not await.
+A plugin that throws or times out in `configure` or `activate` stops for this session. Three consecutive code failures or timeouts prevent another automatic start. A freeze, crash or reload can also trigger protection, including during the ten seconds after startup code returns. In deployments the hold is specific to the package revision. The host offers **Turn on and reload** at startup. Dismissing it leaves protection in place. A corrected revision gets a fresh start.
 
 These do not count as failed starts, so let them reach the host instead of hiding them:
 
 - A `PluginError` for a missing connection, permission, space or service, such as `offline`, `timeout` or `unavailable`, and an `AbortError`. A `timeout` counts if your own code ran for too long.
 - A plugin you depend on that failed or is off. Yours waits, and starts when that plugin works again.
 
-The user can disable, remove or update a plugin in another window. `ctx.signal` then aborts here too, at any moment.
+When the host stops the plugin, `ctx.signal` aborts. This can happen when workspace access changes, or when another window changes the installation in a development build.
 
 ## Versions
 
 A manifest names one exact `sdkVersion`. Ranges are rejected. The host keeps an explicit list of the exact versions it supports, currently `1.0.0` and `1.1.0`. Declaring `access.read`, `docs.delete`, `grants.*`, `invites.*`, `membership.*`, `history.*` or `links.*` permissions, even as optional, requires `1.1.0`. See [workspace access, history, sharing and confirmed deletion](access.md) for server and device requirements.
 
 - **An SDK release that only adds** to the contract gets a new version, and the host lists both. Plugins built for the older version keep loading without a new package or approval.
-- **An SDK release that breaks** a documented promise removes the affected versions from the list. Those plugins stay off, with the required version shown in Settings, until their authors publish an update.
+- **An SDK release that breaks** a documented promise removes the affected versions from the list. Use a compatible plugin release and roll out the updated client.
 - **A plugin that names a newer version** than the host lists does not load. Users need a newer BetterAFFiNE.
 
 Declare the oldest version whose guarantees you need, and check for the rest at run time:

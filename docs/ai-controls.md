@@ -1,6 +1,6 @@
 # AI controls and history
 
-Open **Settings → Extensions**, expand an installed extension and choose **AI controls and history**. This panel identifies the extension by ID. It shows the allowance, model preferences and recent activity for the active account on this device. The host checks a user's saved choices before dispatch. Extensions can read their own allowance but cannot change it through the SDK.
+Open [Review access](publishing.md#review-access) from the command palette or mobile tools sheet. Expand the extension and choose **AI controls and history**. This panel identifies the extension by ID. It shows the allowance, model preferences and recent activity for the active account on this device. The host checks a user's saved choices before dispatch. Extensions can read their own allowance but cannot change it through the SDK.
 
 ## Set an allowance
 

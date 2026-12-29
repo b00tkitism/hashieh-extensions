@@ -9,7 +9,7 @@
 "hosts": ["api.example.org"]
 ```
 
-People see these names before they install the plugin and when an update changes them. Any other server fails with `missing_capability`. If people enter the address of their own server, add `"*"`. The host then asks about each server once, and `ctx.permissions.has("net:nas.local:8443")` tells whether it may be used. A refused server stays refused: requests and sockets fail with `permission_denied` and never ask again. The user can allow it under Settings → Plugins → Details, or you offer a button that calls `ctx.permissions.request`.
+List each destination in the manifest for review before deployment. An unlisted server fails with `missing_capability` unless a wildcard permits a separate request. If people enter the address of their own server, add `"*"`. The host then asks about each server once, and `ctx.permissions.has("net:nas.local:8443")` tells whether it may be used. After refusal, requests and sockets fail with `permission_denied` without prompting again. Users can change their answer in [Review access](publishing.md#review-access). You can also offer a button that calls `ctx.permissions.request`. If `net` itself is off, restore that grant first. A deployment update cannot silently override an explicit refusal.
 
 Plugins run with the rights of the app. These checks tell people what a plugin does and stop mistakes, but they cannot hold back a plugin that wants to go around them.
 
