@@ -32,6 +32,20 @@ export function recordDeliveryFixture(
     return item;
   };
   return {
+    async nativeAlerts(
+      schema: "reading" | "sample",
+      action: "status" | "enable" | "disable",
+    ) {
+      const feature = "record-native-push";
+      if (!ctx.env.supports(feature)) return "update-client";
+      if (!ctx.env.compatibility([feature]).supported) return "unsupported";
+      const status = await service.push(workspace(), schema, { action });
+      if (status === "cancelled") return status;
+      if (!status.native || !status.supported) return "unsupported";
+      if (status.transport !== "configured") return status.transport;
+      if (status.permission === "denied") return "permission-denied";
+      return { channel: status.native, enabled: status.enabled };
+    },
     async probeBackgroundAlerts() {
       const status: RecordPushStatus | "cancelled" = await service.push(
         workspace(),

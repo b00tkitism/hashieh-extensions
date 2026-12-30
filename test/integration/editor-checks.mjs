@@ -76,6 +76,8 @@ const suites = [
   ["attachments", "./attachments.mjs", "testAttachments"],
   ["actions", "./block-actions.mjs", "testBlockActions"],
   ["elements", "./canvas-elements.mjs", "testCanvasElements"],
+  ["record-review-followup", "./record-review-followup.mjs", "testRecordReviewFollowup"],
+  ["record-scope-followup", "./record-scope-followup.mjs", "testRecordScopeFollowup"],
   ["workspace-lifecycle", "./workspace-lifecycle.mjs", "testWorkspaceLifecycle"],
 ];
 

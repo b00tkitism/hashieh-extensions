@@ -4,6 +4,8 @@ New projects use `"sdkVersion": "1.1.0"`. The host also loads 1.0.0. Use the sam
 
 [Shared record capabilities](docs/record-platform.md) maps feature checks, methods and permissions for scoped data, runtime policies, approvals, jobs, delivery, synchronization, reporting, temporary offline access and submission endpoints.
 
+[Record platform follow-up](docs/record-followup.md) covers the 13 additional contracts, including delegated roles, runtime choices, reviewed moves, controlled trigger chains and offline access on supported devices.
+
 [Workspace access, history, sharing and confirmed deletion](docs/access.md) covers historical previews, comparisons and confirmed restores, roles, pending invitations, membership changes, invitation links, note permissions, policy switches, publishing and asking the user to permanently delete a specific note in Trash.
 
 [AI generation and tools](AI.md) has explicit consent, bounded and cancellable streams, tools for AFFiNE chat and edits that the user reviews.

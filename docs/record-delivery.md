@@ -28,7 +28,7 @@ async function watchRecord(type: string, record: string) {
 }
 ```
 
-Omit `record` to follow permitted records of a type. Select one or more events from `create`, `update` and `scheduled`. Channels always include `inbox`. Add `desktop` or `mobile` for foreground app alerts, `email` for configured, eligible accounts or `push` for [opted-in browsers](record-notifications.md#background-web-push). The inbox displays only a generic preview. Opening a notice fetches a fresh, filtered record.
+Omit `record` to follow permitted records of a type. Select one or more events from `create`, `update` and `scheduled`. Channels always include `inbox`. Add `desktop` or `mobile` for foreground app alerts, `email` for configured, eligible accounts or `push` for [opted-in browsers](record-notifications.md#background-web-push) or [native devices](record-notifications.md#native-background-push). The inbox displays only a generic preview. Opening a notice fetches a fresh, filtered record.
 
 A follow applies to one account and type. Each account can keep 32 subscriptions across workspaces. Each workspace extension can have 128 subscriptions per type. Changing the selection, audience or channels requires a new review. Changes apply to future events. Muting, replacing or removing a subscription withdraws earlier tickets and pending alerts. Resuming requires confirming the full desired settings and current revision again. A new role, package, membership generation or policy can invalidate a subscription. Refresh the list before showing controls.
 
@@ -69,6 +69,31 @@ async function browserAlerts(type: string, action: "status" | "enable" | "disabl
 ```
 
 Status never registers a device. `disabled` means the operator has no valid transport configured. `unavailable` means the client cannot determine the transport state. A browser permission of `default` means no decision yet. The host asks for permission only on acceptance of an enable request. Disabling affects this browser session across record types. To stop a single follow, mute it or remove its push channel instead. The SDK never receives a subscription URL, device identifier or private key.
+
+### Enable an Android or Linux device
+
+Follow the same `inbox` and `push` channels. The host passes only the signed-in origin, account and requested operation to its native adapter. Use a user action for each enable or disable request. Check the actual status before offering a device switch. A denied permission may require a change in Android settings. Never repeat a declined prompt automatically.
+
+```ts
+import type { PluginContext, Workspace } from "@hashieh-ext/api";
+
+export async function nativeAlerts(
+  ctx: PluginContext, ws: Workspace, type: "sample" | "reading",
+  action: "status" | "enable" | "disable",
+) {
+  const feature = "record-native-push";
+  if (!ctx.env.supports(feature)) return "update-client";
+  if (!ctx.env.compatibility([feature]).supported) return "unsupported";
+  const result = await ctx.records.delivery.push(ws, type, { action });
+  if (result === "cancelled") return result;
+  if (!result.native || !result.supported) return "unsupported";
+  if (result.transport !== "configured") return result.transport;
+  if (result.permission === "denied") return "permission-denied";
+  return { channel: result.native, enabled: result.enabled };
+}
+```
+
+The optional `native` field identifies `android` or `linux`. A supported host can still lack a distributor or a server profile. Registration covers the native account on this device across record types. Changing a follow remains a separate decision. The SDK cannot specify credentials, message text, destination addresses, or a different account. See [operator setup and limits](record-notifications.md#native-background-push).
 
 ## Approve a service destination
 

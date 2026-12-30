@@ -715,6 +715,33 @@
       "set": { "sdkVersion": "1.1.0", "capabilities": ["records.offline"] }
     },
     {
+      "name": "a shared data package can require the follow-up features",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "requiredFeatures": [
+          "record-delegates",
+          "record-choices",
+          "record-expanded-guards",
+          "record-job-chains",
+          "record-retention",
+          "record-scope-limits",
+          "record-persistent-cache",
+          "record-counter-visibility",
+          "record-capacity",
+          "record-selective-authorization",
+          "record-schedule-capacity",
+          "record-native-push",
+          "record-file-limits"
+        ],
+        "capabilities": ["records.read"]
+      }
+    },
+    {
+      "name": "duplicate follow-up requirements are invalid",
+      "set": { "sdkVersion": "1.1.0", "requiredFeatures": ["record-expanded-guards", "record-expanded-guards"] },
+      "issue": "requiredFeatures"
+    },
+    {
       "name": "a shared data package can require the platform features",
       "set": {
         "sdkVersion": "1.1.0",

@@ -49,6 +49,8 @@ import { accessAuditFixture } from "./access-audit.js";
 import { isolatedFixture } from "./isolated.js";
 import { recordBulkFixture } from "./record-bulk.js";
 import { configureExpressions, recordExpressionsFixture } from "./record-expressions.js";
+import { configureReviewFollowup, reviewFollowupFixture } from "./record-review-followup.js";
+import { configureScopeFollowup, scopeFollowupFixture } from "./record-scope-followup.js";
 import { recordQueryFixture } from "./record-query.js";
 import { recordRulesFixture } from "./record-rules.js";
 import { recordArchivesFixture } from "./record-archives.js";
@@ -150,9 +152,13 @@ import type {
 // The test driver issues commands. Only this public SDK consumer touches notes.
 declare const __RECORD_UPGRADE_FIXTURE__: boolean;
 declare const __RECORD_EXPRESSIONS_FIXTURE__: boolean;
+declare const __RECORD_SCOPE_FOLLOWUP_FIXTURE__: boolean;
+declare const __RECORD_REVIEW_FOLLOWUP_FIXTURE__: boolean;
 export function configure(host: ConfigureHost) {
   configureRecords(host);
   configureRecordHierarchy(host);
+  if (typeof __RECORD_REVIEW_FOLLOWUP_FIXTURE__ !== "undefined" && __RECORD_REVIEW_FOLLOWUP_FIXTURE__) configureReviewFollowup(host);
+  if (typeof __RECORD_SCOPE_FOLLOWUP_FIXTURE__ !== "undefined" && __RECORD_SCOPE_FOLLOWUP_FIXTURE__) configureScopeFollowup(host);
   if(typeof __RECORD_EXPRESSIONS_FIXTURE__!=="undefined"&&__RECORD_EXPRESSIONS_FIXTURE__) configureExpressions(host);
   if(typeof __RECORD_UPGRADE_FIXTURE__!=="undefined"&&__RECORD_UPGRADE_FIXTURE__)configureRecordMigrations(host);
 }
@@ -204,6 +210,8 @@ export function activate(ctx: PluginContext) {
     ...accessAuditFixture(ctx),
     ...compatibilityFixture(ctx, workspace),
     ...structuredRecordsFixture(ctx, workspace),
+    ...(typeof __RECORD_REVIEW_FOLLOWUP_FIXTURE__ !== "undefined" && __RECORD_REVIEW_FOLLOWUP_FIXTURE__ ? reviewFollowupFixture(ctx, workspace) : {}),
+    ...(typeof __RECORD_SCOPE_FOLLOWUP_FIXTURE__ !== "undefined" && __RECORD_SCOPE_FOLLOWUP_FIXTURE__ ? scopeFollowupFixture(ctx, workspace) : {}),
     ...recordOfflineFixture(ctx, workspace),
     ...runtimeDiagnosticsFixture(ctx),
     ...aiControlsFixture(ctx, workspace),

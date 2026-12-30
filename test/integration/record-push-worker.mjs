@@ -138,42 +138,45 @@ try {
       header: "1",
     });
   };
-  await deliver(1);
-  const inspect = async (count) => {
-    const page = await context.newPage();
-    await page.goto(origin);
-    const get = () =>
-      page.evaluate(async (path) => {
-        const registration =
-          await navigator.serviceWorker.getRegistration(path);
-        const notices = await registration.getNotifications();
-        return notices.map((item) => ({
-          title: item.title,
-          body: item.body,
-          tag: item.tag,
-        }));
-      }, path);
-    await wait(
-      async () => (await get()).length === count,
-      "browser notification",
+  // Inspect the worker registration directly. Reopening the application
+  // to look for the notification can miss a short-lived desktop alert.
+  const worker = context.serviceWorkers().find(
+    (entry) => entry.url() === origin + path + "worker.js",
+  );
+  assert(worker);
+  const notices = () =>
+    worker.evaluate(async () =>
+      (await self.registration.getNotifications()).map(({ title, body, tag }) => ({
+        title,
+        body,
+        tag,
+      })),
     );
-    const notices = await get();
-    if (count)
-      assert.deepEqual(notices, [
+  assert.deepEqual(await notices(), []);
+  await Promise.all([
+    wait(async () => {
+      const shown = await notices();
+      if (!shown.length) return false;
+      assert.deepEqual(shown, [
         { title: "Hashieh", body: "", tag: "hashieh-record-activity" },
       ]);
-    await page.evaluate(async (path) => {
-      const registration = await navigator.serviceWorker.getRegistration(path);
-      for (const item of await registration.getNotifications()) item.close();
-    }, path);
-    await wait(async () => !(await get()).length, "notification close");
-    await page.close();
-  };
-  await inspect(1);
+      return true;
+    }, "browser notification"),
+    deliver(1),
+  ]);
+  await worker.evaluate(async () => {
+    for (const alert of await self.registration.getNotifications()) alert.close();
+  });
+  await wait(async () => !(await notices()).length, "notification close");
   // A second transport delivery cannot recreate a claimed notice.
   await deliver(2);
-  await delay(350);
-  await inspect(0);
+  const until = Date.now() + 500;
+  do {
+    assert.deepEqual(await notices(), []);
+    await delay(50);
+  } while (Date.now() < until);
+  assert.equal(context.pages().length, 1);
+  assert.equal(observer.url(), "about:blank");
   assert.equal(failures, 0);
   console.log(
     "Closed application page, real Chromium worker and notification, simulated push transport and claim server, duplicate ignored",

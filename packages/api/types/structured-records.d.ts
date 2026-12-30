@@ -2,6 +2,8 @@ import type { Workspace } from "./common.js";
 import type { RecordQuota, RecordQuotaReport } from "./record-quota.js";
 import type { RecordCache, RecordOfflinePolicy } from "./record-offline.js";
 import type { ScopedPolicy } from "./record-policy-rules.js";
+import type { RecordScopeAdministration, RecordScopeSettings } from "./record-scope-policy.js";
+export * from "./record-scope-policy.js";
 import type { RecordDrafts } from "./record-drafts.js";
 import type { RecordApprovals } from "./record-approvals.js";
 import type { RecordConnections } from "./record-connections.js";
@@ -29,6 +31,8 @@ export interface RecordField {
   unique?: boolean;
   /** Stable IDs. Translate display names in the extension. */
   options?: readonly string[];
+  /** Scoped single choices only. options seeds the immutable IDs. */
+  runtimeChoices?: true;
   read?: RecordAccess;
   write?: "editor" | "admin";
 }
@@ -98,7 +102,7 @@ export type RecordRoleBinding = {role:string; expiresAt?:number} & (
   | {accountId:string; native?:never}
   | {native:RecordAccess; accountId?:never}
 );
-export interface RecordAccessScope {
+export interface RecordAccessScope extends RecordScopeSettings {
   /** Stable workspace-local key. Absence or an empty membership denies access. */
   key: string;
   policies?: readonly ScopedPolicy[];
@@ -125,7 +129,7 @@ export interface RecordEnrollment {
   approvedBy:string;
   approvedAt:number;
 }
-export interface StructuredRecords extends RecordMigrations, RecordHistory, RecordTransactions, RecordBulk, RecordArchives {
+export interface StructuredRecords extends RecordScopeAdministration, RecordMigrations, RecordHistory, RecordTransactions, RecordBulk, RecordArchives {
   readonly views: RecordViews;
   readonly relationships: RecordRelationships;
   readonly submissions: RecordSubmissions;
@@ -152,8 +156,14 @@ export interface StructuredRecords extends RecordMigrations, RecordHistory, Reco
   query(ws: Workspace, type:string, query?:RecordQuery, options?: {signal?: AbortSignal}):Promise<RecordPage>;
   /** Effective limits require records.read. Administrators with complete visibility also see usage. */
   quotas(ws: Workspace, type:string, options?:{signal?:AbortSignal}):Promise<RecordQuotaReport>;
-  /** Session-only offline subset. Requires records.read, records.offline and workspace consent. */
-  cache(ws: Workspace, type:string, query?:RecordQuery, options?:{signal?:AbortSignal}):Promise<RecordCache>;
+  /** Deployment, local sign-in and device support. The server verifies each acquisition. */
+  cacheSupport(ws: Workspace): Promise<"persistent" | "session" | "unavailable">;
+  /** Session-only by default. Persisting a field subset also requires explicit workspace and device consent. */
+  cache(ws: Workspace, type:string, query?:RecordQuery, options?:{signal?:AbortSignal; persist?:{fields:readonly string[]}}):Promise<RecordCache>;
+  /** Open the last unexpired page on this device while disconnected. */
+  restoreCache(ws: Workspace, type:string, options?:{signal?:AbortSignal}):Promise<RecordCache>;
+  /** Forget the saved page, leaving drafts untouched. */
+  forgetCache(ws: Workspace, type:string, options?:{signal?:AbortSignal}):Promise<void>;
   /** Shared workspace. Requires records.read and records.history. */
   asOf(ws: Workspace, type:string, input:RecordSnapshotRequest, options?: {signal?: AbortSignal}):Promise<RecordSnapshot>;
   get(ws: Workspace, ref: RecordKey, options?: {signal?: AbortSignal}): Promise<RecordData>;

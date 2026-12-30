@@ -13,7 +13,7 @@ export type RuntimeRule =
   | {kind:"allow";field:string;values:readonly PolicyScalar[];when?:readonly PolicyCondition[]}
   | {kind:"check";test:PolicyCondition;when?:readonly PolicyCondition[]}
   | {kind:"transition";field:string;initial:readonly TransitionTarget[];edges:readonly (TransitionTarget&{from:string})[];retired?:readonly string[]}
-  | {kind:"approval";fields:readonly string[];required:number;reviewers?:readonly string[];when?:readonly PolicyCondition[]};
+  | {kind:"approval";fields:readonly string[];relationships?:readonly string[];required:number;reviewers?:readonly string[];when?:readonly PolicyCondition[]};
 export interface ScopedPolicy {
   type:string;
   rules:readonly RuntimeRule[];

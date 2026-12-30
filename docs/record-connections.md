@@ -39,6 +39,10 @@ An empty `receive` or `send` list disables that direction. Enable at least one d
 
 The native review shows the workspace, extension, service, service account, connection ID, record type, exact fields, outgoing HTTPS origin if enabled, expiry and next incoming position if applicable. Cancellation returns `"cancelled"`. A link or renewal requires a fresh review when authorization, profile or incoming position changes. Revocation binds the account, authorization and exact connection revision even if another event arrives during the review. The maximum term is 90 days and cannot exceed the service profile or a temporary role. If acknowledgement is lost, reload `list` and compare the current revision and fields before offering a new review.
 
+## Restrict a connection to a record scope
+
+With `record-selective-authorization`, include `recordScope` on the link and on each renewal. The native confirmation displays the scope. The service must stay in that scope for inbound changes, reconciliation and outbound delivery. The scope must exist, the type must declare it and the account needs the applicable role there. Changing or removing the boundary requires a separate connection ID. Omit it only when the intended authorization spans the type. See the [scoped example and review rules](./record-selective-authorization.md).
+
 ## Health, renewal and revocation
 
 `list` returns the current owner's connections. An `active` state means authorization is current. It does not guarantee that the external service is online. Optional `lastReceivedAt` and `lastSentAt` report successful activity in Unix milliseconds. States also include `expired`, `suspended`, `renewal_required`, `unavailable` and `revoked`. When a credential, release, membership generation, schema or workspace policy changes, a new review can be required. A missing profile stops both directions. An invalid profile store prevents new authorizations and deliveries.

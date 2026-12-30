@@ -2,6 +2,8 @@
 
 Use these additions with the [structured record store](./structured-records.md) in SDK 1.1.0. They extend existing methods. Each row has an independent client feature name. The names identify support in a build and do not assign a role or enable an operator service.
 
+The [follow-up guide](./record-followup.md) covers the 13 additions, including delegated administration, expanded approvals, persistent caching on supported clients and native background delivery.
+
 ## Before the first request
 
 1. Register the type in synchronous `configure()`. Declare required features and the relevant permissions in the package manifest. Use `ctx.env.supports(name)` for optional behavior. A missing feature requires a client update or a different operation.

@@ -82,6 +82,8 @@ export type RecordDeliveryReceipt = {
   }[];
 };
 export interface RecordPushStatus {
+  /** Present on a supported native adapter. Web Push uses the browser. */
+  native?: "android" | "linux";
   supported: boolean;
   transport: "unavailable" | "configured" | "disabled";
   permission: "default" | "granted" | "denied" | "unsupported";

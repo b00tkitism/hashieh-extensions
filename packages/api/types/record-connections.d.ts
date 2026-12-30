@@ -27,6 +27,8 @@ export interface RecordServiceDecision {
 }
 
 export interface RecordConnectionScope {
+  /** Optional scoped type boundary for both directions. Requires record-selective-authorization. */
+  recordScope?: string;
   /** Only for an operator-enabled service. Each direction is reviewed separately. */
   sync?: RecordServiceSync;
   /** Fields this service may supply on creation or an approved update. Use [] to disable incoming events. */

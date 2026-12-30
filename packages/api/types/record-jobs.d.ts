@@ -33,6 +33,10 @@ export type RecordJobTrigger = {
   fields: readonly string[];
   record?: string;
   delayMinutes?: number;
+  /** Accept only an explicitly linked upstream trigger's committed writes. */
+  chainOnly?: true;
+  /** Up to four reviewed, chain-only triggers in this type, owned by this account. */
+  downstream?: readonly Pick<RecordScheduleRef, "id" | "revision">[];
 };
 /** Monday is 1. Negative month days and weekday ordinals count from the end. */
 export type RecordJobRepeat =
@@ -164,6 +168,13 @@ export type RecordJobRun = {
   reason?: RecordJobReason;
   operationId?: string;
   progress?: RecordJobProgress;
+  /** The execution token groups authorized runs without exposing source rows or rule data. */
+  chain?: {
+    execution: string;
+    depth: number;
+    /** A stop may affect only one of several outgoing branches. */
+    stop?: "loop" | "depth" | "fanout" | "actions" | "deadline" | "quota" | "changed" | "permission_denied" | "cancelled";
+  };
   history: RecordJobAttempt[];
 };
 export interface RecordJobPage {
@@ -226,6 +237,13 @@ export interface RecordJobs {
   cancel(
     ws: Workspace,
     schedule: RecordScheduleRef,
+    options?: { signal?: AbortSignal },
+  ): Promise<RecordScheduleResult>;
+  /** Cancel remaining work across this execution, including already claimed siblings. */
+  cancelChain(
+    ws: Workspace,
+    schedule: RecordScheduleRef,
+    job: string,
     options?: { signal?: AbortSignal },
   ): Promise<RecordScheduleResult>;
   cancelRun(

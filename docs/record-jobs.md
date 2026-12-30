@@ -23,7 +23,7 @@ when the worker executes.
 | --- | --- |
 | List schedules, preview dates, inspect runs, pause, cancel or cancel a run | `records.read`, `records.manage`, `records.jobs` |
 | Schedule, submit a batch, resume, replay or retry | The three grants above and `records.write` |
-| Start, resume, replay or retry a trigger, or inspect its runs | Also `records.history` |
+| Start, resume, replay or retry a trigger, inspect its runs or cancel a chain | Also `records.history` |
 | Copy fields from an earlier lookup or event | Also `records.share` |
 | Queue a notification | Also `records.notify` |
 | Queue a request to a managed connection | Also `records.export` and `records.connections` |
@@ -33,6 +33,12 @@ uses those steps. The server independently requires the matching field-level
 `share`, `notify` or `export` action and the destination's authorization.
 Changing a permission on one device stops use of that client API. To stop
 already approved work, cancel the schedule or revoke its server authority.
+
+With [selective authorization](./record-selective-authorization.md), a change
+outside the schedule's dependencies can preserve approved work. A fixed
+lookup or subscription remains bound to its reviewed location. Recheck the
+current state after a move, grant change or policy edit. A trigger without
+a fixed input can depend on all accessible scopes of that type.
 
 ## Request a schedule
 
@@ -179,18 +185,71 @@ blocks the update. It cannot run on a delete. For `map` entries,
 Source and destination kinds must match, every copied value must exist,
 and the destination must accept the source options and reference type.
 The execution identity is the approving account under the pinned enrollment,
-policy, package and schema. Trigger writes cannot start further triggers.
+policy, package and schema. By default trigger writes cannot start further triggers.
 At most 32 events per trigger can wait or run at once.
 
 For a reviewed backfill, pass an active schedule reference to
 `jobs.replay(ws, ref, afterEventId)`. Supply a visible event already scanned
 as an exclusive lower bound or `null` to revisit all retained changes.
 Replay can include older events but cannot run them before `startAt`.
-Events older than 30 days are unavailable, including for delayed work.
+The [retention window](./record-history.md#review-retention) also applies to delayed work.
 A previously admitted event never creates another run for this schedule.
 To retry an eligible failed run, use `retry` instead. Event run listings
 apply current history visibility and retention before paging and omit
 source data and event IDs.
+
+## Approved downstream triggers
+
+Check `record-job-chains` before offering this feature. Both triggers must belong to the same account, workspace, extension, approved release and type. Create the receiving rules first. A trigger with `chainOnly: true` accepts matching creates or updates from explicitly linked parents. It ignores direct edits and cannot be backfilled by `replay`. An ordinary trigger ignores changes made by any trigger.
+
+```ts
+import type { PluginContext, RecordScheduleRef, Workspace } from "@hashieh-ext/api";
+
+export async function connectRules(ctx: PluginContext, ws: Workspace) {
+  if (!ctx.env.supports("record-job-chains")) return "update-client";
+  const jobs = ctx.records.jobs;
+  const startAt = Date.now();
+  const base = {
+    version: 1, startAt, expiresAt: startAt + 86400000,
+    timeZone: "UTC", missed: "latest", attempts: 2,
+  } as const;
+  const child = await jobs.schedule(ws, {
+    type: "reminder", id: ctx.records.allocateId(),
+    draft: {
+      ...base,
+      trigger: { actions: ["update"], fields: ["title"], chainOnly: true },
+      steps: [{ kind: "updateEvent", values: { title: "Reviewed" } }],
+    },
+  });
+  if (child === "cancelled") return child;
+  return jobs.schedule(ws, {
+    type: "reminder", id: ctx.records.allocateId(),
+    draft: {
+      ...base,
+      trigger: {
+        actions: ["create"], fields: ["title"],
+        downstream: [{ id: child.id, revision: child.revision }],
+      },
+      steps: [{ kind: "updateEvent", values: { title: "Pending review" } }],
+    },
+  });
+}
+
+export async function stopExecution(
+  ctx: PluginContext, ws: Workspace, schedule: RecordScheduleRef, job: string,
+) {
+  if (!ctx.env.supports("record-job-chains")) return "update-client";
+  return ctx.records.jobs.cancelChain(ws, schedule, job);
+}
+```
+
+Use the scoped revision returned by `schedule` or `list`. The parent review identifies each immediate target and revision, its action kinds and any additional notification, request or field-copy permissions required along that path. An incoming link never grants a right. Each target must be active and have a matching revision at admission. A pause, resume or other revision change can require recreating the parent with a fresh link. Each worker authenticates its own stored principal and checks the latest policy and actual source record before executing.
+
+One execution allows four levels including the root, four outgoing jobs per run across all changed records and sixteen declared steps in total, including lookups. The elapsed budget ends fifteen minutes after the later of root admission and its due time. Earlier schedule expirations still apply. Admission charges the daily budget for each child and checks its queue. A full branch stops. Previously committed siblings remain committed.
+
+Authorized `runs` pages expose `chain.execution` and `chain.depth`. They omit the private event IDs, rule revisions and source values. The first rejected branch can set `chain.stop` to `loop`, `depth`, `fanout`, `actions`, `deadline`, `quota`, `changed` or `permission_denied`. Review the normal run state and reason too. Use `cancelChain` with an accessible member run, including a completed parent, to stop remaining work across that execution. A cancelled execution reports `cancelled`. Other executions of these schedules remain independent.
+
+A parent commit includes the next jobs, changes and delivery intents. Retried leases and event replay cannot repeat a committed branch. Cancelling leaves completed effects intact. External delivery can repeat if a remote acknowledgement is lost. Deduplicate by `eventId` at the receiver and follow the [delivery retry rules](./record-delivery.md). Never infer remote success from a completed local run.
 
 ## Resumable batches
 
@@ -238,11 +297,12 @@ a replacement plan.
   `"skip"` records that slot as skipped when it is at least one minute late.
   Earlier missed slots coalesce. A waiting or running occurrence holds the
   schedule until it resolves. The worker normally polls every ten seconds.
-- A workspace may have 128 active or paused schedules, including up to 32
-  per extension, and 2,048 schedules including retained history. Each
-  workspace can admit 2,048 occurrences per UTC day. Completed job history
+- The default workspace limits are 128 active or paused schedules, 32
+  per extension, and 2,048 occurrences per UTC day. Check
+  `record-schedule-capacity` for higher configurable allowances. The ceiling
+  including retained schedules remains 2,048. Completed job history
   and audit entries have a 90-day cleanup window.
-  [Shared record quotas](./record-quotas.md) can reduce the live, daily and
+  [Shared record quotas](./record-quotas.md) govern live, daily and
   worker claim allocations per extension. Check `ctx.records.quotas` for
   effective limits, current authorized usage and the next UTC reset.
 - A schedule has no automatic renewal. Create a new reviewed schedule with
@@ -307,8 +367,8 @@ override another person's decision.
 ## Deployment and recovery
 
 A combined server or the split worker role runs the queue. The API and sync
-roles can accept client requests without processing jobs. Apply the record,
-authorization, receipt, job, worker plan, work-limit, connection and delivery migrations
+roles can accept client requests without processing jobs. Follow the
+[complete upgrade and rollback procedure](./record-followup.md#rollout-and-older-clients)
 before enabling these operations. Back up PostgreSQL consistently, including
 `extension_schedules`, `extension_jobs`, `extension_job_days`,
 `extension_job_audit`, `extension_job_effects`, `extension_job_chunks`,

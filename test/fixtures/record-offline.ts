@@ -15,6 +15,30 @@ export function recordOfflineFixture(ctx: PluginContext, workspace: () => Worksp
   let created: RecordData;
   let cleanup: Promise<unknown>;
   return {
+    async persistentSupport() {
+      if (!ctx.env.supports("record-persistent-cache")) return "unavailable";
+      return api.cacheSupport(workspace());
+    },
+    async savePersistent(type: "sample" | "reading") {
+      const fields = type === "sample" ? ["title"] : ["value"];
+      const page = await api.cache(workspace(), type, { first: 3 }, { ...opts, persist: { fields } });
+      try {
+        return { count: page.count, expiresAt: page.expiresAt, persistent: page.persistent };
+      } finally {
+        page.dispose();
+      }
+    },
+    async reopenPersistent(type: "sample" | "reading") {
+      const page = await api.restoreCache(workspace(), type, opts);
+      try {
+        return (await page.read()).map(row => Object.keys(row.values));
+      } finally {
+        page.dispose();
+      }
+    },
+    forgetPersistent(type: "sample" | "reading") {
+      return api.forgetCache(workspace(), type, opts);
+    },
     async primeOfflinePage() {
       if (
         !ctx.env.supports("record-quotas") ||
