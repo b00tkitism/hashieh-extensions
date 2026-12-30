@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createWorkspace } from "@hashieh-ext/test-kit";
+import { routedConsumer } from "../fixtures/view-service.ts";
 
 const checkout =
   process.argv[2] === "-" ? undefined : (process.argv[2] ?? "../affine");
@@ -58,6 +59,29 @@ async function editor(t) {
   t.after(() => lab.dispose());
   return lab.editor("A");
 }
+
+test("Z02 and Z06 a typed service call finishes a draft and moves only its route", async (t) => {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  const a = await lab.editor("A");
+  const id = consumer + ".page";
+  await a.install([greeter([]), {
+    manifest: manifest(consumer, {
+      dependencies: { [provider]: "^1" },
+      contributes: { views: [{ id, title: "Test view" }] },
+    }),
+    create: () => routedConsumer,
+  }]);
+  const api = a.plugin(consumer).exports;
+  const page = await a.mount(id);
+  assert.equal(api.version, "1.0.0");
+  assert.equal(page.element.textContent, "root");
+  assert.ok(new URL(api.link()).pathname.endsWith("/group/one"));
+  assert.equal(await api.save(), "1.0.0 greets reader");
+  await a.ui.waitFor(() => page.element.textContent === "group/one");
+  api.remove();
+  assert.equal(page.element.textContent, "");
+});
 
 test("a provider starts before the plugin that needs it, and stops it", async (t) => {
   const a = await editor(t);

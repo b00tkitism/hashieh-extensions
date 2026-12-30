@@ -32,7 +32,8 @@ export interface WorkerCall {
  * own `message` listeners.
  *
  * Calls wait until `serveWorker` runs, so the worker can load something first,
- * for example with `await init()` for WebAssembly. If that fails and nothing
+ * for example with `await init()` for WebAssembly. The caller's timeout
+ * includes this wait and defaults to 60 seconds. If startup fails and nothing
  * catches the error, the calls fail with `unavailable`. So does any other
  * uncaught error before `serveWorker`; later calls work if it still runs.
  * Import this module before modules of your own that use a top-level `await`.

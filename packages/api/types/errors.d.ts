@@ -23,6 +23,7 @@ import type { AIErrorCode } from "./ai.js";
  * - `offline`: a connection is needed.
  * - `unavailable`: this client, or its current state, does not support it, or the
  *   app failed to carry out an edit.
+ * - `provider_failed`: a service or command failed. Its effects may already be committed.
  * - `invalid`: incorrect arguments or use, which is a bug in the plugin.
  */
 export type PluginErrorCode =
@@ -42,6 +43,7 @@ export type PluginErrorCode =
   | "timeout"
   | "offline"
   | "unavailable"
+  | "provider_failed"
   | "invalid";
 
 /**

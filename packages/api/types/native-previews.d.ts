@@ -1,7 +1,19 @@
 import type { Disposable, Json, Workspace } from "./common.js";
+import type { RecordKey } from "./structured-records.js";
+
+/** Check env.supports("record-references-live"). A record owned by this
+ * extension in the current workspace. Both selected keys must be readable
+ * text fields. Keep the stable type and ID, never a counter or a version. */
+export interface StructuredReference extends RecordKey {
+  kind: "structured";
+  titleField: string;
+  /** Omit this key when the underlying value can be missing. */
+  previewField?: string;
+}
 
 /** Only an existing object in this workspace can be previewed. */
 export type PreviewTarget =
+  | StructuredReference
   | { kind: "note"; docId: string }
   | { kind: "block"; docId: string; blockId: string }
   | { kind: "record"; docId: string; blockId: string; key: string };
@@ -40,7 +52,9 @@ export type RecordPreviewProvider = (
 export interface NativePreviews {
   /** Needs notes.read. Registers one provider for this extension's record key. */
   registerRecord(key: string, render: RecordPreviewProvider): Disposable;
-  /** Needs notes.read and workbench.navigate. Resolves after the native viewer mounts. */
+  /** Requires workbench.navigate and either records.read for a structured
+   * reference or notes.read for note, block and block-record targets.
+   * Resolves after the native viewer mounts. */
   open(
     ws: Workspace,
     target: PreviewTarget,

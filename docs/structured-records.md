@@ -64,6 +64,8 @@ export async function addSample(ctx: PluginContext, ws: WorkspaceInfo) {
 }
 ```
 
+Use [workspace fields](./record-custom-fields.md) to add optional fields to an opted-in connected type without rebuilding the package.
+
 For runtime membership, inherited access, atomic counters and versioned validation, see [scopes and runtime rules](./record-scopes.md). Scoped definitions require a connected workspace.
 
 ## Consent and who can do what

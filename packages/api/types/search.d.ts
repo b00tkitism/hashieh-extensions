@@ -1,4 +1,5 @@
 import type { Disposable, Workspace } from "./common.js";
+import type { StructuredReference } from "./native-previews.js";
 
 /** Where a match is, counted in UTF-16 units like `string.slice`. */
 export interface SearchHighlight {
@@ -184,6 +185,8 @@ export interface GlobalSearchRequest {
 }
 
 export interface GlobalSearchResult {
+  /** Structured rows use GlobalSearchReference and host-resolved text. */
+  reference?: never;
   id: string;
   /** Change this whenever the underlying record or what a button does changes. */
   version: string;
@@ -196,8 +199,20 @@ export interface GlobalSearchResult {
   actions?: ResultChoice[];
 }
 
+/** Check env.supports("record-references-live"). Needs records.read in
+ * addition to search.provide. The host resolves current display text and
+ * removes the page on an access change. Use static labels for actions. */
+export interface GlobalSearchReference
+  extends Omit<GlobalSearchResult, "title" | "preview" | "reference"> {
+  /** Exact revision returned by the current records.query or records.get. */
+  version: string;
+  reference: StructuredReference;
+  title?: never;
+  preview?: never;
+}
+
 export interface GlobalSearchPage {
-  items: GlobalSearchResult[];
+  items: (GlobalSearchResult | GlobalSearchReference)[];
   nextCursor?: string;
 }
 

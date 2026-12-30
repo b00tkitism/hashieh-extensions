@@ -177,6 +177,16 @@ export type RecordJobRun = {
   };
   history: RecordJobAttempt[];
 };
+/** Visible retained runs of this schedule, independent of the requested page. */
+export interface RecordJobSummary {
+  waiting: number;
+  running: number;
+  /** A subset of waiting, following a transient failure. */
+  retrying: number;
+  failed: number;
+  /** Server-side age since availability. Zero if no live job is due. */
+  oldestReadyMs: number;
+}
 export interface RecordJobPage {
   first?: number;
   after?: string;
@@ -213,8 +223,9 @@ export interface RecordJobs {
   runs(
     ws: Workspace,
     key: RecordKey,
-    options?: RecordJobPage,
+    options?: RecordJobPage & { summary?: true },
   ): Promise<{
+    summary?: RecordJobSummary;
     schedule: RecordSchedule;
     items: RecordJobRun[];
     next?: string;

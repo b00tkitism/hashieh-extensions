@@ -104,6 +104,10 @@ export async function testRecordJobs(
   assert.equal(await inspect(), "not_found");
   assert.equal(await change("schedule"), "active");
   await check("active");
+  assert.deepEqual(await page.evaluate(() => capabilityFixture.inspectJobSummary()), {
+    summary: { waiting: 0, running: 0, retrying: 0, failed: 0, oldestReadyMs: 0 },
+    timed: true,
+  });
   assert.equal(await change("pause"), "paused");
   await check("paused");
   assert.deepEqual(

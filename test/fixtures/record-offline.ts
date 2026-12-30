@@ -70,6 +70,8 @@ export function recordOfflineFixture(ctx: PluginContext, workspace: () => Worksp
         opts,
       );
       return {
+        support: await api.cacheSupport(ws),
+        persistent: cache.persistent,
         count: cache.count,
         active: cache.expiresAt > Date.now() && cache.expiresAt <= Date.now() + 120000,
         capacity:

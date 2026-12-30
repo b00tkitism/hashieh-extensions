@@ -25,6 +25,7 @@ Use SDK 1.1.0 and declare only the permissions you use. Each row describes a sep
 | `native-blocks` | `ctx.docs.create`, `doc.insertBlock`, `doc.updateBlock` for callouts and equations | `workspace.write` to write and `notes.read` to read | Editable page content |
 | `native-embeds` | `ctx.nativeEmbeds.get`, `requestInsert`, `requestUpdate` | `notes.read`, plus `workspace.write` for approved changes and `embeds.external` for website changes | Local or connected cloud pages with access to referenced notes |
 | `global-search` | `ctx.search.registerResultProvider` | `search.provide` plus `notes.read` for note-derived results | Main search on this device, with live access in cloud workspaces |
+| `record-references-live` | [Structured results](#search-structured-records) and [preview cards](native-previews.md#resolve-a-structured-reference) | `records.read` plus `search.provide` for search or `workbench.navigate` for preview | Records owned by the extension in the current local or connected workspace |
 | `combined-search` | `ctx.search.query` with `prefer: "combined"` | `notes.read` | Local index and, when available, the connected workspace’s server index |
 | `find-in-page` | `ctx.find.start`, `next`, `previous`, `highlight`, `requestReplace`, `showNative` | `notes.read` plus `workspace.write` to replace | Active page with current access. Native window bar on desktop only |
 | `note-backlinks` | `ctx.backlinks.show`, `page`, `open` | `notes.read` | Local notes or connected members with read access to both endpoints |
@@ -161,10 +162,62 @@ export function registerLookup(ctx: PluginContext, showHelp: () => void) {
 ```
 
 - A registration belongs to one installation. Use a unique ID for each of up to four sources. Give each source up to 12 filters. The request names the active workspace, query, selected filter if any, optional cursor, page size and cancellation signal. Local workspaces work offline. In cloud workspaces the host checks current membership and fails closed if it cannot verify access.
-- Keep `provide` read-only. Cancel asynchronous work when its signal aborts. Return up to 10 results with distinct stable IDs. Include `nextCursor` for another page. Each row has a title up to 240 characters, an optional plain-text preview up to 2,048 characters and up to four actions. Use single-line text for each field. Provide a `run` handler for buttons. Localize labels and previews.
+- Keep `provide` read-only. Cancel asynchronous work when its signal aborts. Return up to 10 results with distinct stable IDs. Include `nextCursor` for another page. A plain result has a title up to 240 characters and an optional plain-text preview up to 2,048 characters. A structured result supplies a reference instead. Each result can offer up to four actions. Use single-line text for each field. Provide a `run` handler for buttons. Localize labels and previews.
 - List **every** note used by a result, its title or its preview in `docIds` (up to eight). Declare `notes.read` for these results. The host drops the whole row if any referenced note is hidden, in Trash or unreadable. It watches access while the view is open and rechecks before running an action. No results are stored across searches.
-- Change `version` whenever the record or meaning of an action changes. Call `source.invalidate()` when your data changes. The host asks for the same page again before running a button and rejects stale choices. Check the version in the underlying store again before writing. Changes requiring approval keep their normal review. Each search has five seconds and an action has 30 seconds. A timeout does not roll back an operation already accepted by a service.
+- For plain results change `version` whenever the record or meaning of an action changes. For structured results use the record's exact version. Call `source.invalidate()` when your data or actions change. The host asks for the same page again before running a button and rejects stale choices. Check the version in the underlying store again before writing. Changes requiring approval keep their normal review. The provider has five seconds to answer and an action has 30 seconds. A timeout does not roll back an operation already accepted by a service.
 - Switching workspace or account, revoking the permission, disabling the extension or disposing the registration cancels outstanding requests. A changed query cancels the previous page. Register again on activation. Older hosts without the feature can keep using ordinary note search.
+
+## Search structured records
+
+For a prepared, connected `reading` type with a required text field named
+`name`, return a [structured reference](native-previews.md#resolve-a-structured-reference)
+and the exact opaque version from the current query. Keep source and action
+labels independent of protected content. Use a fresh query for each page.
+
+```ts
+import type { GlobalSearchReference, PluginContext } from "@hashieh-ext/api";
+
+export function readingSearch(ctx: PluginContext) {
+  if (!ctx.env.supports("global-search") ||
+      !ctx.env.supports("record-references-live") ||
+      !ctx.env.supports("record-query") ||
+      !ctx.permissions.has("search.provide") ||
+      !ctx.permissions.has("records.read")) return;
+  const source = ctx.search.registerResultProvider({
+    id: "readings", label: "Readings",
+    async provide({ workspace, query, limit, cursor, signal }) {
+      const ws = ctx.workspaces.current;
+      if (!ws || ws.id !== workspace || ws.kind !== "cloud" || query.length > 256)
+        return { items: [] };
+      const page = await ctx.records.query(ws, "reading", {
+        first: limit, after: cursor, search: { fields: ["name"], text: query },
+      }, { signal });
+      const items = page.items.map(({ type, id, version }): GlobalSearchReference => ({
+        id, version, reference: { kind: "structured", type, id, titleField: "name" },
+      }));
+      return { items, nextCursor: page.next };
+    },
+  });
+  ctx.subscriptions.push(source);
+  return source;
+}
+```
+
+The host reads each referenced row under the current identity. A structured
+result supplies no title or preview of its own. Include `docIds` and request
+`notes.read` if a result also depends on notes. The host omits hidden or stale
+rows and suppresses the continuation cursor when it filters a page. An
+access notice clears an open page and stops pending actions. Revalidation
+also runs before dispatch and every 15 seconds while displayed. Shared
+results expire with the earliest access deadline or after five minutes.
+Call `source.invalidate()` when a change should refresh the ranking or
+introduce a new match.
+
+This is a live contribution to global search. It adds no stored text or
+suggestions to the native note index. Keep protected values out of ordinary
+result text, action labels, note content providers and cached snippets.
+Local record types can use the same presentation with an authorized local
+lookup. Text filtering through `records.query` needs a server.
 
 ## Search local and server text together
 

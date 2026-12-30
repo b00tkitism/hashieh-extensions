@@ -17,6 +17,7 @@ Method names below are relative to `ctx.records`. Start with `records.read`. The
 
 | Guide | Client feature | API | Additional grants | Operational behavior |
 | --- | --- | --- | --- | --- |
+| [Z04 · Workspace fields](./record-custom-fields.md) | `record-custom-fields` | `loadFields`, `authorize` | `records.authorize`, `records.manage` for review, `records.write` for migration | Connected opt-in. The same release can use different approved optional fields in each workspace. |
 | [X01 · Scoped counters](./record-scopes.md) | `record-counters` | `create`, `commit` | `records.write` | Counter issuance belongs to a successful create. Reuse its identity on retry. |
 | [X02 · Membership by scope](./record-scopes.md) | `record-scopes` | `authorize`, `policyRevision` | `records.authorize` | An administrator sets memberships within the current release and native roles. |
 | [X03 · Permission inheritance](./record-scopes.md) | `record-inheritance` | `hierarchy.move` | `records.write` | Only the declared containment path conveys rights. Recheck both ends of a move. |

@@ -67,6 +67,98 @@ test("a slot is updated in place and ends with its plugin", async (t) => {
   assert.deepEqual(log, ["disposed"]);
 });
 
+test("Z06 nested routes stay independent across kit panes and a restart", async (t) => {
+  const seen = new Map();
+  let views;
+  const viewId = id + ".page";
+  const editor = await open(t, (ctx) => {
+    views = ctx.ui.views;
+    views.register(viewId, (el, initial) => {
+      function draw(next) {
+        el.textContent = next.route.path.join("/");
+        seen.set(el.textContent, next);
+      }
+      draw(initial);
+      return { update: draw, dispose() {} };
+    });
+  });
+  const first = await editor.mount(viewId);
+  const root = seen.get("");
+  const route = { path: ["group", "one"], params: { filter: "active" } };
+  root.view.setRoute(route, { history: "push" });
+  await editor.ui.waitFor(() => first.element.textContent === "group/one");
+  assert.equal(root.route.signal.aborted, true);
+  root.route.unavailable();
+  const original = seen.get("group/one");
+  assert.equal(first.params.filter, "active");
+  const address = new URL(views.link(viewId, route));
+  assert.ok(address.pathname.endsWith("/group/one"));
+  views.open(viewId, { at: "beside", path: ["group", "two"] });
+  const other = await editor.mount(viewId);
+  assert.equal(other.element.textContent, "group/two");
+  original.view.setParams({ filter: "all" });
+  await editor.ui.waitFor(() => first.params.filter === "all");
+  assert.equal(first.element.textContent, "group/one");
+  seen.get("group/two").route.unavailable();
+  assert.equal(other.element.textContent, "");
+  assert.equal(first.element.textContent, "group/one");
+  await editor.restart();
+  const reopened = await editor.mount(viewId);
+  assert.equal(reopened.element.textContent, "group/one");
+  assert.equal(reopened.params.filter, "all");
+});
+
+test("Z06 deletion and revoked access remove the mounted resource and its title", async (t) => {
+  const lab = await createWorkspace({ checkout, dom: true });
+  t.after(() => lab.dispose());
+  const editor = await lab.editor("A");
+  const viewId = id + ".page";
+  let latest;
+  await editor.install({
+    manifest: { ...manifest, sdkVersion: "1.1.0", capabilities: ["storage"] },
+    create: () => ({
+      activate(ctx) {
+        ctx.ui.views.register(viewId, (el, { route, view }) => {
+          latest = route;
+          const [key] = route.path;
+          const data = ctx.storage.device;
+          const show = () => {
+            if (route.signal.aborted) return;
+            if (!ctx.permissions.has("storage")) return route.unavailable();
+            const title = data.get(key);
+            if (!title) return route.unavailable();
+            el.textContent = title;
+            view.setTitle(title);
+          };
+          const storage = data.onDidChange(show);
+          const access = ctx.permissions.onDidChange(show);
+          show();
+          return {
+            dispose() {
+              access.dispose();
+              storage.dispose();
+            },
+          };
+        });
+      },
+    }),
+  });
+  const ctx = editor.context;
+  for (const reason of ["deleted", "denied"]) {
+    ctx.storage.device.set(reason, "Private title");
+    ctx.ui.views.open(viewId, { path: [reason] });
+    const surface = await editor.mount(viewId);
+    assert.equal(surface.title, "Private title");
+    assert.equal(surface.element.textContent, "Private title");
+    if (reason === "deleted") ctx.storage.device.delete(reason);
+    else editor.permissions.set("storage", false, id);
+    await editor.ui.waitFor(() => latest.signal.aborted);
+    assert.equal(surface.element.textContent, "");
+    assert.equal(surface.title, "Board");
+    surface.dispose();
+  }
+});
+
 test("a view follows its title, parameters and visibility", async (t) => {
   const seen = [];
   const editor = await open(t, (ctx) => {

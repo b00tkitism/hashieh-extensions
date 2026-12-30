@@ -1,6 +1,8 @@
 import type {
   PluginContext,
   RecordArchiveField,
+  RecordArchiveId,
+  RecordRestoreCheckpoint,
   RecordArchiveOptions,
   RecordArchiveProgress,
   RecordArchiveResult,
@@ -63,6 +65,112 @@ export function recordArchivesFixture(
     ).text();
   };
   return {
+    async authorizeRestore(member?: string) {
+      if (!ctx.env.supports("record-archive-resume"))
+        throw new Error("Missing resumable import");
+      const ws = workspace();
+      // The reader can see east only. The restored child has no explicit scope.
+      const owner = { role: "owner", native: "admin" } as const;
+      const guest = member ? [{ role: "reader", accountId: member }] : [];
+      const value = await ctx.records.authorize(ws, {
+        expected: null,
+        policy: {
+          enabled: true,
+          roles: [
+            { key: "owner", actions: ["view", "create", "change", "delete", "share", "export", "administer", "approve", "automate", "notify", "history"] },
+            { key: "reader", actions: ["view"] },
+          ],
+          bindings: [owner, ...guest],
+          scopes: [
+            { key: "west", bindings: [owner] },
+            { key: "east", bindings: [owner, ...guest] },
+          ],
+          restrictions: [],
+        },
+      });
+      if (value === "cancelled") throw new Error("No archive policy");
+      const enrollment = await ctx.records.policy(ws);
+      if (!enrollment) throw new Error("Missing archive enrollment");
+      for (const spec of enrollment.definitions)
+        await ctx.records.prepare(ws, spec.type);
+      return value.policyVersion;
+    },
+    async seedRestore(collision?: string) {
+      const ws = workspace();
+      const put = async (type: string, id: string, values: RecordData["values"]) => {
+        const result = await ctx.records.create(ws, { type, id, values });
+        if (result.status !== "ok") throw new Error("Missing restore row " + type);
+      };
+      const tree = "parcelTree";
+      const allocate = () => ctx.records.allocateId();
+      if (collision) {
+        await put(tree, collision, { area: "east", slot: 1, label: "Existing" });
+        return { replacement: allocate(), asset: allocate() };
+      }
+      const root = allocate(), leaf = allocate(), sample = allocate();
+      await put(tree, root, { area: "west", slot: 2, label: "West" });
+      await put(tree, leaf, { inside: root, slot: 3, label: "نمونه" });
+      const asset = await archive.stageAttachment(ws, { type, id: sample, field: "asset" },
+        new Blob(["داده · restore"], { type: "text/plain" }));
+      await put(type, sample, { code: sample, title: "Test", asset });
+      const edge = await ctx.records.relationships.link(ws, {
+        type: tree, key: "maps",
+        from: { kind: "record", type: tree, id: root },
+        to: { kind: "record", type: tree, id: leaf },
+      });
+      if (edge === "cancelled") throw new Error("Missing source edge");
+      return { root, leaf, sample, edge: edge.id };
+    },
+    async openRestore(ids: RecordArchiveId[], checkpoint?: RecordRestoreCheckpoint) {
+      preview?.dispose();
+      preview = undefined;
+      const result = await archive.previewImport(workspace(), { restore: { ids, checkpoint } });
+      if (result === "cancelled") throw new Error("Select the synthetic archive");
+      preview = result;
+      return result.checkpoint!();
+    },
+    async resumeRows() {
+      if (!preview?.checkpoint) throw new Error("No active restore");
+      const part = await preview.page();
+      try {
+        const outcome = await part.apply();
+        try {
+          if (outcome.status !== "finished" || outcome.items.some(item => item.status !== "saved"))
+            throw new Error("Incomplete restore");
+          return preview.checkpoint();
+        } finally { outcome.dispose(); }
+      } finally { part.dispose(); }
+    },
+    async resumeLinks() {
+      if (!preview?.checkpoint) throw new Error("No active restore");
+      const batch = await preview.restoreRelationships();
+      if (batch.status !== "saved" || batch.completed !== 1) throw new Error("Missing restored edge");
+      return preview.checkpoint();
+    },
+    async checkRestore(root: string, leaf: string, replacement: string, asset?: string) {
+      preview?.dispose();
+      preview = undefined;
+      const ws = workspace(), api = ctx.records;
+      const tree = "parcelTree";
+      const visible = (await api.get(ws, { type: tree, id: root })).values.label;
+      const items = (await api.query(ws, tree, { first: 10 })).items.length;
+      const readTree = (id: string) => api.get(ws, { type: tree, id });
+      if (!asset) {
+        const denial = (id: string) => readTree(id).then(() => "visible", (error: {code: string}) => error.code);
+        return { visible, items, root: await denial(replacement), leaf: await denial(leaf) };
+      }
+      const child = await readTree(leaf);
+      const links = await api.relationships.list(ws, {
+        type: tree, key: "maps", side: "from",
+        endpoint: { kind: "record", type: tree, id: replacement },
+      });
+      const sample = await api.get(ws, { type, id: asset });
+      return {
+        visible, items, title: child.values.label, parent: child.values.inside,
+        links: links.map(item => ({ id: item.id, target: item.to.kind === "record" ? item.to.id : null })),
+        files: (await api.query(ws, type)).items.length, text: await readFile(sample),
+      };
+    },
     async prepareScopedArchive(source: boolean) {
       const ws = workspace();
       const enrollment = await ctx.records.policy(ws);

@@ -34,7 +34,7 @@ export interface RecordArchiveSummary {
 
 export interface RecordArchiveResult extends RecordArchiveSummary {
   status: "saved" | "started" | "cancelled";
-  warnings: ("transition" | "references")[];
+  warnings: ("transition" | "references" | "retired")[];
 }
 
 export interface RecordArchiveField {
@@ -42,13 +42,45 @@ export interface RecordArchiveField {
   from: string;
   to: string;
 }
+/** Map one source UUID in a single type. All other IDs are preserved. */
+export interface RecordArchiveId {
+  type: string;
+  from: string;
+  to: string;
+}
+
+/** Caller-storable progress, never a permission or a copy of record values.
+ * Keep the original file and ordered ID and field maps separately. */
+export interface RecordRestoreCheckpoint {
+  version: 1;
+  fingerprint: string;
+  /** Acknowledged record and deferred-reference positions. */
+  offset: number;
+  /** Exclusive end of a verified page that might have been sent.
+   * Only this bounded range permits an exact content match on retry. */
+  pending?: number;
+  /** Acknowledged relationship positions. */
+  links: number;
+}
+
 export interface RecordImportOptions extends RecordArchiveOptions {
+  /** Check env.supports("record-archive-resume"). Opt into sequential
+   * recovery. Requires the default reject policy. Use the same immutable
+   * input on retry. Completed data is checked again under current grants. */
+  restore?: {
+    ids?: readonly RecordArchiveId[];
+    checkpoint?: RecordRestoreCheckpoint;
+  };
   /** Existing record IDs default to rejection. Merging supplies only the fields
    * present in the archive and preserves every other destination field. */
   duplicates?: "reject" | "skip" | "merge";
   fields?: readonly RecordArchiveField[];
 }
 export interface RecordImportPreview extends Disposable {
+  /** Present only for restore previews. Save before applying each
+   * batch and after each finished page or relationship batch. Each call
+   * returns a detached copy. A checkpoint cannot advance a live preview. */
+  checkpoint?(): RecordRestoreCheckpoint;
   formatVersion: 1;
   referenceUpdates: number;
   extensionVersion: string;
@@ -63,7 +95,8 @@ export interface RecordImportPreview extends Disposable {
     completed: number;
     next?: number;
   }>;
-  /** Zero-based offset, first 1–16. Loading a new page closes the prior one. */
+  /** Zero-based offset, first 1–16. Loading a new page closes the prior one.
+   * For restore, omit offset or use the current checkpoint position. */
   page(options?: RecordImportPageOptions): Promise<RecordImportPage>;
 }
 export interface RecordImportPageOptions {

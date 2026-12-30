@@ -33,6 +33,8 @@ export interface RecordField {
   options?: readonly string[];
   /** Scoped single choices only. options seeds the immutable IDs. */
   runtimeChoices?: true;
+  /** Workspace fields on approved definitions only. Omit in configure(). */
+  custom?: { label: string; retired?: true };
   read?: RecordAccess;
   write?: "editor" | "admin";
 }
@@ -43,6 +45,8 @@ export type RecordRule =
 export interface RecordType {
   type: string;
   version: number;
+  /** Allow reviewed, optional workspace fields after these registered fields. */
+  customizable?: true;
   /** Ask the server for an additional number on each new record. */
   sequence?: boolean;
   /** Shared only. A nonunique text field names the runtime access scope.
@@ -60,6 +64,18 @@ export interface RecordType {
   hierarchy?: { parent: string; order: string };
   relationships?: readonly RecordRelationship[];
   checks?:{version:1;rules:readonly RecordRule[]};
+}
+/** The complete set of optional fields for one opted-in type and schema version. */
+export interface RecordCustomFields {
+  type: string;
+  version: number;
+  fields: readonly (RecordField & {
+    kind: Exclude<RecordField["kind"], "attachment">;
+    required?: false;
+    unique?: false;
+    runtimeChoices?: never;
+    custom: { label: string; retired?: true };
+  })[];
 }
 export type RecordCell = string | number | boolean | readonly string[];
 export type RecordValues = Record<string, RecordCell>;
@@ -87,7 +103,7 @@ export interface RecordData extends RecordRef {
 }
 export interface RecordIssue {
   field: string;
-  code: "required" | "unknown" | "type" | "choice" | "duplicate" | "transition" | "reference" | "cycle" | "condition" | "approval" | "limit";
+  code: "required" | "unknown" | "type" | "choice" | "duplicate" | "transition" | "reference" | "cycle" | "condition" | "approval" | "retired" | "limit";
 }
 export type RecordOutcome =
   | { status: "ok"; record: RecordData }
@@ -144,8 +160,11 @@ export interface StructuredRecords extends RecordScopeAdministration, RecordMigr
   policy(ws: Workspace, options?: {signal?: AbortSignal}): Promise<RecordEnrollment|null>;
   /** Read an audited revision. Roll back by proposing its policy against the current revision. */
   policyRevision(ws:Workspace, revision:string, options?:{signal?:AbortSignal}):Promise<{current: RecordEnrollment;previous:string|null}|null>;
-  /** Fresh native review for the exact build, definitions and replacement policy. */
-  authorize(ws:Workspace, change:{expected:string|null;policy:RecordPolicy}, options?:{signal?:AbortSignal}):Promise<RecordEnrollment|"cancelled">;
+  /** Load this connected workspace's approved fields for subsequent record operations. */
+  loadFields(ws: Workspace, type: string, options?: {signal?: AbortSignal}): Promise<RecordCustomFields>;
+  /** Fresh native review for the exact build, definitions and replacement policy.
+   * Proposing workspace fields additionally requires records.manage. */
+  authorize(ws:Workspace, change:{expected:string|null;policy:RecordPolicy;customFields?:readonly RecordCustomFields[]}, options?:{signal?:AbortSignal}):Promise<RecordEnrollment|"cancelled">;
   /** Allocate a random ID even when disconnected. Persist a draft separately. */
   allocateId(): string;
   /** Local type and required checks on a complete draft. Uniqueness is checked at commit. */

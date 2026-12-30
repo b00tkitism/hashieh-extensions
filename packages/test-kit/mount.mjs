@@ -43,11 +43,11 @@ function workbench(runtime) {
  * `views.open` of a main view. In the active place it changes the page shown
  * last. A page that is yet to be mounted gets the parameters otherwise.
  */
-export function openPage({ mounted, opened }, tab, params, at) {
+export function openPage({ mounted, opened }, tab, route, at) {
   const page =
     at === "active" && [...(mounted.get(tab) ?? [])].findLast(running);
-  if (page) page.change(params);
-  else opened.set(tab, { params, at });
+  if (page) page.change(route.params, "push", route.path);
+  else opened.set(tab, { ...route, at });
 }
 
 const shownIn = (mounted, tab) => {
@@ -108,8 +108,10 @@ function viewPlace(
   const empty =
     !sent || sent.at === "active" ? [...here].find(stopped) : undefined;
   here.add(page);
+  const route = sent ?? empty?.read();
   return {
-    params: sent?.params ?? empty?.read() ?? {},
+    params: route?.params ?? {},
+    path: route?.path ?? [],
     set: change,
     // `read` has them.
     keep() {},
@@ -168,21 +170,29 @@ export async function mountContribution({
   const sidebar = view?.declaration.location === "sidebar";
   // The app has new parameters at once and draws again after the call, not
   // inside it. What is drawn later is the newest, also after an `update`.
-  const change = (params) => {
-    current = { ...current, params };
+  let approveLeave;
+  const change = (params, _history, path = current.path) => {
+    if (approveLeave && !approveLeave()) return;
+    if (!sidebar && current.path.join("/") !== path.join("/")) {
+      title = view.declaration.title;
+    }
+    current = { ...current, params, path };
     queueMicrotask(show);
   };
   const place =
     view &&
-    viewPlace(
-      runtime,
-      pages,
-      { ...view, lifetime },
-      change,
-      () => current.params,
-    );
+    viewPlace(runtime, pages, { ...view, lifetime }, change, () => ({
+      path: current.path,
+      params: current.params,
+    }));
   let current = view
-    ? { params: place.params, workspaceId, ...(sidebar && { docId }), ...props }
+    ? {
+        path: place.path,
+        params: place.params,
+        workspaceId,
+        ...(sidebar && { docId }),
+        ...props,
+      }
     : {
         ...(slot.slot === "doc.sidebar" && { docId, workspaceId }),
         ...props,
@@ -198,6 +208,24 @@ export async function mountContribution({
               title = value || view.declaration.title;
             },
             onParams: place.set,
+            sidebar,
+            hold: sidebar
+              ? undefined
+              : (label) =>
+                  runtime.unsavedWork.holdView(
+                    owner.manifest,
+                    label,
+                    (check) => {
+                      approveLeave = check;
+                      return () => {
+                        approveLeave = undefined;
+                      };
+                    },
+                  ),
+            onUnavailable() {
+              place.leave();
+              point.dispose();
+            },
           },
         },
         {

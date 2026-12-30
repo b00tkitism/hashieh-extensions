@@ -364,6 +364,26 @@ override another person's decision.
   permission loss or stale targets through a new review. They do not qualify
   for forced replay.
 
+## Queue summary
+
+Check `record-job-summary` and ask for `summary: true` only when displaying queue health. This is a connected, on-demand read of one schedule you own. It uses the same workspace, extension, account, administrator and automation checks as individual runs. The grants are `records.read`, `records.manage`, `records.jobs` and, for event triggers, `records.history`. A regular page omits the summary and performs no additional count.
+
+```ts
+import type { PluginContext, RecordKey, Workspace } from "@hashieh-ext/api";
+
+export async function inspectQueue(ctx: PluginContext, ws: Workspace, key: RecordKey) {
+  if (!ctx.env.supports("record-job-summary")) return;
+  const { summary } = await ctx.records.jobs.runs(ws, key, {
+    first: 1, summary: true,
+  });
+  return summary;
+}
+```
+
+The counts span all visible retained runs, independently of page size or cursor. `waiting` includes delayed work. `retrying` counts waiting runs after a transient failure. `running` counts claimed runs, including abandoned claims until recovered. `failed` counts retained failures. A retry or retention cleanup can change it. `oldestReadyMs` is the server's elapsed time since the earliest available, unexpired waiting job became due. Zero means no measured delay. A paused schedule or quota can still prevent a claim. Event-backed work obeys the same field access and history window as the items. A denied or unsupported read is never a zero.
+
+For slow connected reads, `ctx.diagnostics.snapshot().timings` includes `records.query`, `records.as-of`, `records.export`, and `records.quotas` after use. This measures client elapsed time through authorization, transport and response checks. It does not isolate database CPU time. The existing per-plugin sample limits apply. No query text, filter values, field names, results or credentials go into timing names.
+
 ## Deployment and recovery
 
 A combined server or the split worker role runs the queue. The API and sync

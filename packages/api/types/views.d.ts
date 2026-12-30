@@ -17,7 +17,7 @@ export interface SlotProps {
    * `keepMounted` for work that has to go on.
    */
   "doc.sidebar": { docId: string; workspaceId: string };
-  /** This plugin's section in Settings → Plugins, on every platform. */
+  /** Development builds only. Deployments can use settings.registerSection. */
   settings: {};
   /**
    * Over one rendered page of a PDF. The layer ignores the pointer until an
@@ -62,6 +62,14 @@ export interface Slots {
   ): Disposable;
 }
 
+/** A route below a declared main view, available with view-routes. */
+export interface ViewRoute {
+  /** Up to eight nonempty opaque IDs, each up to 128 UTF-16 units. */
+  path?: readonly string[];
+  /** A string map. These values appear in history and copied links. */
+  params?: Record<string, string>;
+}
+
 /** What a view can ask of the page or tab that shows it. */
 export interface ViewHandle {
   /**
@@ -80,6 +88,19 @@ export interface ViewHandle {
    * title brings back the one in the manifest.
    */
   setTitle(title: string): void;
+  /**
+   * Replace the whole main-view address, including its parameters. Pass
+   * history "push" to add a step for Back. A missing path goes to the root.
+   * Check env.supports("view-routes"). Sidebar views return "unavailable".
+   */
+  setRoute(route: ViewRoute, options?: { history?: "replace" | "push" }): void;
+  /**
+   * Ask before leaving this main view with a pending edit. Covers changing
+   * address in this pane and the same page-close cases as ui.unsavedWork.
+   * Dispose on save. One active hold per mount. Keep a recoverable draft
+   * separately for shutdown, loss of access and other forced closures.
+   */
+  unsavedWork(label: string): Disposable;
   /**
    * Record where the user is, so that Reload, Back and a copied link lead here
    * again. Replaces all parameters; the view gets them through `update` too.
@@ -103,6 +124,18 @@ export interface ViewProps {
    * which can be old or made by anyone: check them.
    */
   params: Record<string, string>;
+  /** Specific to this update. Check env.supports("view-routes"). */
+  route: {
+    /** Empty in the root of a view and in sidebars. */
+    readonly path: readonly string[];
+    /** Aborts on the next update, loss of this resource or unmount. */
+    readonly signal: AbortSignal;
+    /**
+     * Remove the view and its title. Show the host's generic missing or
+     * denied notice with Retry. A call from an older update does nothing.
+     */
+    unavailable(): void;
+  };
   workspaceId: string;
   /**
    * The note beside a sidebar view, once the plugin can use it. While the next
@@ -126,7 +159,7 @@ export interface ViewProps {
  *
  * A main view has an address, so Reload, Back, links and tabs work as for a
  * note, on every platform. If the plugin is missing, off, waiting for approval
- * or broken, the page says so and leads to the settings. A sidebar view is a
+ * or broken, the page says so. Developer builds may offer settings. A sidebar view is a
  * tab beside each note, and part of the Plugins sheet on mobile. Each pane of a
  * split view has its own, with its own parameters and title, so one view can be
  * mounted more than once. The user can open every declared view; that starts
@@ -140,6 +173,12 @@ export interface ViewProps {
 export interface Views {
   /** Call this while activating, or the page reports an unknown view. */
   register(id: string, mount: Mount<ViewProps>): Disposable;
+  /**
+   * Absolute link to this extension's main view in the current workspace.
+   * Check env.supports("view-routes"). A link grants no access. Never put
+   * private data in route parameters. Only a declared main view can be linked.
+   */
+  link(id: string, route?: ViewRoute): string;
   /**
    * Show one of this plugin's views.
    *
@@ -162,8 +201,7 @@ export interface Views {
    */
   open(
     id: string,
-    options?: {
-      params?: Record<string, string>;
+    options?: ViewRoute & {
       at?: "active" | "beside" | "new-tab";
     },
   ): void;

@@ -220,7 +220,8 @@ export interface WorkerCallOptions {
   signal?: AbortSignal;
   /** Buffers to move to the worker instead of copying. */
   transfer?: Transferable[];
-  /** Cancel with a `timeout` PluginError after this time. */
+  /** Cancel with a `timeout` PluginError after this time, including startup.
+   * The default is 60,000 ms. Pass a longer timeout for slow work. */
   timeoutMs?: number;
   onProgress?(value: any): void;
 }
@@ -232,8 +233,9 @@ export interface PluginWorker extends Worker, Disposable {
    * Call a method of the worker. Rejects with what the method threw, with
    * `not_found` for an unknown method, with `unavailable` if the worker's
    * script fails, and with `closed` once it is terminated. The arguments are
-   * copied at once, but the call waits until the worker runs `serveWorker`. If
-   * that never happens, it waits until it is cancelled.
+   * copied at once and held until the worker runs `serveWorker`. Expired calls
+   * are never dispatched after startup. Each worker accepts up to 64 pending
+   * calls. The next fails with `limit` before transferring any buffers.
    */
   call<T = unknown>(
     method: string,

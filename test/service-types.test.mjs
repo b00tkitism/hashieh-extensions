@@ -46,7 +46,14 @@ declare module "@hashieh-ext/api" {
 
 export async function activate(ctx: PluginContext) {
   const { plugins } = ctx;
-  const count = await plugins.invoke(other, "count", [], { timeoutMs: 10 });
+  const contract = plugins.describe(other, "count");
+  if (contract) same<typeof contract.version, string>(true);
+  const count = await plugins.invoke(other, "count", [], { timeoutMs: 10, contract: "^1" });
+  // @ts-expect-error The contract is a semantic version range.
+  await plugins.invoke(other, "count", [], { contract: 1 });
+  // @ts-expect-error Requirements must be declared capability names.
+  plugins.provide({ read: () => 1 }, { requires: ["not-real"] });
+  plugins.provide({ read: () => 1 }, { version: "2.0.0", requires: ["records.read"] });
   same<typeof count, number>(true);
   const called = await plugins.call("org.example.required", "find", "a", 2);
   same<typeof called, { id: string }[]>(true);

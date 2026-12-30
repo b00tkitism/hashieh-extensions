@@ -10,6 +10,7 @@ import type {
   RecordPreviewProvider,
   WorkspaceInfo,
 } from "@hashieh-ext/api";
+import { liveReferencesFixture } from "./record-references-live.js";
 
 export function nativePreviewsFixture(
   ctx: PluginContext,
@@ -42,6 +43,7 @@ export function nativePreviewsFixture(
     };
   };
   return {
+    ...liveReferencesFixture(ctx, workspace),
     nativePreviewsSupported: () =>
       ctx.env.supports("native-previews") &&
       ctx.permissions.has("workbench.navigate") &&

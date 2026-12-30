@@ -1,11 +1,12 @@
+import type { Capability } from "./manifest.js";
 import type { Disposable, Json } from "./common.js";
 
 /**
  * What plugins can pass to each other. The other plugin always gets a copy, so
  * neither can change what the other holds. Functions, class instances, `Map`,
  * `Date`, typed arrays (pass their `buffer`) and objects that contain
- * themselves are refused with `invalid`, never left out. A Blob is not copied
- * in memory, so use one for large files.
+ * themselves are refused with `invalid`. Blobs count at their full byte size.
+ * Accessors are refused. Pass at most 100,000 values and 64 nested containers.
  */
 export type ServiceValue =
   | Json
@@ -34,7 +35,8 @@ export type ServiceValue =
  *
  * All three fields are optional. TypeScript then checks the calls of others:
  * `invoke("org.example.index", "count", ["todo"])` is a `Promise<number>`, and
- * an unknown method is an error. Nothing checks them at run time.
+ * an unknown method is an error. The host checks version, envelope size and
+ * access. The receiver checks the shape and meaning of each argument.
  */
 export interface PluginContracts {}
 
@@ -76,11 +78,31 @@ export interface ProviderStatus {
   reason?: "not-started" | "disabled" | "failed" | "blocked" | "pending-reload";
 }
 
+/** Additional restrictions on methods registered as a group. */
+export interface ServiceContractOptions {
+  /** Exact semantic version. Defaults to the installed package version. */
+  version?: string;
+  /** Both principals must hold these declared grants. Cannot relax host checks. */
+  requires?: readonly Capability[];
+}
+
+/** Current service contract without a handle to the provider. */
+export interface ServiceDescription {
+  version: string;
+  requires: readonly Capability[];
+}
+
 export interface ServiceCallOptions {
   /** Stop waiting. The call rejects with the reason of this signal. */
   signal?: AbortSignal;
   /** Fail with `timeout` after this time. */
   timeoutMs?: number;
+}
+
+/** Options for a method call. Check env.supports("service-contracts"). */
+export interface ServiceInvokeOptions extends ServiceCallOptions {
+  /** Acceptable semantic version range of this method. Checked before dispatch. */
+  contract?: string;
 }
 
 /** Who calls a method that was offered with `provide`. */
@@ -122,21 +144,27 @@ export type ServiceMethods<Services> = {
  * here and also in `status`, because that is a mistake in the manifest and
  * does not mean that the plugin is missing.
  *
- * A provider acts with its own permissions, not with those of the caller. If
- * your methods write to notes or reach the network, a plugin without that
- * permission can do so through you. Offer only what every plugin may do, check
- * the arguments, and ask the user where it matters.
+ * The host checks authorization on both sides. A provider can use its own
+ * private cache and register its own tools. All other declared capabilities must be
+ * granted to both participants. Some scoped authorities cannot be delegated.
+ * Only offer operations that can safely serve authorized callers. Check the
+ * arguments and the resource permissions on every protected operation.
  */
 export interface PluginServices {
   /**
-   * What `activate` of a plugin in your `dependencies` returned. This is its
-   * live object, without copies or a time limit. For plugins in
-   * `optionalDependencies` use `invoke`.
+   * A revocable handle to a required dependency. Own data properties, method
+   * arguments and results are copied. onDid…(listener) may return a synchronous
+   * disposable. Other functions and accessors cannot be transferred.
+   * For optional dependencies use invoke.
    */
   exports<Id extends KnownPlugin>(id: Id): PluginContract<Id, "exports">;
   exports<T>(id: string): T;
   /** Fails with `invalid` for a plugin that your manifest does not name. */
   status(id: string): ProviderStatus;
+  /** Discover the version and required grants of a running method.
+   * Returns undefined for a missing method or unavailable provider. Access is
+   * checked again when invoked. Requires env.supports("service-contracts"). */
+  describe(id: string, method: string): ServiceDescription | undefined;
   /** Called when its status, reason or version changes. */
   onDidChange(id: string, fn: (provider: ProviderStatus) => void): Disposable;
   /**
@@ -145,7 +173,7 @@ export interface PluginServices {
    * instance of a class. Never starts the plugin; see `activate`.
    *
    * Arguments and result are copied, see {@link ServiceValue}, up to 64 MB
-   * each without Blobs. The default time limit is one minute. A longer one
+   * each including Blobs. The default time limit is one minute. A longer one
    * suits methods that ask the user something.
    *
    * If the call itself fails, it rejects with a PluginError that has `provider`
@@ -153,14 +181,18 @@ export interface PluginServices {
    *
    * - `unavailable`: the plugin is not running. Nothing was called.
    * - `not_found`: it has no such method.
+   * - `version`: the requested contract version is incompatible.
+   * - `provider_failed`: provider code failed, possibly after taking effect.
+   * - `permission_denied`: access is unavailable or was revoked.
+   * - `stale`: the workspace, account or policy session changed.
    * - `closed`: it stopped before it answered. It may have done the work.
    * - `timeout`: it took too long. It may still finish the work.
    * - `invalid` or `limit`: its result cannot be passed on.
    *
    * An error without `provider` is not about the plugin: `invalid` or `limit`
    * for your own arguments, `disposed` when your plugin stops, or the reason of
-   * your `signal`. What the method throws reaches you unchanged. With
-   * `env.supports("plugin-services")`.
+   * your `signal`. Provider exception details stay private. Check
+   * `env.supports("service-contracts")` for these guarantees.
    */
   invoke<
     Id extends KnownPlugin,
@@ -169,13 +201,13 @@ export interface PluginServices {
     id: Id,
     method: Name,
     args: Parameters<Method<PluginContract<Id, "services">, Name>>,
-    options?: ServiceCallOptions,
+    options?: ServiceInvokeOptions,
   ): Promise<Awaited<ReturnType<Method<PluginContract<Id, "services">, Name>>>>;
   invoke<T extends ServiceValue = ServiceValue, Id extends string = string>(
     id: Unchecked<Id>,
     method: string,
     args?: ServiceValue[],
-    options?: ServiceCallOptions,
+    options?: ServiceInvokeOptions,
   ): Promise<T>;
   /** The same as `invoke`, without its options. */
   call<
@@ -203,7 +235,7 @@ export interface PluginServices {
       // A method, so that its list of arguments can have a narrower type.
       call(args: ServiceValue[], caller: ServiceCaller): unknown;
     }["call"];
-  }): Disposable;
+  }, options?: ServiceContractOptions): Disposable;
   /**
    * Tell the plugins that listen with `on`. It returns after all of them ran.
    * Each gets a copy of the payload of up to 1 MB, and what one of them throws

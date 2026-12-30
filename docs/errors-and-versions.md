@@ -156,6 +156,14 @@ if (ctx.env.supports("errors")) {
 | `ai-chat-surfaces` | `ctx.ai.openChat`, `scope` on AI tools, and `display` in what a tool returns |
 | `doc-reads` | `docs.versions`, the options `records`, `flavours`, `since` and `requireContent`, and `version`, `Block.records`, `Block.custom` and `DocHandle.ready` |
 | `workspace-info` | Name, kind, `open`, `shared` and `writable` on workspaces, and `workspaces.onDidChange` |
+| `service-contracts` | `plugins.describe`, independent service versions, authorization of both participants, revocable export handles and bounded provider errors. |
+| `record-references-live` | Authorized structured record references in search results and native previews. |
+| `view-routes` | Validated owner-specific links and navigation for nested plugin views. |
+| `record-archive-resume` | Linked imports with explicit identity mapping, resumable checkpoints and fresh destination access checks. |
+| `record-custom-fields` | [Reviewed workspace fields](record-custom-fields.md) on connected, opted-in record types. Requires a compatible server. |
+| `file-viewer-selection` | [Attachment viewer selection](./attachments.md#register-an-embedded-viewer) with live read checks and deterministic precedence. |
+| `record-job-summary` | [Schedule counts and query timing](./record-jobs.md#queue-summary) for the current plugin. Queue data requires an authorized schedule and a compatible server. |
+| `preference-edits` | [Read a preference, check for conflicts and reset one key](manifest.md#editing-one-preference) in the current account or workspace. |
 | `plugin-services` | `plugins.invoke`, `provide`, `emit`, `on` and `activate`, `reason` in `ProviderStatus`, `provider` on errors, bytes and Blobs in calls, and `includeApp` in `commands.has` and `commands.list` |
 | `permissions`      | `ctx.permissions`, `optionalCapabilities`, and `hosts` as a limit                                                                                          |
 | `sockets`          | `net.connect`, `net.mode`, and `PluginError` codes from `net.fetch`                                                                                        |

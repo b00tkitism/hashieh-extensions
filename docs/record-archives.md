@@ -59,6 +59,8 @@ The `.affine-records` file contains the format version, extension ID and version
 
 The host bounds each archive to 20,000 rows, 1,024 attachments, 4,096 payload chunks and 128 MiB overall. A larger selection fails with `limit` and no file is offered. Use a complete database backup for larger shared collections. An older host can reject archives containing files over its own limit. Keep the originals. Export warnings include `transition` for protected relationship conditions and workflow states that cannot be used when creating a record, and `references` when the data includes record links. A fresh destination may require administrator-assisted restoration for protected states.
 
+If the archive contains values in [retired workspace fields](./record-custom-fields.md), the host warns before saving and returns `retired` in `warnings`. Preserve the original file. To restore into an empty workspace, approve a compatible destination schema that accepts those fields, import the rows and verify them, then retire the fields again. The importer cannot write a new historical value directly into a retired field.
+
 ## Check and import a user-selected file
 
 Call `previewImport` directly from a button or command gesture. It opens the host picker. The example forwards each dry page to your interface for review before requesting the host's decisions.
@@ -127,6 +129,64 @@ A page with new files first asks for approval to stage them. The file decision s
 
 Allow one active archive operation per extension. The import preview expires after five minutes, or sooner if access or workspace state changes. Use `signal` to cancel and dispose abandoned previews and outcomes. `onProgress` reports completed and total rows by type for export, and completed and total verified chunks on import.
 
+## Resume a linked restore
+
+Check `ctx.env.supports("record-archive-resume")` before using `restore`. Keep the original file and a stable list of ID substitutions. For a collision, choose a fresh destination UUID with `ctx.records.allocateId()` and record it once. Each substitution names a type, a source UUID and its destination UUID. Unlisted keys retain their IDs. Substitutions happen simultaneously, including reference fields, hierarchy parents, the owning record of each file and record endpoints of typed links. Plain strings, native note and block IDs, scope keys and semantic business identifiers never change. Self-contained imports reject unknown sources and two rows converging on the same destination key. An unresolved unique field collision still needs a separate user decision.
+
+Use the default duplicate policy. Resumable imports forbid `skip` and `merge`. For recovery the host needs `records.files.read` when the archive has files, `records.share` for relationships and `notes.read` for native endpoints in addition to the ordinary import grants. Authorization, quotas and scope bindings come from the destination. Source policies, credentials and grants never travel in the checkpoint.
+
+The caller saves the checkpoint and ordered mappings privately. The host writes no hidden recovery file. Save a copy while each ready page is open, immediately before calling its apply method. Save again after each fully acknowledged row page and after every link batch. If a reply is lost, reopen from the last saved copy with a fresh picker gesture. Here `saveProgress` stores only the supplied mapping and the position in an approved destination-specific store. Keep any field renames with the map too.
+
+```ts
+import type {
+  PluginContext, RecordArchiveId, RecordRestoreCheckpoint, Workspace,
+} from "@hashieh-ext/api";
+
+export async function resumeArchive(
+  ctx: PluginContext,
+  ws: Workspace,
+  ids: readonly RecordArchiveId[],
+  checkpoint: RecordRestoreCheckpoint | undefined,
+  saveProgress: (ids: readonly RecordArchiveId[], mark: RecordRestoreCheckpoint) => Promise<void>,
+) {
+  if (!ctx.env.supports("record-archive-resume")) return "update-client";
+  const preview = await ctx.records.previewImport(ws, { restore: { ids, checkpoint } });
+  if (preview === "cancelled") return preview;
+  try {
+    if (!preview.checkpoint) return "update-client";
+    let mark = preview.checkpoint();
+    await saveProgress(ids, mark);
+    while (mark.offset < preview.summary.records + preview.referenceUpdates) {
+      const page = await preview.page({ first: 8 });
+      try {
+        if (page.items.some(item => item.status !== "ready" && item.status !== "unchanged"))
+          return "review";
+        await saveProgress(ids, preview.checkpoint());
+        const outcome = await page.apply();
+        try {
+          if (outcome.status !== "finished" ||
+              outcome.items.some(item => item.status !== "saved" && item.status !== "unchanged"))
+            return "interrupted";
+        } finally { outcome.dispose(); }
+      } finally { page.dispose(); }
+      mark = preview.checkpoint();
+      await saveProgress(ids, mark);
+    }
+    while (mark.links < (preview.summary.relationships ?? 0)) {
+      const part = await preview.restoreRelationships();
+      if (part.status === "cancelled") return part.status;
+      mark = preview.checkpoint();
+      await saveProgress(ids, mark);
+    }
+    return "finished";
+  } finally { preview.dispose(); }
+}
+```
+
+This mode advances sequentially. `offset` includes the optional reference pass. `links` counts processed relationship positions. Omit explicit offsets to use the current checkpoint. A changed archive, destination, account, release, definition or ordered mapping invalidates the plan. The fingerprint detects mismatches and carries no authority. The host verifies the complete file and rereads acknowledged targets on each reopen. A changed row, different file contents, missing acknowledged edge or lost access stops the operation. A checkpoint taken with a ready page open includes the exclusive end of that pending range of at most 16 positions. Outside the acknowledged prefix and pending range, a matching existing row still causes a conflict. Within the pending range a row with identical content appears in `skipped` and may participate in subsequent reviewed links or deferred updates. The host cannot establish who created an identical row. If another writer could have created an identical row at that key, inspect the skipped IDs before proceeding or choose a fresh mapping. Matching relationships count toward `completed` without creating another edge. New attachments, records, deferred references and links still need their own ordinary approvals.
+
+Allow time for a fresh read of each completed target. Use smaller selections or an operator backup if verification cannot finish within the preview lifetime. The restore has no global lock. Other users can still change committed rows. Check the final contents before discarding the source. Unpublished uploads from interrupted reviews use the ordinary staging allowance until expiry. Never retry by silently choosing a different ID.
+
 ## Server backup, upgrade and rollback
 
 Apply `20261229135500_extension_files` after the [record store, authority and query migrations](./structured-records.md), before enabling the file handler. Keep authorization, record and file handlers on compatible versions. For records with links, include the reference migration too.
@@ -146,4 +206,4 @@ An export includes the authorized [typed relationships](./record-relationships.m
 
 `summary.relationships` is present when the archive contains links. The reviewed row pages do not create these links. Call `restoreRelationships` after restoring the rows. It handles up to 16 links from one owner type at a time, independently of the row offset. Follow its `next` cursor until absent. Each batch requires separate link approval and new edge IDs. The default duplicate policy requires the related records to have been created by this import session. Explicit `"skip"` or `"merge"` also allows links to matching existing records. Existing links remain protected by uniqueness checks. Cancellation or a later failed batch leaves previously approved pages intact.
 
-Record-only links can move between workspaces when imported record IDs are preserved. Archives carrying native note or block IDs must match the original workspace and server. Every link still needs current authorization and user review.
+Record-only links can move between workspaces with preserved IDs or an explicit [restore mapping](#resume-a-linked-restore). Archives carrying native note or block IDs must match the original workspace and server. Every link still needs current authorization and user review.

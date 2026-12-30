@@ -1,15 +1,16 @@
 # Show a native preview
 
-Use `ctx.previews` to open one note, one block in a page, or a card for an
-existing record owned by your extension. Check `native-previews` first. Hide
-the control on an older host. Opening a preview requires `notes.read` and
-`workbench.navigate`.
+Use `ctx.previews` to open a note, a block or a card for your extension's
+data. Check `native-previews` and `workbench.navigate`. Note, block and
+block-record previews use `notes.read`. A structured card requires
+`record-references-live` and `records.read`. Hide unavailable controls.
 
 | Target | What the user sees |
 | --- | --- |
 | `{ kind: "note", docId }` | The native note preview in the note's usual mode |
 | `{ kind: "block", docId, blockId }` | The page preview, scrolled to that block |
 | `{ kind: "record", docId, blockId, key }` | A host-rendered card for one value from this extension's `doc.records(blockId)` |
+| `{ kind: "structured", type, id, titleField, previewField? }` | A card from the current readable text fields of one `ctx.records` row |
 
 ## Follow one preview
 
@@ -35,7 +36,9 @@ export async function showPreview(
 ): Promise<PreviewHandle | undefined> {
   if (
     !ctx.env.supports("native-previews") ||
-    !ctx.permissions.has("notes.read") ||
+    (target.kind === "structured"
+      ? !ctx.env.supports("record-references-live") || !ctx.permissions.has("records.read")
+      : !ctx.permissions.has("notes.read")) ||
     !ctx.permissions.has("workbench.navigate")
   ) return;
   const handle = await ctx.previews.open(ws, target, { signal });
@@ -60,9 +63,52 @@ rejects the request. Aborting it afterwards closes only that preview.
 | --- | --- |
 | `dismissed` | The app or user closed the viewer. |
 | `cancelled` | The caller closed the handle or aborted the request. |
-| `changed` | The original page, source block, note or record changed identity or disappeared. |
+| `changed` | The original page, source block or note changed identity or disappeared. |
 | `replaced` | Another native preview took over. Its target stays private. |
-| `expired` | Access, the account, workspace, connection, extension or provider ended. |
+| `expired` | Access, the account, workspace, connection, extension or provider ended. A structured record was edited, removed or became unreadable. |
+
+## Resolve a structured reference
+
+The workspace passed to `open` and the installed extension supply the
+owner. Use a registered type and the record's stable UUID. A scoped counter
+is a label and can disappear after a move. For a typed [relationship](record-relationships.md),
+take the record endpoint's `type` and `id`. A note or block endpoint already
+has the shape of a native preview target.
+
+```ts
+import type {
+  PluginContext, RelationshipEndpoint, StructuredReference, Workspace,
+} from "@hashieh-ext/api";
+
+export async function inspectSource(
+  ctx: PluginContext, ws: Workspace, endpoint: RelationshipEndpoint,
+) {
+  if (endpoint.kind !== "record" || endpoint.type !== "reading" ||
+      !ctx.env.supports("native-previews") ||
+      !ctx.env.supports("record-references-live") ||
+      !ctx.permissions.has("records.read") ||
+      !ctx.permissions.has("workbench.navigate")) return;
+  const ref: StructuredReference = {
+    kind: "structured", type: endpoint.type, id: endpoint.id, titleField: "name",
+  };
+  return ctx.previews.open(ws, ref);
+}
+```
+
+The host reads the current row on opening and checks its revision again
+after mounting. Select readable, nonempty `text` fields. Missing, hidden or
+non-text values prevent display. Omit `previewField` to show only a title.
+The host replaces control characters, line breaks and directional overrides
+with spaces and limits the title to 140 and the excerpt to 2,048 UTF-16
+code units. The same reference works in [global search](access.md#search-structured-records).
+
+Local rows can be read offline. A shared type needs live enrollment and
+current visibility. The host closes a card on a policy notice, a change to
+the current account's access, loss of a required grant or disconnection.
+Shared cards last at most five minutes and expire earlier with their
+authorization. Ordinary edits and deletion are checked every 15 seconds
+while open. A suspended device can learn about remote changes only after
+it resumes. Reopen to see the current projection.
 
 ## Contribute a record preview
 
@@ -116,7 +162,7 @@ including data from other notes.
 
 The current workspace must permit reading the source. Local workspaces
 work offline. A connected workspace needs current membership, read and
-sync permissions, and a fresh document read check. Shared pages are
+sync permissions, with a fresh document check for note-based targets. Shared pages are
 excluded. A lost connection or permission change can close a preview.
 Request a new one after access returns. Nothing is queued on reconnect
 or reopened automatically after reinstalling.

@@ -196,7 +196,19 @@ export type SettingsSection = {
   keys: string[];
 };
 
+/** A single-use edit on this replica, bound to the active account and selected scope. */
+export interface PreferenceEdit {
+  readonly value: Json | undefined;
+  readonly source: "user" | "workspace" | "default" | "unset";
+  /** A changed value or source, lost scope or a used edit fails with stale. */
+  set(value: Json): void;
+  /** Remove a saved override. The schema must still validate. */
+  reset(): void;
+}
+
 export interface Settings {
+  /** Check preference-edits. Shared writes require workspace.write and native write access. */
+  edit(key: string, scope?: "user" | "workspace"): PreferenceEdit;
   /** Check settings-pages and settings.open. A busy settings screen is left intact. */
   open(ws:Workspace, destination:SettingsDestination, options?: {signal?: AbortSignal}):Promise<{status:"opened"}>;
   /** A dedicated host-rendered section for this installation's personal preferences. */

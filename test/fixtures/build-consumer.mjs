@@ -12,6 +12,7 @@ export async function buildConsumer(
       __RECORD_REVIEW_FOLLOWUP_FIXTURE__: String(process.argv.includes("--record-review-followup") || process.argv.includes("--record-review-followup-only")),
       __RECORD_SCOPE_FOLLOWUP_FIXTURE__: String(process.argv.includes("--record-scope-followup") || process.argv.includes("--record-scope-followup-only")),
       __RECORD_EXPRESSIONS_FIXTURE__: String(process.argv.includes("--record-expressions") || process.argv.includes("--record-expressions-only")),
+      __RECORD_CUSTOM_FIELDS__: String(process.argv.includes("--record-custom-fields")),
       __RECORD_UPGRADE_FIXTURE__: String(process.argv.includes("--record-migrations")),
       __RECORD_UPGRADE_VERSION__: process.argv.includes("--record-migrations-upgrade") ? "2" : "1",
     },

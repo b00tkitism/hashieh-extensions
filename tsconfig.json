@@ -17,5 +17,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["test/fixtures/capability-consumer.ts", "packages/**/*.d.ts", "plugins/*/*.ts", "addons/*/*.ts", "shared/**/*.ts", "examples/*/*.ts"]
+  "include": ["test/fixtures/capability-consumer.ts", "test/fixtures/view-service.ts", "packages/**/*.d.ts", "plugins/*/*.ts", "addons/*/*.ts", "shared/**/*.ts", "examples/*/*.ts"]
 }

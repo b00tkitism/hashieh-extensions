@@ -249,6 +249,21 @@ export const migrateSettings: PluginModule["migrateSettings"] = (values, previou
 - An older version keeps its own settings and never sees those of the new format. The same holds after a rollback. In development builds, the workspace form warns when other members have a newer version.
 - One setting is the unit of a change. If two members change the same one, the last change counts, so make things that people change separately settings of their own.
 
+#### Editing one preference
+
+Use `ctx.settings.edit` for a non-secret schema key when a draft can stay open while other people work. The default destination is the current account on this device. Choose `"workspace"` explicitly to share a value with all workspace members. These are separate destinations. A personal value never changes a shared limit or grants access.
+
+```ts
+if (ctx.env.supports("preference-edits")) {
+  const draft = ctx.settings.edit("density");
+  if (draft.source === "user") draft.reset();
+}
+```
+
+A draft has a snapshot `value` and a `source` of `"user"`, `"workspace"`, `"default"` or `"unset"`. Use `draft.set(value)` to save once or `draft.reset()` to remove that key's override, including a value migrated from an older format. Validation still applies. If a required key has no usable default, supply a value. Reset follows future schema defaults. A workspace write requires `workspace.write` and current native write access. Credentials stay in `ctx.secrets`.
+
+If the account, selected workspace, effective value or source changed, or a draft already succeeded, reopen the draft after a `stale` error and let the user reconcile it. Other keys survive. The comparison sees changes already received by this client. Disconnected edits to the same key still follow the normal Yjs merge rules. A change back to an identical value and source before the comparison is indistinguishable from no change. Use connected record revisions for authoritative shared decisions. The simple `get` and `set` operations remain available for immediate updates.
+
 **The settings form.** Register a [named section](settings-pages.md) for personal, non-secret fields in a deployment. The schema alone creates no settings tab. Development builds also offer the full form. The host checks input against the schema and shows errors at each field. Besides JSON Schema's own keywords it understands:
 
 | In a property | Effect |

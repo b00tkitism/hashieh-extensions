@@ -79,3 +79,34 @@ On `stale`, reload the metadata and let the user choose again. A missing or ambi
 ## Verification
 
 `test/attachments.test.mjs` in the host exercises authorization, permission changes during navigation, cancellation, action lifetime, placement and duplication. `test/integration/attachments.mjs` uses a separate SDK consumer to check native image and PDF previews, source navigation, keyboard and touch actions, Persian labels and the fallback for a plain file.
+
+## Register an embedded viewer
+
+If your package depends on the selection order, add `file-viewer-selection` to `requiredFeatures` in the manifest. Declare `notes.read` in `capabilities`. Register the viewer synchronously during configure. Use `ctx.env.supports("file-viewer-selection")` in activation when this behavior is optional.
+
+```ts
+import type { ConfigureHost } from "@hashieh-ext/api";
+
+export function configure(host: ConfigureHost) {
+  host.registerFileViewer({
+    name: "plain",
+    mimeTypes: ["text/plain"],
+    extensions: ["txt"],
+    maxBytes: 256 * 1024,
+    mount(el, { file, signal }) {
+      const pre = document.createElement("pre");
+      el.append(pre);
+      void file.text().then(text => {
+        if (!signal.aborted) pre.textContent = text;
+      }).catch(() => {
+        if (!signal.aborted) pre.textContent = "Cannot read file";
+      });
+      return { dispose() { pre.remove(); } };
+    },
+  });
+}
+```
+
+This applies to a note attachment's embed view. Native images, PDF, audio and video keep their built-in behavior. Among eligible extensions an exact MIME match wins, ignoring case and parameters. Otherwise the longest matching filename suffix wins. Ties use ascending `extensionId:name` in code-unit order. The selection is independent of installation order. A lost grant, document denial, workspace change or unload retires an open viewer and aborts its signal. Connected documents require a positive read decision before the viewer receives the file. Published snapshots use the native fallback. On loss of access the host shows the filename. Only eligible viewers participate on the next open or explicit retry. Renaming a file updates an existing viewer in place until the next open.
+
+A viewer receives a whole Blob subject to both byte limits. Treat content as untrusted. A suffix or MIME label is a selection hint. Validate contents before parsing, avoid injecting HTML, and cancel outstanding work when the signal aborts. A viewer cannot erase copies retained by code that was previously authorized. The host can stop delivery of a pending read even if the storage engine finishes fetching the file.

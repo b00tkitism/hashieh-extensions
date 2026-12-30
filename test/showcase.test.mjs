@@ -189,10 +189,12 @@ async function demos(apiDir, dir) {
   );
   const consumer = join(sdk, "test/fixtures/capability-consumer.ts");
   const scopedConsumer = join(sdk, "test/fixtures/scoped-notes.ts");
+  const routed = join(sdk, "test/fixtures/view-service.ts");
   const { program, checker, inApi, resolveAlias } = load(apiDir, [
     ...files,
     consumer,
     scopedConsumer,
+    routed,
   ]);
   const fixtureDir = join(sdk, "test/fixtures") + "/";
   const local = (node) => {
@@ -487,10 +489,38 @@ async function demos(apiDir, dir) {
       declared(name, scopedCalls, scopedPermissions) ||
       declared(name, scopedCalls, crossPermissions),
   });
+  const routedFixture = program.getSourceFile(routed).statements
+    .filter(ts.isVariableStatement)
+    .flatMap((node) => [...node.declarationList.declarations])
+    .find((node) => node.name.getText() === "routedConsumer");
+  const routedCalls = used(routedFixture.initializer);
+  result.push({
+    id: "test-view-service",
+    file: routed,
+    covers: [
+      "PluginServices.describe",
+      "ViewHandle.setRoute",
+      "ViewHandle.unsavedWork",
+      "ViewProps.route",
+      "ViewProps.route.path",
+      "ViewProps.route.signal",
+      "ViewProps.route.unavailable",
+      "Views.link",
+    ],
+    uses: (name) => routedCalls.members.has(name),
+  });
   result.push({
     id: "test-access",
     file: consumer,
     covers: [
+      "Settings.edit",
+      "PreferenceEdit.reset",
+      "PreferenceEdit.set",
+      "PreferenceEdit.source",
+      "PreferenceEdit.value",
+      "RecordImportOptions.restore",
+      "RecordImportPreview.checkpoint",
+      "StructuredRecords.loadFields",
       "PluginContext.access",
       "AccessControl.workspace",
       "AccessControl.policy",

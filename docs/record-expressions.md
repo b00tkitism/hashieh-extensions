@@ -87,6 +87,28 @@ Request one to three dimensions using `grouping`. Each item in `buckets.items` r
 - [Saved views](./record-views.md) preserve the typed query within their 4 KiB definition limit. Pass paging options only to `views.open`. Include the view version as `expected` on every continuation. A protected literal or unreadable nested field can hide a saved view. A live query watches the first page.
 - Each continuation uses another [query allowance](./record-quotas.md). For large selections, display one group page at a time and let the user request the next one.
 
+### Total the visible children of one record
+
+For a reference named `parent` and a numeric field named `estimate`, use the child type as the query root. The measure includes all matching visible records, even with a one-row result page.
+
+```ts
+import type { PluginContext, Workspace } from "@hashieh-ext/api";
+
+export async function visibleTotal(
+  ctx: PluginContext, ws: Workspace, type: string, parentId: string,
+) {
+  if (!ctx.env.supports("record-query")) return;
+  const page = await ctx.records.query(ws, type, {
+    first: 1,
+    filters: [{ field: "parent", op: "eq", value: parentId }],
+    measure: "estimate",
+  });
+  return page.measures;
+}
+```
+
+Group the child type on `parent` to compare many parents. Repeat the query after moves, removals and access changes or use `watchQuery` for the first page. Treat a missing group as no visible inputs. It cannot establish whether a hidden parent exists. Do not copy a privileged reader's total into a field visible to everyone.
+
 ## Ask about a past state
 
 ```ts

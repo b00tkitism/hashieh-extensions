@@ -389,10 +389,11 @@ export async function createProfile({ build, platform, peer }) {
     // Nothing draws tabs or pages here. Keep what a view was opened with, for
     // `editor.mount`.
     next.views.showTab = () => {};
+    next.views.baseUrl = () => "https://kit.invalid";
     next.views.navigate = (path, at) => {
-      const { pathname, search } = new URL(path, "http://kit.invalid");
-      const { pluginId, id, params } = host.readViewPath(pathname, search);
-      openPage(pages, host.viewTab(pluginId, id), params, at);
+      const { pathname, search } = new URL(path, next.views.baseUrl());
+      const { pluginId, id, ...route } = host.readViewPath(pathname, search);
+      openPage(pages, host.viewTab(pluginId, id), route, at);
     };
     next.server = selected;
     next.account = peer.account;

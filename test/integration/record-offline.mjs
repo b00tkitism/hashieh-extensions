@@ -13,7 +13,10 @@ export async function testRecordOffline(
     assert.deepEqual(ready, { quotas: "unavailable", cache: "unavailable" });
     return;
   }
-  assert.deepEqual(ready, { count: 1, active: true, capacity: true, reset: true });
+  assert.deepEqual(ready, {
+    support: "session", persistent: false,
+    count: 1, active: true, capacity: true, reset: true,
+  });
   const context = page.context();
   const workspaceId = await page.evaluate(() => capabilityFixture.workspace().id);
   let id, pending;

@@ -349,8 +349,9 @@ export interface ConfigureHost {
    * Shows attached files of a type inside the note. The user picks "Embed view"
    * for the attachment. Without the plugin, its card is back.
    *
-   * AFFiNE shows images, PDF, audio and video itself, so those types are not
-   * accepted.
+   * Requires notes.read. Native image, PDF, audio and video handlers have priority.
+   * For file-viewer-selection, exact MIME precedes the longest filename suffix.
+   * Ties use the fully qualified name. Losing read access aborts the mount.
    */
   registerFileViewer(
     spec: {

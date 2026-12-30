@@ -153,6 +153,16 @@ export function recordJobsFixture(
       current = result;
       return result.state;
     },
+    async inspectJobSummary() {
+      if (!ctx.env.supports("record-job-summary")) throw new Error("Missing summary");
+      const ws = workspace();
+      const page = await jobs.runs(ws, key(), { first: 1, summary: true });
+      const count = () => ctx.diagnostics.snapshot().timings
+        .find(item => item.name === "records.query")?.count ?? 0;
+      const before = count();
+      await ctx.records.query(ws, type, { first: 1 });
+      return { summary: page.summary, timed: count() > before };
+    },
     async inspectJob() {
       const ws = workspace();
       const page = await jobs.runs(ws, key(), { first: 2 }).catch(code);

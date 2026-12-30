@@ -328,7 +328,9 @@ export interface Commands {
    * copied, because the command has worked. There is no time limit, since
    * commands often ask the user something. Rejects with `closed` if the other
    * plugin stops meanwhile, and with `disposed` if yours does. Your own commands
-   * get and return the values themselves.
+   * get and return the values themselves. With service-contracts, the host
+   * rechecks both participants' access and reports a provider exception as
+   * provider_failed without its private details.
    *
    * AFFiNE's commands take no arguments, which fail with `invalid`, and return
    * nothing. An unknown ID fails with `not_found`.

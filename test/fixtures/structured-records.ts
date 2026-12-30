@@ -1,8 +1,12 @@
 import { configureScopedRecords, scopedRecordsFixture, testScopes } from "./record-scopes.js";
 import { ruleSchema } from "./record-rules.js";
-import type { ConfigureHost, PluginContext, RecordType, RecordPolicy, RecordEnrollment, RecordAction,RecordRoleBinding, StructuredRecords, WorkspaceInfo } from "@hashieh-ext/api";
+import type { ConfigureHost, PluginContext, RecordCustomFields, RecordType, RecordPolicy, RecordEnrollment, RecordAction,RecordRoleBinding, StructuredRecords, WorkspaceInfo } from "@hashieh-ext/api";
+
+declare const __RECORD_CUSTOM_FIELDS__: boolean;
+const workspaceFields = typeof __RECORD_CUSTOM_FIELDS__ !== "undefined" && __RECORD_CUSTOM_FIELDS__;
 
 const spec:RecordType={
+  ...(workspaceFields ? { customizable: true } : {}),
   type:"sample",
   version:1,
   sequence:true,
@@ -33,6 +37,41 @@ export function structuredRecordsFixture(ctx:PluginContext, workspace:()=>Worksp
   };
   return {
     ...scopedRecordsFixture(ctx, workspace),
+    ...(workspaceFields ? {
+      async seedCustomFields() {
+        if (!ctx.env.supports("record-custom-fields")) throw new Error("Missing feature");
+        await records.prepare(workspace(), spec.type);
+        const id = records.allocateId();
+        const saved = await records.create(workspace(), {
+          type: spec.type, id, values: { title: "initial", code: id },
+        });
+        if (saved.status !== "ok") throw new Error("Missing seed");
+        return saved.record;
+      },
+      async reviewCustomFields(expected: string, fields: RecordCustomFields["fields"]) {
+        const accepted = await records.authorize(workspace(), {
+          expected, policy, customFields: [{ type: spec.type, version: 2, fields }],
+        });
+        return accepted === "cancelled" ? accepted : accepted.policyVersion;
+      },
+      async migrateCustomFields() {
+        const preview = await records.previewMigration(workspace(), spec.type, { fromVersion: 1 });
+        try {
+          return await preview.apply();
+        } finally {
+          preview.dispose();
+        }
+      },
+      loadCustomFields: () => records.loadFields(workspace(), spec.type),
+      async readCustomFields(id: string) {
+        const row = await records.get(workspace(), { type: spec.type, id });
+        return { values: row.values, version: row.version };
+      },
+      async editCustomFields(id: string, changes: Record<string, string | number>) {
+        const current = await records.get(workspace(), { type: spec.type, id });
+        return (await records.update(workspace(), current, changes)).status;
+      },
+    } : {}),
     async recordPolicyVersion(){
       const current:RecordEnrollment|null=await records.policy(workspace());
       return current?.policyVersion??null;

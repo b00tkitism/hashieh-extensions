@@ -10,6 +10,7 @@ export async function testSettingsPages(
   const wait = { timeout: 18000 };
   const api = (fn) => page.evaluate(fn);
   assert(await api(() => capabilityFixture.settingsPagesSupported()));
+  assert(await api(() => capabilityFixture.preferenceEdit()));
   const section = await page.evaluate(
     (fa) => capabilityFixture.mountSettingsPage(fa),
     fa,

@@ -106,3 +106,57 @@ await launch(true, async page => {
   await page.waitForFunction(async () => pages.storage.keys().length === 0 && (await pages.db()).length === 0);
 });
 console.log("Y07 Chromium verified encrypted storage across process restart, bounds, isolation and reconnect cleanup");
+
+// A device can evict one database entry while retaining local storage.
+// Keep another page in the same profile to catch overbroad recovery.
+await launch(false, async page => {
+  const count = await page.evaluate(async () => {
+    const { storage, slot, db } = pages;
+    const save = async index => {
+      const now = Date.now();
+      await (await slot(index)).save([{
+        type: "sample", id: String(index), schemaVersion: 1,
+        values: { title: "کوچک" }, version: "synthetic",
+      }], now, now + 120000, () => {});
+    };
+    await save(0);
+    const { token } = JSON.parse(storage.getItem(storage.keys()[0]));
+    await save(1);
+    await new Promise((resolve, reject) => {
+      const opened = indexedDB.open("affine-host:record-pages:v1");
+      opened.onerror = () => reject(opened.error);
+      opened.onsuccess = () => {
+        const db = opened.result;
+        const transaction = db.transaction("local", "readwrite");
+        transaction.oncomplete = () => resolve();
+        transaction.onabort = () => reject(transaction.error);
+        transaction.objectStore("local").delete(token);
+        db.close();
+      };
+    });
+    return [storage.keys().length, (await db()).length];
+  });
+  assert.deepEqual(count, [2, 1]);
+});
+await launch(true, async page => {
+  const recovery = await page.evaluate(async () => {
+    const { storage, slot, db } = pages;
+    const missing = await slot(0);
+    const lost = await missing.restore(() => {}).read().then(() => "read", e => e.code);
+    const again = await slot(0).then(page => page.restore(() => {}))
+      .then(() => "restored", e => e.code);
+    const remaining = await slot(1);
+    const [item] = await remaining.restore(() => {}).read();
+    const available = await recordPages.protectedPages({
+      ...storage, keys() { throw new DOMException("Storage denied", "SecurityError"); },
+    });
+    const retained = storage.keys().length;
+    await remaining.forget();
+    return { lost, again, item: item.id, available, retained,
+      left: [storage.keys().length, (await db()).length] };
+  });
+  assert.deepEqual(recovery, {
+    lost: "stale", again: "not_found", item: "1", available: false, retained: 1, left: [0, 0],
+  });
+});
+console.log("Z14 Chromium verified partial eviction, isolated cleanup and storage denial");

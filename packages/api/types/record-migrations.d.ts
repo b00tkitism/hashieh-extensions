@@ -32,7 +32,7 @@ export interface RecordMigrationPreview
   apply(options?: RecordMigrationApply): Promise<"complete" | "cancelled">;
 }
 export interface RecordMigrations {
-  /** Target schema comes exclusively from this release's configure() declaration. */
+  /** Target is the registered schema plus approved workspace fields loaded for this account. */
   previewMigration(
     workspace: Workspace,
     type: string,
