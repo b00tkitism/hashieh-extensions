@@ -824,6 +824,8 @@ async function demos(apiDir, dir) {
       "RecordTransactions.commit",
       "RecordTransactions.allocateRetryKey",
       "RecordTransactions.receipt",
+      "RecordAttachmentOptions.onProgress",
+      "RecordAttachmentOptions.signal",
       "RecordArchiveOptions.onProgress",
       "RecordArchiveOptions.signal",
       "RecordArchives.exportArchive",

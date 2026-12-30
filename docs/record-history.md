@@ -102,7 +102,7 @@ Re-extending retention preserves the previous cutoff. New writes accumulate hist
 
 ## Operations
 
-After [transaction setup](./record-transactions.md), follow the [complete upgrade and rollback procedure](./record-followup.md#rollout-and-older-clients). The existing worker role or combined server performs cleanup. Existing types start with at most the previous 30 days of evidence. The worker retires expired entries in batches, keeps audit metadata for 90 days and removes receipts after 31 days. A namespace can commit 50,000 changed rows across today and the previous 30 UTC dates. Read-only operations, cancelled reviews, no-ops and failed transactions do not consume this budget.
+After [transaction setup](./record-transactions.md), follow the [complete upgrade and rollback procedure](./record-followup.md#rollout-and-older-clients). The existing worker role or combined server performs cleanup. Existing types start with at most the previous 30 days of evidence. The worker retires expired entries in batches, keeps audit metadata for 90 days and removes receipts after 31 days. The standard write allowance is 50,000 changed rows per namespace across today and the previous 30 UTC dates. Check [the write budget](./record-quotas.md) for a lower allocation or a raised ceiling of up to 1,000,000. Read-only operations, cancelled reviews, no-ops and failed transactions do not consume this budget.
 
 For an operator change to `historyMinDays` or `historyDays`, stop every old server and worker, then start the services with matching settings. The first startup under those bounds advances the cutoff of each affected type. This prevents a later increase from reopening expired events even if the worker has been offline or a replay has delayed physical removal.
 

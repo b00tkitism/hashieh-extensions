@@ -159,6 +159,8 @@ if (ctx.env.supports("errors")) {
 | `service-contracts` | `plugins.describe`, independent service versions, authorization of both participants, revocable export handles and bounded provider errors. |
 | `record-references-live` | Authorized structured record references in search results and native previews. |
 | `view-routes` | Validated owner-specific links and navigation for nested plugin views. |
+| `record-file-transfers` | [Resumable private attachments](./record-archives.md#resuming-a-shared-transfer) with progress callbacks and a shared workspace file budget. |
+| `record-write-limits` | [Write and receipt allowances](./record-quotas.md) and authorized usage for the current extension. |
 | `record-archive-resume` | Linked imports with explicit identity mapping, resumable checkpoints and fresh destination access checks. |
 | `record-custom-fields` | [Reviewed workspace fields](record-custom-fields.md) on connected, opted-in record types. Requires a compatible server. |
 | `file-viewer-selection` | [Attachment viewer selection](./attachments.md#register-an-embedded-viewer) with live read checks and deterministic precedence. |

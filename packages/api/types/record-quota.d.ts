@@ -2,6 +2,10 @@
 export interface RecordQuota {
   rows?: number;
   rowBytes?: number;
+  /** Row changes across the extension on the current and previous 30 UTC dates. */
+  writes?: number;
+  /** Transaction receipts retained during 31 rolling days in the extension. */
+  receipts?: number;
   files?: number;
   fileBytes?: number;
   /** Maximum raw bytes for one new attachment. */
@@ -23,6 +27,7 @@ export type EffectiveQuota = Required<Omit<RecordQuota, "attemptsPerDay" | "quer
   attemptsPerDay: number | null;
   queriesPerDay: number | null;
   /** Operator-only ceilings shared across all extensions in the workspace. */
+  workspaceFileBytes: number;
   workspaceSchedules: number;
   workspaceJobsPerDay: number;
   /** Operator-only bounds for historyDays. */
@@ -36,6 +41,8 @@ export interface RecordQuotaReport {
   usage?: {
     rows: number;
     rowBytes: number;
+    writes: number;
+    receipts: number;
     files: number;
     fileBytes: number;
     schedules: number;

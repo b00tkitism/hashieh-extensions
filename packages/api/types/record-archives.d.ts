@@ -11,6 +11,14 @@ export interface RecordAttachmentRef extends RecordAttachmentTarget {
   file: string;
 }
 
+export interface RecordAttachmentOptions {
+  /** Stop this transfer. Cancellation of an unfinished upload requests cleanup. */
+  signal?: AbortSignal;
+  /** Raw bytes transferred or recovered from a previous attempt. Await the
+   * method itself for final integrity and permission checks. */
+  onProgress?: (progress: { completed: number; total: number }) => void;
+}
+
 export interface RecordArchiveOptions {
   signal?: AbortSignal;
   onProgress?: (progress: RecordArchiveProgress) => void;
@@ -124,20 +132,22 @@ export interface RecordArchives {
     ws: Workspace,
     options?: RecordArchiveOptions,
   ): Promise<RecordArchiveResult>;
-  /** Stage a non-empty blob up to 2 MiB for one specific record field.
+  /** Stage one non-empty blob. Local workspaces and standard shared grants
+   * accept up to 2 MiB. Check quotas() for higher shared limits. Repeat with
+   * the same target and bytes to resume an interrupted shared upload.
    * Publish the returned UUID with create, update or previewBulk within 15 minutes.
    * Requires records.read, records.write and records.files.write. */
   stageAttachment(
     ws: Workspace,
     target: RecordAttachmentTarget,
     blob: Blob,
-    options?: { signal?: AbortSignal },
+    options?: RecordAttachmentOptions,
   ): Promise<string>;
   /** Requires records.read and records.files.read. The record and field must
    * still be visible and the file must still be attached at that field. */
   readAttachment(
     ws: Workspace,
     ref: RecordAttachmentRef,
-    options?: { signal?: AbortSignal },
+    options?: RecordAttachmentOptions,
   ): Promise<Blob>;
 }

@@ -9,6 +9,7 @@ import type {
   RecordArchives,
   RecordArchiveSummary,
   RecordAttachmentRef,
+  RecordAttachmentOptions,
   RecordAttachmentTarget,
   RecordData,
   RecordImportOptions,
@@ -58,11 +59,16 @@ export function recordArchivesFixture(
       field: "asset",
       file,
     };
-    return (
-      await archive.readAttachment(workspace(), ref, {
-        signal: new AbortController().signal,
-      })
-    ).text();
+    let received = 0;
+    const options: RecordAttachmentOptions = {
+      signal: new AbortController().signal,
+      onProgress({ completed }) { received = completed; },
+    };
+    const progress = ctx.env.supports("record-file-transfers");
+    const fileBody = await archive.readAttachment(workspace(), ref,
+      progress ? options : { signal: options.signal });
+    if (progress && received !== fileBody.size) throw new Error("Missing byte count");
+    return fileBody.text();
   };
   return {
     async authorizeRestore(member?: string) {

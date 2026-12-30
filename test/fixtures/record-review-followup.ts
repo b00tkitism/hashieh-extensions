@@ -114,8 +114,12 @@ export function reviewFollowupFixture(ctx: PluginContext, workspace: () => Works
       const result = await api.update(ws, source, { [order]: 9 });
       if (result.status !== "invalid" || !result.issues.some(i => i.code === "approval")) throw new Error("Direct edit bypassed a guard");
       const size = raised ? 3 * 1024 * 1024 : 28;
+      let completed = 0;
+      const progress = ctx.env.supports("record-file-transfers");
       s.staged = await api.stageAttachment(ws, { type, id: source.id, field: file },
-        new Blob([new Uint8Array(size).fill(97)], { type: "text/plain" }));
+        new Blob([new Uint8Array(size).fill(97)], { type: "text/plain" }),
+        progress ? { onProgress: part => { completed = part.completed; } } : {});
+      if (progress && completed !== size) throw new Error("Missing transfer progress");
       return {
         request: s.request, source: source.id, target: s.target.id, peer: s.peer.id, child: s.child.id,
         staged: s.staged, size, relation, type, tracker: s.tracker.id,
@@ -142,6 +146,9 @@ export function reviewFollowupFixture(ctx: PluginContext, workspace: () => Works
       const current = await api.get(ws, { type, id: s.source.id });
       const details = await api.approvals.get(ws, { type, id: s.request }).catch(code);
       const report = await api.quotas(ws, type);
+      if (ctx.env.supports("record-write-limits") &&
+          ![report.limits.receipts, report.limits.writes].every(Number.isSafeInteger))
+        throw new Error("Missing write or receipt limit");
       const readable = await api.readAttachment(ws, {
         type, id: s.source.id, field: e.file, file: s.staged!,
       }).then(() => "published", code);
