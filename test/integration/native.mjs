@@ -125,6 +125,14 @@ try {
     join(checkout, "node_modules/@types/node"),
     "typescript@5.9.3",
   );
+  // Keep the relative path used by kit-plugins in the installed consumer.
+  // Its typed fixture must resolve from this project, never a sibling in /tmp.
+  const integration = join(root, "integration");
+  await mkdir(integration);
+  await cp(
+    join(sdk, "test/fixtures/view-service.ts"),
+    join(root, "fixtures/view-service.ts"),
+  );
   let kit = await readFile(join(sdk, "test/integration/kit.mjs"), "utf8");
   for (const [line, file] of kit.matchAll(/import "\.\/(kit-.+\.mjs)";\n/g)) {
     // With the files that they import from beside them.
@@ -149,12 +157,13 @@ try {
       kit = kit.replace(line, "");
     } else {
       for (const [name, text] of checks) {
-        await writeFile(join(root, name), text);
+        await writeFile(join(integration, name), text);
       }
     }
   }
-  await writeFile(join(root, "kit.mjs"), kit);
-  console.log(run(root, process.execPath, "kit.mjs", checkout));
+  const suite = join(integration, "kit.mjs");
+  await writeFile(suite, kit);
+  console.log(run(root, process.execPath, suite, checkout));
   const guide = await readFile(
     join(root, "node_modules/@hashieh-ext/test-kit/README.md"),
     "utf8",
