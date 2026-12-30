@@ -63,6 +63,69 @@ export function recordArchivesFixture(
     ).text();
   };
   return {
+    async prepareScopedArchive(source: boolean) {
+      const ws = workspace();
+      const enrollment = await ctx.records.policy(ws);
+      if (!enrollment) throw new Error("Missing destination policy");
+      for (const spec of enrollment.definitions)
+        await ctx.records.prepare(ws, spec.type);
+      const put = async (type: string, values: RecordData["values"]) => {
+        const row = await ctx.records.create(ws, {
+          type, id: ctx.records.allocateId(), values,
+        });
+        if (row.status !== "ok") throw new Error("Missing archive seed");
+        return row.record;
+      };
+      const entry = await put("reading", {
+        station: "east", state: "fresh", value: source ? 12 : 48,
+      });
+      if (entry.counters?.sample !== 1) throw new Error("Unexpected counter");
+      if (!source) return null;
+      const parent = await put("parcelTree", {label: "Depot", area: "west", slot: 1});
+      const child = await put("parcelTree", {label: "نمونه", inside: parent.id, slot: 2});
+      return {entry: entry.id, parent: parent.id, child: child.id};
+    },
+    async restoreScopedArchive() {
+      const result = await archive.previewImport(workspace());
+      if (result === "cancelled") throw new Error("Missing archive");
+      const ids: string[] = [];
+      let offset: number | undefined = 0;
+      try {
+        do {
+          const batch: RecordImportPage = await result.page({offset});
+          try {
+            if (batch.skipped.length || !batch.items.length ||
+                batch.items.some(item => item.action !== "create" || item.status !== "ready"))
+              throw new Error("Invalid fresh import " + JSON.stringify(batch.items.map(i => [i.type, i.status, i.issues])));
+            const committed = await batch.apply();
+            try {
+              if (committed.status !== "finished" || committed.items.some(i=>i.status !== "saved"))
+                throw new Error("Archive did not commit");
+              ids.push(...committed.items.map(item => item.id));
+            } finally { committed.dispose(); }
+            offset = batch.next;
+          } finally { batch.dispose(); }
+        } while (offset !== undefined && ids.length < 4);
+        return ids.sort();
+      } finally { result.dispose(); }
+    },
+    async checkScopedArchive(ids: {entry:string; parent:string; child:string}) {
+      const ws = workspace();
+      const entry = await ctx.records.get(ws, {type:"reading",id:ids.entry});
+      const child = await ctx.records.get(ws, {type:"parcelTree",id:ids.child});
+      const ancestors = await ctx.records.hierarchy.ancestors(ws, child);
+      const guard = await ctx.records.previewBulk(ws, [{
+        type:entry.type, id:entry.id, action:"update",
+        version:entry.version, values:{correction:"review"},
+      }]);
+      try {
+        return {
+          value:entry.values.value, counter:entry.counters?.sample,
+          label:child.values.label, parent:ancestors.items[0]?.id,
+          issue:guard.items[0].issues?.[0],
+        };
+      } finally { guard.dispose(); }
+    },
     async seedRecordArchive() {
       if (
         !ctx.env.supports("record-archives") ||

@@ -12,7 +12,7 @@ export async function testStructuredRecords(page,expect,mobile,fa,touch=button=>
       },before);
       const review=page.getByRole("alertdialog",{ name:fa?"دسترسی به رکوردهای مشترک تغییر کند؟":"Change shared record access?", exact:true });
       await expect(review).toBeVisible({timeout:15000});
-      for(const value of ["sample","owners","guests","reviewed","sha256:"])
+      for(const value of ["sample","owners","guests","reviewed","east","west","reading","minimum","transition","approval","sha256:"])
         await expect(review).toContainText(value);
       const button=accept?review.getByRole("button",{name:fa?"اعمال دسترسی به رکوردها":"Apply record access",exact:true}):review.locator(".ext-footer .ext-button").first();
       await button.scrollIntoViewIfNeeded();
@@ -44,5 +44,8 @@ export async function testStructuredRecords(page,expect,mobile,fa,touch=button=>
     assert(Number.isSafeInteger(state.first)&&state.first>0);
     assert.equal(state.second,state.first+1);
   }else assert(state.first===undefined&&state.second===undefined);
+  const scoped=await page.evaluate(()=>capabilityFixture.exerciseScopes());
+  assert.deepEqual(scoped,cloud?{status:"ok",denied:"permission_denied",temperature:12,counters:true,moved:true,promoted:true,
+    policyChecks:[[["value","condition"]],[["state","transition"]],[["correction","approval"]],"ok","ok"]}:{status:"unavailable"});
   console.log("structured records",mobile?"mobile":"desktop",fa?"fa":"en",cloud?"cloud":"local");
 }

@@ -220,7 +220,7 @@
     },
     "originalPermissions": {
       "type": "array",
-      "not": { "contains": { "enum": ["access.read", "docs.delete", "links.read", "links.publish", "links.copy", "grants.read", "grants.manage", "invites.read", "invites.manage", "invites.copy", "membership.read", "membership.invite", "membership.manage", "mentions.notify", "inbox.read", "inbox.write", "canvas.export", "pdf.read", "clipboard.copy", "notes.export", "notes.import", "workbench.read", "workbench.navigate", "workbench.manage", "settings.open", "workspaces.open", "workspaces.create", "sync.read", "sync.retry", "workspaces.profile", "storage.limits", "workspaces.export", "workspaces.import", "calendar.read", "shortcuts.system", "integrations.read", "integrations.sync", "native.actions", "files.shared", "files.directory", "ai.conversations", "ai.interface", "records.read", "records.export", "records.write", "records.manage", "records.authorize", "records.files.read", "records.files.write", "storage.export", "storage.import", "records.history", "records.share", "records.delete", "records.drafts", "records.sync", "records.approve", "records.jobs", "records.connections", "records.notify", "records.submissions", "editor.fields", "editor.observe", "editor.suggest", "embeds.external", "search.provide", "appearance.read", "appearance.manage", "templates.read", "templates.manage", "favorites.write", "notes.read", "notes.scoped", "history.read", "history.restore"] } }
+      "not": { "contains": { "enum": ["access.read", "docs.delete", "links.read", "links.publish", "links.copy", "grants.read", "grants.manage", "invites.read", "invites.manage", "invites.copy", "membership.read", "membership.invite", "membership.manage", "mentions.notify", "inbox.read", "inbox.write", "canvas.export", "pdf.read", "clipboard.copy", "notes.export", "notes.import", "workbench.read", "workbench.navigate", "workbench.manage", "settings.open", "workspaces.open", "workspaces.create", "sync.read", "sync.retry", "workspaces.profile", "storage.limits", "workspaces.export", "workspaces.import", "calendar.read", "shortcuts.system", "integrations.read", "integrations.sync", "native.actions", "files.shared", "files.directory", "ai.conversations", "ai.interface", "records.read", "records.export", "records.write", "records.manage", "records.authorize", "records.files.read", "records.files.write", "storage.export", "storage.import", "records.history", "records.share", "records.delete", "records.drafts", "records.offline", "records.sync", "records.approve", "records.jobs", "records.connections", "records.notify", "records.submissions", "editor.fields", "editor.observe", "editor.suggest", "embeds.external", "search.provide", "appearance.read", "appearance.manage", "templates.read", "templates.manage", "favorites.write", "notes.read", "notes.scoped", "history.read", "history.restore"] } }
     },
     "aiToolSchema": {
       "description": "The arguments of an AI tool. At most eight levels and 128 parts.",
@@ -723,6 +723,10 @@
             "description": "Keep pending record edits for this account on this device until you review or discard them."
           },
           {
+            "const": "records.offline",
+            "description": "Keep selected shared records available during a brief disconnection on this device."
+          },
+          {
             "const": "records.sync",
             "description": "Save reviewed synchronization positions and link authorized records to external identifiers."
           },
@@ -1066,6 +1070,10 @@
           {
             "const": "records.drafts",
             "description": "Keep pending record edits for this account on this device until you review or discard them."
+          },
+          {
+            "const": "records.offline",
+            "description": "Keep selected shared records available during a brief disconnection on this device."
           },
           {
             "const": "records.sync",

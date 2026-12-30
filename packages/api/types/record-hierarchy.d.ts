@@ -38,7 +38,8 @@ export interface RecordHierarchy {
   move(
     workspace: Workspace,
     ref: RecordRef,
-    position: RecordPosition,
+    /** Set scope when promoting an inheriting child to a new root. */
+    position: RecordPosition & { scope?: string },
     options?: { signal?: AbortSignal },
   ): Promise<RecordOutcome>;
 }

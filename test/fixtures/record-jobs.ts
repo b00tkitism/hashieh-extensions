@@ -1,6 +1,10 @@
 import type {
   PluginContext,
   RecordJobs,
+  RecordJobBatch,
+  RecordJobCalendar,
+  RecordJobCondition,
+  RecordJobTrigger,
   RecordSchedule,
   RecordScheduleDraft,
   RecordScheduleRef,
@@ -27,6 +31,10 @@ export function recordJobsFixture(
     async startJobChecks() {
       if (
         !ctx.env.supports("record-jobs") ||
+        !ctx.env.supports("record-triggers") ||
+        !ctx.env.supports("record-conditions") ||
+        !ctx.env.supports("record-recurrence") ||
+        !ctx.env.supports("record-batches") ||
         !ctx.env.supports("record-notifications") ||
         !ctx.permissions.has("records.jobs") ||
         !ctx.permissions.has("records.notify")
@@ -40,11 +48,85 @@ export function recordJobsFixture(
         .then((page) => page.items.length, code);
       return { local: ws.kind !== "cloud", id, list };
     },
-    async changeJob(action: "schedule" | "pause" | "resume" | "cancel") {
+    async previewJobCalendar() {
+      const calendar: RecordJobCalendar = {
+        startAt: Date.parse("2024-01-30T12:15:00Z"),
+        expiresAt: Date.parse("2025-01-01T00:00Z"),
+        timeZone: "UTC",
+        repeat: { months: 1, day: -1 },
+      };
+      return jobs
+        .occurrences(workspace(), type, calendar, { first: 2 })
+        .catch(code);
+    },
+    async changeJob(
+      action:
+        | "schedule"
+        | "pause"
+        | "resume"
+        | "cancel"
+        | "event"
+        | "batch"
+        | "replay",
+    ) {
       const ws = workspace();
       let result: RecordScheduleResult;
-      if (action === "schedule") {
-        const now = Date.now();
+      const now = Date.now();
+      if (action === "replay") {
+        result = await jobs.replay(ws, ref(current), null);
+      } else if (action === "batch") {
+        const input: RecordJobBatch = {
+          ...key(),
+          startAt: now + 3600000,
+          expiresAt: now + 7200000,
+          attempts: 2,
+          chunkSize: 1,
+          changes: ["گروه یک", "گروه دو"].map((title) => {
+            const row = ctx.records.allocateId();
+            return {
+              action: "create",
+              type,
+              id: row,
+              values: { title, code: row },
+            };
+          }),
+        };
+        result = await jobs.batch(ws, input);
+      } else if (action === "event") {
+        const trigger: RecordJobTrigger = {
+          actions: ["create"],
+          fields: ["amount", "title"],
+          record: ctx.records.allocateId(),
+          delayMinutes: 5,
+        };
+        const condition: RecordJobCondition = {
+          all: [
+            { from: "event", field: "amount", test: "gte", value: 5 },
+            {
+              not: {
+                from: "event",
+                field: "title",
+                test: "eq",
+                value: "مستثنی",
+              },
+            },
+          ],
+        };
+        result = await jobs.schedule(ws, {
+          ...key(),
+          draft: {
+            version: 1,
+            timeZone: "Asia/Tehran",
+            startAt: now + 3600000,
+            expiresAt: now + 7200000,
+            missed: "latest",
+            attempts: 2,
+            trigger,
+            condition,
+            steps: [{ kind: "updateEvent", values: { reviewed: true } }],
+          },
+        });
+      } else if (action === "schedule") {
         const draft: RecordScheduleDraft = {
           version: 1,
           startAt: now + 3600000,

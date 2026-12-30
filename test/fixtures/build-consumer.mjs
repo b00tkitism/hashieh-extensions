@@ -9,6 +9,7 @@ export async function buildConsumer(
   const { outputFiles } = await builder.build({
     entryPoints: [fileURLToPath(new URL("./capability-consumer.ts",import.meta.url))],
     define: {
+      __RECORD_EXPRESSIONS_FIXTURE__: String(process.argv.includes("--record-expressions") || process.argv.includes("--record-expressions-only")),
       __RECORD_UPGRADE_FIXTURE__: String(process.argv.includes("--record-migrations")),
       __RECORD_UPGRADE_VERSION__: process.argv.includes("--record-migrations-upgrade") ? "2" : "1",
     },

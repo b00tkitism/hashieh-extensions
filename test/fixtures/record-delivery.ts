@@ -5,6 +5,8 @@ import type {
   RecordDeliveryReceipt,
   RecordDeliveryKind,
   RecordRouteChange,
+  RecordRecipientSelector,
+  RecordPushStatus,
   WorkspaceInfo,
 } from "@hashieh-ext/api";
 
@@ -30,9 +32,25 @@ export function recordDeliveryFixture(
     return item;
   };
   return {
+    async probeBackgroundAlerts() {
+      const status: RecordPushStatus | "cancelled" = await service.push(
+        workspace(),
+        type,
+        { action: "status" },
+      );
+      if (status === "cancelled") throw new Error("Status requested consent");
+      return {
+        supported: status.supported,
+        transport: status.transport,
+        permission: status.permission,
+        enabled: status.enabled,
+      };
+    },
     async startDeliveryTests() {
       if (
         !ctx.env.supports("record-delivery") ||
+        !ctx.env.supports("record-recipients") ||
+        !ctx.env.supports("record-push") ||
         !ctx.env.supports("record-notifications") ||
         !ctx.permissions.has("records.notify") ||
         !ctx.permissions.has("records.connections") ||
@@ -77,6 +95,11 @@ export function recordDeliveryFixture(
       const before = current[kind];
       const id = before?.id ?? ctx.records.allocateId();
       const revision = before?.revision;
+      const selectors: RecordRecipientSelector[] = [
+        { kind: "member", field: "code" },
+        { kind: "role", role: "owners" },
+        { kind: "subscription", records: [record] },
+      ];
       const change: RecordRouteChange =
         action !== "save"
           ? { action, id, revision: revision!, kind }
@@ -87,6 +110,7 @@ export function recordDeliveryFixture(
                 action: "follow",
                 actions: ["update"],
                 record,
+                selectors,
                 channels: ["inbox", "mobile", "desktop"],
               }
             : {
@@ -116,13 +140,25 @@ export function recordDeliveryFixture(
         saved.state !== result.state
       )
         throw new Error("Inconsistent saved rule");
+      if (
+        action === "save" &&
+        kind === "follow" &&
+        (saved.settings?.action !== "follow" ||
+          JSON.stringify(saved.settings.selectors) !==
+            JSON.stringify(selectors))
+      )
+        throw new Error("Missing recipient conditions");
       return saved.state;
     },
     async makeDelivery() {
       const ws = workspace();
       const key = { type, id: record };
       const before = await ctx.records.get(ws, key);
-      const result = await ctx.records.update(ws, {...key,version:before.version},{title:marker});
+      const result = await ctx.records.update(
+        ws,
+        { ...key, version: before.version },
+        { title: marker },
+      );
       return result.status;
     },
     async deliveryReceipts(kind: RecordDeliveryKind) {

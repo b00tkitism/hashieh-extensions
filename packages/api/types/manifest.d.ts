@@ -126,6 +126,8 @@ export type Capability =
   | "records.delete"
   /** Keep pending record edits for this account on this device until you review or discard them. */
   | "records.drafts"
+  /** Keep selected shared records available during a brief disconnection on this device. */
+  | "records.offline"
   /** Save reviewed synchronization positions and link authorized records to external identifiers. */
   | "records.sync"
   /** Propose record changes or review requests from other members and confirm each decision here. */

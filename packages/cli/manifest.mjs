@@ -169,6 +169,7 @@ const capability = oneOf("capability", [
   "records.share",
   "records.delete",
   "records.drafts",
+  "records.offline",
   "records.sync",
   "records.approve",
   "records.jobs",
@@ -658,6 +659,7 @@ function relations(input, report) {
         permission === "records.share" ||
         permission === "records.delete" ||
         permission === "records.drafts" ||
+        permission === "records.offline" ||
         permission === "records.sync" ||
         permission === "records.approve" ||
         permission === "records.jobs" ||

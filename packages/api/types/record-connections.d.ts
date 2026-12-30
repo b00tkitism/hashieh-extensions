@@ -1,7 +1,35 @@
 import type { Workspace } from "./common.js";
 
+export type RecordServiceAction = "create" | "update" | "delete";
+export interface RecordServiceSync {
+  receive: readonly RecordServiceAction[];
+  send: readonly RecordServiceAction[];
+}
+export interface RecordServiceCheckpoint {
+  record: string;
+  externalId: string;
+  /** Last service revision accepted for this pair. */
+  revision: number;
+  /** Opaque conditional decision token. Refresh after any change. */
+  token: string;
+  state: "current" | "changed" | "awaiting" | "removed" | "conflict";
+  incoming?: "update" | "delete";
+  deletedLocally?: true;
+}
+export interface RecordServiceDecision {
+  type: string;
+  id: string;
+  record: string;
+  token: string;
+  change: "update" | "delete";
+  deletedLocally?: true;
+  accept: "local" | "remote";
+}
+
 export interface RecordConnectionScope {
-  /** Fields this service may supply on record creation. Use [] to disable incoming events. */
+  /** Only for an operator-enabled service. Each direction is reviewed separately. */
+  sync?: RecordServiceSync;
+  /** Fields this service may supply on creation or an approved update. Use [] to disable incoming events. */
   receive: readonly string[];
   /** Allowed outgoing fields. A separate delivery approval is required. */
   send: readonly string[];
@@ -12,6 +40,8 @@ export interface RecordConnectionProfile extends RecordConnectionScope {
   id: string;
   service: string;
   account: string;
+  /** Operator-controlled event mapping. Definitions never enter the SDK. */
+  mapped?: boolean;
   /** Approved HTTPS origin only, when outgoing fields are enabled. */
   origin?: string;
 }
@@ -63,6 +93,18 @@ export interface RecordConnections {
     input: { type: string; id: string; first?: number; before?: number },
     options?: { signal?: AbortSignal },
   ): Promise<RecordConnectionReceipts>;
+  /** ID-sorted checkpoints in the current authorized subset. */
+  progress(
+    ws: Workspace,
+    input: { type: string; id: string; first?: number; after?: string },
+    options?: { signal?: AbortSignal },
+  ): Promise<{ items: RecordServiceCheckpoint[]; next?: string }>;
+  /** Requires explicit user review of the exact conflict. */
+  reconcile(
+    ws: Workspace,
+    input: RecordServiceDecision,
+    options?: { signal?: AbortSignal },
+  ): Promise<"reconciled" | "cancelled">;
   /** Shows a fresh native review for the exact requested scopes. */
   change(
     ws: Workspace,

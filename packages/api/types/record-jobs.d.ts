@@ -1,11 +1,66 @@
 import type { Workspace } from "./common.js";
+import type { RecordBulkChange } from "./record-bulk.js";
 import type {
   RecordCell,
   RecordKey,
   RecordValues,
 } from "./structured-records.js";
 
-export type RecordActionMapping = { from: number; field: string; into: string };
+export type RecordActionMapping = {
+  from: number | "event";
+  field: string;
+  into: string;
+};
+export type RecordJobCondition =
+  | {
+      from: number | "event";
+      field: string;
+      test: "eq" | "ne";
+      value: RecordCell | null;
+    }
+  | {
+      from: number | "event";
+      field: string;
+      test: "lt" | "lte" | "gt" | "gte";
+      value: number;
+    }
+  | { all: readonly RecordJobCondition[] }
+  | { any: readonly RecordJobCondition[] }
+  | { not: RecordJobCondition };
+export type RecordJobTrigger = {
+  actions: readonly ("create" | "update" | "delete")[];
+  /** A change to an unselected field alone never starts a run. */
+  fields: readonly string[];
+  record?: string;
+  delayMinutes?: number;
+};
+/** Monday is 1. Negative month days and weekday ordinals count from the end. */
+export type RecordJobRepeat =
+  | "daily"
+  | { minutes: number }
+  | { days: number }
+  | { weekdays: readonly number[] }
+  | { months: number; day: number }
+  | { months: number; weekday: number; ordinal: number };
+export interface RecordJobCalendar {
+  startAt: number;
+  expiresAt: number;
+  timeZone: string;
+  repeat?: RecordJobRepeat;
+}
+export interface RecordJobBatch extends RecordKey {
+  startAt: number;
+  expiresAt: number;
+  attempts: number;
+  chunkSize: number;
+  changes: readonly RecordBulkChange[];
+}
+export interface RecordJobProgress {
+  completed: number;
+  remaining: number;
+  total: number;
+  chunks: number;
+}
 export type RecordJobAction =
   | {
       kind: "lookup";
@@ -25,6 +80,12 @@ export type RecordJobAction =
       values: Record<string, RecordCell | null>;
       map?: readonly RecordActionMapping[];
     }
+  | {
+      /** Uses the event's exact record and version. Stale writes fail. */
+      kind: "updateEvent";
+      values: Record<string, RecordCell | null>;
+      map?: readonly RecordActionMapping[];
+    }
   | { kind: "notify"; from: number }
   | {
       kind: "request";
@@ -32,13 +93,11 @@ export type RecordJobAction =
       connection: string;
       fields: readonly string[];
     };
-export interface RecordScheduleDraft {
+export interface RecordScheduleDraft extends RecordJobCalendar {
   version: 1;
-  /** UTC milliseconds. A daily repeat keeps the first run's local wall time. */
-  startAt: number;
-  expiresAt: number;
-  timeZone: string;
-  repeat?: "daily" | { minutes: number };
+  /** A trigger uses committed changes instead of a time recurrence. */
+  trigger?: RecordJobTrigger;
+  condition?: RecordJobCondition;
   missed: "skip" | "latest";
   attempts: number;
   /** One to eight steps. A source number is a zero-based index into earlier steps. */
@@ -49,6 +108,7 @@ export interface RecordScheduleRef extends RecordKey {
 }
 export interface RecordSchedule extends RecordScheduleRef {
   owner: string;
+  kind?: "event" | "batch";
   state: "active" | "paused" | "cancelled" | "finished" | "expired" | "revoked";
   createdAt: number;
   nextAt: number | null;
@@ -81,7 +141,8 @@ export type RecordJobAttempt = {
     | "cancel"
     | "expire"
     | "revoke"
-    | "replay";
+    | "replay"
+    | "chunk";
   attempt: number;
   reason?: RecordJobReason;
 };
@@ -102,6 +163,7 @@ export type RecordJobRun = {
   availableAt: number | null;
   reason?: RecordJobReason;
   operationId?: string;
+  progress?: RecordJobProgress;
   history: RecordJobAttempt[];
 };
 export interface RecordJobPage {
@@ -111,6 +173,27 @@ export interface RecordJobPage {
 }
 export type RecordScheduleResult = RecordSchedule | "cancelled";
 export interface RecordJobs {
+  /** UTC instants from the server's own scheduler. after is exclusive. */
+  occurrences(
+    ws: Workspace,
+    type: string,
+    calendar: RecordJobCalendar,
+    options?: { first?: number; after?: number; signal?: AbortSignal },
+  ): Promise<number[]>;
+  /** Review the exact changes and execute them one atomic group at a time. */
+  batch(
+    ws: Workspace,
+    request: RecordJobBatch,
+    options?: { signal?: AbortSignal },
+  ): Promise<RecordScheduleResult>;
+  /** Revisit retained changes after an event, or all retained changes with null.
+   * Each trigger processes a given event at most once. */
+  replay(
+    ws: Workspace,
+    schedule: RecordScheduleRef,
+    afterEventId: string | null,
+    options?: { signal?: AbortSignal },
+  ): Promise<RecordScheduleResult>;
   list(
     ws: Workspace,
     type: string,

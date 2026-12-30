@@ -43,10 +43,12 @@ import { aiControlsFixture } from "./ai-controls.js";
 import { runtimeDiagnosticsFixture } from "./runtime-diagnostics.js";
 import { configureRecords } from "./structured-records.js";
 import { structuredRecordsFixture } from "./structured-records.js";
+import { recordOfflineFixture } from "./record-offline.js";
 import { compatibilityFixture } from "./compatibility.js";
 import { accessAuditFixture } from "./access-audit.js";
 import { isolatedFixture } from "./isolated.js";
 import { recordBulkFixture } from "./record-bulk.js";
+import { configureExpressions, recordExpressionsFixture } from "./record-expressions.js";
 import { recordQueryFixture } from "./record-query.js";
 import { recordRulesFixture } from "./record-rules.js";
 import { recordArchivesFixture } from "./record-archives.js";
@@ -62,6 +64,7 @@ import { recordDraftsFixture } from "./record-drafts.js";
 import { recordRelationshipsFixture } from "./record-relationships.js";
 import { recordApprovalsFixture } from "./record-approvals.js";
 import { recordSubmissionsFixture } from "./record-submissions.js";
+import { persistentSubmissionsFixture } from "./persistent-submissions.js";
 import { recordConnectionsFixture } from "./record-connections.js";
 import { recordJobsFixture } from "./record-jobs.js";
 import { recordDeliveryFixture } from "./record-delivery.js";
@@ -146,9 +149,11 @@ import type {
 
 // The test driver issues commands. Only this public SDK consumer touches notes.
 declare const __RECORD_UPGRADE_FIXTURE__: boolean;
+declare const __RECORD_EXPRESSIONS_FIXTURE__: boolean;
 export function configure(host: ConfigureHost) {
   configureRecords(host);
   configureRecordHierarchy(host);
+  if(typeof __RECORD_EXPRESSIONS_FIXTURE__!=="undefined"&&__RECORD_EXPRESSIONS_FIXTURE__) configureExpressions(host);
   if(typeof __RECORD_UPGRADE_FIXTURE__!=="undefined"&&__RECORD_UPGRADE_FIXTURE__)configureRecordMigrations(host);
 }
 
@@ -178,6 +183,7 @@ export function activate(ctx: PluginContext) {
     ...recordJobsFixture(ctx, workspace),
     ...recordConnectionsFixture(ctx, workspace),
     ...recordSubmissionsFixture(ctx, workspace),
+    ...persistentSubmissionsFixture(ctx, workspace),
     ...recordApprovalsFixture(ctx, workspace),
     ...recordRelationshipsFixture(ctx, workspace),
     ...recordDraftsFixture(ctx, workspace),
@@ -192,11 +198,13 @@ export function activate(ctx: PluginContext) {
     ...recordArchivesFixture(ctx, workspace),
     ...recordRulesFixture(ctx, workspace),
     ...recordQueryFixture(ctx, workspace),
+    ...(typeof __RECORD_EXPRESSIONS_FIXTURE__!=="undefined"&&__RECORD_EXPRESSIONS_FIXTURE__?recordExpressionsFixture(ctx, workspace):{}),
     ...recordBulkFixture(ctx, workspace),
     ...isolatedFixture(ctx, workspace),
     ...accessAuditFixture(ctx),
     ...compatibilityFixture(ctx, workspace),
     ...structuredRecordsFixture(ctx, workspace),
+    ...recordOfflineFixture(ctx, workspace),
     ...runtimeDiagnosticsFixture(ctx),
     ...aiControlsFixture(ctx, workspace),
     ...typedPropertiesFixture(ctx, workspace),

@@ -1,3 +1,4 @@
+import { configureScopedRecords, scopedRecordsFixture, testScopes } from "./record-scopes.js";
 import { ruleSchema } from "./record-rules.js";
 import type { ConfigureHost, PluginContext, RecordType, RecordPolicy, RecordEnrollment, RecordAction,RecordRoleBinding, StructuredRecords, WorkspaceInfo } from "@hashieh-ext/api";
 
@@ -18,6 +19,7 @@ const spec:RecordType={
 export function configureRecords(host: ConfigureHost){
   host.registerRecordType?.(spec);
   host.registerRecordType?.(ruleSchema);
+  configureScopedRecords(host);
 }
 
 export function structuredRecordsFixture(ctx:PluginContext, workspace:()=>WorkspaceInfo) {
@@ -26,16 +28,23 @@ export function structuredRecordsFixture(ctx:PluginContext, workspace:()=>Worksp
   const bindings:RecordRoleBinding[]=[{role:"owners",native:"admin"},{role:"guests",native:"viewer"},{role:"reviewers",native:"editor"}];
   const policy:RecordPolicy={
     enabled:true,roles:[{key:"owners",actions},{key:"guests",actions:["view"]},{key:"reviewers",actions:["view","approve"]}],
-    bindings,restrictions:[{type:spec.type,field:"reviewed",roles:["owners"]}]
+    offline:[{type:spec.type,fields:["title"],seconds:120}],
+    scopes:testScopes,bindings,restrictions:[{type:spec.type,field:"reviewed",roles:["owners"]}]
   };
   return {
+    ...scopedRecordsFixture(ctx, workspace),
     async recordPolicyVersion(){
       const current:RecordEnrollment|null=await records.policy(workspace());
       return current?.policyVersion??null;
     },
     async approveRecordAccess(expected:string|null){
       const value=await records.authorize(workspace(),{expected,policy});
-      return value==="cancelled"?value:value.policyVersion;
+      if(value==="cancelled")return value;
+      const snapshot=await records.policyRevision(workspace(),value.policyVersion);
+      if(!snapshot || snapshot.previous!==expected || snapshot.current.policyVersion!==value.policyVersion ||
+        !snapshot.current.policy.scopes?.some(s=>s.key==="east"&&s.policies?.some(p=>p.type==="reading"&&p.rules.length===3)))
+        throw new Error("Missing reviewed policy revision");
+      return value.policyVersion;
     },
     structuredSupported:()=>ctx.env.supports("record-access") && ctx.permissions.has("records.authorize") && ctx.permissions.has("records.export") && ctx.permissions.has("records.files.read") && ctx.permissions.has("records.files.write") && ctx.env.supports("structured-records") &&
       ctx.permissions.has("records.read") && ctx.permissions.has("records.write") &&

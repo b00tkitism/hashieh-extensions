@@ -6,7 +6,7 @@ Local workspaces return `unavailable`. A disconnected device cannot queue a vote
 
 ## Request a decision
 
-Submit one to eight distinct conditional updates to existing records of a single type. The host can review scalar or choice fields. Files, relationship changes, publication, policy changes, deletion, historical restoration and external actions keep their own authorization paths. A request never authorizes one of those operations.
+Submit one to eight distinct proposed changes of a single type. For updates supply the current row revision. With `record-guards`, use an unused UUID, `version: null` and complete scalar values including the scope key for a new [scoped root](./record-scopes.md). An update cannot change placement. The server checks the approval threshold and eligible roles, current policy, participant rights, placement and exact values at commit. A guard may also apply to an otherwise permitted edit or creation. The host can review scalar or choice fields. Files, relationship changes, publication, policy changes, deletion, historical restoration and external actions keep their own authorization paths. A request never authorizes one of those operations.
 
 This example assumes a prepared `task` type with a text field called `title`. Persist the allocated request ID with your draft so a lost acknowledgement can be checked later.
 

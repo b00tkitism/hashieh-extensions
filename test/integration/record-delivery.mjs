@@ -14,6 +14,12 @@ export async function testRecordDelivery(
   const seed = await page.evaluate(() =>
     capabilityFixture.startDeliveryTests(),
   );
+  const device = await page.evaluate(() =>
+    capabilityFixture.probeBackgroundAlerts(),
+  );
+  assert.equal(device.enabled, false);
+  assert.ok(["disabled", "unavailable"].includes(device.transport));
+  if (!device.supported) assert.equal(device.permission, "unsupported");
   if (seed.local) {
     assert.equal(seed.result, "unavailable");
     console.log("Server-managed deliveries require a connected workspace");
@@ -71,8 +77,16 @@ export async function testRecordDelivery(
       await expect(dialog).toContainText("Fixture reader");
       await expect(dialog).toContainText("amount");
     }
-    if (action === "save" && kind === "follow")
+    if (action === "save" && kind === "follow") {
       await expect(dialog).toContainText(fa ? "صندوق ورودی" : "Inbox");
+      await expect(dialog).toContainText(
+        fa
+          ? "اگر یکی از شرط‌ها برقرار بود به من اطلاع بده"
+          : "Notify me if any condition matches",
+      );
+      await expect(dialog).toContainText("owners");
+      await expect(dialog).toContainText("code");
+    }
     const button = accept
       ? dialog.getByRole("button", {
           name: label[action === "save" ? kind : action],

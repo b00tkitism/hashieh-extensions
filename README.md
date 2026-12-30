@@ -2,6 +2,8 @@
 
 New projects use `"sdkVersion": "1.1.0"`. The host also loads 1.0.0. Use the same exact version of `@hashieh-ext/api`, `create-hashieh-plugin` and `@hashieh-ext/test-kit`. The host checks this field before loading code. The plugin's own `version` changes with each release. Version ranges apply to dependencies and `engines.affine` only. See [errors and versions](docs/errors-and-versions.md) for later SDK releases, feature checks and error codes, and [shared modules](docs/shared-modules.md) for the versions of React, Lit, Yjs and Zod that the app supplies.
 
+[Shared record capabilities](docs/record-platform.md) maps feature checks, methods and permissions for scoped data, runtime policies, approvals, jobs, delivery, synchronization, reporting, temporary offline access and submission endpoints.
+
 [Workspace access, history, sharing and confirmed deletion](docs/access.md) covers historical previews, comparisons and confirmed restores, roles, pending invitations, membership changes, invitation links, note permissions, policy switches, publishing and asking the user to permanently delete a specific note in Trash.
 
 [AI generation and tools](AI.md) has explicit consent, bounded and cancellable streams, tools for AFFiNE chat and edits that the user reviews.

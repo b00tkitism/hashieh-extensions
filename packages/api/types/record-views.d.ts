@@ -11,7 +11,7 @@ export interface RecordViewDefinition {
   /** Selected field keys in display order. */
   columns: readonly string[];
   /** A board requires groupBy. Continuations belong to open(), never to storage. */
-  query: Omit<RecordQuery, "first" | "snapshot" | "after">;
+  query: Omit<RecordQuery, "first" | "snapshot" | "after" | "groupFirst" | "groupAfter">;
   /** One private default per owner and one shared default per type. */
   default: boolean;
 }
@@ -40,7 +40,7 @@ export interface RecordViews {
   open(
     workspace: Workspace,
     link: RecordViewLink,
-    options?: Pick<RecordQuery, "first" | "after" | "snapshot"> & {
+    options?: Pick<RecordQuery, "first" | "after" | "snapshot" | "groupFirst" | "groupAfter"> & {
       expected?: string;
       signal?: AbortSignal;
     },

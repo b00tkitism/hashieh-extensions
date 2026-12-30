@@ -6,22 +6,37 @@ export async function testRecordJobs(
   fa,
   touch = (button) => button.tap(),
 ) {
-  const seed = await page.evaluate(() => capabilityFixture.startJobChecks());
+  const start = () => page.evaluate(() => capabilityFixture.startJobChecks());
+  let seed = await start();
+  const dates = await page.evaluate(() =>
+    capabilityFixture.previewJobCalendar(),
+  );
   if (seed.local) {
     assert.equal(seed.list, "unavailable");
+    assert.equal(dates, "unavailable");
     console.log("Durable schedules require a connected workspace");
     return;
   }
   assert.equal(typeof seed.list, "number");
+  assert.deepEqual(dates, [
+    Date.parse("2024-01-31T12:15:00Z"),
+    Date.parse("2024-02-29T12:15:00Z"),
+  ]);
   const labels = fa
     ? {
         schedule: "تأیید زمان‌بندی",
+        event: "تأیید زمان‌بندی",
+        replay: "اجرای دوبارهٔ رویدادها",
+        batch: "تأیید تغییرات در پس‌زمینه",
         pause: "توقف موقت زمان‌بندی",
         resume: "ادامهٔ زمان‌بندی",
         cancel: "لغو زمان‌بندی",
       }
     : {
         schedule: "Approve schedule",
+        event: "Approve schedule",
+        replay: "Replay events",
+        batch: "Approve background changes",
         pause: "Pause schedule",
         resume: "Resume schedule",
         cancel: "Cancel schedule",
@@ -59,6 +74,22 @@ export async function testRecordJobs(
       await expect(dialog).toContainText("Asia/Tehran");
       await expect(dialog).toContainText("زمان‌بندی");
     }
+    if (action === "event" || action === "replay") {
+      await expect(dialog).toContainText("amount");
+      await expect(dialog).toContainText("مستثنی");
+      await expect(dialog).toContainText("reviewed");
+      if (action === "replay")
+        await expect(dialog).toContainText(
+          fa ? "همهٔ رویدادهای ذخیره‌شده" : "All retained events",
+        );
+    }
+    if (action === "batch") {
+      await expect(dialog).toContainText("گروه یک");
+      await expect(dialog).toContainText("گروه دو");
+      await expect(dialog).toContainText(
+        fa ? "تعداد تغییرات در هر تراکنش" : "Changes per transaction",
+      );
+    }
     const button = accept
       ? dialog.getByRole("button", { name: labels[action], exact: true })
       : dialog.locator(".ext-footer .ext-button").first();
@@ -82,7 +113,18 @@ export async function testRecordJobs(
   assert.equal(await change("resume"), "active");
   assert.equal(await change("cancel"), "cancelled");
   await check("cancelled");
+  seed = await start();
+  assert.equal(await change("event"), "active");
+  assert.equal(await change("replay"), "active");
+  assert.equal(await change("cancel"), "cancelled");
+  await check("cancelled");
+  seed = await start();
+  assert.equal(await change("batch", false), "declined");
+  assert.equal(await inspect(), "not_found");
+  assert.equal(await change("batch"), "active");
+  assert.equal(await change("cancel"), "cancelled");
+  await check("cancelled");
   console.log(
-    "Reviewed a time zone and two steps, declined, scheduled, paused, rejected stale controls, resumed and cancelled",
+    "Reviewed scheduled work, conditional events and resumable groups, including replay, cancellation and server calendar preview",
   );
 }

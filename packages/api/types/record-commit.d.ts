@@ -1,22 +1,50 @@
 import type { Workspace } from "./common.js";
 import type { RecordBulkChange } from "./record-bulk.js";
-import type { RecordIssue, RecordRef } from "./structured-records.js";
+import type { RecordPosition } from "./record-hierarchy.js";
+import type { RecordIssue, RecordKey, RecordRef } from "./structured-records.js";
+
+export type RecordTransactionChange =
+  | RecordBulkChange
+  | (RecordRef & { action: "remove" })
+  | (RecordRef & {
+      action: "move";
+      destination: RecordPosition & { scope?: string };
+    });
+
+export interface TransactionEndpoint extends RecordKey {
+  /** null is legal only for a record created by this transaction. */
+  version: string | null;
+}
+
+export type TransactionRelationship = {
+  /** The registered type that declares this relationship. */
+  type: string;
+  key: string;
+  from: TransactionEndpoint;
+  to: TransactionEndpoint;
+} & ({ action: "link" } | { action: "unlink"; id: string });
 
 export type RecordTransaction = {
   /** Allocate once, before the first attempt. Reuse only with the same changes. */
   retryKey: string;
   /** Optional UUID for a synchronization source. */
   origin?: string;
-  changes: readonly RecordBulkChange[];
+  /** One or more distinct records. Each relationship counts toward the limit of 16. */
+  changes: readonly RecordTransactionChange[];
+  /** Requires record-mixed-transactions. Only same-workspace record endpoints. */
+  relationships?: readonly TransactionRelationship[];
 };
 export type RecordCommit =
   | {
       status: "committed";
       operationId: string;
-      items: (RecordRef & { changed: boolean })[];
+      /** On deletion, version is the last live revision. */
+      items: (RecordRef & { changed: boolean; removed?: true })[];
+      relationships?: { type: string; id: string; action: "link" | "unlink" }[];
     }
   | {
       status: "rejected";
+      /** Zero based. Relationship indexes follow the last record change. */
       index: number;
       code:
         | "invalid"

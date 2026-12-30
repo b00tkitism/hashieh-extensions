@@ -7,6 +7,9 @@ import type {
   RecordConnectionReceipts,
   RecordConnections,
   RecordConnectionScope,
+  RecordServiceSync,
+  RecordServiceCheckpoint,
+  RecordServiceDecision,
   WorkspaceInfo,
 } from "@hashieh-ext/api";
 
@@ -17,7 +20,11 @@ export function recordConnectionsFixture(
   const api: RecordConnections = ctx.records.connections;
   const type = "sample";
   const opts = { signal: new AbortController().signal };
-  let profile: RecordConnectionProfile;
+  let profile: RecordConnectionProfile,
+    revisionProfile: RecordConnectionProfile;
+  let revisionState: RecordConnection | undefined,
+    external: string,
+    lastPoint: RecordServiceCheckpoint | undefined;
   let previous: RecordConnection | undefined;
   const current = async () => {
     const items: RecordConnection[] = await api.list(workspace(), type, opts);
@@ -27,6 +34,8 @@ export function recordConnectionsFixture(
     async beginRecordConnections() {
       if (
         !ctx.env.supports("record-connections") ||
+        !ctx.env.supports("record-adapters") ||
+        !ctx.env.supports("record-reconciliation") ||
         !ctx.permissions.has("records.connections") ||
         !ctx.permissions.has("records.manage") ||
         !ctx.permissions.has("records.read") ||
@@ -110,6 +119,111 @@ export function recordConnectionsFixture(
         origin: saved.origin ?? null,
         next: saved.next,
       };
+    },
+    async beginServiceSync() {
+      const ws = workspace();
+      const offered = (await api.available(ws, type, opts)).find(
+        (item) =>
+          item.service === "Synthetic revision service" &&
+          item.account === "Fixture reader" &&
+          item.origin === "https://records.qa.invalid",
+      );
+      if (!offered?.sync || !ctx.permissions.has("records.sync"))
+        throw new Error("Missing synthetic revision service");
+      revisionProfile = offered;
+      const previous = (await api.list(ws, type, opts)).find(
+        (item) => item.id === offered.id,
+      );
+      revisionState = previous;
+      return { id: offered.id, existing: !!previous };
+    },
+    async connectServiceSync() {
+      const ws = workspace(),
+        profile = revisionProfile;
+      const sync: RecordServiceSync = {
+        receive: ["create", "update"],
+        send: ["create", "update"],
+      };
+      const saved = await api.change(
+        ws,
+        {
+          type,
+          step: {
+            ...(revisionState
+              ? { action: "renew" as const, revision: revisionState.revision }
+              : { action: "link" as const }),
+            id: profile.id,
+            receive: ["title", "code", "amount"],
+            send: ["title", "amount"],
+            sync,
+            expiresAt: Math.min(profile.expiresAt, Date.now() + 3600000),
+          },
+        },
+        opts,
+      );
+      if (
+        saved === "cancelled" ||
+        saved.state !== "active" ||
+        JSON.stringify(saved.sync) !== JSON.stringify(sync)
+      )
+        throw new Error("Missing reviewed sync");
+      revisionState = saved;
+      external = ctx.records.allocateId();
+      return {
+        id: saved.id,
+        revision: saved.revision,
+        next: saved.next,
+        external,
+        first: ctx.records.allocateRetryKey(),
+        second: ctx.records.allocateRetryKey(),
+      };
+    },
+    async checkServiceSync(edit: boolean) {
+      const ws = workspace();
+      let after: string | undefined;
+      do {
+        const page = await api.progress(
+          ws,
+          { type, id: revisionProfile.id, first: 25, after },
+          opts,
+        );
+        const point = page.items.find((item) => item.externalId === external);
+        if (point) {
+          lastPoint = point;
+          const ref = { type, id: point.record };
+          const stored = await ctx.records.get(ws, ref, opts);
+          if (edit) {
+            const written = await ctx.records.update(
+              ws,
+              { ...ref, version: stored.version },
+              { title: "Local edit" },
+              opts,
+            );
+            if (written.status !== "ok")
+              throw new Error("Unable to edit the local value");
+          }
+          return {
+            state: point.state,
+            revision: point.revision,
+            title: stored.values.title,
+          };
+        }
+        after = page.next;
+      } while (after);
+      throw new Error("Missing checkpoint");
+    },
+    async acceptServiceChange() {
+      if (lastPoint?.state !== "conflict" || lastPoint.incoming !== "update")
+        throw new Error("Unexpected service decision");
+      const vote: RecordServiceDecision = {
+        type,
+        id: revisionProfile.id,
+        accept: "remote",
+        record: lastPoint.record,
+        token: lastPoint.token,
+        change: lastPoint.incoming,
+      };
+      return api.reconcile(workspace(), vote, opts);
     },
     async checkRecordConnection() {
       const saved = await current();

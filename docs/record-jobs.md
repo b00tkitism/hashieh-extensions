@@ -21,13 +21,14 @@ when the worker executes.
 
 | Operation | Requested client grants |
 | --- | --- |
-| List schedules, inspect runs, pause, cancel or cancel a run | `records.read`, `records.manage`, `records.jobs` |
-| Schedule, resume or retry | The three grants above and `records.write` |
-| Copy fields from an earlier lookup | Also `records.share` |
+| List schedules, preview dates, inspect runs, pause, cancel or cancel a run | `records.read`, `records.manage`, `records.jobs` |
+| Schedule, submit a batch, resume, replay or retry | The three grants above and `records.write` |
+| Start, resume, replay or retry a trigger, or inspect its runs | Also `records.history` |
+| Copy fields from an earlier lookup or event | Also `records.share` |
 | Queue a notification | Also `records.notify` |
 | Queue a request to a managed connection | Also `records.export` and `records.connections` |
 
-The last three rows apply when scheduling, resuming or retrying a plan that
+The last three rows apply when scheduling, resuming, replaying or retrying a plan that
 uses those steps. The server independently requires the matching field-level
 `share`, `notify` or `export` action and the destination's authorization.
 Changing a permission on one device stops use of that client API. To stop
@@ -109,8 +110,10 @@ steps use zero-based indices. Include at least one write or delivery.
    workflow, reference and related-record rules apply to the transaction.
 3. **Queue effects.** A `notify` step identifies an earlier lookup or
    write with `from`. A `request` also names an approved
-   [connection](./record-connections.md) ID and 1–16 field keys. For a lookup
-   source, those keys must already be selected. A source supports one
+   [connection](./record-connections.md) ID and 1–16 field keys. Use an ordinary
+   connection for scheduled requests. [Synchronization](./record-reconciliation.md)
+   requires a delivery rule tied to record revisions. For a lookup source,
+   those keys must already be selected. A source supports one
    notification and one request per connection. The review identifies the
    actual service, account and origin. Renewing a connection changes its
    revision and requires a newly approved plan.
@@ -120,6 +123,94 @@ queued effects together. The run can be complete while delivery is pending.
 See [field-restricted delivery](./record-delivery.md) for subsequent authority
 checks, delivery attempts and outcomes. Database deduplication alone cannot
 guarantee that a remote recipient processes a message once.
+
+## Changes as inputs
+
+With `record-triggers`, a draft can watch a type or one `record` ID. The
+server stores each committed event and its position with the mutation.
+Rollbacks emit no work. Select 1–16 distinct fields and any nonempty subset
+of `create`, `update` and `delete`. Updates require a change to a selected
+field. Creates use the newly committed values, and deletes use the previous
+snapshot. A deleted scoped row with no current authorization path is
+ineligible. Attachments and references are excluded from trigger inputs.
+
+Each trigger starts at the head of the event stream on approval. New events
+must be at or after `startAt`. Set `missed: "latest"` and omit `repeat`.
+The server queues each eligible event separately, including after downtime.
+`delayMinutes` accepts 0–10,080 elapsed minutes from the change. The due
+time must precede expiry. The server requires `view`, `history` and
+`automate` on the source and selected fields, both when scanning and
+at execution. Losing authorization can stop the schedule.
+
+`record-conditions` allows an optional `condition` on either a calendar
+or a trigger. Read selected fields from `"event"` or a lookup index.
+Use `eq` or `ne` with a typed constant or `null` for a missing value,
+or `lt`, `lte`, `gt` or `gte` with a number. Combine tests using `all`,
+`any` or `not`, up to 8 operands per group, 5 levels and 32 total nodes.
+Lookups run first. A false condition skips the writes and effects.
+Cycles, scripts and forward references are rejected.
+
+```ts
+import type { PluginContext, Workspace } from "@hashieh-ext/api";
+
+export function offerTitleRule(ctx: PluginContext, ws: Workspace) {
+  if (
+    !ctx.env.supports("record-triggers") ||
+    !ctx.env.supports("record-conditions")
+  ) return "update-client";
+  const startAt = Date.now();
+  return ctx.records.jobs.schedule(ws, {
+    type: "reminder",
+    id: ctx.records.allocateId(),
+    draft: {
+      version: 1, startAt, expiresAt: startAt + 7 * 86400000,
+      timeZone: "UTC", missed: "latest", attempts: 2,
+      trigger: { actions: ["create"], fields: ["title"], delayMinutes: 5 },
+      condition: { from: "event", field: "title", test: "eq", value: "Review" },
+      steps: [{ kind: "updateEvent", values: { title: "Ready to review" } }],
+    },
+  });
+}
+```
+
+`updateEvent` targets the exact changed record and version. A later edit
+blocks the update. It cannot run on a delete. For `map` entries,
+`from: "event"` uses an authorized value from the selected snapshot.
+Source and destination kinds must match, every copied value must exist,
+and the destination must accept the source options and reference type.
+The execution identity is the approving account under the pinned enrollment,
+policy, package and schema. Trigger writes cannot start further triggers.
+At most 32 events per trigger can wait or run at once.
+
+For a reviewed backfill, pass an active schedule reference to
+`jobs.replay(ws, ref, afterEventId)`. Supply a visible event already scanned
+as an exclusive lower bound or `null` to revisit all retained changes.
+Replay can include older events but cannot run them before `startAt`.
+Events older than 30 days are unavailable, including for delayed work.
+A previously admitted event never creates another run for this schedule.
+To retry an eligible failed run, use `retry` instead. Event run listings
+apply current history visibility and retention before paging and omit
+source data and event IDs.
+
+## Resumable batches
+
+With `record-batches`, call `jobs.batch(ws, request)` for a finite set of
+reviewed creates and updates. Supply `type`, a fresh schedule `id`, `startAt`,
+`expiresAt`, `attempts`, `chunkSize` and `changes`. Each change uses the
+[bulk API](./record-bulk.md) shape, a unique record ID, the same type,
+1–32 fields and the expected version on updates. Limit the draft to
+32 KiB and 128 changes. Choose 1–16 changes per chunk and at most
+16 chunks. Every chunk must pass preflight independently.
+
+Each chunk runs as one atomic transaction with its own receipt. A worker
+rechecks permissions and versions for every group, advances the cursor
+in that transaction, then releases the job behind older ready work.
+A fresh lease protects the next group. A lost claim cannot publish
+twice. Successful chunks preserve the retry budget. `runs` returns
+`progress.completed`, `remaining`, `total` and `chunks`, plus the total
+number of claims and the current claim limit. Failed or cancelled work
+retains completed groups. Review the remaining changes before submitting
+a replacement plan.
 
 ## Time, limits and renewal
 
@@ -131,6 +222,18 @@ guarantee that a remote recipient processes a message once.
   supplied IANA zone. The worker skips nonexistent civil times and uses the
   first occurrence of an overlap, except for an explicit later initial
   instant.
+- Check `record-recurrence` for `{ days: 2 }` (1–366 calendar days),
+  `{ weekdays: [1, 3, 5] }` (Monday is 1) and calendar months. Use
+  `{ months: 2, day: -1 }` for the final day every other month or
+  `{ months: 1, weekday: 5, ordinal: -1 }` for the last Friday each month.
+  Intervals count 1–12 months from the start month. Use nonzero days
+  from −31 to 31 and ordinals from −5 to 5. Missing dates have no slot.
+  The first date must match the selector to run on that day.
+- Preview UTC milliseconds with
+  `jobs.occurrences(ws, type, { startAt, expiresAt, timeZone, repeat }, { first, after })`.
+  Request 1–32 dates (default 8). Pass the last instant as the exclusive
+  `after`. The server and worker use the same calendar. No slot starts
+  at or after expiry. Delays after a change depend on its commit timestamp.
 - After downtime, `missed: "latest"` admits the most recent due slot.
   `"skip"` records that slot as skipped when it is at least one minute late.
   Earlier missed slots coalesce. A waiting or running occurrence holds the
@@ -139,6 +242,9 @@ guarantee that a remote recipient processes a message once.
   per extension, and 2,048 schedules including retained history. Each
   workspace can admit 2,048 occurrences per UTC day. Completed job history
   and audit entries have a 90-day cleanup window.
+  [Shared record quotas](./record-quotas.md) can reduce the live, daily and
+  worker claim allocations per extension. Check `ctx.records.quotas` for
+  effective limits, current authorized usage and the next UTC reset.
 - A schedule has no automatic renewal. Create a new reviewed schedule with
   a fresh ID before expiry and avoid overlapping occurrences. A changed
   enrollment, permission generation, package, schema or connection revision
@@ -178,8 +284,10 @@ revision, then use the returned revision for the next command. Use the job
 ID from `runs` when choosing an individual run. A stale revision cannot
 override another person's decision.
 
-- `pause` stops future scheduling and cancels pending occurrences. `resume`
-  revalidates the draft and applies the missed-run policy. `cancelRun`
+- `pause` stops scheduling. Calendar plans cancel pending occurrences.
+  Triggers and batches retain pending jobs and their cursors. `resume`
+  revalidates the draft, applies calendar catch-up where relevant and
+  continues pending work. During pause, expiry still applies. `cancelRun`
   targets one waiting or running occurrence. `cancel` ends the schedule.
   A completed transaction remains committed. An abort signal can stop a
   review before dispatch. If a reply is lost after dispatch, inspect the
@@ -200,10 +308,11 @@ override another person's decision.
 
 A combined server or the split worker role runs the queue. The API and sync
 roles can accept client requests without processing jobs. Apply the record,
-authorization, receipt, job, work-limit, connection and delivery migrations
+authorization, receipt, job, worker plan, work-limit, connection and delivery migrations
 before enabling these operations. Back up PostgreSQL consistently, including
 `extension_schedules`, `extension_jobs`, `extension_job_days`,
-`extension_job_audit`, `extension_job_effects`, enrollment, user permissions,
+`extension_job_audit`, `extension_job_effects`, `extension_job_chunks`,
+enrollment, user permissions,
 records, events, transaction receipts and delivery state. Keep connection
 configuration in separately protected operator backups.
 
@@ -234,6 +343,9 @@ The test disconnects all clients, then stops its first worker process inside
 a real PostgreSQL transaction after staging a receipt. It waits for lease
 expiry and launches a fresh worker with duplicate deliveries. It checks
 one record, one event, one receipt, one audit entry, one queued effect,
-the attempt history and a blocked revoked schedule. The test drives the
+the attempt history and a blocked revoked schedule. Two additional cases
+interrupt a worker immediately after a trigger commits and after the first
+batch chunk. They verify duplicate delivery, resume and cancellation.
+The suite drives the
 real worker directly with cron disabled. See the server checkout's
 `src/__tests__/sync/job-recovery.md` for the process boundaries.

@@ -706,6 +706,49 @@
       "set": { "sdkVersion": "1.1.0", "capabilities": ["records.drafts"] }
     },
     {
+      "name": "records.offline needs the new SDK",
+      "set": { "optionalCapabilities": ["records.offline"] },
+      "issue": "sdkVersion"
+    },
+    {
+      "name": "records.offline with the matching contract",
+      "set": { "sdkVersion": "1.1.0", "capabilities": ["records.offline"] }
+    },
+    {
+      "name": "a shared data package can require the platform features",
+      "set": {
+        "sdkVersion": "1.1.0",
+        "requiredFeatures": [
+          "record-counters",
+          "record-scopes",
+          "record-inheritance",
+          "record-runtime-checks",
+          "record-transitions",
+          "record-guards",
+          "record-triggers",
+          "record-conditions",
+          "record-recurrence",
+          "record-recipients",
+          "record-push",
+          "record-adapters",
+          "record-reconciliation",
+          "record-expressions",
+          "record-paths",
+          "record-groups",
+          "record-quotas",
+          "record-as-of",
+          "record-mixed-transactions",
+          "record-offline",
+          "record-batches",
+          "persistent-submissions"
+        ],
+        "capabilities": [
+          "records.read",
+          "records.offline"
+        ]
+      }
+    },
+    {
       "name": "records.sync needs the new SDK",
       "set": { "optionalCapabilities": ["records.sync"] },
       "issue": "sdkVersion"

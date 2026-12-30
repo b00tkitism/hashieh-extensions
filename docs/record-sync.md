@@ -4,6 +4,10 @@ Use `ctx.env.supports("record-sync")` with `records.sync` and `records.read`. Th
 
 A source belongs to one workspace, enrolled extension, native account, record type and schema version. The same account can resume from another authorized device. A different account, source or schema starts independently. Use a stable source key starting with a lowercase ASCII letter, then letters, numbers, underscores or hyphens, up to 48 characters.
 
+For [managed two-way synchronization](record-reconciliation.md), use a reviewed service connection. Its server worker can advance delivery and conflict checkpoints when every client is closed. The manual source API below is independent.
+
+For a scoped type, a fresh create must include a permitted placement. Updating a record checks its current placement and the complete proposed placement, including inherited restrictions. A refused field, scope move or transition cannot advance the cursor.
+
 ## Save a page position and one record together
 
 The example uses a previously configured `task` type with a text field named `title`. Fetch the external page through a separate approved integration. Supply only a non-secret pagination position and identifier. The host displays the exact position, source, origin, external link and proposed field changes for approval.

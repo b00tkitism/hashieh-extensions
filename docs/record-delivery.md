@@ -28,9 +28,47 @@ async function watchRecord(type: string, record: string) {
 }
 ```
 
-Omit `record` to follow permitted records of a type. Select one or more events from `create`, `update` and `scheduled`. Channels always include `inbox`. Add `desktop` or `mobile` for foreground app alerts, or `email` for configured, eligible accounts. The inbox displays only a generic preview. Opening a notice fetches a fresh, filtered record.
+Omit `record` to follow permitted records of a type. Select one or more events from `create`, `update` and `scheduled`. Channels always include `inbox`. Add `desktop` or `mobile` for foreground app alerts, `email` for configured, eligible accounts or `push` for [opted-in browsers](record-notifications.md#background-web-push). The inbox displays only a generic preview. Opening a notice fetches a fresh, filtered record.
 
 A follow applies to one account and type. Each account can keep 32 subscriptions across workspaces. Each workspace extension can have 128 subscriptions per type. Changing the selection, audience or channels requires a new review. Changes apply to future events. Muting, replacing or removing a subscription withdraws earlier tickets and pending alerts. Resuming requires confirming the full desired settings and current revision again. A new role, package, membership generation or policy can invalidate a subscription. Refresh the list before showing controls.
+
+### Choose who qualifies
+
+Check `ctx.env.supports("record-recipients")` before adding `selectors` to a
+personal follow. The user approves every selector. The subscriber qualifies
+when any one matches, subject to the optional single `record` filter.
+Duplicates count once. Use up to eight distinct selectors.
+
+| Selector | Match |
+| --- | --- |
+| `{ kind: "member", field: "reviewer" }` | A registered text field contains the subscriber’s exact native account ID on both the committed snapshot and current record. The sender needs view and notify rights on the field. |
+| `{ kind: "role", role: "reader" }` | The subscriber has that exact approved role and it grants view access in this record’s scope and inherited restrictions. |
+| `{ kind: "subscription", records: [id] }` | The record belongs to this user’s selected set of 1–32 distinct, readable records. One set per follow is allowed. |
+
+The service resolves these conditions on the server. Other users must opt
+in separately. An account ID in a field cannot create a subscription.
+If a record leaves every selected condition, the inbox, unread count,
+history, alert and open action no longer expose it. The delivery history
+contains no member directory or subscriber list. Role and field restrictions
+also apply when the user opens a previously delivered notice.
+
+### Enable a browser for push
+
+A follow with `channels: ["inbox", "push"]` selects which events may wake an enrolled browser. Each browser needs separate consent. Use a button for enabling or disabling delivery. Keep `records.read` and `records.notify` and check for the optional feature first.
+
+```ts
+async function browserAlerts(type: string, action: "status" | "enable" | "disable") {
+  if (!ctx.env.supports("record-push")) return "update-client";
+  const result = await ctx.records.delivery.push(ws, type, { action });
+  if (result === "cancelled") return "cancelled";
+  if (!result.supported) return "unsupported";
+  if (result.transport !== "configured") return result.transport;
+  if (result.permission === "denied") return "permission-denied";
+  return result.enabled ? "on" : "off";
+}
+```
+
+Status never registers a device. `disabled` means the operator has no valid transport configured. `unavailable` means the client cannot determine the transport state. A browser permission of `default` means no decision yet. The host asks for permission only on acceptance of an enable request. Disabling affects this browser session across record types. To stop a single follow, mute it or remove its push channel instead. The SDK never receives a subscription URL, device identifier or private key.
 
 ## Approve a service destination
 
@@ -58,7 +96,7 @@ async function approveDestination(type: string, connection: string, field: strin
 }
 ```
 
-Choose 1–16 distinct fields permitted by the connection. References and attachments cannot be sent. A change to another field does not cause an update delivery. A delete event is optional and carries an empty values object. The receiver gets `eventId`, `action`, `id`, `at` in milliseconds, and `values`. Only declared fields can appear. Access is checked for the rule owner and actor. Renewal or revocation invalidates the pinned connection revision. Review the rule again after renewing. If the route is inactive and redacted, remove it before replacing it.
+Choose 1–16 distinct fields permitted by the connection. For [managed synchronization](record-reconciliation.md), include every approved send field and select only approved send actions. References and attachments cannot be sent. A change to another field does not cause an update delivery. A delete event is optional and carries an empty values object. The receiver gets `eventId`, `action`, `id`, `at` in milliseconds, and `values`. Only declared fields can appear. Access is checked for the rule owner and actor. Renewal or revocation invalidates the pinned connection revision. Review the rule again after renewing. If the route is inactive and redacted, remove it before replacing it.
 
 ## Inspect, mute or remove
 

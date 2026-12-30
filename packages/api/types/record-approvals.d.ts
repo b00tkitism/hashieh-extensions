@@ -7,8 +7,8 @@ import type {
 
 export interface RecordApprovalUpdate {
   id: string;
-  /** Current row revision from records.get(). */
-  version: string;
+  /** Current revision from records.get(), or null to propose a new scoped root. */
+  version: string | null;
   values: Record<string, RecordCell | null>;
 }
 export interface RecordApprovalDraft {

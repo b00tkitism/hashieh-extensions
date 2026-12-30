@@ -4,7 +4,7 @@ Use `ctx.env.supports("record-history")` for replay and `ctx.env.supports("recor
 
 ## Read and resume
 
-History needs the `records.read` and `records.history` permissions, and a workspace role with both `view` and `history`. A read grant alone cannot disclose earlier values. Each page rechecks the current native account, workspace membership, release, administrator policy, schema, role, record, field and target permissions. History includes authorized deleted records within the retention period. Apply restrictive grants to their IDs for as long as history is retained.
+History needs the `records.read` and `records.history` permissions, and a workspace role with both `view` and `history`. A read grant alone cannot disclose earlier values. Each page rechecks the current native account, workspace membership, release, administrator policy, schema, role, record, field and target permissions. History includes authorized deleted records within the retention period for unscoped types. A deleted scoped row loses its access path. For totals and retained snapshots see [historical queries](./record-expressions.md#ask-about-a-past-state). Apply restrictive grants to their IDs for as long as history is retained.
 
 ```ts
 import type {
@@ -64,7 +64,7 @@ Live queries only need `records.read` and `view`. The callback receives the curr
 
 * A new record subscription without `after` establishes a starting position on its first successful server check. To cover writes before that check, supply a previously captured cursor. Read the handle's `cursor` for the last acknowledged page. No page is acknowledged until the listener completes. Deduplicate by event ID if a listener stops after applying only part of a page.
 * `mute(true)` suppresses new callbacks. `mute(false)` resumes from the acknowledged position. A callback already running can finish. `dispose()` and an optional abort signal unsubscribe. `closed` resolves to the termination reason. A listener rejection ends the subscription with `failed`.
-* The host allows eight simultaneous subscriptions per running extension. Checks run serially, usually every two seconds, or every fifteen seconds in hidden pages. A connected query first checks a lightweight marker. It only reloads the authorized page when needed. The server sends no record payload through the policy invalidation channel.
+* The host allows eight simultaneous subscriptions per running extension. Checks run serially, usually every two seconds, or every fifteen seconds in hidden pages. A connected query first checks a lightweight marker. A nested query also rechecks links because a related type can change independently of the primary type. The server sends no record payload through the policy invalidation channel.
 * Session changes, membership or policy invalidations, expiry, lost grants or disconnects stop active delivery. Every check obtains fresh authority. Stop retaining prior values on an access change. Code in an ordinary in-page extension remains trusted to handle data already seen. A host cannot erase copies retained by extension code.
 
 ## Operations

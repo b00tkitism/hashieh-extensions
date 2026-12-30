@@ -55,4 +55,31 @@ export async function testRecordCommit(
     altered: "conflict",
   });
   console.log("cross-type commit, approval, cancellation, retry and recovery");
+  const mixed = await page.evaluate(() => capabilityFixture.prepareMixed());
+  const checkMixed = () => page.evaluate(() => capabilityFixture.mixedReceipt());
+  assert.equal(await checkMixed(), null);
+  const reviewMixed = async accept => {
+    await start();
+    const modal = page.getByRole("alertdialog", {
+      name: fa ? "همه تغییرات رکوردها با هم اعمال شوند؟" : "Apply all record changes together?",
+      exact: true,
+    });
+    await expect(modal).toBeVisible({timeout:20000});
+    for (const text of [mixed.from,mixed.to,mixed.child,"Retired bin","New bin","maps",fa?"جابه‌جایی رکورد":"Move record",fa?"برای همیشه":"permanent deletion"])
+      await expect(modal).toContainText(text);
+    const button = accept
+      ? modal.getByRole("button",{name:fa?"اعمال همه تغییرات":"Apply all changes",exact:true})
+      : modal.locator(".ext-footer .ext-button").first();
+    await button.scrollIntoViewIfNeeded();
+    if (mobile) await touch(button);
+    else await button.press("Enter");
+    await expect(modal).toHaveCount(0);
+    return finish();
+  };
+  assert.equal(await reviewMixed(false),"cancelled");
+  assert.equal(await checkMixed(),null);
+  const completed=await reviewMixed(true);
+  assert.equal(completed.status,"committed",typeof completed==="string"?completed:"Mixed change did not commit");
+  assert.deepEqual(await checkMixed(),{removed:true,receipt:true,parent:true,linked:true});
+  console.log("mixed commit, scoped subtree move, relationship, deletion and exact receipt recovery");
 }

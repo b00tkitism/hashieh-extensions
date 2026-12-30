@@ -1,4 +1,7 @@
 import type { Workspace } from "./common.js";
+import type { RecordQuota, RecordQuotaReport } from "./record-quota.js";
+import type { RecordCache, RecordOfflinePolicy } from "./record-offline.js";
+import type { ScopedPolicy } from "./record-policy-rules.js";
 import type { RecordDrafts } from "./record-drafts.js";
 import type { RecordApprovals } from "./record-approvals.js";
 import type { RecordConnections } from "./record-connections.js";
@@ -12,7 +15,7 @@ import type { RecordRelationships, RecordRelationship } from "./record-relations
 import type { RecordHierarchy } from "./record-hierarchy.js";
 import type { RecordHistory } from "./record-history.js";
 import type { RecordTransactions } from "./record-commit.js";
-import type { RecordQuery, RecordPage } from "./record-query.js";
+import type { RecordQuery, RecordPage, RecordSnapshotRequest, RecordSnapshot } from "./record-query.js";
 import type { RecordArchives } from "./record-archives.js";
 import type { RecordBulk } from "./record-bulk.js";
 
@@ -38,6 +41,14 @@ export interface RecordType {
   version: number;
   /** Ask the server for an additional number on each new record. */
   sequence?: boolean;
+  /** Shared only. A nonunique text field names the runtime access scope.
+   * Inheriting children omit the field and use their declared hierarchy parent. */
+  scope?: {
+    field: string;
+    inherit?: boolean;
+    /** One to four server counters per scope. The lifetime ceiling defaults to one million. */
+    counters?: { key: string; maximum?: number }[];
+  };
   read?: RecordAccess;
   write?: "editor" | "admin";
   fields: readonly RecordField[];
@@ -66,11 +77,13 @@ export interface RecordData extends RecordRef {
   createdAt?: number;
   updatedAt?: number;
   sequence?: number;
+  /** Original server allocations. Omitted on a move outside the issuing scope or a restricted read. */
+  readonly counters?: Readonly<Record<string, number>>;
   values: RecordValues;
 }
 export interface RecordIssue {
   field: string;
-  code: "required" | "unknown" | "type" | "choice" | "duplicate" | "transition" | "reference" | "cycle" | "condition" | "limit";
+  code: "required" | "unknown" | "type" | "choice" | "duplicate" | "transition" | "reference" | "cycle" | "condition" | "approval" | "limit";
 }
 export type RecordOutcome =
   | { status: "ok"; record: RecordData }
@@ -85,10 +98,20 @@ export type RecordRoleBinding = {role:string; expiresAt?:number} & (
   | {accountId:string; native?:never}
   | {native:RecordAccess; accountId?:never}
 );
+export interface RecordAccessScope {
+  /** Stable workspace-local key. Absence or an empty membership denies access. */
+  key: string;
+  policies?: readonly ScopedPolicy[];
+  /** Additional requirements. An assignment never grants a role outside the approved release policy. */
+  bindings: readonly RecordRoleBinding[];
+}
 export interface RecordPolicy {
   enabled:boolean;
   roles:readonly {key:string;actions:readonly RecordAction[]}[];
   bindings:readonly RecordRoleBinding[];
+  scopes?: readonly RecordAccessScope[];
+  limits?: RecordQuota;
+  offline?: readonly RecordOfflinePolicy[];
   /** A single role must survive every matching ancestor. [] denies access. */
   restrictions:readonly {type:string;record?:string;field?:string;roles:readonly string[]}[];
 }
@@ -115,6 +138,8 @@ export interface StructuredRecords extends RecordMigrations, RecordHistory, Reco
   readonly hierarchy:RecordHierarchy;
   /** Online workspace administrators only. Requires records.authorize. */
   policy(ws: Workspace, options?: {signal?: AbortSignal}): Promise<RecordEnrollment|null>;
+  /** Read an audited revision. Roll back by proposing its policy against the current revision. */
+  policyRevision(ws:Workspace, revision:string, options?:{signal?:AbortSignal}):Promise<{current: RecordEnrollment;previous:string|null}|null>;
   /** Fresh native review for the exact build, definitions and replacement policy. */
   authorize(ws:Workspace, change:{expected:string|null;policy:RecordPolicy}, options?:{signal?:AbortSignal}):Promise<RecordEnrollment|"cancelled">;
   /** Allocate a random ID even when disconnected. Persist a draft separately. */
@@ -125,6 +150,12 @@ export interface StructuredRecords extends RecordMigrations, RecordHistory, Reco
   prepare(ws: Workspace, type: string, options?: {signal?: AbortSignal}): Promise<PreparedRecords>;
   /** ID-ordered pages locally. Advanced selection and aggregates require a compatible server. */
   query(ws: Workspace, type:string, query?:RecordQuery, options?: {signal?: AbortSignal}):Promise<RecordPage>;
+  /** Effective limits require records.read. Administrators with complete visibility also see usage. */
+  quotas(ws: Workspace, type:string, options?:{signal?:AbortSignal}):Promise<RecordQuotaReport>;
+  /** Session-only offline subset. Requires records.read, records.offline and workspace consent. */
+  cache(ws: Workspace, type:string, query?:RecordQuery, options?:{signal?:AbortSignal}):Promise<RecordCache>;
+  /** Shared workspace. Requires records.read and records.history. */
+  asOf(ws: Workspace, type:string, input:RecordSnapshotRequest, options?: {signal?: AbortSignal}):Promise<RecordSnapshot>;
   get(ws: Workspace, ref: RecordKey, options?: {signal?: AbortSignal}): Promise<RecordData>;
   create(ws: Workspace, draft: RecordKey & {values: RecordValues}, options?: {signal?: AbortSignal}): Promise<RecordOutcome>;
   /** Fresh host review of one exact revision. Removes active files and refuses referenced records. */

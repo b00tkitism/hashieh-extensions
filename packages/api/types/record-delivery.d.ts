@@ -1,12 +1,23 @@
 import type { Workspace } from "./common.js";
-export type RecordDeliveryChannel = "inbox" | "mobile" | "desktop" | "email";
+export type RecordDeliveryChannel =
+  | "inbox"
+  | "mobile"
+  | "desktop"
+  | "email"
+  | "push";
 export type RecordDeliveryKind = "follow" | "send";
+/** Any match qualifies this subscriber. The sender cannot provide account IDs. */
+export type RecordRecipientSelector =
+  | { kind: "member"; field: string }
+  | { kind: "role"; role: string }
+  | { kind: "subscription"; records: readonly string[] };
 export type RecordDeliverySettings =
   | {
       action: "follow";
       channels: readonly RecordDeliveryChannel[];
       actions: readonly ("create" | "update" | "scheduled")[];
       record?: string;
+      selectors?: readonly RecordRecipientSelector[];
     }
   | {
       action: "send";
@@ -70,7 +81,19 @@ export type RecordDeliveryReceipt = {
     reason?: RecordDeliveryReason;
   }[];
 };
+export interface RecordPushStatus {
+  supported: boolean;
+  transport: "unavailable" | "configured" | "disabled";
+  permission: "default" | "granted" | "denied" | "unsupported";
+  enabled: boolean;
+}
 export interface RecordDelivery {
+  /** Changes require host approval. Use the push channel on each follow. */
+  push(
+    ws: Workspace,
+    type: string,
+    options: { action: "enable" | "disable" | "status"; signal?: AbortSignal },
+  ): Promise<RecordPushStatus | "cancelled">;
   /** The caller's personal subscription, or their approved service rules. */
   list(
     ws: Workspace,

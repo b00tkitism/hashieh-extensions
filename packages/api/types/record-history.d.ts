@@ -42,5 +42,5 @@ export interface RecordHistory {
   /** Deliver changes after this cursor, or start at the current position. The host waits for the listener before advancing. */
   subscribe(ws:Workspace,type:string,selection:{id?:string;after?:string},listener:(page:RecordEventPage)=>void|Promise<void>,options?:{signal?:AbortSignal}):RecordSubscription;
   /** The initial page and subsequent changes to this bounded window. */
-  watchQuery(ws:Workspace,type:string,query:Omit<RecordQuery,"after"|"snapshot">,listener:(change:RecordQueryChange)=>void|Promise<void>,options?:{signal?:AbortSignal}):RecordSubscription;
+  watchQuery(ws:Workspace,type:string,query:Omit<RecordQuery,"after"|"snapshot"|"groupAfter">,listener:(change:RecordQueryChange)=>void|Promise<void>,options?:{signal?:AbortSignal}):RecordSubscription;
 }

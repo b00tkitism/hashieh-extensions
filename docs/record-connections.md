@@ -2,7 +2,7 @@
 
 Check `ctx.env.supports("record-connections")` before using `ctx.records.connections`. A connection is an operator-configured service account that a workspace administrator explicitly authorizes for one enrolled release, record type and account. The extension sees the service name, account label, public connection ID and approved scope. Only the server and the participating service hold the signing keys.
 
-The client needs `records.read`, `records.manage` and `records.connections`. Enabling incoming events also needs `records.write`. Enabling outgoing fields needs `records.export`. On the server, the owner must hold the native administrator role and the enrolled `administer` and `view` actions. An active connection also requires `automate` and permission to view and create or export each selected field. The owner can revoke without retaining the export or write grants. Local workspaces return `unavailable`. A disconnected device cannot queue a future decision.
+The client needs `records.read`, `records.manage` and `records.connections`. Enabling incoming events also needs `records.write`. Enabling outgoing fields needs `records.export`. On the server, the owner must hold the native administrator role and the enrolled `administer` and `view` actions. An active connection also requires `automate` and permission to view each selected field. Grant the relevant create, change, delete or export rights for each direction. The owner can revoke without retaining the export or write grants. Local workspaces return `unavailable`. A disconnected device cannot queue a future decision.
 
 ## Request a connection
 
@@ -35,7 +35,7 @@ export async function connectTasks(
 }
 ```
 
-An empty `receive` or `send` list disables that direction. Enable at least one direction. Incoming events create one new record and must supply every required field. Attachments and references are excluded. Outgoing fields cap the data available to a separately approved delivery. Authorizing these fields alone does not schedule any exports.
+An empty `receive` or `send` list disables that direction. Enable at least one direction. Ordinary incoming events create one new record and must supply every required field. An operator can also configure [two-way synchronization](record-reconciliation.md) with separate, reviewed change and deletion policies. An update-only receiver can accept a limited set of fields without create rights or the other fields required for a new record. Attachments and references are excluded. Outgoing fields cap the data available to a separately approved delivery. Authorizing these fields alone does not schedule any exports.
 
 The native review shows the workspace, extension, service, service account, connection ID, record type, exact fields, outgoing HTTPS origin if enabled, expiry and next incoming position if applicable. Cancellation returns `"cancelled"`. A link or renewal requires a fresh review when authorization, profile or incoming position changes. Revocation binds the account, authorization and exact connection revision even if another event arrives during the review. The maximum term is 90 days and cannot exceed the service profile or a temporary role. If acknowledgement is lost, reload `list` and compare the current revision and fields before offering a new review.
 
@@ -95,6 +95,36 @@ The signed bytes are the UTF-8 header `v1\nin\n{id}\n{revision}\n{timestamp}\n` 
 - Invalid authentication, disabled connections and invalid records cannot advance the cursor. Correct the data or authorization before retrying. Back off after HTTP 429 or 503. Each connection accepts at most 2,048 new events per rolling day, subject to shared record quotas.
 
 Use `receipts(ws, {type, id, first, before}, {signal})` on an active incoming connection to reconcile the last 30 days. Pages contain only event IDs, positions and acceptance timestamps, newest first. The default page size is 25 and the maximum is 50. Pass a page's optional `next` as `before` to continue toward older events. The connection's own `next` always points forward. The cursor, receipt and record commit atomically. Receipt cleanup after 31 days retains the cursor. History records the owner and connection ID as the change origin. An origin is a routing hint and does not authenticate a sender.
+
+## Map another signed JSON format
+
+When `ctx.env.supports("record-adapters")` is true, a public profile can include `mapped: true`. The operator controls the actual mapping in the private file. The SDK still selects typed fields and actions. Changing a mapping invalidates the old authorization.
+
+For example, the following `receive.adapter` maps warehouse events with a non-UUID batch identifier. The direction must declare exactly `code` and `estimate` as its fields.
+
+```json
+{
+  "signature": {
+    "algorithm": "sha512", "encoding": "base64url",
+    "revision": "x-warehouse-channel", "timestamp": "x-warehouse-time",
+    "signature": "x-warehouse-proof"
+  },
+  "eventId": ["arrival", "batch"],
+  "issuedAt": ["arrival", "when"],
+  "sequence": ["counter"],
+  "fields": [
+    {"field":"code", "path":["pallet", "barcode"]},
+    {"field":"estimate", "path":["pallet", "weight"]}
+  ],
+  "response": {"status":"decision", "next":"resume", "accepted":202}
+}
+```
+
+- Sign the same bytes described above. Use `sha256` or `sha512` for HMAC and `hex` or unpadded `base64url` for encoding. Configure three distinct lowercase `x-` headers. The server rejects reserved authentication, forwarding and routing names.
+- A path names 1–6 own JSON object keys. Each starts with an ASCII letter, uses at most 48 letters, digits, underscores or hyphens, and cannot name a prototype property. Paths must be distinct and cannot contain each other. Each approved field must appear once in the profile. Absent fields are omitted. Additional provider data is ignored. The normal required fields, types and quotas still apply.
+- Without `issuedAt`, the event path must yield a UUIDv7. With it, send a stable 1–192 character event ID using ASCII letters, numbers, dots, tildes, underscores or hyphens, and its original Unix creation time in milliseconds. These determine the receipt ID. Do not refresh creation time on retry. The optional response map names the status and next-position properties and chooses HTTP 200, 201 or 202 for a successful receipt.
+- A `send.adapter` supplies the same signature description and fields array for the outgoing direction. Supply destination paths for `eventId`, `id`, `action` and `at` instead of `sequence`, `issuedAt` and `response`. The server writes only the approved event properties to the selected paths, signs the resulting bytes and refuses payloads over 64 KiB. It posts only to the configured endpoint. No templates, code or arbitrary HTTP requests are accepted.
+- For [two-way synchronization](record-reconciliation.md), include an extra `binding` path in each adapter for the complete service binding object. Leave it out for ordinary events. Protocols needing a different authentication scheme, challenge exchange, data transformation or sequencing rule require a separate trusted adapter outside the host.
 
 ## Operations and verification
 

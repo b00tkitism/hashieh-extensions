@@ -9,6 +9,8 @@ Use `ctx.env.supports("record-archives")` before offering these commands. Regist
 | Export | `records.read`, `records.export` and `records.files.read` for types declaring attachments |
 | Verify and import | `records.read`, `records.write` and `records.files.write` for types declaring attachments. Merging and checking an already attached file also needs `records.files.read`. |
 
+A package can declare both local and [scoped server types](./record-scopes.md). A local archive includes every locally prepared type. It omits server-only schemas and refuses to export if a local type depends on one, or if an older stored type would be left out. A connected import rechecks active rules and approval requirements at each write. Record counters are allocated for new rows by the server. A scoped import requires a matching scope field, including any explicit rename, and the same containment semantics. The destination must authorize the exact proposed creation. A denied read never establishes that an ID is free. The destination policy controls visibility, required fields, transitions and decisions, including after a change of workspace.
+
 ## Keep files with their records
 
 Declare `{key:"asset", kind:"attachment"}` on a record type. Choose a record UUID before staging the file, including for a new record. The example uses an existing row and conditional update.

@@ -2,6 +2,8 @@
 
 SDK 1.1 uses `structured-records` for the record store and `record-access` for administrator review. Declare both in `requiredFeatures` if the release cannot work without shared records. A client can support the API while the current server lacks the required handlers. In that case preserve the draft and show that the user needs a compatible server.
 
+See the [shared record capability index](./record-platform.md) for individual feature checks and permissions, including connected services and temporary offline reads.
+
 Register only during synchronous `configure`. The host checks at most 32 distinct definitions and 32 fields per type. Keys start with a lowercase ASCII letter and contain up to 48 ASCII letters, digits, underscores or hyphens. Keep keys stable when translating or changing labels. The following example declares a sample type and separates setup from normal editing.
 
 ```ts
@@ -62,6 +64,8 @@ export async function addSample(ctx: PluginContext, ws: WorkspaceInfo) {
 }
 ```
 
+For runtime membership, inherited access, atomic counters and versioned validation, see [scopes and runtime rules](./record-scopes.md). Scoped definitions require a connected workspace.
+
 ## Consent and who can do what
 
 | Permission | Operations |
@@ -89,7 +93,7 @@ A server commit can precede both revocation and delivery of its receipt. The ser
 
 ## Writes, validation and recovery
 
-Use a lowercase UUID from `allocateId` for a new record. Keep it with the unfinished draft across retries. A conflicting creation returns `conflict`. Read the original to check whether the first write committed. `version` is opaque and bound to the current session, read permission and access policy. After a reload, reconnect or `stale` response, fetch a fresh row and reconcile changes. An update submits only the fields to change. Omitted values survive and `null` clears an optional field. A no-op keeps its revision.
+Use a lowercase UUID from `allocateId` for a new record. Keep it with the unfinished draft across retries. A conflicting creation returns `conflict`. An unchanged scoped counter creation can return its original result on an exact retry. Read the original to check whether the first write committed. `version` is opaque and bound to the current session, read permission and access policy. After a reload, reconnect or `stale` response, fetch a fresh row and reconcile changes. An update submits only the fields to change. Omitted values survive and `null` clears an optional field. A no-op keeps its revision.
 
 Text is limited to 4,096 UTF-16 code units, or 256 for a unique field. A required string must contain visible non-space text. Use finite numbers within the safe integer range, actual booleans, calendar dates in `YYYY-MM-DD`, nonnegative integer durations or absolute HTTP(S) URLs without credentials. A choice references a declared option key. A multiple-choice value contains distinct keys, with at most 64 choices. Clear an empty selection. Multiple-choice fields do not support uniqueness. Unique values use exact equality, including case. Proposing one requires permission to check the whole relevant index.
 
